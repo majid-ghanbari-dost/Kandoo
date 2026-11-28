@@ -33,7 +33,13 @@ public sealed class HubReplicationState
         ArgumentNullException.ThrowIfNull(result);
         lock (_gate)
         {
-            var succeeded = result.Status is "IDLE" or "ACKNOWLEDGED" or "PARTIAL";
+            // The statuses that mean the push got through. The acknowledgement contract has the
+            // Cloud answer ACCEPTED (or DUPLICATE when the idempotency key matched an earlier
+            // batch); missing those here counted every successful push as a failure, which would
+            // have pinned the chip to OFFLINE on a perfectly healthy link. Kept as an explicit
+            // list rather than "not Retryable", so an unexpected new status is not silently
+            // treated as success.
+            var succeeded = result.Status is "IDLE" or "ACKNOWLEDGED" or "ACCEPTED" or "DUPLICATE" or "PARTIAL";
             _current = _current with
             {
                 OutboxDepth = Math.Max(0, outboxDepth),

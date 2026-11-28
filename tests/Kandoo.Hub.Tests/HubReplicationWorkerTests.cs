@@ -15,21 +15,36 @@ public sealed class HubReplicationWorkerTests
     private static readonly Guid StoreId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid WriterDeviceId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
-    private sealed class ScriptedTransport : ICloudReplicationTransport
+    /// <summary>An always-healthy Cloud that acknowledges whatever it is sent.</summary>
+    private sealed class AcceptingTransport : ICloudReplicationTransport
     {
-        private readonly Queue<Func<CloudTransportResponse>> _responses = new();
         public int Calls { get; private set; }
-
-        public void Enqueue(Func<CloudTransportResponse> response) => _responses.Enqueue(response);
 
         public Task<CloudTransportResponse> SendAsync(ReplicationBatch batch, CancellationToken cancellationToken)
         {
             Calls++;
-            // Once the script is exhausted the Cloud behaves: that is how a recovery is modelled.
-            var next = _responses.Count > 0
-                ? _responses.Dequeue()()
-                : Accepted(batch.Entries![^1].OperationSeq, batch.Entries[^1].EntryHash);
-            return Task.FromResult(next);
+            var last = batch.Entries![^1];
+            return Task.FromResult(Accepted(last.OperationSeq, last.EntryHash));
+        }
+    }
+
+    /// <summary>Fails a scripted number of times, then accepts: models a link that comes back.</summary>
+    private sealed class FlakyTransport : ICloudReplicationTransport
+    {
+        private int _failuresLeft;
+
+        public FlakyTransport(int failures) => _failuresLeft = failures;
+
+        public Task<CloudTransportResponse> SendAsync(ReplicationBatch batch, CancellationToken cancellationToken)
+        {
+            if (_failuresLeft > 0)
+            {
+                _failuresLeft--;
+                throw new HttpRequestException("no route to host");
+            }
+
+            var last = batch.Entries![^1];
+            return Task.FromResult(Accepted(last.OperationSeq, last.EntryHash));
         }
     }
 
@@ -136,7 +151,7 @@ public sealed class HubReplicationWorkerTests
     public async Task ATick_PushesTheOutbox_AndDrainsIt()
     {
         var source = new InMemorySource(3);
-        var transport = new ScriptedTransport();
+        var transport = new AcceptingTransport();
         var (worker, state, clock) = BuildWorker(source, transport);
 
         var result = await worker.TickAsync();
@@ -169,9 +184,7 @@ public sealed class HubReplicationWorkerTests
     public async Task ASuccess_ClearsTheFailureCount_SoTheChipReturnsToSynced()
     {
         var source = new InMemorySource(1);
-        var transport = new ScriptedTransport();
-        // First call fails at the transport, then the Cloud answers.
-        transport.Enqueue(() => throw new HttpRequestException("offline"));
+        var transport = new FlakyTransport(failures: 1);
         var (worker, state, clock) = BuildWorker(source, transport);
 
         await worker.TickAsync();
