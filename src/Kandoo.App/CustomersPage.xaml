@@ -16,19 +16,41 @@
                 <!-- Honest synthetic preview warning (Decision 30) -->
                 <Border x:Name="SyntheticBanner"
                         IsVisible="False"
-                        Style="{StaticResource DemoBannerStyle}">
-                    <Label Style="{StaticResource DemoBannerTextStyle}"
+                        BackgroundColor="{StaticResource Review}"
+                        StrokeThickness="0"
+                        Padding="14,10">
+                    <Label FontFamily="{StaticResource FontFamilyBold}"
+                           FontSize="14"
+                           TextColor="{StaticResource Cream}"
                            Text="داده نمایشی ساختگی — این اطلاعات واقعی نیست" />
                 </Border>
 
                 <!-- Header -->
-                <Grid ColumnDefinitions="*,Auto,Auto"
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
                       ColumnSpacing="10">
                     <Label Grid.Column="0"
                            Style="{StaticResource TitleStyle}"
                            Text="مشتری‌ها"
                            VerticalOptions="Center" />
                     <Button Grid.Column="1"
+                            x:Name="OpenReceivablesButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
+                            CornerRadius="10"
+                            Text="طلب از مشتری‌ها"
+                            Clicked="OnOpenReceivablesClicked"
+                            SemanticProperties.Description="نمایش صفحه طلب از مشتری‌ها" />
+                    <Button Grid.Column="2"
+                            x:Name="OpenReturnsButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
+                            CornerRadius="10"
+                            Text="برگشت فاکتور"
+                            Clicked="OnOpenReturnsClicked"
+                            SemanticProperties.Description="ثبت برگشت یا لغو فاکتور" />
+                    <Button Grid.Column="3"
                             x:Name="ToggleSyntheticButton"
                             IsVisible="False"
                             Style="{StaticResource SecondaryButtonStyle}"
@@ -38,7 +60,7 @@
                             Text="پیش‌نمایش ساختگی"
                             Clicked="OnToggleSyntheticClicked"
                             SemanticProperties.Description="نمایش نمونه داده ساختگی برای بررسی چیدمان" />
-                    <Button Grid.Column="2"
+                    <Button Grid.Column="4"
                             x:Name="LoadButton"
                             Style="{StaticResource SecondaryButtonStyle}"
                             CornerRadius="10"
@@ -119,14 +141,25 @@
                                        TextColor="{StaticResource Review}"
                                        HorizontalTextAlignment="Center"
                                        MaxLines="4" />
-                                <Button x:Name="CopyReportButton"
-                                        Style="{StaticResource SecondaryButtonStyle}"
-                                        BackgroundColor="{StaticResource Wax}"
-                                        TextColor="{StaticResource Ink}"
-                                        Text="کپی گزارش خطا"
-                                        Clicked="OnCopyReportClicked"
-                                        IsVisible="False"
-                                        HorizontalOptions="Center" />
+                                <HorizontalStackLayout Spacing="10"
+                                                       HorizontalOptions="Center">
+                                    <Button x:Name="RetryLoadButton"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Honey}"
+                                            TextColor="{StaticResource Ink}"
+                                            CornerRadius="8"
+                                            Text="تلاش دوباره"
+                                            Clicked="OnLoadClicked"
+                                            IsVisible="False" />
+                                    <Button x:Name="CopyReportButton"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Wax}"
+                                            TextColor="{StaticResource Ink}"
+                                            CornerRadius="8"
+                                            Text="کپی گزارش خطا"
+                                            Clicked="OnCopyReportClicked"
+                                            IsVisible="False" />
+                                </HorizontalStackLayout>
                             </VerticalStackLayout>
                         </Border>
                     </VerticalStackLayout>

@@ -4,48 +4,472 @@
              x:Class="Kandoo.App.SettingsPage"
              Title="تنظیمات"
              Style="{StaticResource PageStyle}">
-    <ScrollView>
-        <Border Style="{StaticResource CardStyle}">
-            <VerticalStackLayout Style="{StaticResource RootStackStyle}">
-                <Label Style="{StaticResource TitleStyle}" Text="تنظیمات برنامه" />
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
 
-                <Label Style="{StaticResource SectionTitleStyle}" Text="وضعیت هاب" />
-                <Button x:Name="RefreshStatusButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Text="بررسی وضعیت هاب"
-                        Clicked="OnRefreshStatusClicked" />
-                <Label x:Name="StatusValueLabel" Style="{StaticResource BodyStyle}" />
-                <Label x:Name="StatsValueLabel" Style="{StaticResource AmountStyle}" />
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="32,28"
+                                 Spacing="16"
+                                 MaximumWidthRequest="860"
+                                 HorizontalOptions="Fill">
+                <!-- Header matching Settings.dc.html -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Label Grid.Column="0"
+                           Style="{StaticResource TitleStyle}"
+                           Text="تنظیمات"
+                           VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            x:Name="RefreshStatusButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            CornerRadius="10"
+                            Text="بررسی وضعیت هاب"
+                            Clicked="OnRefreshStatusClicked" />
+                </Grid>
 
-                <Label Style="{StaticResource SectionTitleStyle}" Text="پیامک دموی SMS" />
-                <Label Style="{StaticResource BodyStyle}"
-                       Text="در حالت نمایشی، پیامک‌ها در outbox محلی ذخیره می‌شوند و از شبکه خارج نمی‌شوند." />
-                <Button x:Name="ShowOutboxButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Text="نمایش outbox پیامک دمو"
-                        Clicked="OnShowOutboxClicked" />
-                <Label x:Name="OutboxValueLabel" Style="{StaticResource BodyStyle}" />
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="#5A4630" />
 
-                <Label Style="{StaticResource SectionTitleStyle}" Text="پشتیبان‌گیری" />
-                <Button x:Name="BackupButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Text="پشتیبان‌گیری از دیتابیس محلی"
-                        Clicked="OnBackupClicked" />
-                <Label x:Name="BackupValueLabel" Style="{StaticResource BodyStyle}" />
-
-                <Label x:Name="StatusLabel" Style="{StaticResource BodyStyle}" />
-                <Button x:Name="CopyReportButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Text="کپی گزارش خطا"
-                        Clicked="OnCopyReportClicked"
+                <!-- Hub offline / error state card matching States.dc.html -->
+                <Border x:Name="ErrorStateCard"
                         IsVisible="False"
-                        SemanticProperties.Description="کپی گزارش خطا در حفظه موقت" />
-                <Label x:Name="CopyStatusLabel" Style="{StaticResource BodyStyle}" />
-                <Button Style="{StaticResource SecondaryButtonStyle}"
-                        Text="بازگشت"
-                        Clicked="OnBackClicked"
-                        SemanticProperties.Description="بازگشت به صفحه قبلی" />
+                        BackgroundColor="#FFFFFF"
+                        Stroke="{StaticResource Review}"
+                        StrokeThickness="2"
+                        Padding="18">
+                    <VerticalStackLayout Spacing="8">
+                        <Label x:Name="ErrorTitleLabel"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="16"
+                               TextColor="{StaticResource Review}"
+                               Text="ارتباط با هاب قطع است" />
+                        <Label x:Name="ErrorDetailLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{StaticResource Ink}" />
+                        <HorizontalStackLayout Spacing="10">
+                            <Button x:Name="RetryStatusButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="تلاش دوباره"
+                                    Clicked="OnRefreshStatusClicked" />
+                            <Button x:Name="CopyReportButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="کپی گزارش خطا"
+                                    Clicked="OnCopyReportClicked" />
+                        </HorizontalStackLayout>
+                        <Label x:Name="CopyStatusLabel"
+                               Style="{StaticResource CaptionStyle}"
+                               TextColor="#5A4630" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Card 1: Hub status matching Settings.dc.html -->
+                <Border x:Name="HubStatusCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="وضعیت هاب"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                            <Label x:Name="HubVersionValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="آخرین هماهنگی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                            <Label x:Name="HubLastSyncValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="آخرین پشتیبان‌گیری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                            <Label x:Name="HubLastBackupValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="فضای خالی دیسک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                            <Label x:Name="HubFreeDiskValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="پیامک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                            <Label x:Name="HubSmsStateValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Card 2: Store Profile (C-WIN-B #3) -->
+                <Border x:Name="StoreProfileCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="مشخصات فروشگاه"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label Text="نام فروشگاه" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                                <Border x:Name="StoreNameBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="StoreNameEntry"
+                                           BackgroundColor="#FFFFFF"
+                                           TextColor="{StaticResource Ink}"
+                                           PlaceholderColor="#5A4630"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="15"
+                                           MinimumHeightRequest="44"
+                                           Placeholder="[نام فروشگاه]" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="نام مدیر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                                <Border x:Name="ManagerNameBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="ManagerNameEntry"
+                                           BackgroundColor="#FFFFFF"
+                                           TextColor="{StaticResource Ink}"
+                                           PlaceholderColor="#5A4630"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="15"
+                                           MinimumHeightRequest="44"
+                                           Placeholder="[نام مدیر فروشگاه]" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label Text="موبایل مدیر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                                <Border x:Name="ManagerPhoneBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="ManagerPhoneEntry"
+                                           Keyboard="Telephone"
+                                           BackgroundColor="#FFFFFF"
+                                           TextColor="{StaticResource Ink}"
+                                           PlaceholderColor="#5A4630"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="15"
+                                           MinimumHeightRequest="44"
+                                           Placeholder="[۰۹۱۲…]" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="شناسه فروشگاه در هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                                <Border x:Name="StoreIdBorder" BackgroundColor="#FAF5E6" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="StoreIdValueEntry"
+                                           IsReadOnly="True"
+                                           FlowDirection="LeftToRight"
+                                           BackgroundColor="#FAF5E6"
+                                           TextColor="{StaticResource Ink}"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="13"
+                                           MinimumHeightRequest="44" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <HorizontalStackLayout Spacing="12">
+                            <Button x:Name="SaveStoreProfileButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="ذخیره مشخصات فروشگاه"
+                                    Clicked="OnSaveStoreProfileClicked" />
+                            <Button x:Name="OpenDevicesButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="دستگاه‌ها و دسترسی"
+                                    Clicked="OnOpenDevicesClicked" />
+                        </HorizontalStackLayout>
+
+                        <Label x:Name="StoreProfileStatusLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13.5"
+                               TextColor="#5A4630" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Card 3: Faraz SMS matching Settings.dc.html -->
+                <Border x:Name="SmsCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="پیامک (فراز اس‌ام‌اس)"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox x:Name="SmsEnabledCheckBox"
+                                      Color="{StaticResource Honey}" />
+                            <Label Text="ارسال پیامک فاکتور فعال باشد"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="15"
+                                   TextColor="{StaticResource Ink}"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="کلید دسترسی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                            <Border x:Name="SmsApiKeyBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Entry x:Name="SmsApiKeyEntry"
+                                       IsPassword="True"
+                                       BackgroundColor="#FFFFFF"
+                                       TextColor="{StaticResource Ink}"
+                                       PlaceholderColor="#5A4630"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="15"
+                                       MinimumHeightRequest="44"
+                                       Placeholder="[کلید در هاب ذخیره می‌شود و دوباره نشان داده نمی‌شود]" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="خط فرستنده" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                            <Border x:Name="SmsSenderLineBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Entry x:Name="SmsSenderLineEntry"
+                                       BackgroundColor="#FFFFFF"
+                                       TextColor="{StaticResource Ink}"
+                                       PlaceholderColor="#5A4630"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="16"
+                                       MinimumHeightRequest="44"
+                                       Placeholder="[شماره‌ی خط]" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="شماره‌ی من برای ارسال آزمایشی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                            <Border x:Name="SmsTestPhoneBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Entry x:Name="SmsTestPhoneEntry"
+                                       Keyboard="Telephone"
+                                       BackgroundColor="#FFFFFF"
+                                       TextColor="{StaticResource Ink}"
+                                       PlaceholderColor="#5A4630"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="16"
+                                       MinimumHeightRequest="44"
+                                       Placeholder="[۰۹۱۲…]" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="موجودی پنل" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                            <Label x:Name="SmsBalanceValueLabel" Grid.Column="1" Text="حالت outbox محلی (بدون استعلام شبکه‌ای)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <HorizontalStackLayout Spacing="12">
+                            <Button x:Name="SaveSmsSettingsButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="ذخیره"
+                                    Clicked="OnSaveSmsClicked" />
+                            <Button x:Name="SendTestSmsButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="ارسال آزمایشی به شماره‌ی من"
+                                    Clicked="OnSendTestSmsClicked" />
+                        </HorizontalStackLayout>
+
+                        <Label x:Name="OutboxValueLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13.5"
+                               TextColor="#5A4630" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Card 4: Backup & Restore matching Settings.dc.html -->
+                <Border x:Name="BackupCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="پشتیبان‌گیری"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="مسیر ذخیره" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                            <Border x:Name="BackupPathBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Entry x:Name="BackupPathEntry"
+                                       FlowDirection="LeftToRight"
+                                       BackgroundColor="#FFFFFF"
+                                       TextColor="{StaticResource Ink}"
+                                       PlaceholderColor="#5A4630"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="15"
+                                       MinimumHeightRequest="44"
+                                       Placeholder="[پوشه‌ی پشتیبان]" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="زمان‌بندی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                            <Label x:Name="BackupScheduleValueLabel" Grid.Column="1" Text="هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <HorizontalStackLayout Spacing="12">
+                            <Button x:Name="BackupNowButton"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Green}"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="8"
+                                    Text="پشتیبان‌گیری الان"
+                                    Clicked="OnBackupClicked" />
+                            <Border x:Name="RestoreButtonBorder"
+                                    BackgroundColor="#FFFFFF"
+                                    Stroke="{StaticResource Review}"
+                                    StrokeThickness="2"
+                                    Padding="0">
+                                <Button x:Name="RestoreBackupButton"
+                                        BackgroundColor="#FFFFFF"
+                                        TextColor="{StaticResource Review}"
+                                        FontFamily="{StaticResource FontFamilyBold}"
+                                        FontSize="16"
+                                        MinimumHeightRequest="48"
+                                        Padding="20,0"
+                                        CornerRadius="8"
+                                        Text="بازیابی از پشتیبان"
+                                        Clicked="OnRestoreBackupClicked" />
+                            </Border>
+                        </HorizontalStackLayout>
+
+                        <Label FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13"
+                               TextColor="{StaticResource Review}"
+                               Text="بازیابی، اطلاعات فعلی را با نسخه‌ی پشتیبان جایگزین می‌کند. قبل از اجرا یک پشتیبان تازه ساخته می‌شود و تأیید دوباره خواسته می‌شود." />
+
+                        <Label x:Name="BackupValueLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13.5"
+                               TextColor="#5A4630" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Card 5: Printer & Capture Settings (C-WIN-B #3) -->
+                <Border x:Name="PrinterCaptureCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="چاپگر و دریافت خودکار چاپ"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox x:Name="DefaultPrintCheckBox"
+                                      Color="{StaticResource Honey}" />
+                            <Label Text="چاپ کاغذی فاکتور مشتری به صورت پیش‌فرض پیشنهاد شود (فاکتور دیجیتال همیشه ارسال می‌شود)"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="14.5"
+                                   TextColor="{StaticResource Ink}"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="نام چاپگر ویندوز (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                            <Border x:Name="PrinterNameBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Entry x:Name="PrinterNameEntry"
+                                       BackgroundColor="#FFFFFF"
+                                       TextColor="{StaticResource Ink}"
+                                       PlaceholderColor="#5A4630"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="15"
+                                       MinimumHeightRequest="44"
+                                       Placeholder="[چاپگر پیش‌فرض ویندوز]" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox x:Name="CaptureEnabledCheckBox"
+                                      Color="{StaticResource Honey}" />
+                            <Label Text="دریافت خودکار چاپ به صف بازبینی (Capture) فعال باشد"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="15"
+                                   TextColor="{StaticResource Ink}"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label Text="پوشهٔ اسپول چاپگر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                                <Border x:Name="SpoolDirBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="SpoolDirectoryEntry"
+                                           FlowDirection="LeftToRight"
+                                           BackgroundColor="#FFFFFF"
+                                           TextColor="{StaticResource Ink}"
+                                           PlaceholderColor="#5A4630"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="13.5"
+                                           MinimumHeightRequest="44" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="پوشهٔ ذخیرهٔ چاپ‌های دریافتی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                                <Border x:Name="CaptureDirBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CaptureDirectoryEntry"
+                                           FlowDirection="LeftToRight"
+                                           BackgroundColor="#FFFFFF"
+                                           TextColor="{StaticResource Ink}"
+                                           PlaceholderColor="#5A4630"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="13.5"
+                                           MinimumHeightRequest="44" />
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <HorizontalStackLayout Spacing="12">
+                            <Button x:Name="SavePrinterCaptureButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="ذخیره تنظیمات چاپ و دریافت"
+                                    Clicked="OnSavePrinterCaptureClicked" />
+                            <Label x:Name="CaptureQueueCountLabel"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="13.5"
+                                   TextColor="#5A4630"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
-        </Border>
-    </ScrollView>
+        </ScrollView>
+    </Grid>
 </ContentPage>

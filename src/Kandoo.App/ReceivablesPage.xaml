@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Kandoo.App.ReceivablesPage"
+             Title="طلب از مشتری‌ها"
+             Style="{StaticResource PageStyle}">
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
+
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="32,28"
+                                 Spacing="16"
+                                 MaximumWidthRequest="980"
+                                 HorizontalOptions="Fill">
+                <!-- Header matching Receivables.dc.html -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Label Grid.Column="0"
+                           Style="{StaticResource TitleStyle}"
+                           Text="طلب از مشتری‌ها"
+                           VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            x:Name="RefreshButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            CornerRadius="10"
+                            Text="بروزرسانی"
+                            Clicked="OnRefreshClicked" />
+                </Grid>
+
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="#5A4630" />
+
+                <!-- Summary card matching Receivables.dc.html -->
+                <Border x:Name="SummaryCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="18">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="جمع طلب"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="#5A4630" />
+                        <Label x:Name="TotalReceivablesLabel"
+                               Text="۰ ریال"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="30"
+                               TextColor="{StaticResource Review}" />
+                        <Label x:Name="ReceivablesSubNoteLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13"
+                               TextColor="#5A4630" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 5-column table matching Receivables.dc.html -->
+                <Border x:Name="TableCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="0">
+                    <VerticalStackLayout Spacing="0">
+                        <Grid ColumnDefinitions="2*,130,140,140,120"
+                              Padding="16,12"
+                              BackgroundColor="#FAF2DC">
+                            <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="ReceivableItems" Spacing="0" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Empty / Error state card matching States.dc.html -->
+                <Border x:Name="EmptyState"
+                        IsVisible="False"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="24">
+                    <VerticalStackLayout Spacing="10"
+                                         HorizontalOptions="Center">
+                        <Label x:Name="EmptyTitleLabel"
+                               Style="{StaticResource SectionTitleStyle}"
+                               Text="طلب باز از مشتری‌ها وجود ندارد"
+                               HorizontalTextAlignment="Center" />
+                        <Label x:Name="EmptySubtitleLabel"
+                               Style="{StaticResource BodyStyle}"
+                               TextColor="#5A4630"
+                               Text="همهٔ فاکتورهای صادرشده تسویه شده‌اند."
+                               HorizontalTextAlignment="Center" />
+                        <Label x:Name="EmptyErrorLabel"
+                               Style="{StaticResource CaptionStyle}"
+                               TextColor="{StaticResource Review}"
+                               HorizontalTextAlignment="Center"
+                               MaxLines="4" />
+                        <HorizontalStackLayout Spacing="10"
+                                               HorizontalOptions="Center">
+                            <Button x:Name="RetryButton"
+                                    IsVisible="False"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="تلاش دوباره"
+                                    Clicked="OnRefreshClicked" />
+                            <Button x:Name="CopyReportButton"
+                                    IsVisible="False"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="کپی گزارش خطا"
+                                    Clicked="OnCopyReportClicked" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

@@ -118,8 +118,9 @@ public partial class ProductsPage : ContentPage
             _lastError = exception.Message;
             _allRows = Array.Empty<ProductRow>();
             ProductItems.Children.Clear();
-            StatusLabel.Text = "خطا در دریافت فهرست کالاها.";
-            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message);
+            var isOffline = exception is HttpRequestException or TaskCanceledException;
+            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت فهرست کالاها.";
+            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
         }
         finally
         {
@@ -277,17 +278,24 @@ public partial class ProductsPage : ContentPage
         }
     }
 
-    private void UpdateEmptyState(bool isEmpty, string? errorMessage)
+    private void UpdateEmptyState(bool isEmpty, string? errorMessage, bool isHubOffline = false)
     {
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
+        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.StrokeThickness = hasError ? 2 : 1;
+        RetryLoadButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
         CopyReportButton.Text = "کپی گزارش خطا";
-        EmptyStateTitleLabel.Text = hasError ? "ارتباط با هاب برقرار نشد" : "هیچ کالایی یافت نشد";
+        EmptyStateTitleLabel.Text = hasError
+            ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
+            : "هیچ کالایی یافت نشد";
         EmptyStateTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
         EmptyStateSubtitleLabel.Text = hasError
-            ? "بارگذاری کالاها با مشکل مواجه شد. می‌توانید گزارش خطا را کپی کنید یا دوباره تلاش کنید."
+            ? (isHubOffline
+                ? "ارتباط شبکه با هاب فروشگاه برقرار نشد. پس از بررسی اجرای هاب، «تلاش دوباره» را بزنید."
+                : "بارگذاری کالاها با مشکل مواجه شد. گزارش خطا را کپی کنید یا دوباره تلاش کنید.")
             : "کالایی مطابق جست‌وجو یا فیلتر انتخابی وجود ندارد. با دکمهٔ «کالای جدید» اولین کالا را ثبت کنید.";
         EmptyStateErrorLabel.Text = errorMessage ?? string.Empty;
         EmptyStateErrorLabel.IsVisible = hasError;

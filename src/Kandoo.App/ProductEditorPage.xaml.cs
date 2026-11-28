@@ -12,9 +12,13 @@ public partial class ProductEditorPage : ContentPage
     private readonly List<CustomFieldRowBinding> _customFieldRows = new();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<GroupOption> _groupOptions = Array.Empty<GroupOption>();
+    private IReadOnlyList<GroupOption> _rootGroups = Array.Empty<GroupOption>();
+    private IReadOnlyList<GroupOption> _createSubGroups = Array.Empty<GroupOption>();
+    private IReadOnlyList<GroupOption> _editSubGroups = Array.Empty<GroupOption>();
     private ProductRow? _editingProduct;
     private long _currentVersion = 1;
     private long _currentStockMillis;
+    private string? _lastError;
 
     public ProductEditorPage(HubConnectionSettings? settings = null)
         : this(settings, existingProduct: null)
@@ -62,8 +66,8 @@ public partial class ProductEditorPage : ContentPage
         CreateModeSection.IsVisible = true;
         EditModeSection.IsVisible = false;
 
-        // Seed one custom operator field row matching Row 4 of Product.dc.html.
-        AddCustomFieldRow(initialKey: string.Empty, initialValue: string.Empty);
+        // Seed one custom operator field row right after نام کالا matching Row 2 of Product.dc.html.
+        InsertCustomFieldRowAfter(CreateNameRow, initialKey: string.Empty, initialValue: string.Empty);
     }
 
     private void ConfigureEditMode(ProductRow product)
@@ -95,9 +99,11 @@ public partial class ProductEditorPage : ContentPage
         Border[] inputBorders =
         {
             CreateNameBorder, CreateTypeBorder, CreateColorBorder, CreatePriceBorder,
-            CreatePurchasePriceBorder, CreateTagBorder, CreateStockBorder, CreateGroupBorder,
+            CreatePurchasePriceBorder, CreateTagBorder, CreateStockBorder, CreateLegacyCodeBorder,
+            CreateGroupBorder, CreateSubGroupBorder,
             EditNameBorder, EditPriceBorder, EditPurchasePriceBorder, EditTagBorder,
-            EditTypeBorder, EditColorBorder, EditGroupBorder, StockDeltaBorder, StockReasonBorder
+            EditTypeBorder, EditColorBorder, EditGroupBorder, EditSubGroupBorder,
+            StockDeltaBorder, StockReasonBorder
         };
         foreach (var border in inputBorders)
         {
@@ -111,47 +117,153 @@ public partial class ProductEditorPage : ContentPage
         {
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
             _groupOptions = await source.LoadGroupOptionsAsync();
-            PopulateGroupPicker(CreateGroupPicker, selectedGroupKey: null);
-            PopulateGroupPicker(EditGroupPicker, _editingProduct?.GroupId);
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            // Group loading is non-blocking; product registration still works without groups.
-            PopulateGroupPicker(CreateGroupPicker, selectedGroupKey: null);
-            PopulateGroupPicker(EditGroupPicker, _editingProduct?.GroupId);
+            _groupOptions = Array.Empty<GroupOption>();
         }
+
+        _rootGroups = HubProductEditorDataSource.FilterRootGroups(_groupOptions);
+        PopulateCascadePickers(
+            CreateGroupPicker,
+            CreateSubGroupPicker,
+            selectedGroupKey: null,
+            isEdit: false);
+        PopulateCascadePickers(
+            EditGroupPicker,
+            EditSubGroupPicker,
+            selectedGroupKey: _editingProduct?.GroupId,
+            isEdit: true);
     }
 
-    private void PopulateGroupPicker(Picker picker, string? selectedGroupKey)
+    private void PopulateCascadePickers(
+        Picker rootPicker,
+        Picker subPicker,
+        string? selectedGroupKey,
+        bool isEdit)
     {
-        picker.Items.Clear();
-        picker.Items.Add("بدون گروه");
-        var selectedIndex = 0;
-        for (var i = 0; i < _groupOptions.Count; i++)
+        var (rootId, subId) = HubProductEditorDataSource.ResolveCascadeSelection(_groupOptions, selectedGroupKey);
+
+        rootPicker.Items.Clear();
+        rootPicker.Items.Add("بدون گروه");
+        var rootSelectedIdx = 0;
+        for (var i = 0; i < _rootGroups.Count; i++)
         {
-            var option = _groupOptions[i];
-            picker.Items.Add(option.Name);
-            if (!string.IsNullOrWhiteSpace(selectedGroupKey) &&
-                (string.Equals(option.GroupId, selectedGroupKey, StringComparison.Ordinal) ||
-                 string.Equals(option.Name, selectedGroupKey, StringComparison.Ordinal) ||
-                 option.Name.EndsWith($" / {selectedGroupKey}", StringComparison.Ordinal)))
+            rootPicker.Items.Add(_rootGroups[i].LeafName);
+            if (rootId is not null && string.Equals(_rootGroups[i].GroupId, rootId, StringComparison.Ordinal))
             {
-                selectedIndex = i + 1;
+                rootSelectedIdx = i + 1;
             }
         }
 
-        picker.SelectedIndex = selectedIndex;
+        rootPicker.SelectedIndex = rootSelectedIdx;
+        RefreshSubGroupPicker(rootId, subPicker, subId, isEdit);
     }
 
-    private string? GetSelectedGroupId(Picker picker)
+    private void RefreshSubGroupPicker(
+        string? selectedRootGroupId,
+        Picker subPicker,
+        string? selectedSubGroupId,
+        bool isEdit)
     {
-        var idx = picker.SelectedIndex;
-        if (idx <= 0 || idx > _groupOptions.Count)
+        var subGroups = HubProductEditorDataSource.FilterSubGroups(_groupOptions, selectedRootGroupId);
+        if (isEdit)
+        {
+            _editSubGroups = subGroups;
+        }
+        else
+        {
+            _createSubGroups = subGroups;
+        }
+
+        subPicker.Items.Clear();
+        subPicker.Items.Add("همه / بدون زیرگروه");
+        var subIdx = 0;
+        for (var i = 0; i < subGroups.Count; i++)
+        {
+            subPicker.Items.Add(subGroups[i].LeafName);
+            if (selectedSubGroupId is not null &&
+                string.Equals(subGroups[i].GroupId, selectedSubGroupId, StringComparison.Ordinal))
+            {
+                subIdx = i + 1;
+            }
+        }
+
+        subPicker.SelectedIndex = subIdx;
+        subPicker.IsEnabled = subGroups.Count > 0;
+    }
+
+    private void OnCreateGroupChanged(object? sender, EventArgs e)
+    {
+        var rootId = GetSelectedRootGroupId(CreateGroupPicker);
+        RefreshSubGroupPicker(rootId, CreateSubGroupPicker, selectedSubGroupId: null, isEdit: false);
+    }
+
+    private async void OnCreateNewGroupClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به هاب لازم است.", isError: true);
+            return;
+        }
+
+        var parentId = GetSelectedRootGroupId(CreateGroupPicker);
+        var parentName = parentId is not null
+            ? _rootGroups.FirstOrDefault(g => string.Equals(g.GroupId, parentId, StringComparison.Ordinal))?.LeafName
+            : null;
+        var promptTitle = parentId is null ? "تعریف گروه اصلی جدید" : $"تعریف زیرگروه در «{parentName}»";
+        var entered = await DisplayPromptAsync(promptTitle, "نام گروه یا زیرگروه را وارد کنید:", "ثبت", "انصراف");
+        if (string.IsNullOrWhiteSpace(entered))
+        {
+            return;
+        }
+
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            var created = await source.CreateGroupAsync(entered.Trim(), parentId, parentName);
+            await TryLoadGroupsAsync();
+            PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
+            ShowStatus($"گروه «{created.Name}» ثبت و انتخاب شد.", isError: false);
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = exception.Message;
+            ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+        }
+    }
+
+    private void OnEditGroupChanged(object? sender, EventArgs e)
+    {
+        var rootId = GetSelectedRootGroupId(EditGroupPicker);
+        RefreshSubGroupPicker(rootId, EditSubGroupPicker, selectedSubGroupId: null, isEdit: true);
+    }
+
+    private string? GetSelectedRootGroupId(Picker rootPicker)
+    {
+        var idx = rootPicker.SelectedIndex;
+        return idx > 0 && idx <= _rootGroups.Count
+            ? _rootGroups[idx - 1].GroupId
+            : null;
+    }
+
+    private string? GetEffectiveSelectedGroupId(Picker rootPicker, Picker subPicker, bool isEdit)
+    {
+        var rootId = GetSelectedRootGroupId(rootPicker);
+        if (rootId is null)
         {
             return null;
         }
 
-        return _groupOptions[idx - 1].GroupId;
+        var subs = isEdit ? _editSubGroups : _createSubGroups;
+        var subIdx = subPicker.SelectedIndex;
+        if (subIdx > 0 && subIdx <= subs.Count)
+        {
+            return subs[subIdx - 1].GroupId;
+        }
+
+        return rootId;
     }
 
     private void OnAddCustomFieldClicked(object? sender, EventArgs e)
@@ -162,10 +274,11 @@ public partial class ProductEditorPage : ContentPage
             return;
         }
 
-        AddCustomFieldRow(string.Empty, string.Empty);
+        var anchorGrid = (sender as Element)?.Parent as Grid;
+        InsertCustomFieldRowAfter(anchorGrid, string.Empty, string.Empty);
     }
 
-    private void AddCustomFieldRow(string initialKey, string initialValue)
+    private void InsertCustomFieldRowAfter(Grid? anchorRow, string initialKey, string initialValue)
     {
         var rowGrid = new Grid
         {
@@ -268,11 +381,20 @@ public partial class ProductEditorPage : ContentPage
         minusButton.Clicked += (_, _) =>
         {
             _customFieldRows.Remove(binding);
-            CustomFieldsContainer.Children.Remove(rowGrid);
+            CreateRowsStack.Children.Remove(rowGrid);
         };
 
+        var anchorIndex = anchorRow is not null ? CreateRowsStack.Children.IndexOf(anchorRow) : -1;
+        if (anchorIndex >= 0 && anchorIndex + 1 <= CreateRowsStack.Children.Count)
+        {
+            CreateRowsStack.Insert(anchorIndex + 1, rowGrid);
+        }
+        else
+        {
+            CreateRowsStack.Add(rowGrid);
+        }
+
         _customFieldRows.Add(binding);
-        CustomFieldsContainer.Add(rowGrid);
     }
 
     private void OnRemoveMandatoryRowClicked(object? sender, EventArgs e)
@@ -308,12 +430,20 @@ public partial class ProductEditorPage : ContentPage
         UpdateRestoreHiddenButton();
     }
 
+    private void OnHideLegacyCodeRowClicked(object? sender, EventArgs e)
+    {
+        CreateLegacyCodeEntry.Text = string.Empty;
+        CreateLegacyCodeRow.IsVisible = false;
+        UpdateRestoreHiddenButton();
+    }
+
     private void OnRestoreHiddenFieldsClicked(object? sender, EventArgs e)
     {
         CreateTypeRow.IsVisible = true;
         CreateColorRow.IsVisible = true;
         CreatePurchasePriceRow.IsVisible = true;
         CreateTagRow.IsVisible = true;
+        CreateLegacyCodeRow.IsVisible = true;
         UpdateRestoreHiddenButton();
     }
 
@@ -323,11 +453,32 @@ public partial class ProductEditorPage : ContentPage
             !CreateTypeRow.IsVisible ||
             !CreateColorRow.IsVisible ||
             !CreatePurchasePriceRow.IsVisible ||
-            !CreateTagRow.IsVisible;
+            !CreateTagRow.IsVisible ||
+            !CreateLegacyCodeRow.IsVisible;
     }
 
-    private async void OnCreateSaveClicked(object? sender, EventArgs e)
+    private void HighlightMandatoryBorders()
     {
+        CreateNameBorder.Stroke = string.IsNullOrWhiteSpace(CreateNameEntry.Text)
+            ? StoreSidebarHelper.Review
+            : StoreSidebarHelper.BorderTan;
+        CreatePriceBorder.Stroke = string.IsNullOrWhiteSpace(CreatePriceEntry.Text)
+            ? StoreSidebarHelper.Review
+            : StoreSidebarHelper.BorderTan;
+        CreateStockBorder.Stroke = string.IsNullOrWhiteSpace(CreateStockEntry.Text)
+            ? StoreSidebarHelper.Review
+            : StoreSidebarHelper.BorderTan;
+    }
+
+    private async void OnCreateSaveClicked(object? sender, EventArgs e) =>
+        await SaveCreatedProductAsync(focusNextAfterSave: false);
+
+    private async void OnCreateSaveAndNextClicked(object? sender, EventArgs e) =>
+        await SaveCreatedProductAsync(focusNextAfterSave: true);
+
+    private async Task SaveCreatedProductAsync(bool focusNextAfterSave)
+    {
+        HighlightMandatoryBorders();
         if (!HubProductEditorDataSource.TryValidateCreateForm(
                 CreateNameEntry.Text,
                 CreatePriceEntry.Text,
@@ -344,8 +495,13 @@ public partial class ProductEditorPage : ContentPage
             return;
         }
 
+        // Preserve exact visual row order inside CreateRowsStack per UX spec §4 ("ترتیب‌دار").
+        var orderedCustomRows = _customFieldRows
+            .OrderBy(r => CreateRowsStack.Children.IndexOf(r.RowGrid))
+            .ToArray();
+
         var operatorFields = new List<ProductOperatorField>();
-        foreach (var custom in _customFieldRows)
+        foreach (var custom in orderedCustomRows)
         {
             var key = custom.KeyEntry.Text?.Trim();
             var val = custom.ValueEntry.Text?.Trim();
@@ -371,10 +527,11 @@ public partial class ProductEditorPage : ContentPage
         }
 
         CreateSaveButton.IsEnabled = false;
+        CreateSaveAndNextButton.IsEnabled = false;
         try
         {
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
-            var created = await source.CreateProductDetailedAsync(new ProductEditorCreateRequest(
+            var request = new ProductEditorCreateRequest(
                 Name: CreateNameEntry.Text!.Trim(),
                 UnitPriceRials: unitPriceRials,
                 InitialStockMillis: initialStockMillis,
@@ -383,7 +540,30 @@ public partial class ProductEditorPage : ContentPage
                 PurchasePriceRials: purchasePriceRials,
                 ProductTagNumber: productTagNumber,
                 OperatorFields: operatorFields,
-                GroupId: GetSelectedGroupId(CreateGroupPicker)));
+                GroupId: GetEffectiveSelectedGroupId(CreateGroupPicker, CreateSubGroupPicker, isEdit: false),
+                Barcode: CreateLegacyCodeRow.IsVisible ? CreateLegacyCodeEntry.Text : null);
+
+            ProductEditorCreateResult created;
+            try
+            {
+                created = await source.CreateProductDetailedAsync(request);
+            }
+            catch (ProductNearDuplicateException nearDup)
+            {
+                var confirmNear = await DisplayAlert(
+                    "هشدار کالای مشابه",
+                    $"{nearDup.Message}\nآیا این کالا مجزا است و می‌خواهید با وجود تشابه ثبت شود؟",
+                    "بله، ثبت شود",
+                    "انصراف");
+                if (!confirmNear)
+                {
+                    ShowStatus(nearDup.Message, isError: true);
+                    return;
+                }
+
+                created = await source.CreateProductDetailedAsync(
+                    request with { AcknowledgedCandidateId = nearDup.CandidateProductId });
+            }
 
             var assignedTagText = created.ProductTagNumber is long tag
                 ? $"با تگ رقمی {tag}"
@@ -397,20 +577,36 @@ public partial class ProductEditorPage : ContentPage
             CreatePurchasePriceEntry.Text = string.Empty;
             CreateTagEntry.Text = string.Empty;
             CreateStockEntry.Text = string.Empty;
+            CreateLegacyCodeEntry.Text = string.Empty;
             foreach (var custom in _customFieldRows)
             {
                 custom.KeyEntry.Text = string.Empty;
                 custom.ValueEntry.Text = string.Empty;
             }
+
+            HighlightMandatoryBordersToDefault();
+            if (focusNextAfterSave)
+            {
+                CreateNameEntry.Focus();
+            }
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            ShowStatus($"ثبت کالا ناموفق بود: {exception.Message}", isError: true);
+            _lastError = exception.Message;
+            ShowStatus($"ثبت کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
         {
             CreateSaveButton.IsEnabled = true;
+            CreateSaveAndNextButton.IsEnabled = true;
         }
+    }
+
+    private void HighlightMandatoryBordersToDefault()
+    {
+        CreateNameBorder.Stroke = StoreSidebarHelper.BorderTan;
+        CreatePriceBorder.Stroke = StoreSidebarHelper.BorderTan;
+        CreateStockBorder.Stroke = StoreSidebarHelper.BorderTan;
     }
 
     private async void OnEditSaveClicked(object? sender, EventArgs e)
@@ -458,7 +654,7 @@ public partial class ProductEditorPage : ContentPage
         try
         {
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
-            var selectedGroupId = GetSelectedGroupId(EditGroupPicker);
+            var selectedGroupId = GetEffectiveSelectedGroupId(EditGroupPicker, EditSubGroupPicker, isEdit: true);
             var updated = await source.UpdateProductDetailedAsync(new ProductEditorUpdateRequest(
                 ProductId: _editingProduct.ProductId,
                 BaseVersion: _currentVersion,
@@ -484,7 +680,8 @@ public partial class ProductEditorPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            ShowStatus($"ذخیرهٔ کالا ناموفق بود: {exception.Message}", isError: true);
+            _lastError = exception.Message;
+            ShowStatus($"ذخیرهٔ کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
         {
@@ -540,11 +737,30 @@ public partial class ProductEditorPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            ShowStatus($"ثبت تغییر موجودی ناموفق بود: {exception.Message}", isError: true);
+            _lastError = exception.Message;
+            ShowStatus($"ثبت تغییر موجودی ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
         {
             RecordStockAdjustmentButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnCopyErrorClicked(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_lastError))
+        {
+            return;
+        }
+
+        try
+        {
+            await Clipboard.Default.SetTextAsync(_lastError);
+            CopyErrorButton.Text = "گزارش کپی شد";
+        }
+        catch (Exception exception)
+        {
+            CopyErrorButton.Text = $"کپی ناموفق: {exception.Message}";
         }
     }
 
@@ -559,11 +775,16 @@ public partial class ProductEditorPage : ContentPage
             $"موجودی فعلی: {HubConnectionResolver.FormatStockMillis(_currentStockMillis)}";
     }
 
-    private void ShowStatus(string message, bool isError)
+    private void ShowStatus(string message, bool isError, bool allowCopyError = false)
     {
         StatusLabel.IsVisible = true;
         StatusLabel.Text = message;
         StatusLabel.TextColor = isError ? StoreSidebarHelper.Review : StoreSidebarHelper.Green;
+        CopyErrorButton.IsVisible = allowCopyError && !string.IsNullOrWhiteSpace(_lastError);
+        if (CopyErrorButton.IsVisible)
+        {
+            CopyErrorButton.Text = "کپی گزارش خطا";
+        }
     }
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>

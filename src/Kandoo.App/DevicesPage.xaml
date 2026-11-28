@@ -4,54 +4,215 @@
              x:Class="Kandoo.App.DevicesPage"
              Title="دستگاه‌ها و دسترسی"
              Style="{StaticResource PageStyle}">
-    <ScrollView>
-        <VerticalStackLayout Style="{StaticResource RootStackStyle}">
-            <Label Style="{StaticResource TitleStyle}"
-                   Text="دستگاه‌ها و دسترسی" />
-            <Label Style="{StaticResource BodyStyle}"
-                   Text="مدیر سطح دسترسی را انتخاب و کد جفت‌سازی می‌سازد. فهرست دستگاه‌های متصل، تغییر مستوى و قطع دسترسی در این صفحه مدیریت می‌شود." />
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
 
-            <!-- Add device / pairing code -->
-            <Border Style="{StaticResource CardStyle}">
-                <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                    <Label Style="{StaticResource SectionTitleStyle}"
-                           Text="افزودن گوشی" />
-                    <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
-                        <Label Style="{StaticResource BodyStyle}"
-                               Text="سطح دسترسی:"
-                               VerticalOptions="Center" />
-                        <Picker x:Name="RolePicker"
-                                Style="{StaticResource InputStyle}"
-                                WidthRequest="220">
-                            <Picker.ItemsSource>
-                                <x:Array Type="{x:Type x:String}">
-                                    <x:String>فروشنده: فقط فاکتور</x:String>
-                                    <x:String>اپراتور: فاکتور و تعریف کالا</x:String>
-                                    <x:String>مدیر: همه‌چیز</x:String>
-                                </x:Array>
-                            </Picker.ItemsSource>
-                        </Picker>
-                    </HorizontalStackLayout>
-                    <Button x:Name="GeneratePairingCodeButton"
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="32,28"
+                                 Spacing="20"
+                                 MaximumWidthRequest="880"
+                                 HorizontalOptions="Fill">
+                <!-- Header matching Devices.dc.html -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Label Grid.Column="0"
+                           Style="{StaticResource TitleStyle}"
+                           Text="دستگاه‌ها و دسترسی"
+                           VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            x:Name="RefreshDevicesButton"
                             Style="{StaticResource SecondaryButtonStyle}"
-                            Text="ساخت کد جفت‌سازی"
-                            Clicked="OnGeneratePairingCodeClicked"
-                            SemanticProperties.Description="ساخت کد جفت‌سازی کوتاه‌مدت برای دستگاه جدید" />
-                    <Label x:Name="PairingCodeLabel"
-                           Style="{StaticResource SectionTitleStyle}"
-                           HorizontalOptions="Center" />
-                </VerticalStackLayout>
-            </Border>
+                            CornerRadius="10"
+                            Text="بروزرسانی"
+                            Clicked="OnRefreshDevicesClicked" />
+                </Grid>
 
-            <!-- Connected devices list -->
-            <Border Style="{StaticResource CardStyle}">
-                <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                    <Label Style="{StaticResource SectionTitleStyle}"
-                           Text="دستگاه‌های متصل" />
-                    <VerticalStackLayout x:Name="DeviceItems"
-                                         Style="{StaticResource RowStackStyle}" />
-                </VerticalStackLayout>
-            </Border>
-        </VerticalStackLayout>
-    </ScrollView>
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="#5A4630" />
+
+                <!-- Card 1: Add phone / pairing grant matching Devices.dc.html -->
+                <Border x:Name="AddPhoneCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="افزودن گوشی"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="14">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label Text="سطح دسترسی"
+                                       FontFamily="{StaticResource FontFamilyBold}"
+                                       FontSize="14"
+                                       TextColor="{StaticResource Ink}" />
+                                <Border x:Name="RolePickerBorder"
+                                        BackgroundColor="#FFFFFF"
+                                        Stroke="#C9B88E"
+                                        StrokeThickness="1"
+                                        Padding="8,0">
+                                    <Picker x:Name="RolePicker"
+                                            BackgroundColor="#FFFFFF"
+                                            TextColor="{StaticResource Ink}"
+                                            FontFamily="{StaticResource FontFamilyRegular}"
+                                            FontSize="15"
+                                            MinimumHeightRequest="44">
+                                        <Picker.ItemsSource>
+                                            <x:Array Type="{x:Type x:String}">
+                                                <x:String>فروشنده: فقط فاکتور</x:String>
+                                                <x:String>اپراتور: فاکتور و تعریف کالا</x:String>
+                                                <x:String>مدیر: همه‌چیز</x:String>
+                                            </x:Array>
+                                        </Picker.ItemsSource>
+                                    </Picker>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <Button Grid.Column="1"
+                                    x:Name="GeneratePairingCodeButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    VerticalOptions="End"
+                                    Text="ساخت کد جفت‌سازی"
+                                    Clicked="OnGeneratePairingCodeClicked"
+                                    SemanticProperties.Description="ساخت کد جفت‌سازی کوتاه‌مدت برای دستگاه جدید" />
+                        </Grid>
+
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="نشانی شبکه محلی هاب برای گوشی (HTTPS غیر از localhost)"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="13"
+                                   TextColor="#5A4630" />
+                            <Border x:Name="LanEndpointBorder"
+                                    BackgroundColor="#FFFFFF"
+                                    Stroke="#C9B88E"
+                                    StrokeThickness="1"
+                                    Padding="8,0">
+                                <Entry x:Name="LanEndpointEntry"
+                                       FlowDirection="LeftToRight"
+                                       BackgroundColor="#FFFFFF"
+                                       TextColor="{StaticResource Ink}"
+                                       PlaceholderColor="#5A4630"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="15"
+                                       MinimumHeightRequest="42"
+                                       Placeholder="https://192.168.1.10:8443" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <!-- Wax pairing code display box matching Devices.dc.html -->
+                        <Border x:Name="PairingCodeBox"
+                                BackgroundColor="{StaticResource Wax}"
+                                StrokeThickness="0"
+                                Padding="16">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <HorizontalStackLayout Grid.Column="0"
+                                                       Spacing="10"
+                                                       VerticalOptions="Center">
+                                    <Label Text="کد:"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="15"
+                                           TextColor="{StaticResource Ink}"
+                                           VerticalOptions="Center" />
+                                    <Label x:Name="PairingCodeLabel"
+                                           FlowDirection="LeftToRight"
+                                           Text="—"
+                                           FontFamily="{StaticResource FontFamilyBold}"
+                                           FontSize="22"
+                                           TextColor="{StaticResource Ink}"
+                                           VerticalOptions="Center" />
+                                    <Label x:Name="PairingExpiryNoteLabel"
+                                           Text="فقط برای مدت کوتاه معتبر است."
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="14"
+                                           TextColor="#5A4630"
+                                           VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+
+                                <Button Grid.Column="1"
+                                        x:Name="CopyPairingJsonButton"
+                                        IsVisible="False"
+                                        Text="کپی بسته جفت‌سازی"
+                                        FontFamily="{StaticResource FontFamilyBold}"
+                                        FontSize="13"
+                                        BackgroundColor="#FFFFFF"
+                                        TextColor="{StaticResource Ink}"
+                                        CornerRadius="8"
+                                        MinimumHeightRequest="38"
+                                        Padding="12,4"
+                                        Clicked="OnCopyPairingJsonClicked" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Card 2: Connected devices list matching Devices.dc.html -->
+                <Border x:Name="ConnectedDevicesCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="دستگاه‌های متصل"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+                        <VerticalStackLayout x:Name="DeviceItems"
+                                             Spacing="10" />
+
+                        <!-- Empty / Error state inside device list matching States.dc.html -->
+                        <Border x:Name="EmptyState"
+                                IsVisible="False"
+                                BackgroundColor="#FFFFFF"
+                                Stroke="#F0E4C2"
+                                StrokeThickness="1"
+                                Padding="20">
+                            <VerticalStackLayout Spacing="8"
+                                                 HorizontalOptions="Center">
+                                <Label x:Name="EmptyTitleLabel"
+                                       Style="{StaticResource SectionTitleStyle}"
+                                       Text="دستگاه متصلی یافت نشد"
+                                       HorizontalTextAlignment="Center" />
+                                <Label x:Name="EmptySubtitleLabel"
+                                       Style="{StaticResource BodyStyle}"
+                                       TextColor="#5A4630"
+                                       Text="با صدور کد جفت‌سازی در بالا، گوشی فروشنده یا اپراتور را متصل کنید."
+                                       HorizontalTextAlignment="Center" />
+                                <Label x:Name="EmptyErrorLabel"
+                                       Style="{StaticResource CaptionStyle}"
+                                       TextColor="{StaticResource Review}"
+                                       HorizontalTextAlignment="Center"
+                                       MaxLines="4" />
+                                <HorizontalStackLayout Spacing="10"
+                                                       HorizontalOptions="Center">
+                                    <Button x:Name="RetryDevicesButton"
+                                            IsVisible="False"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Honey}"
+                                            TextColor="{StaticResource Ink}"
+                                            CornerRadius="8"
+                                            Text="تلاش دوباره"
+                                            Clicked="OnRefreshDevicesClicked" />
+                                    <Button x:Name="CopyReportButton"
+                                            IsVisible="False"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Wax}"
+                                            TextColor="{StaticResource Ink}"
+                                            CornerRadius="8"
+                                            Text="کپی گزارش خطا"
+                                            Clicked="OnCopyReportClicked" />
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
 </ContentPage>

@@ -524,7 +524,11 @@ public sealed class SqliteHolooShadowStore : IDisposable
         DateTimeOffset syncedAt,
         int productsImported,
         int customersImported,
-        int invoicesImported)
+        int invoicesImported,
+        string? productsMarker = null,
+        string? customersMarker = null,
+        string? invoicesMarker = null,
+        string? articlePriceMarker = null)
     {
         lock (_gate)
         {
@@ -533,9 +537,13 @@ public sealed class SqliteHolooShadowStore : IDisposable
             cmd.CommandText = """
                 INSERT INTO holoo_sync_checkpoints (
                     source_kind, schema_version, schema_fingerprint, last_sync_marker,
-                    sync_mode, synced_at, products_imported, customers_imported, invoices_imported
+                    sync_mode, synced_at, products_imported, customers_imported, invoices_imported,
+                    products_marker, customers_marker, invoices_marker, article_price_marker
                 )
-                VALUES (@kind, @ver, @fp, @marker, @mode, @at, @prods, @custs, @invs);
+                VALUES (
+                    @kind, @ver, @fp, @marker, @mode, @at, @prods, @custs, @invs,
+                    @pMarker, @cMarker, @iMarker, @apMarker
+                );
                 SELECT last_insert_rowid();
                 """;
             cmd.Parameters.AddWithValue("@kind", sourceKind);
@@ -547,6 +555,10 @@ public sealed class SqliteHolooShadowStore : IDisposable
             cmd.Parameters.AddWithValue("@prods", productsImported);
             cmd.Parameters.AddWithValue("@custs", customersImported);
             cmd.Parameters.AddWithValue("@invs", invoicesImported);
+            cmd.Parameters.AddWithValue("@pMarker", ToDbValue(productsMarker));
+            cmd.Parameters.AddWithValue("@cMarker", ToDbValue(customersMarker));
+            cmd.Parameters.AddWithValue("@iMarker", ToDbValue(invoicesMarker));
+            cmd.Parameters.AddWithValue("@apMarker", ToDbValue(articlePriceMarker));
             var id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
 
             return new HolooSyncCheckpoint(
@@ -559,7 +571,11 @@ public sealed class SqliteHolooShadowStore : IDisposable
                 syncedAt,
                 productsImported,
                 customersImported,
-                invoicesImported);
+                invoicesImported,
+                productsMarker,
+                customersMarker,
+                invoicesMarker,
+                articlePriceMarker);
         }
     }
 
@@ -589,7 +605,435 @@ public sealed class SqliteHolooShadowStore : IDisposable
                 DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("synced_at")), CultureInfo.InvariantCulture),
                 reader.GetInt32(reader.GetOrdinal("products_imported")),
                 reader.GetInt32(reader.GetOrdinal("customers_imported")),
-                reader.GetInt32(reader.GetOrdinal("invoices_imported")));
+                reader.GetInt32(reader.GetOrdinal("invoices_imported")),
+                GetNullableString(reader, "products_marker"),
+                GetNullableString(reader, "customers_marker"),
+                GetNullableString(reader, "invoices_marker"),
+                GetNullableString(reader, "article_price_marker"));
+        }
+    }
+
+    public void UpsertUnits(IEnumerable<ShadowUnit> units)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var tx = _connection.BeginTransaction();
+            using var cmd = _connection.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT INTO holoo_shadow_units (
+                    unit_code, unit_name, source_edited_at, schema_version, imported_at
+                )
+                VALUES (@code, @name, @edited, @ver, @at)
+                ON CONFLICT(unit_code) DO UPDATE SET
+                    unit_name = excluded.unit_name,
+                    source_edited_at = excluded.source_edited_at,
+                    schema_version = excluded.schema_version,
+                    imported_at = excluded.imported_at;
+                """;
+            var pCode = cmd.Parameters.Add("@code", SqliteType.Text);
+            var pName = cmd.Parameters.Add("@name", SqliteType.Text);
+            var pEdited = cmd.Parameters.Add("@edited", SqliteType.Text);
+            var pVer = cmd.Parameters.Add("@ver", SqliteType.Text);
+            var pAt = cmd.Parameters.Add("@at", SqliteType.Text);
+
+            foreach (var u in units)
+            {
+                if (string.IsNullOrWhiteSpace(u.UnitCode))
+                    throw new ArgumentException("UnitCode is required.");
+                pCode.Value = u.UnitCode;
+                pName.Value = ToDbValue(u.UnitName);
+                pEdited.Value = ToDbValue(u.SourceEditedAt);
+                pVer.Value = u.SchemaVersion;
+                pAt.Value = u.ImportedAt.ToString("O", CultureInfo.InvariantCulture);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+    }
+
+    public IReadOnlyList<ShadowUnit> ListUnits()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM holoo_shadow_units ORDER BY unit_code;";
+            using var reader = cmd.ExecuteReader();
+            var list = new List<ShadowUnit>();
+            while (reader.Read())
+            {
+                list.Add(new ShadowUnit(
+                    reader.GetString(reader.GetOrdinal("unit_code")),
+                    GetNullableString(reader, "unit_name"),
+                    GetNullableString(reader, "source_edited_at"),
+                    reader.GetString(reader.GetOrdinal("schema_version")),
+                    DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("imported_at")), CultureInfo.InvariantCulture)));
+            }
+
+            return list;
+        }
+    }
+
+    public void UpsertProductGroups(IEnumerable<ShadowProductGroup> groups)
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var tx = _connection.BeginTransaction();
+            using var cmd = _connection.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT INTO holoo_shadow_product_groups (
+                    group_key, group_kind, main_group_code, sub_group_code,
+                    group_name, warehouse_type_code, source_edited_at, schema_version, imported_at
+                )
+                VALUES (@key, @kind, @main, @sub, @name, @wh, @edited, @ver, @at)
+                ON CONFLICT(group_key) DO UPDATE SET
+                    group_kind = excluded.group_kind,
+                    main_group_code = excluded.main_group_code,
+                    sub_group_code = excluded.sub_group_code,
+                    group_name = excluded.group_name,
+                    warehouse_type_code = excluded.warehouse_type_code,
+                    source_edited_at = excluded.source_edited_at,
+                    schema_version = excluded.schema_version,
+                    imported_at = excluded.imported_at;
+                """;
+            var pKey = cmd.Parameters.Add("@key", SqliteType.Text);
+            var pKind = cmd.Parameters.Add("@kind", SqliteType.Text);
+            var pMain = cmd.Parameters.Add("@main", SqliteType.Text);
+            var pSub = cmd.Parameters.Add("@sub", SqliteType.Text);
+            var pName = cmd.Parameters.Add("@name", SqliteType.Text);
+            var pWh = cmd.Parameters.Add("@wh", SqliteType.Text);
+            var pEdited = cmd.Parameters.Add("@edited", SqliteType.Text);
+            var pVer = cmd.Parameters.Add("@ver", SqliteType.Text);
+            var pAt = cmd.Parameters.Add("@at", SqliteType.Text);
+
+            foreach (var g in groups)
+            {
+                if (string.IsNullOrWhiteSpace(g.MainGroupCode))
+                    throw new ArgumentException("MainGroupCode is required.");
+                pKey.Value = $"{g.GroupKind.ToUpperInvariant()}:{g.MainGroupCode}:{g.SubGroupCode ?? string.Empty}";
+                pKind.Value = g.GroupKind.ToUpperInvariant();
+                pMain.Value = g.MainGroupCode;
+                pSub.Value = ToDbValue(g.SubGroupCode);
+                pName.Value = ToDbValue(g.GroupName);
+                pWh.Value = ToDbValue(g.WarehouseTypeCode);
+                pEdited.Value = ToDbValue(g.SourceEditedAt);
+                pVer.Value = g.SchemaVersion;
+                pAt.Value = g.ImportedAt.ToString("O", CultureInfo.InvariantCulture);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+    }
+
+    public IReadOnlyList<ShadowProductGroup> ListProductGroups()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM holoo_shadow_product_groups ORDER BY group_kind, main_group_code, sub_group_code;";
+            using var reader = cmd.ExecuteReader();
+            var list = new List<ShadowProductGroup>();
+            while (reader.Read())
+            {
+                list.Add(new ShadowProductGroup(
+                    reader.GetString(reader.GetOrdinal("group_kind")),
+                    reader.GetString(reader.GetOrdinal("main_group_code")),
+                    GetNullableString(reader, "sub_group_code"),
+                    GetNullableString(reader, "group_name"),
+                    GetNullableString(reader, "warehouse_type_code"),
+                    GetNullableString(reader, "source_edited_at"),
+                    reader.GetString(reader.GetOrdinal("schema_version")),
+                    DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("imported_at")), CultureInfo.InvariantCulture)));
+            }
+
+            return list;
+        }
+    }
+
+    public void UpsertWarehouseTypes(IEnumerable<ShadowWarehouseType> warehouseTypes)
+    {
+        ArgumentNullException.ThrowIfNull(warehouseTypes);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var tx = _connection.BeginTransaction();
+            using var cmd = _connection.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT INTO holoo_shadow_warehouse_types (
+                    type_code, type_name, schema_version, imported_at
+                )
+                VALUES (@code, @name, @ver, @at)
+                ON CONFLICT(type_code) DO UPDATE SET
+                    type_name = excluded.type_name,
+                    schema_version = excluded.schema_version,
+                    imported_at = excluded.imported_at;
+                """;
+            var pCode = cmd.Parameters.Add("@code", SqliteType.Text);
+            var pName = cmd.Parameters.Add("@name", SqliteType.Text);
+            var pVer = cmd.Parameters.Add("@ver", SqliteType.Text);
+            var pAt = cmd.Parameters.Add("@at", SqliteType.Text);
+
+            foreach (var wt in warehouseTypes)
+            {
+                if (string.IsNullOrWhiteSpace(wt.TypeCode))
+                    throw new ArgumentException("TypeCode is required.");
+                pCode.Value = wt.TypeCode;
+                pName.Value = ToDbValue(wt.TypeName);
+                pVer.Value = wt.SchemaVersion;
+                pAt.Value = wt.ImportedAt.ToString("O", CultureInfo.InvariantCulture);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+    }
+
+    public IReadOnlyList<ShadowWarehouseType> ListWarehouseTypes()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM holoo_shadow_warehouse_types ORDER BY type_code;";
+            using var reader = cmd.ExecuteReader();
+            var list = new List<ShadowWarehouseType>();
+            while (reader.Read())
+            {
+                list.Add(new ShadowWarehouseType(
+                    reader.GetString(reader.GetOrdinal("type_code")),
+                    GetNullableString(reader, "type_name"),
+                    reader.GetString(reader.GetOrdinal("schema_version")),
+                    DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("imported_at")), CultureInfo.InvariantCulture)));
+            }
+
+            return list;
+        }
+    }
+
+    public HolooSchemaHistoryEntry RecordSchemaInspection(
+        string sourceKind,
+        HolooSchemaInspection inspection,
+        DateTimeOffset detectedAt)
+    {
+        ArgumentNullException.ThrowIfNull(inspection);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO holoo_schema_history (
+                    source_kind, schema_version, schema_fingerprint,
+                    table_count, column_count, is_compatible, detection_source, detected_at
+                )
+                VALUES (@kind, @ver, @fp, @tables, @cols, @compat, @src, @at);
+                SELECT last_insert_rowid();
+                """;
+            cmd.Parameters.AddWithValue("@kind", sourceKind);
+            cmd.Parameters.AddWithValue("@ver", inspection.Version.Value);
+            cmd.Parameters.AddWithValue("@fp", inspection.SchemaFingerprintSha256);
+            cmd.Parameters.AddWithValue("@tables", inspection.TableCount);
+            cmd.Parameters.AddWithValue("@cols", inspection.ColumnCount);
+            cmd.Parameters.AddWithValue("@compat", inspection.IsCompatible ? 1 : 0);
+            cmd.Parameters.AddWithValue("@src", inspection.DetectionSource);
+            cmd.Parameters.AddWithValue("@at", detectedAt.ToString("O", CultureInfo.InvariantCulture));
+            var id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+
+            return new HolooSchemaHistoryEntry(
+                id,
+                sourceKind,
+                inspection.Version.Value,
+                inspection.SchemaFingerprintSha256,
+                inspection.TableCount,
+                inspection.ColumnCount,
+                inspection.IsCompatible,
+                inspection.DetectionSource,
+                detectedAt);
+        }
+    }
+
+    public IReadOnlyList<HolooSchemaHistoryEntry> ListSchemaHistory()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM holoo_schema_history ORDER BY inspection_id DESC;";
+            using var reader = cmd.ExecuteReader();
+            var list = new List<HolooSchemaHistoryEntry>();
+            while (reader.Read())
+            {
+                list.Add(new HolooSchemaHistoryEntry(
+                    reader.GetInt64(reader.GetOrdinal("inspection_id")),
+                    reader.GetString(reader.GetOrdinal("source_kind")),
+                    reader.GetString(reader.GetOrdinal("schema_version")),
+                    reader.GetString(reader.GetOrdinal("schema_fingerprint")),
+                    reader.GetInt32(reader.GetOrdinal("table_count")),
+                    reader.GetInt32(reader.GetOrdinal("column_count")),
+                    reader.GetInt32(reader.GetOrdinal("is_compatible")) != 0,
+                    reader.GetString(reader.GetOrdinal("detection_source")),
+                    DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("detected_at")), CultureInfo.InvariantCulture)));
+            }
+
+            return list;
+        }
+    }
+
+    public void RecordInvoiceReviewImport(HolooInvoiceReviewImportRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO holoo_invoice_review_imports (
+                    store_id, invoice_code, review_id, canonical_sha256,
+                    invoice_date, schema_version, imported_at
+                )
+                VALUES (@store, @inv, @rev, @sha, @date, @ver, @at)
+                ON CONFLICT(store_id, invoice_code) DO UPDATE SET
+                    review_id = excluded.review_id,
+                    canonical_sha256 = excluded.canonical_sha256,
+                    invoice_date = excluded.invoice_date,
+                    schema_version = excluded.schema_version,
+                    imported_at = excluded.imported_at;
+                """;
+            cmd.Parameters.AddWithValue("@store", record.StoreId.ToString("D"));
+            cmd.Parameters.AddWithValue("@inv", record.InvoiceCode);
+            cmd.Parameters.AddWithValue("@rev", record.ReviewId);
+            cmd.Parameters.AddWithValue("@sha", record.CanonicalSha256);
+            cmd.Parameters.AddWithValue("@date", ToDbValue(record.InvoiceDate));
+            cmd.Parameters.AddWithValue("@ver", record.SchemaVersion);
+            cmd.Parameters.AddWithValue("@at", record.ImportedAt.ToString("O", CultureInfo.InvariantCulture));
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public bool HasInvoiceReviewImport(Guid storeId, string invoiceCode)
+    {
+        if (storeId == Guid.Empty || string.IsNullOrWhiteSpace(invoiceCode))
+            return false;
+
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = """
+                SELECT 1 FROM holoo_invoice_review_imports
+                WHERE store_id = @store AND invoice_code = @inv
+                LIMIT 1;
+                """;
+            cmd.Parameters.AddWithValue("@store", storeId.ToString("D"));
+            cmd.Parameters.AddWithValue("@inv", invoiceCode);
+            return cmd.ExecuteScalar() is not null;
+        }
+    }
+
+    public IReadOnlyList<HolooInvoiceReviewImportRecord> ListInvoiceReviewImports(Guid? storeId = null)
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = storeId.HasValue
+                ? "SELECT * FROM holoo_invoice_review_imports WHERE store_id = @store ORDER BY imported_at DESC, invoice_code DESC;"
+                : "SELECT * FROM holoo_invoice_review_imports ORDER BY imported_at DESC, invoice_code DESC;";
+            if (storeId.HasValue)
+                cmd.Parameters.AddWithValue("@store", storeId.Value.ToString("D"));
+
+            using var reader = cmd.ExecuteReader();
+            var list = new List<HolooInvoiceReviewImportRecord>();
+            while (reader.Read())
+            {
+                list.Add(new HolooInvoiceReviewImportRecord(
+                    Guid.Parse(reader.GetString(reader.GetOrdinal("store_id"))),
+                    reader.GetString(reader.GetOrdinal("invoice_code")),
+                    reader.GetString(reader.GetOrdinal("review_id")),
+                    reader.GetString(reader.GetOrdinal("canonical_sha256")),
+                    GetNullableString(reader, "invoice_date"),
+                    reader.GetString(reader.GetOrdinal("schema_version")),
+                    DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("imported_at")), CultureInfo.InvariantCulture)));
+            }
+
+            return list;
+        }
+    }
+
+    public void SaveConnectionSettings(HolooReadOnlyConnectionSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        settings.ValidateForPersistence();
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO holoo_connection_settings (
+                    settings_key, consent_granted, manager_name,
+                    sql_instance_name, database_name, preferred_tier,
+                    read_only_confirmed, updated_at
+                )
+                VALUES ('default', @consent, @mgr, @inst, @db, @tier, @ro, @at)
+                ON CONFLICT(settings_key) DO UPDATE SET
+                    consent_granted = excluded.consent_granted,
+                    manager_name = excluded.manager_name,
+                    sql_instance_name = excluded.sql_instance_name,
+                    database_name = excluded.database_name,
+                    preferred_tier = excluded.preferred_tier,
+                    read_only_confirmed = excluded.read_only_confirmed,
+                    updated_at = excluded.updated_at;
+                """;
+            cmd.Parameters.AddWithValue("@consent", settings.ConsentGranted ? 1 : 0);
+            cmd.Parameters.AddWithValue("@mgr", settings.ManagerName);
+            cmd.Parameters.AddWithValue("@inst", settings.SqlInstanceName);
+            cmd.Parameters.AddWithValue("@db", settings.DatabaseName);
+            cmd.Parameters.AddWithValue("@tier", (int)settings.PreferredTier);
+            cmd.Parameters.AddWithValue("@ro", settings.ReadOnlyConfirmed ? 1 : 0);
+            cmd.Parameters.AddWithValue("@at", settings.UpdatedAt.ToString("O", CultureInfo.InvariantCulture));
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    public HolooReadOnlyConnectionSettings? GetConnectionSettings()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM holoo_connection_settings WHERE settings_key = 'default' LIMIT 1;";
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read())
+                return null;
+
+            return new HolooReadOnlyConnectionSettings(
+                reader.GetInt32(reader.GetOrdinal("consent_granted")) != 0,
+                reader.GetString(reader.GetOrdinal("manager_name")),
+                reader.GetString(reader.GetOrdinal("sql_instance_name")),
+                reader.GetString(reader.GetOrdinal("database_name")),
+                (HolooAccessTier)reader.GetInt32(reader.GetOrdinal("preferred_tier")),
+                reader.GetInt32(reader.GetOrdinal("read_only_confirmed")) != 0,
+                DateTimeOffset.Parse(reader.GetString(reader.GetOrdinal("updated_at")), CultureInfo.InvariantCulture));
+        }
+    }
+
+    public void ClearConnectionSettings()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "DELETE FROM holoo_connection_settings WHERE settings_key = 'default';";
+            cmd.ExecuteNonQuery();
         }
     }
 
@@ -657,6 +1101,21 @@ public sealed class SqliteHolooShadowStore : IDisposable
         }
     }
 
+    public IReadOnlyList<HolooConsentRecord> ListConsents()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM holoo_dm_consents ORDER BY rowid DESC;";
+            using var reader = cmd.ExecuteReader();
+            var list = new List<HolooConsentRecord>();
+            while (reader.Read())
+                list.Add(ReadConsent(reader));
+            return list;
+        }
+    }
+
     public void RevokeConsent(Guid consentId, DateTimeOffset revokedAt)
     {
         lock (_gate)
@@ -684,11 +1143,27 @@ public sealed class SqliteHolooShadowStore : IDisposable
         };
 
         foreach (var p in ListProducts())
+        {
             store.UpsertProduct(p);
+            if (!p.StockUnverified && p.VerifiedStock.HasValue)
+            {
+                store.ConfirmProductStock(
+                    p.ProductCode,
+                    p.VerifiedStock.Value,
+                    string.IsNullOrWhiteSpace(p.StockVerifiedBy) ? "operator" : p.StockVerifiedBy,
+                    p.StockVerifiedAt ?? p.ImportedAt);
+            }
+        }
         foreach (var c in ListCustomers())
             store.UpsertCustomer(c);
         foreach (var inv in ListInvoices())
             store.UpsertInvoice(inv);
+        foreach (var u in ListUnits())
+            store.UpsertUnit(u);
+        foreach (var g in ListProductGroups())
+            store.UpsertProductGroup(g);
+        foreach (var wt in ListWarehouseTypes())
+            store.UpsertWarehouseType(wt);
 
         return store;
     }
@@ -772,6 +1247,33 @@ public sealed class SqliteHolooShadowStore : IDisposable
                 FOREIGN KEY (invoice_code) REFERENCES holoo_shadow_invoices(invoice_code) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS holoo_shadow_units (
+                unit_code TEXT PRIMARY KEY,
+                unit_name TEXT NULL,
+                source_edited_at TEXT NULL,
+                schema_version TEXT NOT NULL,
+                imported_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS holoo_shadow_product_groups (
+                group_key TEXT PRIMARY KEY,
+                group_kind TEXT NOT NULL,
+                main_group_code TEXT NOT NULL,
+                sub_group_code TEXT NULL,
+                group_name TEXT NULL,
+                warehouse_type_code TEXT NULL,
+                source_edited_at TEXT NULL,
+                schema_version TEXT NOT NULL,
+                imported_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS holoo_shadow_warehouse_types (
+                type_code TEXT PRIMARY KEY,
+                type_name TEXT NULL,
+                schema_version TEXT NOT NULL,
+                imported_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS holoo_sync_checkpoints (
                 checkpoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 source_kind TEXT NOT NULL,
@@ -782,7 +1284,34 @@ public sealed class SqliteHolooShadowStore : IDisposable
                 synced_at TEXT NOT NULL,
                 products_imported INTEGER NOT NULL,
                 customers_imported INTEGER NOT NULL,
-                invoices_imported INTEGER NOT NULL
+                invoices_imported INTEGER NOT NULL,
+                products_marker TEXT NULL,
+                customers_marker TEXT NULL,
+                invoices_marker TEXT NULL,
+                article_price_marker TEXT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS holoo_schema_history (
+                inspection_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_kind TEXT NOT NULL,
+                schema_version TEXT NOT NULL,
+                schema_fingerprint TEXT NOT NULL,
+                table_count INTEGER NOT NULL,
+                column_count INTEGER NOT NULL,
+                is_compatible INTEGER NOT NULL,
+                detection_source TEXT NOT NULL,
+                detected_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS holoo_invoice_review_imports (
+                store_id TEXT NOT NULL,
+                invoice_code TEXT NOT NULL,
+                review_id TEXT NOT NULL,
+                canonical_sha256 TEXT NOT NULL,
+                invoice_date TEXT NULL,
+                schema_version TEXT NOT NULL,
+                imported_at TEXT NOT NULL,
+                PRIMARY KEY (store_id, invoice_code)
             );
 
             CREATE TABLE IF NOT EXISTS holoo_dm_consents (
@@ -796,8 +1325,49 @@ public sealed class SqliteHolooShadowStore : IDisposable
                 revoked INTEGER NOT NULL DEFAULT 0,
                 revoked_at TEXT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS holoo_connection_settings (
+                settings_key TEXT PRIMARY KEY,
+                consent_granted INTEGER NOT NULL,
+                manager_name TEXT NOT NULL,
+                sql_instance_name TEXT NOT NULL,
+                database_name TEXT NOT NULL,
+                preferred_tier INTEGER NOT NULL,
+                read_only_confirmed INTEGER NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             """;
         cmd.ExecuteNonQuery();
+
+        EnsureColumnExists("holoo_sync_checkpoints", "products_marker", "TEXT NULL");
+        EnsureColumnExists("holoo_sync_checkpoints", "customers_marker", "TEXT NULL");
+        EnsureColumnExists("holoo_sync_checkpoints", "invoices_marker", "TEXT NULL");
+        EnsureColumnExists("holoo_sync_checkpoints", "article_price_marker", "TEXT NULL");
+    }
+
+    private void EnsureColumnExists(string tableName, string columnName, string definition)
+    {
+        var exists = false;
+        using (var check = _connection.CreateCommand())
+        {
+            check.CommandText = $"PRAGMA table_info({tableName});";
+            using var reader = check.ExecuteReader();
+            while (reader.Read())
+            {
+                if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                {
+                    exists = true;
+                    break;
+                }
+            }
+        }
+
+        if (exists)
+            return;
+
+        using var alter = _connection.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {definition};";
+        alter.ExecuteNonQuery();
     }
 
     private IReadOnlyList<ShadowInvoiceItem> ReadInvoiceItemsLocked(string invoiceCode)
