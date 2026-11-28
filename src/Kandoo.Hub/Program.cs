@@ -58,6 +58,9 @@ var hubStore = new SqliteHubStore(
 builder.Services.AddSingleton<IHubStore>(hubStore);
 builder.Services.AddSingleton<SqliteHubStore>(hubStore);
 builder.Services.AddSingleton<IHubAccessStore>(hubStore);
+// The store also owns the outbox, so it is the replication source. It was never registered under
+// this interface, which is why nothing could drive replication from DI before.
+builder.Services.AddSingleton<IHubReplicationSource>(hubStore);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<HubStatsService>();
 builder.Services.AddSingleton<IClock, SystemHubClock>();
@@ -137,6 +140,39 @@ builder.Services.AddSingleton<IHubStatusProbe>(provider => new SystemHubStatusPr
 if (backupOptions.Enabled)
 {
     builder.Services.AddHostedService<SqliteBackupHostedService>();
+}
+
+// C-PLAT backlog item 3: replication retries on its own schedule. Before this the outbox was only
+// pushed when a caller asked, so a shop that lost its link during a sale kept the operations in
+// SQLite (nothing lost) but never retried them, and the owner could not see that the cloud copy
+// was behind. Enabled only when a Cloud URL is configured; a Hub with no Cloud must not poll.
+var replicationWorkerOptions = new HubReplicationWorkerOptions();
+builder.Configuration.GetSection("Hub:Replication").Bind(replicationWorkerOptions);
+replicationWorkerOptions.Validate();
+builder.Services.AddSingleton(replicationWorkerOptions);
+builder.Services.AddSingleton<HubReplicationState>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Hub:CloudUrl"]))
+{
+    var cloudUrl = builder.Configuration["Hub:CloudUrl"];
+    // One HttpClient for the Hub's lifetime: a client per push would burn sockets on a store LAN.
+    // Relative operation paths are resolved against the configured Cloud base URL.
+    builder.Services.AddSingleton<ICloudReplicationTransport>(provider =>
+    {
+        var http = new HttpClient { BaseAddress = new Uri(cloudUrl!.TrimEnd('/') + "/") };
+        http.Timeout = TimeSpan.FromSeconds(30);
+        return new HttpCloudReplicationTransport(http);
+    });
+    builder.Services.AddSingleton(provider => new HubCloudReplicationClient(
+        provider.GetRequiredService<IHubReplicationSource>(),
+        provider.GetRequiredService<ICloudReplicationTransport>(),
+        clock: provider.GetRequiredService<IClock>()));
+    builder.Services.AddHostedService(provider => new HubReplicationWorker(
+        provider.GetRequiredService<HubCloudReplicationClient>(),
+        provider.GetRequiredService<IHubReplicationSource>(),
+        provider.GetRequiredService<HubReplicationState>(),
+        provider.GetRequiredService<HubReplicationWorkerOptions>(),
+        provider.GetRequiredService<IClock>(),
+        DemoStoreId));
 }
 
 var captureOptions = new PrintCaptureOptions();
