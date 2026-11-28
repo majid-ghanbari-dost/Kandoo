@@ -78,8 +78,12 @@ public sealed class P34ThrottleVectorReplayTests
             {
                 if (expectHeaders.TryGetProperty("Retry-After", out var retryAfter))
                 {
-                    Assert.True(retryAfter.GetInt32() == observed.RetryAfterSeconds,
-                        $"[{scenarioId}/{stepId}] Retry-After {retryAfter.GetInt32()} expected, got {observed.RetryAfterSeconds?.ToString() ?? "null"}");
+                    // Header values are JSON strings ("60"), not numbers.
+                    var expectedRetryAfter = retryAfter.ValueKind == JsonValueKind.String
+                        ? int.Parse(retryAfter.GetString()!, System.Globalization.CultureInfo.InvariantCulture)
+                        : retryAfter.GetInt32();
+                    Assert.True(expectedRetryAfter == observed.RetryAfterSeconds,
+                        $"[{scenarioId}/{stepId}] Retry-After {expectedRetryAfter} expected, got {observed.RetryAfterSeconds?.ToString() ?? "null"}");
                 }
             }
 
