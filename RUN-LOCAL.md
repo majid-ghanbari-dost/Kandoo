@@ -185,9 +185,9 @@ http://192.168.1.20:5000/health
 ConnectionStrings__HubSqlite   = Data Source=kandoo-hub.db;Pooling=False
 Hub__OwnerBootstrapProof       = <رشتهٔ تصادفی؛ بدون آن نشست مالک ساخته نمی‌شود>
 Hub__Demo__OutboxDirectory     = <پیش‌فرض %LOCALAPPDATA%\outbox؛ رشتهٔ خالی پیامک دمو را خاموش می‌کند>
-Hub__Demo__Mode                = false
-Hub__Demo__BaseUrl             = ""
 ```
+
+(مقادیر `Hub__Demo__Mode` و `Hub__Demo__BaseUrl` دیگر در کد خوانده نمی‌شوند و از این جدول حذف شدند.)
 
 `Hub__OwnerBootstrapProof` را خالی نگذارید: بدون آن، نقطهٔ `owner-sessions` کد ۵۰۳ برمی‌گرداند. (ضمناً یادداشت قدیمی خطوط ۲۹۴–۲۹۶ در `scripts/demo-check.ps1` هنوز می‌گوید `DemoSmsProvider` در هاب ساخته نمی‌شود؛ این مورد برای اصلاح توضیحی به لِین `C-PLAT` ارجاع شده است.)
 
