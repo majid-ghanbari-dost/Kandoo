@@ -33,10 +33,14 @@ public sealed class HubReplicationWorkerTests
         }
     }
 
+    // The Cloud acknowledgement contract the client actually validates: an ACCEPTED status, the
+    // accepted sequence and the head entry hash of the batch it accepted. Getting this wrong is why
+    // these two tests failed first: the client answered INCOMPLETE_ACKNOWLEDGEMENT and kept retrying.
     private static CloudTransportResponse Accepted(long throughSequence, string headHash) =>
         new(HttpStatusCode.OK, HubJson.Element(new
         {
-            accepted_through_sequence = throughSequence,
+            status = "ACCEPTED",
+            accepted_through_seq = throughSequence,
             head_entry_hash = headHash
         }));
 
