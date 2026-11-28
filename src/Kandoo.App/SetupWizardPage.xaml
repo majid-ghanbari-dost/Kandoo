@@ -14,13 +14,13 @@
                 <!-- Step indicator -->
                 <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
                     <Label x:Name="Step1Label" Style="{StaticResource CaptionStyle}"
-                           Text="۱. تعریف فروشگاه" />
+                           Text="۱. اطلاعات فروشگاه" />
                     <Label Style="{StaticResource CaptionStyle}" Text="—" />
                     <Label x:Name="Step2Label" Style="{StaticResource CaptionStyle}"
-                           Text="۲. تنظیمات خودکار" />
+                           Text="۲. تأیید شماره مدیر" />
                     <Label Style="{StaticResource CaptionStyle}" Text="—" />
                     <Label x:Name="Step3Label" Style="{StaticResource CaptionStyle}"
-                           Text="۳. پایان و ورود" />
+                           Text="۳. پایان" />
                 </HorizontalStackLayout>
 
                 <!-- Step 1: Store name -->
@@ -31,9 +31,14 @@
                                Style="{StaticResource InputStyle}"
                                Placeholder="نام فروشگاه را وارد کنید"
                                SemanticProperties.Description="نام فروشگاه برای داده‌های فروشگاه" />
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="نام مدیر" />
+                        <Entry x:Name="ManagerNameEntry" Style="{StaticResource InputStyle}" Placeholder="نام مدیر" />
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="شماره موبایل مدیر" />
+                        <Entry x:Name="ManagerPhoneEntry" Style="{StaticResource InputStyle}" Keyboard="Telephone" Placeholder="۰۹…" />
+                        <Label Style="{StaticResource BodyStyle}" Text="اولین کاربر مدیر فروشگاه می‌شود." />
                         <Button x:Name="StartShopButton"
                                 Style="{StaticResource PrimaryButtonStyle}"
-                                Text="شروع راه‌اندازی خودکار"
+                                Text="ارسال کد تأیید نمایشی"
                                 Clicked="OnStartShopClicked" />
                     </VerticalStackLayout>
                 </Border>
@@ -41,9 +46,13 @@
                 <!-- Step 2: Automatic configuration -->
                 <Border x:Name="Step2Panel" Style="{StaticResource RowStyle}" IsVisible="False">
                     <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                        <Label Style="{StaticResource SectionTitleStyle}" Text="تنظیمات خودکار فروشگاه" />
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="تأیید شماره مدیر" />
+                        <Label Style="{StaticResource BodyStyle}" Text="این کد نمایشی است و پیامک واقعی ارسال نمی‌شود. کد را از فایل outbox/demo-sms.log بخوانید؛ این مرحله مالکیت شماره را تأیید نمی‌کند." />
+                        <Entry x:Name="DemoCodeEntry" Style="{StaticResource InputStyle}" Keyboard="Numeric" Placeholder="کد تأیید نمایشی" />
+                        <Button x:Name="VerifyCodeButton" Style="{StaticResource PrimaryButtonStyle}" Text="تأیید کد" Clicked="OnVerifyCodeClicked" />
+                        <Button x:Name="ResendCodeButton" Style="{StaticResource SecondaryButtonStyle}" Text="ارسال دوباره کد نمایشی" Clicked="OnResendCodeClicked" />
                         <Label Style="{StaticResource BodyStyle}"
-                               Text="سرویس هاب محلی در حال اجرا است، ایجاد پایگاه داده و نشست مالک انجام می‌شود." />
+                               Text="راه‌اندازی هاب، پایگاه داده و نشست مالک در پس‌زمینه انجام می‌شود." />
                         <ActivityIndicator x:Name="SetupActivityIndicator"
                                            IsRunning="True"
                                            IsVisible="True"
@@ -56,7 +65,7 @@
                     <VerticalStackLayout Style="{StaticResource RowStackStyle}">
                         <Label Style="{StaticResource SectionTitleStyle}" Text="فروشگاه آماده است" />
                         <Label Style="{StaticResource BodyStyle}"
-                               Text="تنظیمات ذخیره شده و برنامه آماده استفاده است." />
+                               Text="پشتیبان‌گیری و برنامه زمان‌بندی آن هنوز در این مرحله تنظیم نشده‌اند." />
                         <Button x:Name="FinishButton"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Text="ورود به برنامه"
