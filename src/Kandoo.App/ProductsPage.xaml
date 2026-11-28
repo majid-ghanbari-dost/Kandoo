@@ -158,15 +158,27 @@
                                TextColor="{StaticResource Review}"
                                HorizontalTextAlignment="Center"
                                MaxLines="4" />
-                        <Button x:Name="CopyReportButton"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                BackgroundColor="{StaticResource Wax}"
-                                TextColor="{StaticResource Ink}"
-                                Text="کپی گزارش خطا"
-                                Clicked="OnCopyReportClicked"
-                                IsVisible="False"
-                                HorizontalOptions="Center"
-                                SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
+                        <HorizontalStackLayout Spacing="10"
+                                               HorizontalOptions="Center">
+                            <Button x:Name="RetryLoadButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="تلاش دوباره"
+                                    Clicked="OnLoadClicked"
+                                    IsVisible="False"
+                                    SemanticProperties.Description="تلاش دوباره برای اتصال به هاب" />
+                            <Button x:Name="CopyReportButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="کپی گزارش خطا"
+                                    Clicked="OnCopyReportClicked"
+                                    IsVisible="False"
+                                    SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
+                        </HorizontalStackLayout>
                     </VerticalStackLayout>
                 </Border>
 

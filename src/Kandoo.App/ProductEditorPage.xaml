@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+<ContentPage xmlns="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              x:Class="Kandoo.App.ProductEditorPage"
              Title="ثبت کالای جدید"
              Style="{StaticResource PageStyle}">
@@ -17,12 +17,25 @@
                        Style="{StaticResource TitleStyle}"
                        Text="ثبت کالای جدید" />
 
-                <Label x:Name="StatusLabel"
-                       Style="{StaticResource CaptionStyle}"
-                       TextColor="#5A4630"
-                       IsVisible="False" />
+                <HorizontalStackLayout Spacing="12">
+                    <Label x:Name="StatusLabel"
+                           Style="{StaticResource CaptionStyle}"
+                           TextColor="#5A4630"
+                           IsVisible="False"
+                           VerticalOptions="Center" />
+                    <Button x:Name="CopyErrorButton"
+                            IsVisible="False"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
+                            CornerRadius="8"
+                            MinimumHeightRequest="38"
+                            Padding="12,4"
+                            Text="کپی گزارش خطا"
+                            Clicked="OnCopyErrorClicked" />
+                </HorizontalStackLayout>
 
-                <!-- CREATE MODE: Product.dc.html -->
+                <!-- CREATE MODE: Product.dc.html + UX spec §4 -->
                 <VerticalStackLayout x:Name="CreateModeSection"
                                      Spacing="16">
                     <Border x:Name="HintCardBorder"
@@ -41,16 +54,18 @@
                             Stroke="#F0E4C2"
                             StrokeThickness="1"
                             Padding="24">
-                        <VerticalStackLayout Spacing="12">
+                        <VerticalStackLayout x:Name="CreateRowsStack"
+                                             Spacing="12">
                             <!-- Row 1: نام کالا (الزامی) -->
-                            <Grid ColumnDefinitions="130,*,44,44,140"
+                            <Grid x:Name="CreateNameRow"
+                                  ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="نام کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
                                 <Border x:Name="CreateNameBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreateNameEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً بادکنک]" SemanticProperties.Description="نام کالا الزامی" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد سفارشی" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="فیلد الزامی بسته نمی‌شود" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از نام کالا" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد نام کالا" />
                                 <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
@@ -62,7 +77,7 @@
                                 <Border x:Name="CreateTypeBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreateTypeEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً کرومی]" SemanticProperties.Description="نوع کالا اختیاری" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از نوع" />
                                 <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideTypeRowClicked" SemanticProperties.Description="بستن ردیف نوع کالا" />
                                 <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
@@ -75,28 +90,25 @@
                                 <Border x:Name="CreateColorBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreateColorEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً سبز]" SemanticProperties.Description="رنگ کالا اختیاری" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از رنگ" />
                                 <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideColorRowClicked" SemanticProperties.Description="بستن ردیف رنگ" />
                                 <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Dynamic operator custom rows ([نام فیلد شما] / [مقدار]) -->
-                            <VerticalStackLayout x:Name="CustomFieldsContainer"
-                                                 Spacing="12" />
-
-                            <!-- Row 5: قیمت (الزامی) -->
-                            <Grid ColumnDefinitions="130,*,44,44,140"
+                            <!-- Row 4: قیمت (الزامی) -->
+                            <Grid x:Name="CreatePriceRow"
+                                  ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
                                 <Border x:Name="CreatePriceBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreatePriceEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[قیمت]" SemanticProperties.Description="قیمت فروش به ریال الزامی" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از قیمت" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد قیمت" />
                                 <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Row 6: قیمت خرید (اختیاری، برای سود) -->
+                            <!-- Row 5: قیمت خرید (اختیاری، برای سود) -->
                             <Grid x:Name="CreatePurchasePriceRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
@@ -104,12 +116,12 @@
                                 <Border x:Name="CreatePurchasePriceBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreatePurchasePriceEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[برای محاسبه‌ی سود]" SemanticProperties.Description="قیمت خرید اختیاری برای سود" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از قیمت خرید" />
                                 <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHidePurchasePriceRowClicked" SemanticProperties.Description="بستن ردیف قیمت خرید" />
                                 <Label Grid.Column="4" Text="اختیاری، برای سود" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Row 7: تگ رقمی (اختیاری، خودکار) -->
+                            <!-- Row 6: تگ رقمی (اختیاری، خودکار) -->
                             <Grid x:Name="CreateTagRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
@@ -117,32 +129,49 @@
                                 <Border x:Name="CreateTagBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreateTagEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[خالی بماند، کندو شماره می‌دهد]" SemanticProperties.Description="تگ رقمی اختیاری خودکار" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از تگ رقمی" />
                                 <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideTagRowClicked" SemanticProperties.Description="بستن ردیف تگ رقمی" />
                                 <Label Grid.Column="4" Text="اختیاری، خودکار" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Row 8: تعداد در انبار (الزامی) -->
-                            <Grid ColumnDefinitions="130,*,44,44,140"
+                            <!-- Row 7: تعداد در انبار (الزامی) -->
+                            <Grid x:Name="CreateStockRow"
+                                  ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="تعداد در انبار" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
                                 <Border x:Name="CreateStockBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreateStockEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[تعداد]" SemanticProperties.Description="تعداد اولیه در انبار الزامی" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از تعداد" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد تعداد" />
                                 <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Optional Group / Legacy Code row -->
-                            <Grid x:Name="CreateGroupRow"
-                                  ColumnDefinitions="130,*,140"
+                            <!-- Row 8: کد قدیمی / بارکد (اختیاری per UX spec §4) -->
+                            <Grid x:Name="CreateLegacyCodeRow"
+                                  ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="گروه کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateGroupBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه (اختیاری)" />
+                                <Label Grid.Column="0" Text="کد قدیمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
+                                <Border x:Name="CreateLegacyCodeBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreateLegacyCodeEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[کد قدیمی یا بارکد]" SemanticProperties.Description="کد قدیمی اختیاری" />
                                 </Border>
-                                <Label Grid.Column="2" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از کد قدیمی" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideLegacyCodeRowClicked" SemanticProperties.Description="بستن ردیف کد قدیمی" />
+                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                            </Grid>
+
+                            <!-- Row 9: Cascading Group / Subgroup (اختیاری، آبشاری per UX spec §4) -->
+                            <Grid x:Name="CreateGroupRow"
+                                  ColumnDefinitions="130,*,*,140"
+                                  ColumnSpacing="10">
+                                <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
+                                <Border x:Name="CreateGroupBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="گروه اصلی (اختیاری)" SelectedIndexChanged="OnCreateGroupChanged" />
+                                </Border>
+                                <Border x:Name="CreateSubGroupBorder" Grid.Column="2" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="CreateSubGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه (آبشاری)" IsEnabled="False" />
+                                </Border>
+                                <Label Grid.Column="3" Text="اختیاری، آبشاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
                             <Button x:Name="RestoreHiddenFieldsButton"
@@ -230,10 +259,13 @@
                                 </Border>
                             </Grid>
 
-                            <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="گروه کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
+                            <Grid ColumnDefinitions="190,*,*" ColumnSpacing="10">
+                                <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
                                 <Border x:Name="EditGroupBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="EditGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه" />
+                                    <Picker x:Name="EditGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه" SelectedIndexChanged="OnEditGroupChanged" />
+                                </Border>
+                                <Border x:Name="EditSubGroupBorder" Grid.Column="2" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="EditSubGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه" IsEnabled="False" />
                                 </Border>
                             </Grid>
                         </VerticalStackLayout>
