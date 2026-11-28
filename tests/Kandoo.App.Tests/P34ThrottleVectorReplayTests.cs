@@ -65,7 +65,8 @@ public sealed class P34ThrottleVectorReplayTests
 
             var path = Expand(step.GetProperty("path").GetString()!, values);
             var headers = step.GetProperty("headers");
-            var token = headers.GetProperty("authorization").GetString()!.Substring("Bearer ".Length);
+            var authorization = Expand(headers.GetProperty("authorization").GetString()!, values);
+            var token = authorization.Substring("Bearer ".Length);
             var expect = step.GetProperty("expect");
             var expectedHttp = expect.GetProperty("http").GetInt32();
 
