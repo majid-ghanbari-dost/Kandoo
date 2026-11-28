@@ -10,6 +10,13 @@ using Microsoft.OpenApi.Models;
 // configuration chain. The executable remains an ordinary console process,
 // so a Windows-service adapter can host the same application later.
 
+// First-run provisioning (the installed launcher calls this before starting the host). Checked
+// before any host or configuration work so it cannot be affected by a missing/broken appsettings.
+if (KandooDataProvisioner.IsProvisioningRequest(args))
+{
+    return KandooDataProvisioner.Run(args, Console.Out, Console.Error);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
