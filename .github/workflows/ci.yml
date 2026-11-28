@@ -607,6 +607,11 @@ jobs:
   windows-installer:
     name: Installer (windows-latest)
     needs: [changes, windows-hub, windows-app]
+    # Least privilege: only this job publishes the release asset on main, so only this job gets
+    # write access to contents. The workflow default stays read-only.
+    permissions:
+      contents: write
+      actions: read
     # M-013 §4: the installer lane runs when the app, the packaging or the scripts moved, and
     # always on main, so the release kit keeps continuous evidence without taxing every PR.
     if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main'
