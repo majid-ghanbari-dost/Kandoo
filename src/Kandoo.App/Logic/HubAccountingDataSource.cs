@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Net;
 using System.Text.Json;
+using Kandoo.Core;
 
 namespace Kandoo.App;
 
@@ -6,7 +9,8 @@ public enum AccountingPeriodKind
 {
     Today,
     Week,
-    Month
+    Month,
+    Custom
 }
 
 public sealed record AccountingMethodSummary(
@@ -36,12 +40,22 @@ public sealed record AccountingStatsView(
     AccountingPeriodStats Week,
     AccountingPeriodStats Month)
 {
-    public AccountingPeriodStats ForPeriod(AccountingPeriodKind kind) => kind switch
+    public AccountingPeriodStats? ForPeriod(AccountingPeriodKind kind) => kind switch
     {
+        AccountingPeriodKind.Today => Today,
         AccountingPeriodKind.Week => Week,
         AccountingPeriodKind.Month => Month,
-        _ => Today
+        _ => null
     };
+}
+
+public sealed record TopSellingProductRow(
+    string ProductName,
+    long QuantityMillis,
+    long AmountRials)
+{
+    public string QuantityDisplay => HubConnectionResolver.FormatStockMillis(QuantityMillis);
+    public string AmountDisplay => FormattableString.Invariant($"{AmountRials:N0} ریال");
 }
 
 public sealed record AccountingLedgerRow(
@@ -82,6 +96,15 @@ public sealed record AccountingSummaryView(
     public string ProfitDisplay => FormattableString.Invariant($"{ProfitRials:N0} ریال");
     public string ReceivablesDisplay => FormattableString.Invariant($"{ReceivableOutstandingRials:N0} ریال");
     public string StockValueDisplay => FormattableString.Invariant($"{StockValueRials:N0} ریال");
+    public string GeneratedJalaliDateDisplay
+    {
+        get
+        {
+            var tehran = GeneratedAtUtc.ToOffset(TimeSpan.FromMinutes(210));
+            var j = JalaliDateConverter.FromGregorian(tehran.Year, tehran.Month, tehran.Day);
+            return string.Create(CultureInfo.InvariantCulture, $"{j.Year:0000}/{j.Month:00}/{j.Day:00}");
+        }
+    }
 }
 
 public sealed record InventoryGroupValueRow(
@@ -150,6 +173,86 @@ public sealed class HubAccountingDataSource
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         return ParseStats(doc.RootElement);
+    }
+
+    public async Task<IReadOnlyList<TopSellingProductRow>> TryLoadTopSellingProductsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices?limit=200");
+        HubApiUtilities.Authorize(request, _settings);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound || !response.IsSuccessStatusCode)
+        {
+            return Array.Empty<TopSellingProductRow>();
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return ExtractTopSellingProducts(doc.RootElement);
+    }
+
+    public static IReadOnlyList<TopSellingProductRow> ExtractTopSellingProducts(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("items", out var items) ||
+            items.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<TopSellingProductRow>();
+        }
+
+        var totals = new Dictionary<string, (long QtyMillis, long AmountRials)>(StringComparer.Ordinal);
+        foreach (var invoice in items.EnumerateArray())
+        {
+            if (invoice.ValueKind != JsonValueKind.Object)
+                continue;
+
+            var status = invoice.TryGetProperty("status", out var stEl) && stEl.ValueKind == JsonValueKind.String
+                ? (stEl.GetString() ?? "ISSUED").ToUpperInvariant()
+                : "ISSUED";
+            if (status is "CANCELLED" or "CANCELED" or "REVOKED" or "SUPERSEDED" or "DRAFT")
+                continue;
+
+            if (!invoice.TryGetProperty("line_items", out var lines) &&
+                !invoice.TryGetProperty("items", out lines))
+            {
+                continue;
+            }
+
+            if (lines.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var line in lines.EnumerateArray())
+            {
+                if (line.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                var name = (line.TryGetProperty("name", out var nEl) && nEl.ValueKind == JsonValueKind.String ? nEl.GetString() : null)
+                    ?? (line.TryGetProperty("product_name", out var pnEl) && pnEl.ValueKind == JsonValueKind.String ? pnEl.GetString() : null);
+                if (string.IsNullOrWhiteSpace(name))
+                    continue;
+
+                var qtyMillis = OptionalInt64(line, "quantity_millis")
+                    ?? ((OptionalInt64(line, "quantity") ?? 0) * 1000);
+                var lineAmount = OptionalInt64(line, "line_total_rials")
+                    ?? OptionalInt64(line, "amount_rials")
+                    ?? 0;
+                if (qtyMillis <= 0 && lineAmount <= 0)
+                    continue;
+
+                var trimmed = name.Trim();
+                totals.TryGetValue(trimmed, out var prev);
+                totals[trimmed] = (prev.QtyMillis + Math.Max(0, qtyMillis), prev.AmountRials + Math.Max(0, lineAmount));
+            }
+        }
+
+        return totals
+            .OrderByDescending(kv => kv.Value.AmountRials)
+            .ThenByDescending(kv => kv.Value.QtyMillis)
+            .Take(10)
+            .Select(kv => new TopSellingProductRow(kv.Key, kv.Value.QtyMillis, kv.Value.AmountRials))
+            .ToArray();
     }
 
     public static AccountingSummaryView ParseSummary(JsonElement root)

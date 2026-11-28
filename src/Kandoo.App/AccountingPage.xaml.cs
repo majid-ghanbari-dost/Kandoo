@@ -21,6 +21,8 @@ public sealed partial class AccountingPage : ContentPage
     private AccountingStatsView? _stats;
     private IReadOnlyList<ProductRow> _products = Array.Empty<ProductRow>();
     private IReadOnlyList<CustomerRow> _customers = Array.Empty<CustomerRow>();
+    private IReadOnlyList<TopSellingProductRow> _topProducts = Array.Empty<TopSellingProductRow>();
+    private string? _lastError;
 
     public AccountingPage(HubConnectionSettings? settings = null)
     {
@@ -54,9 +56,10 @@ public sealed partial class AccountingPage : ContentPage
     {
         Border[] cards =
         {
+            ErrorStateCard,
             SalesKpiCard, ProfitKpiCard, ReceivablesKpiCard, StockValueKpiCard,
             PaymentBreakdownCard, UnpricedProfitBanner, ProViewBadgeBorder, ProLedgerTableCard,
-            SrTotalSalesCard, SrInvoiceCountCard, SrAverageInvoiceCard, SrMethodsTableCard,
+            SrTotalSalesCard, SrInvoiceCountCard, SrAverageInvoiceCard, SrMethodsTableCard, SrTopProductsTableCard,
             RecTotalCard, RecTableCard, InvTotalValueCard, InvUnpricedCountCard, InvGroupTableCard
         };
         foreach (var border in cards)
@@ -83,6 +86,8 @@ public sealed partial class AccountingPage : ContentPage
 
     private void OnPeriodMonthClicked(object? sender, EventArgs e) => SelectPeriod(AccountingPeriodKind.Month);
 
+    private void OnPeriodCustomClicked(object? sender, EventArgs e) => SelectPeriod(AccountingPeriodKind.Custom);
+
     private async void OnOpenProductsClicked(object? sender, EventArgs e)
     {
         await Navigation.PushAsync(new ProductsPage(_settings));
@@ -99,6 +104,24 @@ public sealed partial class AccountingPage : ContentPage
             "سند دستی",
             "ثبت سند دستی در هاب (C-94 v0) هنوز مسیر نوشتن ندارد؛ در نسخهٔ فعلی دفتر روزنامه فقط‌خواندنی است و از فاکتورهای صادرشده استخراج می‌شود.",
             "متوجه شدم");
+    }
+
+    private async void OnCopyReportClicked(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_lastError))
+        {
+            return;
+        }
+
+        try
+        {
+            await Clipboard.Default.SetTextAsync(_lastError);
+            CopyReportButton.Text = "گزارش کپی شد";
+        }
+        catch (Exception exception)
+        {
+            CopyReportButton.Text = $"کپی ناموفق: {exception.Message}";
+        }
     }
 
     private void SelectTab(AccountingTab tab)
@@ -162,6 +185,7 @@ public sealed partial class AccountingPage : ContentPage
         StyleChip(PeriodTodayChip, _activePeriod == AccountingPeriodKind.Today);
         StyleChip(PeriodWeekChip, _activePeriod == AccountingPeriodKind.Week);
         StyleChip(PeriodMonthChip, _activePeriod == AccountingPeriodKind.Month);
+        StyleChip(PeriodCustomChip, _activePeriod == AccountingPeriodKind.Custom);
     }
 
     private static void StyleChip(Button chip, bool active)
@@ -181,6 +205,8 @@ public sealed partial class AccountingPage : ContentPage
         }
 
         RefreshButton.IsEnabled = false;
+        _lastError = null;
+        ErrorStateCard.IsVisible = false;
         try
         {
             var accountingSource = new HubAccountingDataSource(_httpClient, _settings!);
@@ -208,14 +234,29 @@ public sealed partial class AccountingPage : ContentPage
                 _customers = Array.Empty<CustomerRow>();
             }
 
+            try
+            {
+                _topProducts = await accountingSource.TryLoadTopSellingProductsAsync();
+            }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                _topProducts = Array.Empty<TopSellingProductRow>();
+            }
+
             StatusLabel.TextColor = StoreSidebarHelper.Green;
             StatusLabel.Text = "گزارش حسابداری مدیریتی از رویدادهای قطعی هاب بارگذاری شد.";
             RenderData();
         }
         catch (Exception exception) when (IsExpected(exception))
         {
+            _lastError = exception.Message;
+            var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = $"خطا در دریافت داده‌های حسابداری: {exception.Message}";
+            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : $"خطا در دریافت داده‌های حسابداری: {exception.Message}";
+            ErrorTitleLabel.Text = isOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyReportButton.Text = "کپی گزارش خطا";
+            ErrorStateCard.IsVisible = true;
         }
         finally
         {
@@ -234,13 +275,27 @@ public sealed partial class AccountingPage : ContentPage
         {
             AccountingPeriodKind.Week => "این هفته",
             AccountingPeriodKind.Month => "این ماه",
+            AccountingPeriodKind.Custom => "کل دوره ثبت‌شده",
             _ => "امروز"
         };
 
         var periodStats = _stats?.ForPeriod(_activePeriod);
+        var cumulativeSalesRials = _summary.CardReader.AmountRials +
+                                   _summary.CardToCard.AmountRials +
+                                   _summary.Cash.AmountRials +
+                                   _summary.Credit.AmountRials;
+        var cumulativeInvoiceCount = _summary.CardReader.InvoiceCount +
+                                     _summary.CardToCard.InvoiceCount +
+                                     _summary.Cash.InvoiceCount +
+                                     _summary.Credit.InvoiceCount +
+                                     _summary.UnrecordedPaymentInvoices;
+
         SalesKpiTitleLabel.Text = $"فروش {periodName}";
-        SalesKpiSubLabel.Text = $"جمع همه‌ی فاکتورهای {periodName}";
-        SalesKpiValueLabel.Text = periodStats?.SalesDisplay ?? FormattableString.Invariant($"{_summary.ProfitSalesRials:N0} ریال");
+        SalesKpiSubLabel.Text = _activePeriod == AccountingPeriodKind.Custom
+            ? "جمع کل رویدادهای قطعی صدور در هاب (فیلتر بازهٔ دلخواه در C-94 v0 پشتیبانی نمی‌شود)"
+            : $"جمع همه‌ی فاکتورهای {periodName}";
+        SalesKpiValueLabel.Text = periodStats?.SalesDisplay
+            ?? FormattableString.Invariant($"{Math.Max(_summary.ProfitSalesRials, cumulativeSalesRials):N0} ریال");
         ProfitKpiValueLabel.Text = _summary.ProfitDisplay;
         ReceivablesKpiValueLabel.Text = _summary.ReceivablesDisplay;
         ReceivablesKpiSubLabel.Text = _summary.ReceivableInvoiceCount > 0
@@ -268,7 +323,7 @@ public sealed partial class AccountingPage : ContentPage
             FormattableString.Invariant($"سود فقط برای کالاهایی حساب می‌شود که قیمت خرید دارند. {_summary.UnpricedProductsCount:N0} کالا قیمت خرید ندارد و در سود نیامده است.");
 
         RenderProLedger(_summary);
-        RenderSalesReport(periodStats, _summary);
+        RenderSalesReport(periodStats, _summary, Math.Max(_summary.ProfitSalesRials, cumulativeSalesRials), cumulativeInvoiceCount);
         RenderReceivables(_summary);
         RenderInventoryValue(_summary);
     }
@@ -284,6 +339,7 @@ public sealed partial class AccountingPage : ContentPage
             return;
         }
 
+        var dateDisplay = summary.GeneratedJalaliDateDisplay;
         foreach (var row in summary.LedgerRows)
         {
             ProLedgerRowsStack.Add(new BoxView { HeightRequest = 1, Color = StoreSidebarHelper.DividerCream });
@@ -291,19 +347,21 @@ public sealed partial class AccountingPage : ContentPage
             {
                 ColumnDefinitions =
                 {
-                    new ColumnDefinition(new GridLength(70)),
+                    new ColumnDefinition(new GridLength(65)),
+                    new ColumnDefinition(new GridLength(115)),
                     new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
-                    new ColumnDefinition(new GridLength(150)),
-                    new ColumnDefinition(new GridLength(150)),
-                    new ColumnDefinition(new GridLength(90)),
+                    new ColumnDefinition(new GridLength(145)),
+                    new ColumnDefinition(new GridLength(145)),
+                    new ColumnDefinition(new GridLength(85)),
                 },
                 Padding = new Thickness(16, 12),
                 ColumnSpacing = 8
             };
             grid.Add(new Label { Text = row.SequenceNumber.ToString(), FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 0, 0);
-            grid.Add(new Label { Text = row.Account, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 1, 0);
-            grid.Add(new Label { Text = row.DebitDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 2, 0);
-            grid.Add(new Label { Text = row.CreditDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 3, 0);
+            grid.Add(new Label { Text = dateDisplay, FontFamily = "Vazirmatn", FontSize = 13.5, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 1, 0);
+            grid.Add(new Label { Text = row.Account, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 2, 0);
+            grid.Add(new Label { Text = row.DebitDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 3, 0);
+            grid.Add(new Label { Text = row.CreditDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 4, 0);
 
             var badge = new Border
             {
@@ -321,16 +379,30 @@ public sealed partial class AccountingPage : ContentPage
                 }
             };
             StoreSidebarHelper.ApplyRoundedCorners(badge, 6);
-            grid.Add(badge, 4, 0);
+            grid.Add(badge, 5, 0);
             ProLedgerRowsStack.Add(grid);
         }
     }
 
-    private void RenderSalesReport(AccountingPeriodStats? periodStats, AccountingSummaryView summary)
+    private void RenderSalesReport(
+        AccountingPeriodStats? periodStats,
+        AccountingSummaryView summary,
+        long cumulativeSalesRials,
+        long cumulativeInvoiceCount)
     {
-        SrTotalSalesValueLabel.Text = periodStats?.SalesDisplay ?? FormattableString.Invariant($"{summary.ProfitSalesRials:N0} ریال");
-        SrInvoiceCountValueLabel.Text = periodStats?.InvoiceCountDisplay ?? "—";
-        SrAverageInvoiceValueLabel.Text = periodStats?.AverageInvoiceDisplay ?? "—";
+        if (periodStats is not null)
+        {
+            SrTotalSalesValueLabel.Text = periodStats.SalesDisplay;
+            SrInvoiceCountValueLabel.Text = periodStats.InvoiceCountDisplay;
+            SrAverageInvoiceValueLabel.Text = periodStats.AverageInvoiceDisplay;
+        }
+        else
+        {
+            SrTotalSalesValueLabel.Text = FormattableString.Invariant($"{cumulativeSalesRials:N0} ریال");
+            SrInvoiceCountValueLabel.Text = FormattableString.Invariant($"{cumulativeInvoiceCount:N0}");
+            var avg = cumulativeInvoiceCount > 0 ? cumulativeSalesRials / cumulativeInvoiceCount : 0;
+            SrAverageInvoiceValueLabel.Text = FormattableString.Invariant($"{avg:N0} ریال");
+        }
 
         SrMethodsRowsStack.Children.Clear();
         var methodRows = periodStats is not null
@@ -365,6 +437,33 @@ public sealed partial class AccountingPage : ContentPage
             row.Add(new Label { Text = amount, FontFamily = "Vazirmatn-Bold", FontSize = 15, TextColor = StoreSidebarHelper.Ink }, 1, 0);
             SrMethodsRowsStack.Add(row);
         }
+
+        SrTopProductsRowsStack.Children.Clear();
+        if (_topProducts.Count == 0)
+        {
+            SrTopProductsRowsStack.Add(BuildEmptyTableMessage(
+                "گزارش خلاصهٔ هاب (C-94 v0) فقط جمع کل و روش‌های پرداخت را برمی‌گرداند؛ با فعال شدن فهرست اقلام فاکتورها، پرفروش‌ترین کالاها نمایش داده می‌شود."));
+            return;
+        }
+
+        foreach (var item in _topProducts)
+        {
+            SrTopProductsRowsStack.Add(new BoxView { HeightRequest = 1, Color = StoreSidebarHelper.DividerCream });
+            var prodRow = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(120)),
+                    new ColumnDefinition(new GridLength(160)),
+                },
+                Padding = new Thickness(16, 12)
+            };
+            prodRow.Add(new Label { Text = item.ProductName, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink }, 0, 0);
+            prodRow.Add(new Label { Text = item.QuantityDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.Ink }, 1, 0);
+            prodRow.Add(new Label { Text = item.AmountDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Green }, 2, 0);
+            SrTopProductsRowsStack.Add(prodRow);
+        }
     }
 
     private void RenderReceivables(AccountingSummaryView summary)
@@ -392,15 +491,18 @@ public sealed partial class AccountingPage : ContentPage
                 ColumnDefinitions =
                 {
                     new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
+                    new ColumnDefinition(new GridLength(130)),
                     new ColumnDefinition(new GridLength(140)),
                     new ColumnDefinition(new GridLength(140)),
                     new ColumnDefinition(new GridLength(120)),
                 },
-                Padding = new Thickness(16, 12)
+                Padding = new Thickness(16, 12),
+                ColumnSpacing = 8
             };
             grid.Add(new Label { Text = cust.Name, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 0, 0);
             grid.Add(new Label { Text = cust.Phone, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 1, 0);
             grid.Add(new Label { Text = cust.OutstandingDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Review, VerticalOptions = LayoutOptions.Center }, 2, 0);
+            grid.Add(new Label { Text = cust.OldestUnpaidDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 3, 0);
 
             var settleBtn = new Button
             {
@@ -417,7 +519,7 @@ public sealed partial class AccountingPage : ContentPage
             {
                 await DisplayAlert("ثبت پرداخت", "ثبت تسویهٔ نسیه روی فاکتور در هاب هنوز مسیر اختصاصی ندارد.", "متوجه شدم");
             };
-            grid.Add(settleBtn, 3, 0);
+            grid.Add(settleBtn, 4, 0);
             RecRowsStack.Add(grid);
         }
     }
