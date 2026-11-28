@@ -90,7 +90,43 @@
                        Style="{StaticResource CaptionStyle}"
                        TextColor="#5A4630" />
 
-                <!-- Period selector chips (امروز / این هفته / این ماه) -->
+                <!-- Hub offline / unexpected error state card matching States.dc.html -->
+                <Border x:Name="ErrorStateCard"
+                        IsVisible="False"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="{StaticResource Review}"
+                        StrokeThickness="2"
+                        Padding="18">
+                    <VerticalStackLayout Spacing="8">
+                        <Label x:Name="ErrorTitleLabel"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="16"
+                               TextColor="{StaticResource Review}"
+                               Text="ارتباط با هاب قطع است" />
+                        <Label x:Name="ErrorDetailLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{StaticResource Ink}" />
+                        <HorizontalStackLayout Spacing="10">
+                            <Button x:Name="RetryAccountingButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Honey}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="تلاش دوباره"
+                                    Clicked="OnRefreshClicked" />
+                            <Button x:Name="CopyReportButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="کپی گزارش خطا"
+                                    Clicked="OnCopyReportClicked" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Period selector chips (امروز / این هفته / این ماه / بازه‌ی دلخواه) -->
                 <HorizontalStackLayout x:Name="PeriodChipsRow"
                                        Spacing="8">
                     <Button x:Name="PeriodTodayChip"
@@ -123,6 +159,16 @@
                             MinimumHeightRequest="40"
                             Padding="18,8"
                             Clicked="OnPeriodMonthClicked" />
+                    <Button x:Name="PeriodCustomChip"
+                            Text="بازه‌ی دلخواه"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="15"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
+                            CornerRadius="20"
+                            MinimumHeightRequest="40"
+                            Padding="18,8"
+                            Clicked="OnPeriodCustomClicked" />
                 </HorizontalStackLayout>
 
                 <!-- SECTION 1: Overview matching Accounting.dc.html -->
@@ -255,14 +301,15 @@
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="70,2*,150,150,90"
+                            <Grid ColumnDefinitions="65,115,2*,145,145,85"
                                   Padding="16,12"
                                   BackgroundColor="#FAF2DC">
                                 <Label Grid.Column="0" Text="سند" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="1" Text="حساب / شرح" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="2" Text="بدهکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="3" Text="بستانکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="4" Text="منبع" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="1" Text="تاریخ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="2" Text="شرح" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="3" Text="بدهکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="4" Text="بستانکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="5" Text="منبع" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
                             </Grid>
                             <VerticalStackLayout x:Name="ProLedgerRowsStack" Spacing="0" />
                         </VerticalStackLayout>
@@ -322,6 +369,26 @@
                             <VerticalStackLayout x:Name="SrMethodsRowsStack" Spacing="0" />
                         </VerticalStackLayout>
                     </Border>
+
+                    <Label Text="پرفروش‌ترین کالاها"
+                           FontFamily="{StaticResource FontFamilyBold}"
+                           FontSize="16"
+                           TextColor="{StaticResource Ink}" />
+
+                    <Border x:Name="SrTopProductsTableCard"
+                            BackgroundColor="#FFFFFF"
+                            Stroke="#F0E4C2"
+                            StrokeThickness="1"
+                            Padding="0">
+                        <VerticalStackLayout Spacing="0">
+                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12" BackgroundColor="#FAF2DC">
+                                <Label Grid.Column="0" Text="کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="1" Text="تعداد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="2" Text="مبلغ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            </Grid>
+                            <VerticalStackLayout x:Name="SrTopProductsRowsStack" Spacing="0" />
+                        </VerticalStackLayout>
+                    </Border>
                 </VerticalStackLayout>
 
                 <!-- SECTION 4: Receivables matching Receivables.dc.html -->
@@ -346,11 +413,12 @@
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="2*,140,140,120" Padding="16,12" BackgroundColor="#FAF2DC">
+                            <Grid ColumnDefinitions="2*,130,140,140,120" Padding="16,12" BackgroundColor="#FAF2DC">
                                 <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
                                 <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
                                 <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="3" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
                             </Grid>
                             <VerticalStackLayout x:Name="RecRowsStack" Spacing="0" />
                         </VerticalStackLayout>

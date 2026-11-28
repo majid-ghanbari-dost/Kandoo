@@ -121,6 +121,11 @@ public sealed class HubProductEditorDataSource
 
         if (!response.IsSuccessStatusCode)
         {
+            if (TryExtractNearDuplicateCandidate(response.StatusCode, responseText, out var candidateId, out var nearMessage))
+            {
+                throw new ProductNearDuplicateException(nearMessage, candidateId);
+            }
+
             var conflictReason = TryFormatCreateConflict(response.StatusCode, responseText);
             throw new InvalidOperationException(conflictReason ??
                 $"Hub product creation failed with HTTP {(int)response.StatusCode}: {responseText}.");
@@ -282,6 +287,54 @@ public sealed class HubProductEditorDataSource
         return ParseGroupOptions(document.RootElement);
     }
 
+    public async Task<GroupOption> CreateGroupAsync(
+        string name,
+        string? parentGroupId = null,
+        string? parentGroupName = null,
+        string? groupId = null,
+        string? operationId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Group name is required.", nameof(name));
+        }
+
+        var trimmedName = name.Trim();
+        var effectiveGroupId = string.IsNullOrWhiteSpace(groupId)
+            ? $"grp-{Guid.NewGuid():N}"
+            : groupId.Trim();
+        var effectiveParentId = string.IsNullOrWhiteSpace(parentGroupId) ? null : parentGroupId.Trim();
+
+        var body = new Dictionary<string, object?>
+        {
+            ["operation_id"] = string.IsNullOrWhiteSpace(operationId)
+                ? $"group-create-{Guid.NewGuid():N}"
+                : operationId.Trim(),
+            ["group_id"] = effectiveGroupId,
+            ["parent_group_id"] = effectiveParentId,
+            ["name"] = trimmedName
+        };
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/product-groups");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(body);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException(
+                $"Hub group creation failed with HTTP {(int)response.StatusCode}: {errorBody}.");
+        }
+
+        var display = !string.IsNullOrWhiteSpace(parentGroupName)
+            ? $"{parentGroupName.Trim()} / {trimmedName}"
+            : trimmedName;
+        return new GroupOption(effectiveGroupId, display, effectiveParentId, trimmedName);
+    }
+
     public static IReadOnlyList<GroupOption> ParseGroupOptions(JsonElement root)
     {
         var raw = new List<(string Id, string? ParentId, string Name, bool IsActive)>();
@@ -313,8 +366,60 @@ public sealed class HubProductEditorDataSource
             var display = item.ParentId is not null && byId.TryGetValue(item.ParentId, out var parentName)
                 ? $"{parentName} / {item.Name}"
                 : item.Name;
-            return new GroupOption(item.Id, display, item.ParentId);
+            return new GroupOption(item.Id, display, item.ParentId, item.Name);
         }).ToArray();
+    }
+
+    public static IReadOnlyList<GroupOption> FilterRootGroups(IReadOnlyList<GroupOption> allGroups)
+    {
+        ArgumentNullException.ThrowIfNull(allGroups);
+        var knownIds = allGroups.Select(g => g.GroupId).ToHashSet(StringComparer.Ordinal);
+        return allGroups
+            .Where(g => string.IsNullOrWhiteSpace(g.ParentGroupId) || !knownIds.Contains(g.ParentGroupId!))
+            .ToArray();
+    }
+
+    public static IReadOnlyList<GroupOption> FilterSubGroups(
+        IReadOnlyList<GroupOption> allGroups,
+        string? parentGroupId)
+    {
+        ArgumentNullException.ThrowIfNull(allGroups);
+        if (string.IsNullOrWhiteSpace(parentGroupId))
+        {
+            return Array.Empty<GroupOption>();
+        }
+
+        return allGroups
+            .Where(g => string.Equals(g.ParentGroupId, parentGroupId, StringComparison.Ordinal))
+            .ToArray();
+    }
+
+    public static (string? RootGroupId, string? SubGroupId) ResolveCascadeSelection(
+        IReadOnlyList<GroupOption> allGroups,
+        string? assignedGroupKey)
+    {
+        ArgumentNullException.ThrowIfNull(allGroups);
+        if (string.IsNullOrWhiteSpace(assignedGroupKey))
+        {
+            return (null, null);
+        }
+
+        var match = allGroups.FirstOrDefault(g =>
+            string.Equals(g.GroupId, assignedGroupKey, StringComparison.Ordinal) ||
+            string.Equals(g.Name, assignedGroupKey, StringComparison.Ordinal) ||
+            string.Equals(g.RawName, assignedGroupKey, StringComparison.Ordinal));
+        if (match is null)
+        {
+            return (null, null);
+        }
+
+        if (!string.IsNullOrWhiteSpace(match.ParentGroupId) &&
+            allGroups.Any(g => string.Equals(g.GroupId, match.ParentGroupId, StringComparison.Ordinal)))
+        {
+            return (match.ParentGroupId, match.GroupId);
+        }
+
+        return (match.GroupId, null);
     }
 
     public static ProductEditorCreateResult ParseCreateResponse(JsonElement root)
@@ -495,6 +600,44 @@ public sealed class HubProductEditorDataSource
         return true;
     }
 
+    private static bool TryExtractNearDuplicateCandidate(
+        HttpStatusCode statusCode,
+        string responseText,
+        out string candidateId,
+        out string persianMessage)
+    {
+        candidateId = string.Empty;
+        persianMessage = string.Empty;
+        if (statusCode != HttpStatusCode.Conflict || string.IsNullOrWhiteSpace(responseText))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(responseText);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            var status = OptionalString(root, "status") ?? OptionalString(root, "code");
+            var candidate = OptionalString(root, "candidate_product_id");
+            if (status == "NEAR_DUPLICATE_WARNING" && !string.IsNullOrWhiteSpace(candidate))
+            {
+                candidateId = candidate!;
+                persianMessage = $"کالای مشابهی در فروشگاه وجود دارد (شناسه: {candidate}).";
+                return true;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return false;
+    }
+
     private static string? TryFormatCreateConflict(HttpStatusCode statusCode, string responseText)
     {
         if (statusCode != HttpStatusCode.Conflict || string.IsNullOrWhiteSpace(responseText))
@@ -549,7 +692,25 @@ public sealed class HubProductEditorDataSource
 }
 
 /// <summary>Product group option for the editor dropdown.</summary>
-public sealed record GroupOption(string GroupId, string Name, string? ParentGroupId = null);
+public sealed record GroupOption(
+    string GroupId,
+    string Name,
+    string? ParentGroupId = null,
+    string? RawName = null)
+{
+    public string LeafName => string.IsNullOrWhiteSpace(RawName) ? Name : RawName!;
+}
+
+public sealed class ProductNearDuplicateException : InvalidOperationException
+{
+    public ProductNearDuplicateException(string message, string candidateProductId)
+        : base(message)
+    {
+        CandidateProductId = candidateProductId;
+    }
+
+    public string CandidateProductId { get; }
+}
 
 /// <summary>Legacy product creation input preserved for compatibility.</summary>
 public sealed record ProductEditorInput(
