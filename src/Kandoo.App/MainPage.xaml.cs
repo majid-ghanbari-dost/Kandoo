@@ -243,12 +243,21 @@ public partial class MainPage : ContentPage
             }
 
             var rows = await _coordinator.LoadAsync(settings);
+#if ANDROID
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
+#endif
             BindableLayout.SetItemsSource(QueueItems, rows);
             StatusLabel.Text = FormattableString.Invariant($"{rows.Count} مورد بارگذاری شد.");
             CopyReportButton.IsVisible = false;
         }
         catch (Exception exception) when (IsExpected(exception))
         {
+#if ANDROID
+            if (!_coordinator.IsDemo)
+            {
+                AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
+            }
+#endif
             _lastError = exception.Message;
             BindableLayout.SetItemsSource(QueueItems, Array.Empty<ReviewQueueRow>());
             StatusLabel.Text = exception.Message;

@@ -27,7 +27,7 @@ internal static class AndroidStoreOfflineBanner
 
         var bannerText = new Label
         {
-            Text = "اتصال شبکه در دسترس نیست؛ برای بارگذاری یا ثبت تغییرات، اتصال به فروشگاه را بررسی کنید.",
+            Text = "اتصال به Hub فروشگاه در دسترس نیست؛ داده‌ها ممکن است ذخیره‌شده یا قدیمی باشند.",
             TextColor = StoreSidebarHelper.Cream,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
@@ -62,7 +62,7 @@ internal static class AndroidStoreOfflineBanner
         States.Add(page, state);
 
         EventHandler<ConnectivityChangedEventArgs> onConnectivityChanged = (_, _) =>
-            MainThread.BeginInvokeOnMainThread(() => state.Banner.IsVisible = IsOffline());
+            MainThread.BeginInvokeOnMainThread(() => state.Banner.IsVisible = IsOffline() || state.HubUnavailable);
         EventHandler onAppearing = (_, _) =>
         {
             if (!state.IsSubscribed)
@@ -70,7 +70,7 @@ internal static class AndroidStoreOfflineBanner
                 Connectivity.Current.ConnectivityChanged += onConnectivityChanged;
                 state.IsSubscribed = true;
             }
-            state.Banner.IsVisible = IsOffline();
+            state.Banner.IsVisible = IsOffline() || state.HubUnavailable;
         };
         EventHandler onDisappearing = (_, _) =>
         {
@@ -89,6 +89,17 @@ internal static class AndroidStoreOfflineBanner
         }
     }
 
+    public static void SetHubUnavailable(ContentPage page, bool unavailable)
+    {
+        if (!States.TryGetValue(page, out var state))
+        {
+            return;
+        }
+        state.HubUnavailable = unavailable;
+        MainThread.BeginInvokeOnMainThread(() =>
+            state.Banner.IsVisible = IsOffline() || state.HubUnavailable);
+    }
+
     public static bool IsOffline()
     {
         var access = Connectivity.Current.NetworkAccess;
@@ -101,5 +112,6 @@ internal static class AndroidStoreOfflineBanner
     {
         public Border Banner { get; } = banner;
         public bool IsSubscribed { get; set; }
+        public bool HubUnavailable { get; set; }
     }
 }
