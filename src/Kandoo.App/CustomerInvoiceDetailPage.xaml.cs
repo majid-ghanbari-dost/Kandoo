@@ -8,7 +8,7 @@ namespace Kandoo.App;
 public partial class CustomerInvoiceDetailPage : ContentPage
 {
     private readonly CustomerSessionStore _sessions = new();
-    private readonly CustomerLocalConfig _config = CustomerLocalConfig.Load();
+    private CustomerLocalConfig _config = CustomerLocalConfig.Load();
     private readonly string _storeId;
     private readonly string _invoiceId;
     private CustomerInvoiceDetail? _detail;
@@ -42,6 +42,18 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         {
             using var client = NewClient();
             var result = await client.GetInvoiceAsync(session.SessionToken, _storeId, _invoiceId);
+            if (result.HttpStatus == 401
+                || result.Status == CustomerApiStatus.Unauthenticated
+                || result.Status == CustomerApiStatus.Revoked)
+            {
+                // Session expiry (backlog item 2): same path as the invoices list —
+                // forget the session (device id stays remembered) and fall back to the
+                // list page, whose login gate opens the login board (Q-C97-02).
+                _sessions.ClearSession();
+                await Navigation.PopAsync();
+                return;
+            }
+
             if (!result.IsSuccess || result.Value is null)
             {
                 StatusLabel.Text = result.Status == CustomerApiStatus.NotFound
@@ -140,6 +152,61 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         {
             GapsCard.IsVisible = false;
         }
+    }
+
+    private async void OnRoleChipTapped(object? sender, TappedEventArgs e) => await SwitchAccountAsync();
+
+    private async void OnRoleChipDoubleTapped(object? sender, TappedEventArgs e) => await EditLanUrlAsync();
+
+    /// <summary>
+    /// Logout / switch account (backlog item 2) — interim identity-chip affordance
+    /// (Q-C97-02): best-effort P-31 revoke, ClearSession keeps the device id, then back
+    /// to the invoices page whose login gate opens the login board.
+    /// </summary>
+    private async Task SwitchAccountAsync()
+    {
+        var session = _sessions.Load();
+        if (session?.SessionToken is { } token)
+        {
+            try
+            {
+                using var client = NewClient();
+                await client.LogoutAsync(token);
+            }
+            catch (Exception)
+            {
+                // Best-effort server revoke; local logout must never block (M-014).
+            }
+        }
+
+        _sessions.ClearSession();
+        await Navigation.PopAsync();
+    }
+
+    /// <summary>
+    /// LAN URL setting in the demo profile (backlog item 3): double-tap on the identity
+    /// chip edits api_base_url of kandoo.customer-config.json — the file IS the setting
+    /// (Decision 47). Demo-only tooling until PM records its designed home (Q-C97-02).
+    /// </summary>
+    private async Task EditLanUrlAsync()
+    {
+        var url = await DisplayPrompt(
+            "LAN URL (دمو)",
+            CustomerLocalConfig.FileName,
+            "ذخیره",
+            "انصراف",
+            "http://192.168.1.5:8080",
+            maxLength: 200,
+            keyboard: Keyboard.Url,
+            initialValue: _config.ApiBaseUrl);
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        _config = new CustomerLocalConfig(url, _config.TelegramUrl);
+        _config.Save();
+        await LoadAsync();
     }
 
     private async void OnBackClicked(object? sender, EventArgs e) => await Navigation.PopAsync();

@@ -12,10 +12,9 @@ public partial class CustomerInvoicesPage : ContentPage
 {
     private readonly CustomerSessionStore _sessions = new();
     private readonly CustomerSeenInvoicesStore _seen = new();
-    private readonly CustomerLocalConfig _config = CustomerLocalConfig.Load();
+    private CustomerLocalConfig _config = CustomerLocalConfig.Load();
     private CustomerSessionRecord? _session;
     private CustomerInvoicesResponse? _response;
-    private bool _loginGateShown;
 
     public CustomerInvoicesPage()
     {
@@ -28,12 +27,8 @@ public partial class CustomerInvoicesPage : ContentPage
         _session = _sessions.Load();
         if (_session is not { IsLoggedIn: true })
         {
-            if (!_loginGateShown)
-            {
-                _loginGateShown = true;
-                await Navigation.PushModalAsync(new CustomerOtpPage());
-            }
-
+            StatusLabel.Text = "ورود مشتری لازم است.";
+            await ShowLoginAsync();
             return;
         }
 
@@ -52,18 +47,17 @@ public partial class CustomerInvoicesPage : ContentPage
         {
             using var client = NewClient();
             var result = await client.ListInvoicesAsync(_session!.SessionToken);
-            if (result.HttpStatus == 401 || result.Status == CustomerApiStatus.Unauthenticated)
+            if (result.HttpStatus == 401
+                || result.Status == CustomerApiStatus.Unauthenticated
+                || result.Status == CustomerApiStatus.Revoked)
             {
-                // Session revoked/expired — back to login with the remembered device.
+                // Session expiry (backlog item 2): forget the session — the device id
+                // stays remembered — and return to the login board. No extra copy: the
+                // login board is the designed surface for a missing session (Q-C97-02).
                 _sessions.ClearSession();
                 _session = null;
-                StatusLabel.Text = "نشست منقضی شده است؛ دوباره وارد شوید.";
-                if (!_loginGateShown)
-                {
-                    _loginGateShown = true;
-                    await Navigation.PushModalAsync(new CustomerOtpPage());
-                }
-
+                StatusLabel.Text = string.Empty;
+                await ShowLoginAsync();
                 return;
             }
 
@@ -220,6 +214,78 @@ public partial class CustomerInvoicesPage : ContentPage
         var profiles = new PreferencesUserProfileStore();
         var current = profiles.Load();
         await Navigation.PushModalAsync(new RoleSelectionPage(profiles, current));
+    }
+
+    /// <summary>Open the login board once (Customer-Login-v2 OTP page) as a modal.</summary>
+    private async Task ShowLoginAsync()
+    {
+        if (Navigation.ModalStack.OfType<CustomerOtpPage>().Any())
+        {
+            return;
+        }
+
+        await Navigation.PushModalAsync(new CustomerOtpPage());
+    }
+
+    private async void OnRoleChipTapped(object? sender, TappedEventArgs e) => await SwitchAccountAsync();
+
+    private async void OnRoleChipDoubleTapped(object? sender, TappedEventArgs e) => await EditLanUrlAsync();
+
+    /// <summary>
+    /// Backlog item 2 «logout / switch account»: no board shows a logout control, so the
+    /// interim affordance is a tap on the identity chip (Q-C97-02). Revoke best-effort
+    /// per P-31 (DELETE /v1/customer/session), then clear the session — the device id
+    /// stays remembered («Device remembered») — and open the login board.
+    /// </summary>
+    private async Task SwitchAccountAsync()
+    {
+        var session = _sessions.Load();
+        if (session?.SessionToken is { } token)
+        {
+            try
+            {
+                using var client = NewClient();
+                await client.LogoutAsync(token);
+            }
+            catch (Exception)
+            {
+                // Best-effort server revoke; local logout must never block (M-014).
+            }
+        }
+
+        _sessions.ClearSession();
+        _session = null;
+        StatusLabel.Text = string.Empty;
+        await ShowLoginAsync();
+    }
+
+    /// <summary>
+    /// Backlog item 3 «LAN URL setting» in the demo profile: double-tap on the identity
+    /// chip edits api_base_url of kandoo.customer-config.json — the file IS the setting
+    /// (Decision 47). Demo-only tooling until PM records its designed home (Q-C97-02).
+    /// </summary>
+    private async Task EditLanUrlAsync()
+    {
+        var url = await DisplayPrompt(
+            "LAN URL (دمو)",
+            CustomerLocalConfig.FileName,
+            "ذخیره",
+            "انصراف",
+            "http://192.168.1.5:8080",
+            maxLength: 200,
+            keyboard: Keyboard.Url,
+            initialValue: _config.ApiBaseUrl);
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        _config = new CustomerLocalConfig(url, _config.TelegramUrl);
+        _config.Save();
+        if (_session is { IsLoggedIn: true })
+        {
+            await LoadAsync();
+        }
     }
 
     private CustomerApiClient NewClient()
