@@ -49,9 +49,21 @@ Write-Host "KANDOO_INSTALL=$InstallDirectory"
 # Provisioning runs through the Hub binary itself (Kandoo.Hub.exe --provision-data). Doing it in
 # PowerShell would mean a second copy of the containment and folder rules; the Hub already links
 # Kandoo.Core and is the single owner of that behaviour.
-$hub = Join-Path $InstallDirectory 'Kandoo.Hub.exe'
-if (-not (Test-Path -LiteralPath $hub -PathType Leaf)) {
-    throw "Kandoo.Hub.exe was not found in $InstallDirectory."
+# The installer keeps each component in its own folder: the launcher lands in the install root and
+# the Hub in <root>\hub. The fallback zip, by contrast, is flat. Both layouts are supported, and the
+# order below is what the two shipping packages use.
+$hubCandidates = @(
+    (Join-Path $InstallDirectory 'hub\Kandoo.Hub.exe'),
+    (Join-Path $InstallDirectory 'Kandoo.Hub.exe'),
+    (Join-Path $PSScriptRoot 'hub\Kandoo.Hub.exe'),
+    (Join-Path $PSScriptRoot 'Kandoo.Hub.exe')
+)
+$hub = $null
+foreach ($candidate in $hubCandidates) {
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $hub = $candidate; break }
+}
+if (-not $hub) {
+    throw "Kandoo.Hub.exe was not found. Looked in: $($hubCandidates -join '; ')"
 }
 
 & $hub --provision-data $root $InstallDirectory
