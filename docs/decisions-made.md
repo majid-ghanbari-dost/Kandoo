@@ -201,3 +201,27 @@ Autonomous technical decisions, one per line (what / why / rejected option), per
 62. **C-WIN-B Settings local-preference store (`kandoo.store-settings.v1.json`):** store profile (`StoreName`, `ManagerName`, `ManagerPhone`), non-secret SMS sender/test metadata, backup directory (`kandoo-hub-{yyyyMMddTHHmmssZ}-{Guid:N}.db` matching `SystemHubStatusProbe`), and printer/capture settings persist locally in `LocalApplicationData` because Hub exposes read-only `/status/v0` and `appsettings.json` config rather than HTTP settings-write routes; raw Faraz SMS API keys are never persisted or echoed in UI/JSON, and `[؟]` Holoo consent is omitted pending PO approval (`Q-C93-01`).
 63. **C-WIN-B C-94 Accounting, Receivables, and Devices fidelity:** `DevicesPage` issues real short-lived single-use companion grants via `POST /v1/stores/{id}/pairing-grants` with an editable LAN `https://` endpoint; `ReceivablesPage` and `AccountingPage` render the full board columns (`Receivables.dc.html` 5-col with Jalali `قدیمی‌ترین فاکتور`, `Pro-View.dc.html` 6-col with Jalali `تاریخ`, `Sales-Report.dc.html` 4 period chips + `پرفروش‌ترین کالاها`) using recorded Hub values only and explicit `"ثبت نشده"` / read-only notices where Hub HTTP write/detail routes do not yet exist (Decision 30).
 
+
+## C-PLAT item 2 — installer data, upgrade and uninstall (2026-11-28)
+
+56. **Data folder is per-user and owner-chosen:** `Kandoo.Core.KandooDataPaths` is the single
+    definition (%LOCALAPPDATA%\Kandoo by default, any folder on the wizard's data page, HKLM
+    `SOFTWARE\Kandoo\DataDirectory` records it, and a folder inside the install folder is refused).
+    Rejected: per-machine `%ProgramData%`, which shared one database between Windows accounts and
+    could not be moved to another drive.
+57. **Provisioning lives in the Hub binary, not in PowerShell:** `Kandoo.Hub.exe --provision-data`
+    calls the same C# the tests cover. Rejected: reimplementing the folder and containment rules
+    in `Start-KandooHub.ps1`, which would be a second copy that drifts.
+58. **Upgrade never moves the data folder** and clears the two runtime folders before copying, so a
+    new build cannot run beside a DLL the old one left. `UsePreviousTasks=yes` keeps the owner's
+    shortcut choice; a failed `DelTree` downgrades to an in-place copy instead of failing the
+    upgrade.
+59. **Uninstall removes shortcuts, program files and the registry key and stops there.** The data
+    folder is never in `[UninstallDelete]`. The fallback zip now ships the launcher; before this it
+    was a Hub that wrote its database next to the exe and skipped first-run provisioning.
+60. **A wizard page may not fail an installation:** every `[Code]` entry point is guarded and
+    degrades to the default data folder under `/VERYSILENT`. This was a real defect — the silent
+    install exited 1 milliseconds after startup because the page code ran in a run with no wizard.
+61. **CI change detection compares a push against `main`, not against the previous commit**
+    (`github.event.before` is one commit, so a docs-only tip skipped the build and installer lanes
+    on a branch that had packaging changes). An empty change set means "run everything".
