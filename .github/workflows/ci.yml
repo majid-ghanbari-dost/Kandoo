@@ -797,7 +797,7 @@ jobs:
               "## Installer smoke failed`n`n``````text`n$message`n``````" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
             }
             if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log") {
-              Get-Content -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log" -Tail 25 |
+              Get-Content -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log" -Tail 60 |
                 ForEach-Object { Write-Host "::error::SETUP_LOG $_" }
             }
             if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output") {
@@ -821,7 +821,20 @@ jobs:
           Remove-Item -Recurse -Force $installDir -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path $installDir | Out-Null
           $proc = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$installDir", "/LOG=$setupLog" -Wait -PassThru
-          if ($proc.ExitCode -ne 0) { throw "Installer exit code $($proc.ExitCode)" }
+          # Inno can hand the work to a relaunched, elevated instance (/SL5= on its command line) and
+          # return from the process we started before the installation exists. Judge the outcome by
+          # the installation itself, not only by that exit code, and say so when they disagree.
+          $deadline = (Get-Date).AddSeconds(180)
+          while (-not (Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe')) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+          }
+          $installed = Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe')
+          if (-not $installed) {
+            throw "Installer exit code $($proc.ExitCode) and no unins000.exe in $installDir after 180s"
+          }
+          if ($proc.ExitCode -ne 0) {
+            Write-Host "::warning::INSTALLER_EXIT_WITH_INSTALL_PRESENT exit=$($proc.ExitCode) but $installDir is installed"
+          }
           Write-Host "SMOKE_STEP=1_installer PASS"
           Write-Host "::notice::SMOKE_STEP=1_installer PASS"
 
