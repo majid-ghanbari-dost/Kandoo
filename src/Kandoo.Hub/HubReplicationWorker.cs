@@ -40,7 +40,7 @@ public sealed class HubReplicationState
                 LastAttemptAt = at,
                 LastSuccessAt = succeeded ? at : _current.LastSuccessAt,
                 LastStatus = result.Status,
-                LastReason = result.Reason,
+                LastReason = result.ErrorCode,
                 ConsecutiveFailures = succeeded ? 0 : _current.ConsecutiveFailures + 1,
                 NextAttemptAt = result.Retryable && result.RetryAfterMs is > 0
                     ? at.AddMilliseconds(result.RetryAfterMs.Value)
