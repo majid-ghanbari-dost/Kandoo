@@ -376,7 +376,7 @@ public sealed class HolooC93Phase2Tests
             ImportedAt = now,
         });
 
-        // Product 2: physically verified -> StockUnverified=false, InitialStock=18000, no UNCONFIRMED_STOCK
+        // Product 2: Upsert always defaults StockUnverified=true; physical count confirmation clears it
         memory.UpsertProduct(new ShadowProduct
         {
             ProductCode = "P-VERIFIED",
@@ -384,13 +384,10 @@ public sealed class HolooC93Phase2Tests
             BuyPrice = 1_000_000m,
             ExplicitSalePrice = 1_350_000m,
             HolooVisibleStock = 30m,
-            StockUnverified = false,
-            VerifiedStock = 18m,
-            StockVerifiedAt = now,
-            StockVerifiedBy = "مجید",
             SchemaVersion = "H1-6",
             ImportedAt = now,
         });
+        memory.ConfirmProductStock("P-VERIFIED", 18m, "مجید", now);
 
         var exported = HolooProductCatalogExporter.ExportProducts(memory);
         Assert.Equal(2, exported.Count);

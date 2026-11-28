@@ -26,11 +26,20 @@ public static class HolooProductCatalogExporter
         bool includeInactive = false)
     {
         ArgumentNullException.ThrowIfNull(shadowStore);
+        return ExportProducts(shadowStore.Products, currencyMultiplier, includeInactive);
+    }
+
+    public static IReadOnlyList<HolooProductExportEntry> ExportProducts(
+        IEnumerable<ShadowProduct> products,
+        int currencyMultiplier = 1,
+        bool includeInactive = false)
+    {
+        ArgumentNullException.ThrowIfNull(products);
         if (currencyMultiplier <= 0)
             throw new ArgumentOutOfRangeException(nameof(currencyMultiplier), "CurrencyMultiplier must be positive.");
 
         var entries = new List<HolooProductExportEntry>();
-        foreach (var product in shadowStore.Products
+        foreach (var product in products
             .Where(static p => !p.IsDeleted)
             .Where(p => includeInactive || p.IsActive)
             .OrderBy(static p => p.ProductCode, StringComparer.OrdinalIgnoreCase))

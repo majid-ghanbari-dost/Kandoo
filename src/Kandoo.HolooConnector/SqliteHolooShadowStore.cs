@@ -1143,7 +1143,17 @@ public sealed class SqliteHolooShadowStore : IDisposable
         };
 
         foreach (var p in ListProducts())
+        {
             store.UpsertProduct(p);
+            if (!p.StockUnverified && p.VerifiedStock.HasValue)
+            {
+                store.ConfirmProductStock(
+                    p.ProductCode,
+                    p.VerifiedStock.Value,
+                    string.IsNullOrWhiteSpace(p.StockVerifiedBy) ? "operator" : p.StockVerifiedBy,
+                    p.StockVerifiedAt ?? p.ImportedAt);
+            }
+        }
         foreach (var c in ListCustomers())
             store.UpsertCustomer(c);
         foreach (var inv in ListInvoices())
@@ -1337,14 +1347,23 @@ public sealed class SqliteHolooShadowStore : IDisposable
 
     private void EnsureColumnExists(string tableName, string columnName, string definition)
     {
-        using var check = _connection.CreateCommand();
-        check.CommandText = $"PRAGMA table_info({tableName});";
-        using var reader = check.ExecuteReader();
-        while (reader.Read())
+        var exists = false;
+        using (var check = _connection.CreateCommand())
         {
-            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
-                return;
+            check.CommandText = $"PRAGMA table_info({tableName});";
+            using var reader = check.ExecuteReader();
+            while (reader.Read())
+            {
+                if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                {
+                    exists = true;
+                    break;
+                }
+            }
         }
+
+        if (exists)
+            return;
 
         using var alter = _connection.CreateCommand();
         alter.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {definition};";
