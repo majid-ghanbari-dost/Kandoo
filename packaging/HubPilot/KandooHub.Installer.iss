@@ -142,9 +142,9 @@ end;
 
 procedure InitializeWizard;
 begin
-  { {app} is only expandable at ssPostInstall unless it is referenced inside [Code], so this line
-    is what makes ExpandConstant('{app}') work on the wizard's data page. Without it the
-    containment check would compare against an empty string and never refuse anything. }
+  { A constant is only expandable at ssPostInstall unless it is actually referenced inside
+    [Code]; this line is what makes the app-dir constant usable on the wizard's data page.
+    Without it the containment check would compare against an empty string and never refuse. }
   Log('Install folder: ' + ExpandConstant('{app}'));
   { Placement and title follow the Setup.dc.html board: the data folder is its own step, after
     the program folder, before the summary. }
@@ -203,8 +203,10 @@ end;
 
 { Runs before each runtime folder is populated. On an upgrade over an existing installation this
   removes what the previous version left there, so the new build never runs beside an old DLL it
-  no longer ships. It only ever deletes inside {app}\hub or {app}\app: the caller passes the target
-  folder, and a folder outside {app} is refused. }
+  no longer ships. It only ever deletes inside the hub or app folder under the install directory:
+  the caller passes the target folder, and anything outside that directory is refused.
+  Note for maintainers: an Inno brace comment ends at the first closing brace, so a comment may
+  never contain a path constant; that is why these read as words rather than constants. }
 procedure ClearStaleRuntimeFolder(Target: String);
 var
   AppDir: String;
