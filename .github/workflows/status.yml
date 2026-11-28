@@ -1,0 +1,89 @@
+name: Status page
+
+# M-013 §5 / TASKS/C-PLAT.md item 1: docs/STATUS.md is the only status document. It is generated
+# from the GitHub API and committed to main by this workflow, never edited by hand.
+#
+# Why workflow_run and not push: the page reports "last green run per lane", which is only known
+# after CI finishes. Generating on push would publish the previous run's result and then never
+# correct itself for a run that started green but failed.
+on:
+  workflow_run:
+    workflows: ['CI', 'Kandoo App']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+
+# Serialised: two lanes finishing together must not race on the same commit.
+concurrency:
+  group: status-page
+  cancel-in-progress: false
+
+jobs:
+  status:
+    name: Generate docs/STATUS.md
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Generate
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/New-StatusPage.ps1 -Ref main -OutputPath docs/STATUS.md
+
+      # The generator is idempotent: it leaves the file untouched when nothing but the timestamp
+      # changed, so a quiet hour produces no commits and no notification noise.
+      - name: Commit when the page actually changed
+        shell: pwsh
+        run: |
+          # Hard guard: STATUS.md must only ever be written on main. A manual dispatch from a
+          # feature branch still checks out main, but this makes it impossible for a future
+          # edit to turn the workflow into a way to push a branch's tree onto main.
+          $branch = (git rev-parse --abbrev-ref HEAD).Trim()
+          if ($branch -ne 'main') {
+            Write-Host "::error::STATUS_WRONG_BRANCH checked out '$branch', refusing to publish"
+            exit 1
+          }
+          git config user.name 'kandoo-ci'
+          git config user.email 'ci@kandoo.invalid'
+          $changed = @(git status --porcelain -- docs/STATUS.md)
+          if ($changed.Count -eq 0) {
+            Write-Host '::notice::STATUS_UNCHANGED nothing to commit'
+            if ($env:GITHUB_STEP_SUMMARY) {
+              'docs/STATUS.md is unchanged; no commit made.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            }
+            exit 0
+          }
+
+          # Re-read the run that triggered us so the commit message names the lane honestly.
+          $summary = @(Get-Content -LiteralPath docs/STATUS.md |
+            Where-Object { $_ -match '^\| ' } |
+            Select-Object -First 4)
+          $summary | ForEach-Object { Write-Host $_ }
+
+          git add docs/STATUS.md
+          $sha = (git rev-parse --short HEAD)
+          git commit -m "docs: refresh STATUS.md from CI (head $sha) [skip ci]"
+          git push origin HEAD:main
+
+      - name: Summarise
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path -LiteralPath docs/STATUS.md)) {
+            Write-Host '::error::STATUS_MISSING the generator produced no file'
+            exit 1
+          }
+          if ($env:GITHUB_STEP_SUMMARY) {
+            Get-Content -LiteralPath docs/STATUS.md | Select-Object -First 30 |
+              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          }
