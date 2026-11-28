@@ -8,7 +8,7 @@ public sealed record HolooProductExportEntry(
     ProductRegistrationInput RegistrationInput,
     bool StockUnverified,
     decimal? HolooVisibleStock,
-    HolooPriceResolution PriceResolution,
+    StockVerificationResult PriceVerification,
     string OriginBadgeFa,
     string StockBadgeFa);
 
@@ -35,9 +35,12 @@ public static class HolooProductCatalogExporter
             .Where(p => includeInactive || p.IsActive)
             .OrderBy(static p => p.ProductCode, StringComparer.OrdinalIgnoreCase))
         {
-            var priceRes = HolooPriceResolver.Resolve(product);
-            var unitPriceRials = priceRes.ResolvedSalePrice is > 0m
-                ? checked((long)Math.Round(priceRes.ResolvedSalePrice.Value * currencyMultiplier, MidpointRounding.AwayFromZero))
+            var priceRes = HolooStockVerifier.MarkUnverified(
+                product.ProductCode,
+                product.ExplicitSalePrice,
+                product.LastSoldPrice);
+            var unitPriceRials = priceRes.EffectivePrice is > 0m
+                ? checked((long)Math.Round(priceRes.EffectivePrice.Value * currencyMultiplier, MidpointRounding.AwayFromZero))
                 : 0L;
 
             long? purchasePriceRials = product.BuyPrice is >= 0m
@@ -79,7 +82,7 @@ public static class HolooProductCatalogExporter
                 opFields.Add(new ProductOperatorField("holoo_product_code", product.ProductCode));
             }
 
-            opFields.Add(new ProductOperatorField("price_source", priceRes.Source.ToString()));
+            opFields.Add(new ProductOperatorField("price_source", priceRes.PriceSource ?? "none"));
             if (!string.IsNullOrWhiteSpace(product.UnitName))
                 opFields.Add(new ProductOperatorField("holoo_unit", product.UnitName.Trim()));
 

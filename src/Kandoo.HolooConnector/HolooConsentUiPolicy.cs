@@ -43,8 +43,8 @@ public sealed record HolooReadOnlyConnectionSettings(
         if (!ConsentGranted || !ReadOnlyConfirmed)
             throw new HolooConsentRequiredException("Both ConsentGranted and ReadOnlyConfirmed are required before building a SQL connection string.");
 
-        if (PreferredTier == HolooAccessTier.Tier3ExportOnly)
-            throw new InvalidOperationException("Tier3ExportOnly does not permit SQL Server connections.");
+        if (PreferredTier == HolooAccessTier.Tier3PrintCaptureFallback)
+            throw new InvalidOperationException("Tier3PrintCaptureFallback does not permit SQL Server connections.");
 
         ValidateForPersistence();
 
@@ -132,21 +132,21 @@ public static class HolooConsentUiPolicy
         TierOptionsFa: new[]
         {
             new HolooConsentTierOption(
-                HolooAccessTier.Tier1ReadOnlyHolooCopy,
+                HolooAccessTier.Tier1WindowsAdminProvisioning,
                 "حالت پیشنهادی: کپی یا بکاپ دیتابیس هلو (HolooCopy)",
-                "امن‌ترین روش؛ کندو به فایل کپی یا بکاپ بازیابی‌شده متصل می‌شود و هیچ تماسی با دیتابیس زنده هلو ندارد.",
+                "امن‌ترین روش؛ کندو به فایل کپی یا بکاپ بازیابی‌شده با حساب فقط‌خواندنی متصل می‌شود و هیچ تماسی با دیتابیس زنده هلو ندارد.",
                 IsRecommended: true,
                 RequiresElevatedWarning: false),
             new HolooConsentTierOption(
-                HolooAccessTier.Tier2ReadOnlyDirect,
+                HolooAccessTier.Tier2OneTimeAdminPassword,
                 "حالت پیشرفته: اتصال مستقیم فقط‌خواندنی به SQL هلو",
-                "فقط برای مدیران فنی با کاربر فقط‌خواندنی (db_datareader + DENY WRITE) و ApplicationIntent=ReadOnly.",
+                "فقط برای مدیران فنی با کاربر فقط‌خواندنی (db_datareader + DENY WRITE) و ApplicationIntent=ReadOnly (گذرواژه مدیر هرگز ذخیره نمی‌شود).",
                 IsRecommended: false,
                 RequiresElevatedWarning: true),
             new HolooConsentTierOption(
-                HolooAccessTier.Tier3ExportOnly,
-                "خروجی فایل هلو (بدون اتصال SQL)",
-                "ورود اطلاعات از فایل CSV/خروجی هلو بدون برقراری اتصال SQL.",
+                HolooAccessTier.Tier3PrintCaptureFallback,
+                "جایگزین بدون SQL (ثبت از مسیر چاپ / خروجی فایل)",
+                "دریافت اطلاعات بدون برقراری اتصال SQL روی سرور هلو.",
                 IsRecommended: false,
                 RequiresElevatedWarning: false),
         },
@@ -161,7 +161,7 @@ public static class HolooConsentUiPolicy
         string managerName,
         string sqlInstanceName,
         string databaseName,
-        HolooAccessTier preferredTier = HolooAccessTier.Tier1ReadOnlyHolooCopy,
+        HolooAccessTier preferredTier = HolooAccessTier.Tier1WindowsAdminProvisioning,
         bool consentGranted = true,
         bool readOnlyConfirmed = true,
         DateTimeOffset? now = null)
@@ -204,7 +204,7 @@ public static class HolooConsentUiPolicy
         {
             var emptyRevoked = new HolooReadOnlyConnectionSettings(
                 false, "مدیر فروشگاه", "(none)", "(none)",
-                HolooAccessTier.Tier3ExportOnly, false, at);
+                HolooAccessTier.Tier3PrintCaptureFallback, false, at);
             store.SaveConnectionSettings(emptyRevoked);
             return emptyRevoked;
         }

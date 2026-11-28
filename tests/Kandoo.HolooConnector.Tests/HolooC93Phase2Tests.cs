@@ -424,14 +424,14 @@ public sealed class HolooC93Phase2Tests
             Assert.Equal("Q-C93-01", screen.Placement.QuestionId);
             Assert.Equal(HolooConsentPlacementMode.PendingPmResolution, screen.Placement.PlacementMode);
             Assert.Equal(4, screen.GuaranteesFa.Count);
-            Assert.Contains(screen.TierOptionsFa, static t => t.Tier == HolooAccessTier.Tier1ReadOnlyHolooCopy && t.IsRecommended);
+            Assert.Contains(screen.TierOptionsFa, static t => t.Tier == HolooAccessTier.Tier1WindowsAdminProvisioning && t.IsRecommended);
 
             using var store = new SqliteHolooShadowStore(dbPath);
             var settings = HolooConsentUiPolicy.CreateValidatedSettings(
                 managerName: "علی مدیر",
                 sqlInstanceName: @"LOCALHOST\HOLOO",
                 databaseName: "HolooCopy",
-                preferredTier: HolooAccessTier.Tier1ReadOnlyHolooCopy,
+                preferredTier: HolooAccessTier.Tier1WindowsAdminProvisioning,
                 consentGranted: true,
                 readOnlyConfirmed: true,
                 now: DateTimeOffset.Parse("2026-11-27T10:00:00Z"));
