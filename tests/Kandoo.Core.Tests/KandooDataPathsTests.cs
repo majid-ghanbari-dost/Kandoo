@@ -21,7 +21,7 @@ public sealed class KandooDataPathsTests
 
         var paths = KandooDataPaths.Resolve(KandooDataPaths.DefaultRoot(local), install);
 
-        Assert.Equal(Path.Combine(local, "Kandoo"), paths.Root.TrimEndingDirectorySeparator());
+        Assert.Equal(Path.Combine(local, "Kandoo"), Path.TrimEndingDirectorySeparator(paths.Root));
         Assert.False(KandooDataPaths.IsSameOrInside(paths.Root, install));
         // Per-user, not per-machine: two Windows accounts must not share one database.
         Assert.DoesNotContain(
@@ -59,7 +59,7 @@ public sealed class KandooDataPathsTests
 
         Assert.False(KandooDataPaths.IsSameOrInside(sibling, install));
         var paths = KandooDataPaths.Resolve(sibling, install);
-        Assert.Equal(sibling.TrimEndingDirectorySeparator(), paths.Root);
+        Assert.Equal(Path.TrimEndingDirectorySeparator(sibling), paths.Root);
     }
 
     [Fact]
