@@ -1101,6 +1101,21 @@ public sealed class SqliteHolooShadowStore : IDisposable
         }
     }
 
+    public IReadOnlyList<HolooConsentRecord> ListConsents()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM holoo_dm_consents ORDER BY rowid DESC;";
+            using var reader = cmd.ExecuteReader();
+            var list = new List<HolooConsentRecord>();
+            while (reader.Read())
+                list.Add(ReadConsent(reader));
+            return list;
+        }
+    }
+
     public void RevokeConsent(Guid consentId, DateTimeOffset revokedAt)
     {
         lock (_gate)

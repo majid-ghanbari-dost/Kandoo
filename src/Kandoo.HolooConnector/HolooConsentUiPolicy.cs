@@ -2,6 +2,8 @@ using Microsoft.Data.SqlClient;
 
 namespace Kandoo.HolooConnector;
 
+public sealed class HolooConsentRequiredException(string message) : InvalidOperationException(message);
+
 /// <summary>
 /// UX spec placement decision status for the Holoo read-only connection &amp; consent screen.
 /// docs/product-ux-spec.md (§2.2, §8) explicitly leaves placement unresolved ([؟]), filed as Q-C93-01.

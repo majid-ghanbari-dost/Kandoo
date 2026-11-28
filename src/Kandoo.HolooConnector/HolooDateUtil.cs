@@ -12,13 +12,33 @@ internal static class HolooDateUtil
 {
     private static readonly PersianCalendar Jalali = new();
 
+    public static string NormalizeDigits(string raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+            return raw;
+
+        Span<char> buffer = raw.Length <= 256 ? stackalloc char[raw.Length] : new char[raw.Length];
+        for (var i = 0; i < raw.Length; i++)
+        {
+            var ch = raw[i];
+            buffer[i] = ch switch
+            {
+                >= '\u06F0' and <= '\u06F9' => (char)('0' + ch - '\u06F0'),
+                >= '\u0660' and <= '\u0669' => (char)('0' + ch - '\u0660'),
+                _ => ch,
+            };
+        }
+
+        return new string(buffer);
+    }
+
     public static bool TryParseTimestamp(string? raw, out DateTimeOffset timestamp)
     {
         timestamp = default;
         if (string.IsNullOrWhiteSpace(raw))
             return false;
 
-        var trimmed = raw.Trim();
+        var trimmed = NormalizeDigits(raw.Trim());
 
         // Detect Jalali YYYY/MM/DD or YYYY-MM-DD (12xx..15xx) before Gregorian DateTimeOffset.TryParse
         // so Jalali strings are converted accurately via PersianCalendar instead of rejected or misparsed.

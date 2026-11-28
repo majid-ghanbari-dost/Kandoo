@@ -40,24 +40,24 @@ public sealed class HolooC93Phase2Tests
             SqliteSyntheticHolooSource.CreateRealH16Schema(holooConn);
             await ExecuteNonQueryAsync(holooConn, """
                 INSERT INTO UNIT (Unit_Code, Unit_Name, Endeditdate) VALUES ('1', 'عدد', '2026-11-01T08:00:00Z');
-                INSERT INTO M_GROUP (M_groupcode, M_groupname, W_Code, Endeditdate) VALUES ('01', 'پمپ صنعتی', '1', '2026-11-01T08:00:00Z');
+                INSERT INTO M_GROUP (M_groupcode, M_groupname, Type_Anbar_C, Endeditdate) VALUES ('01', 'پمپ صنعتی', '1', '2026-11-01T08:00:00Z');
                 INSERT INTO S_GROUP (M_groupcode, S_groupcode, S_groupname, Endeditdate) VALUES ('01', '02', 'پمپ آب', '2026-11-01T08:00:00Z');
-                INSERT INTO WH_TYPE (W_Code, W_Name) VALUES ('1', 'انبار مرکزی');
-                INSERT INTO ARTICLE (A_Code, A_Name, Buy_Price, Sel_Price, Exist, Unit_Code, M_groupcode, S_groupcode, Endeditdate, IsActive, "Delete")
-                VALUES ('0102001', 'پمپ تست مصنوعی', 500000, 750000, 14, '1', '01', '02', '2026-11-02T10:00:00Z', 1, 0);
-                INSERT INTO CUSTOMER (C_Code, C_Name, C_Family, C_Mobile, Endeditdate, "Delete")
+                INSERT INTO TYPE_ANB (Type_Anbar_C, Type_Anbar_N) VALUES ('1', 'انبار مرکزی');
+                INSERT INTO ARTICLE (A_Code, A_Name, Buy_Price, Sel_Price, Exist, VahedCode, Endeditdate, IsActive, "Delete")
+                VALUES ('0102001', 'پمپ تست مصنوعی', 500000, 750000, 14, '1', '2026-11-02T10:00:00Z', 1, 0);
+                INSERT INTO CUSTOMER (C_Code, C_Name, C_AliasName, C_Mobile, Endeditdate, "Delete")
                 VALUES ('C100', 'علی', 'نمونه', '09123456789', '2026-11-01T12:00:00Z', 0);
                 INSERT INTO FACTURE (Fac_Code, Fac_Type, Fac_Date, C_Code, Sum_Price, Takhfif, "Delete")
                 VALUES ('F9001', 1, '2026-11-01T15:00:00Z', 'C100', 750000, 0, 0);
-                INSERT INTO FACTART (Fac_Code, Row_Number, A_Code, Few_Article, Price, Buy_Price)
+                INSERT INTO FACTART (Fac_Code, A_Index, A_Code, Few_Article, Sel_Price, Buy_Price)
                 VALUES ('F9001', 1, '0102001', 1, 750000, 500000);
                 """);
 
-            using var store = new SqliteHolooShadowStore(dbPath);
+            using var store = SqliteHolooShadowStore.OpenFile(dbPath);
             var source = new SqliteSyntheticHolooSource(holooConn);
-            var sync = new HolooIncrementalSync();
+            var sync = new HolooIncrementalSync(new HolooShadowStore());
 
-            var summary = await sync.RunAsync(source, store, DateTimeOffset.Parse("2026-11-02T12:00:00Z"));
+            var summary = await sync.SyncAsync(source, store, DateTimeOffset.Parse("2026-11-02T12:00:00Z"));
             Assert.Equal(HolooSyncMode.Full, summary.SyncMode);
             Assert.Equal("H1-6", summary.SchemaVersion);
 
@@ -121,7 +121,7 @@ public sealed class HolooC93Phase2Tests
                     """);
             }
 
-            using var store = new SqliteHolooShadowStore(dbPath);
+            using var store = SqliteHolooShadowStore.OpenFile(dbPath);
             var latest = store.GetLatestCheckpoint();
             Assert.NotNull(latest);
             Assert.Equal(5, latest!.ProductsImported);
@@ -157,15 +157,15 @@ public sealed class HolooC93Phase2Tests
             """);
 
         var source = new SqliteSyntheticHolooSource(holooConn);
-        var sync = new HolooIncrementalSync();
+        var sync = new HolooIncrementalSync(new HolooShadowStore());
 
-        var run1 = await sync.RunAsync(source, null, DateTimeOffset.Parse("2026-11-01T10:00:00Z"));
+        var run1 = await sync.SyncAsync(source, null, DateTimeOffset.Parse("2026-11-01T10:00:00Z"));
         Assert.Equal("H1-7", run1.SchemaVersion);
         Assert.Equal(HolooSyncMode.Full, run1.SyncMode);
 
         // Upgrade version marker to H1-8 -> fingerprint + version drift forces clean full re-read
         await ExecuteNonQueryAsync(holooConn, "DELETE FROM HOLOO_VERSION; INSERT INTO HOLOO_VERSION (HolooVersion) VALUES ('H1-8');");
-        var run2 = await sync.RunAsync(source, null, DateTimeOffset.Parse("2026-11-02T10:00:00Z"));
+        var run2 = await sync.SyncAsync(source, null, DateTimeOffset.Parse("2026-11-02T10:00:00Z"));
         Assert.Equal("H1-8", run2.SchemaVersion);
         Assert.Equal(HolooSyncMode.Full, run2.SyncMode);
         Assert.Equal(1, run2.ProductsImported);
@@ -196,12 +196,12 @@ public sealed class HolooC93Phase2Tests
                 F2,1,2026-11-05T12:00:00Z,C2,250000,0
                 """);
             await File.WriteAllTextAsync(Path.Combine(dir, "FACTART.csv"), """
-                Fac_Code,Row_Number,A_Code,Few_Article,Price
+                Fac_Code,A_Index,A_Code,Few_Article,Sel_Price
                 F1,1,P1,1,100000
                 F2,1,P3,1,250000
                 """);
 
-            var source = new CsvBundleHolooSource(dir);
+            var source = new CsvBundleHolooSource(dir, dir);
             var schema = await source.InspectSchemaAsync();
             Assert.Equal("H1-7", schema.Version.Value);
 
@@ -228,7 +228,7 @@ public sealed class HolooC93Phase2Tests
         var dbPath = Path.Combine(Path.GetTempPath(), $"kandoo-rev-{Guid.NewGuid():N}.db");
         try
         {
-            using var durable = new SqliteHolooShadowStore(dbPath);
+            using var durable = SqliteHolooShadowStore.OpenFile(dbPath);
             var memory = new HolooShadowStore { SchemaVersion = "H1-6" };
             var now = DateTimeOffset.Parse("2026-11-27T09:00:00Z");
 
@@ -426,7 +426,7 @@ public sealed class HolooC93Phase2Tests
             Assert.Equal(4, screen.GuaranteesFa.Count);
             Assert.Contains(screen.TierOptionsFa, static t => t.Tier == HolooAccessTier.Tier1WindowsAdminProvisioning && t.IsRecommended);
 
-            using var store = new SqliteHolooShadowStore(dbPath);
+            using var store = SqliteHolooShadowStore.OpenFile(dbPath);
             var settings = HolooConsentUiPolicy.CreateValidatedSettings(
                 managerName: "علی مدیر",
                 sqlInstanceName: @"LOCALHOST\HOLOO",
