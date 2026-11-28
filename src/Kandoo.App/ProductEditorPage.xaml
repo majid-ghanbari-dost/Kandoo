@@ -162,7 +162,7 @@
 
                             <!-- Row 9: Cascading Group / Subgroup (اختیاری، آبشاری per UX spec §4) -->
                             <Grid x:Name="CreateGroupRow"
-                                  ColumnDefinitions="130,*,*,140"
+                                  ColumnDefinitions="130,*,*,Auto,Auto"
                                   ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
                                 <Border x:Name="CreateGroupBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
@@ -171,7 +171,18 @@
                                 <Border x:Name="CreateSubGroupBorder" Grid.Column="2" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
                                     <Picker x:Name="CreateSubGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه (آبشاری)" IsEnabled="False" />
                                 </Border>
-                                <Label Grid.Column="3" Text="اختیاری، آبشاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="3"
+                                        x:Name="CreateNewGroupButton"
+                                        Text="+ گروه"
+                                        FontFamily="{StaticResource FontFamilyBold}"
+                                        FontSize="13"
+                                        BackgroundColor="{StaticResource Wax}"
+                                        TextColor="{StaticResource Ink}"
+                                        CornerRadius="8"
+                                        MinimumHeightRequest="44"
+                                        Padding="12,0"
+                                        Clicked="OnCreateNewGroupClicked" />
+                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
                             </Grid>
 
                             <Button x:Name="RestoreHiddenFieldsButton"
@@ -188,7 +199,7 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <!-- Action row from Product.dc.html -->
+                    <!-- Action row from Product.dc.html + UX spec §4 -->
                     <HorizontalStackLayout Spacing="12">
                         <Button x:Name="CreateSaveButton"
                                 Style="{StaticResource PrimaryButtonStyle}"
@@ -198,6 +209,14 @@
                                 Text="ثبت کالا"
                                 Clicked="OnCreateSaveClicked"
                                 SemanticProperties.Description="ثبت کالای جدید در هاب" />
+                        <Button x:Name="CreateSaveAndNextButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                BackgroundColor="{StaticResource Honey}"
+                                TextColor="{StaticResource Ink}"
+                                CornerRadius="10"
+                                Text="ذخیره و ثبت بعدی"
+                                Clicked="OnCreateSaveAndNextClicked"
+                                SemanticProperties.Description="ثبت کالا و آماده‌سازی فرم برای کالای بعدی" />
                         <Label VerticalOptions="Center"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"

@@ -104,15 +104,7 @@ public sealed record AccountingSummaryView(
     public string ProfitDisplay => FormattableString.Invariant($"{ProfitRials:N0} ریال");
     public string ReceivablesDisplay => FormattableString.Invariant($"{ReceivableOutstandingRials:N0} ریال");
     public string StockValueDisplay => FormattableString.Invariant($"{StockValueRials:N0} ریال");
-    public string GeneratedJalaliDateDisplay
-    {
-        get
-        {
-            var tehran = GeneratedAtUtc.ToOffset(TimeSpan.FromMinutes(210));
-            var j = JalaliDateConverter.FromGregorian(tehran.Year, tehran.Month, tehran.Day);
-            return string.Create(CultureInfo.InvariantCulture, $"{j.Year:0000}/{j.Month:00}/{j.Day:00}");
-        }
-    }
+    public string GeneratedJalaliDateDisplay => JalaliDateConverter.Format(GeneratedAtUtc);
 }
 
 public sealed record InventoryGroupValueRow(

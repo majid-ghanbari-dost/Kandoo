@@ -199,6 +199,41 @@ public partial class ProductEditorPage : ContentPage
         RefreshSubGroupPicker(rootId, CreateSubGroupPicker, selectedSubGroupId: null, isEdit: false);
     }
 
+    private async void OnCreateNewGroupClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به هاب لازم است.", isError: true);
+            return;
+        }
+
+        var parentId = GetSelectedRootGroupId(CreateGroupPicker);
+        var parentName = parentId is not null
+            ? _rootGroups.FirstOrDefault(g => string.Equals(g.GroupId, parentId, StringComparison.Ordinal))?.LeafName
+            : null;
+        var promptTitle = parentId is null ? "تعریف گروه اصلی جدید" : $"تعریف زیرگروه در «{parentName}»";
+        var entered = await DisplayPromptAsync(promptTitle, "نام گروه یا زیرگروه را وارد کنید:", "ثبت", "انصراف");
+        if (string.IsNullOrWhiteSpace(entered))
+        {
+            return;
+        }
+
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            var created = await source.CreateGroupAsync(entered.Trim(), parentId, parentName);
+            await LoadGroupsAsync();
+            PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
+            ShowStatus($"گروه «{created.Name}» ثبت و انتخاب شد.", isError: false);
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = exception.Message;
+            ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+        }
+    }
+
     private void OnEditGroupChanged(object? sender, EventArgs e)
     {
         var rootId = GetSelectedRootGroupId(EditGroupPicker);
@@ -435,7 +470,13 @@ public partial class ProductEditorPage : ContentPage
             : StoreSidebarHelper.BorderTan;
     }
 
-    private async void OnCreateSaveClicked(object? sender, EventArgs e)
+    private async void OnCreateSaveClicked(object? sender, EventArgs e) =>
+        await SaveCreatedProductAsync(focusNextAfterSave: false);
+
+    private async void OnCreateSaveAndNextClicked(object? sender, EventArgs e) =>
+        await SaveCreatedProductAsync(focusNextAfterSave: true);
+
+    private async Task SaveCreatedProductAsync(bool focusNextAfterSave)
     {
         HighlightMandatoryBorders();
         if (!HubProductEditorDataSource.TryValidateCreateForm(
@@ -486,6 +527,7 @@ public partial class ProductEditorPage : ContentPage
         }
 
         CreateSaveButton.IsEnabled = false;
+        CreateSaveAndNextButton.IsEnabled = false;
         try
         {
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
@@ -543,6 +585,10 @@ public partial class ProductEditorPage : ContentPage
             }
 
             HighlightMandatoryBordersToDefault();
+            if (focusNextAfterSave)
+            {
+                CreateNameEntry.Focus();
+            }
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -552,6 +598,7 @@ public partial class ProductEditorPage : ContentPage
         finally
         {
             CreateSaveButton.IsEnabled = true;
+            CreateSaveAndNextButton.IsEnabled = true;
         }
     }
 

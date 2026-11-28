@@ -430,9 +430,7 @@ public static class CustomerMapper
                 return jalali;
             }
 
-            var tehran = dto.ToOffset(TimeSpan.FromMinutes(210));
-            var j = JalaliDateConverter.FromGregorian(tehran.Year, tehran.Month, tehran.Day);
-            return string.Create(CultureInfo.InvariantCulture, $"{j.Year:0000}/{j.Month:00}/{j.Day:00}");
+            return JalaliDateConverter.Format(dto);
         }
 
         return jalali;

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Kandoo.Core;
 using Xunit;
 
 namespace Kandoo.App.Tests;
@@ -116,7 +117,7 @@ public sealed class CWinBBacklogVerificationTests
                 new ProductOperatorField("بسته", "۵۰ عددی")
             });
 
-        var warning = await Assert.ThrowsAsync<ProductNearDuplicateWarningException>(
+        var warning = await Assert.ThrowsAsync<ProductNearDuplicateException>(
             () => source.CreateProductDetailedAsync(initialRequest));
         Assert.Equal("prod-existing-77", warning.CandidateProductId);
 
@@ -249,10 +250,7 @@ public sealed class CWinBBacklogVerificationTests
         var backupName = HubStatusDataSource.BuildBackupFileName(
             new DateTimeOffset(2026, 11, 27, 14, 5, 9, TimeSpan.Zero),
             Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"));
-        Assert.Equal("kandoo-hub-20261127T140509Z-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee".Replace("-", "") switch
-        {
-            _ => "kandoo-hub-20261127T140509Z-aaaaaaaabbbbccccddddeeeeeeeeeeee.db"
-        }, backupName);
+        Assert.Equal("kandoo-hub-20261127T140509Z-aaaaaaaabbbbccccddddeeeeeeeeeeee.db", backupName);
     }
 
     [Fact]
@@ -287,7 +285,7 @@ public sealed class CWinBBacklogVerificationTests
             Assert.Equal("30008810", saved.SmsSenderLine);
             Assert.Equal("09351112233", saved.SmsTestPhone);
 
-            var rawJson = File.ReadAllText(store.SettingsFilePath);
+            var rawJson = File.ReadAllText(store.FilePath);
             Assert.DoesNotContain("api_key", rawJson, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("password", rawJson, StringComparison.OrdinalIgnoreCase);
 
@@ -406,6 +404,53 @@ public sealed class CWinBBacklogVerificationTests
         Assert.Equal("بادکنک کرومی", top[0].ProductName);
         Assert.Equal(5_000, top[0].QuantityMillis);
         Assert.Equal(1_250_000, top[0].AmountRials);
+    }
+
+    [Fact]
+    public async Task EdgeCaseHardening_HandlesArabicIndicDigitsNegativeInputsLongRtlNamesAndNetworkDrop()
+    {
+        // Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) + Persian thousand separator (٬) + zero stock allowed on create
+        var longPersianName = new string('آ', 120) + " — بادکنک آرایی ویژه جشن سالگرد";
+        Assert.True(HubProductEditorDataSource.TryValidateCreateForm(
+            longPersianName,
+            "١٬٢٥٠٬٠٠٠",
+            "٠",
+            "٩٠٠٬٠٠٠",
+            "٢٠٤",
+            out var unitPrice,
+            out var stockMillis,
+            out var purchasePrice,
+            out var tagNo,
+            out _));
+        Assert.Equal(1_250_000, unitPrice);
+        Assert.Equal(0, stockMillis);
+        Assert.Equal(900_000, purchasePrice);
+        Assert.Equal(204, tagNo);
+
+        // Negative price and negative stock must be rejected
+        Assert.False(HubProductEditorDataSource.TryValidateCreateForm(
+            "کالای تستی", "-100", "5", null, null,
+            out _, out _, out _, out _, out var negPriceErr));
+        Assert.NotEmpty(negPriceErr);
+
+        Assert.False(HubProductEditorDataSource.TryValidateCreateForm(
+            "کالای تستی", "100000", "-1", null, null,
+            out _, out _, out _, out _, out var negStockErr));
+        Assert.NotEmpty(negStockErr);
+
+        // Zero stock delta in adjustment must be rejected
+        Assert.False(HubProductEditorDataSource.TryValidateStockAdjustment(
+            10_000, "۰", "شمارش", out _, out _, out var zeroDeltaErr));
+        Assert.NotEmpty(zeroDeltaErr);
+
+        // Network drop mid-action surfaces HttpRequestException cleanly (not swallowed or converted to silent empty data)
+        var droppingHandler = new StubHandler(_ =>
+            throw new HttpRequestException("Simulated Wi-Fi disconnect mid-request"));
+        var statusSource = new HubStatusDataSource(new HttpClient(droppingHandler), TestSettings);
+        await Assert.ThrowsAsync<HttpRequestException>(() => statusSource.GetStatusAsync());
+
+        var accountingSource = new HubAccountingDataSource(new HttpClient(droppingHandler), TestSettings);
+        await Assert.ThrowsAsync<HttpRequestException>(() => accountingSource.LoadSummaryAsync());
     }
 
     [Fact]

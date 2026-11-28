@@ -125,11 +125,11 @@ public sealed record HubStatusRow(
 
     public static string FormatPersianTimestamp(DateTimeOffset timestampUtc)
     {
-        var tehran = timestampUtc.ToOffset(TimeSpan.FromMinutes(210));
-        var jalali = JalaliDateConverter.FromGregorian(tehran.Year, tehran.Month, tehran.Day);
+        var tehran = JalaliDateConverter.ToTehran(timestampUtc);
+        var dateText = JalaliDateConverter.Format(timestampUtc);
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{jalali.Year:0000}/{jalali.Month:00}/{jalali.Day:00} ساعت {tehran.Hour:00}:{tehran.Minute:00}");
+            $"{dateText} ساعت {tehran.Hour:00}:{tehran.Minute:00}");
     }
 
     private static string TranslateReason(string? reason, string fallback) => reason switch

@@ -287,6 +287,54 @@ public sealed class HubProductEditorDataSource
         return ParseGroupOptions(document.RootElement);
     }
 
+    public async Task<GroupOption> CreateGroupAsync(
+        string name,
+        string? parentGroupId = null,
+        string? parentGroupName = null,
+        string? groupId = null,
+        string? operationId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Group name is required.", nameof(name));
+        }
+
+        var trimmedName = name.Trim();
+        var effectiveGroupId = string.IsNullOrWhiteSpace(groupId)
+            ? $"grp-{Guid.NewGuid():N}"
+            : groupId.Trim();
+        var effectiveParentId = string.IsNullOrWhiteSpace(parentGroupId) ? null : parentGroupId.Trim();
+
+        var body = new Dictionary<string, object?>
+        {
+            ["operation_id"] = string.IsNullOrWhiteSpace(operationId)
+                ? $"group-create-{Guid.NewGuid():N}"
+                : operationId.Trim(),
+            ["group_id"] = effectiveGroupId,
+            ["parent_group_id"] = effectiveParentId,
+            ["name"] = trimmedName
+        };
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/product-groups");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(body);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException(
+                $"Hub group creation failed with HTTP {(int)response.StatusCode}: {errorBody}.");
+        }
+
+        var display = !string.IsNullOrWhiteSpace(parentGroupName)
+            ? $"{parentGroupName.Trim()} / {trimmedName}"
+            : trimmedName;
+        return new GroupOption(effectiveGroupId, display, effectiveParentId, trimmedName);
+    }
+
     public static IReadOnlyList<GroupOption> ParseGroupOptions(JsonElement root)
     {
         var raw = new List<(string Id, string? ParentId, string Name, bool IsActive)>();
