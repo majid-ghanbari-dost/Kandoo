@@ -279,7 +279,7 @@ public sealed partial class AccountingPage : ContentPage
             _ => "امروز"
         };
 
-        var periodStats = _stats?.ForPeriod(_activePeriod);
+        var periodStats = _stats?.TryGetPeriod(_activePeriod);
         var cumulativeSalesRials = _summary.CardReader.AmountRials +
                                    _summary.CardToCard.AmountRials +
                                    _summary.Cash.AmountRials +

@@ -40,7 +40,15 @@ public sealed record AccountingStatsView(
     AccountingPeriodStats Week,
     AccountingPeriodStats Month)
 {
-    public AccountingPeriodStats? ForPeriod(AccountingPeriodKind kind) => kind switch
+    public AccountingPeriodStats ForPeriod(AccountingPeriodKind kind) => kind switch
+    {
+        AccountingPeriodKind.Week => Week,
+        AccountingPeriodKind.Month => Month,
+        AccountingPeriodKind.Custom => Month,
+        _ => Today
+    };
+
+    public AccountingPeriodStats? TryGetPeriod(AccountingPeriodKind kind) => kind switch
     {
         AccountingPeriodKind.Today => Today,
         AccountingPeriodKind.Week => Week,
