@@ -18,6 +18,9 @@ public partial class MainPage : ContentPage
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         InitializeComponent();
+#if ANDROID
+        AndroidStoreOfflineBanner.Attach(this);
+#endif
         _coordinator = new ReviewQueueCoordinator(
             new FakeReviewQueueDataSource(),
             settings => new HubReviewQueueDataSource(_httpClient, settings));
@@ -98,10 +101,12 @@ public partial class MainPage : ContentPage
             {
                 var storeId = Guid.Parse(StoreIdEntry.Text);
                 _tokenFile.Save(new DeviceTokenRecord(SessionTokenEntry.Text, storeId));
+                HubConnectionResolver.SaveHubBaseUrl(result.HubEndpoint);
             }
             catch (Exception)
             {
-                // Token persistence is best-effort; pairing still succeeded.
+                // Pairing succeeded. Persisting credentials and endpoint is best-effort;
+                // the current page still has the live settings in memory.
             }
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -276,7 +281,11 @@ public partial class MainPage : ContentPage
         try
         {
             var settings = ReadHubSettings();
-            await Navigation.PushAsync(new ProductsPage(settings));
+#if ANDROID
+            await PushStorePageAsync(new AndroidStoreProductsPage(settings));
+#else
+            await PushStorePageAsync(new ProductsPage(settings));
+#endif
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -289,7 +298,7 @@ public partial class MainPage : ContentPage
         try
         {
             var settings = ReadHubSettings();
-            await Navigation.PushAsync(new ReviewQueuePage(_coordinator, settings));
+            await PushStorePageAsync(new ReviewQueuePage(_coordinator, settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -307,7 +316,7 @@ public partial class MainPage : ContentPage
                 StatusLabel.Text = "تنظیمات هاب لازم است.";
                 return;
             }
-            await Navigation.PushAsync(new CreateInvoicePage(settings));
+            await PushStorePageAsync(new CreateInvoicePage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -325,7 +334,7 @@ public partial class MainPage : ContentPage
                 StatusLabel.Text = "تنظیمات هاب لازم است.";
                 return;
             }
-            await Navigation.PushAsync(new ProductEditorPage(settings));
+            await PushStorePageAsync(new ProductEditorPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -343,7 +352,7 @@ public partial class MainPage : ContentPage
                 StatusLabel.Text = "تنظیمات هاب لازم است.";
                 return;
             }
-            await Navigation.PushAsync(new CustomersPage(settings));
+            await PushStorePageAsync(new CustomersPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -356,7 +365,7 @@ public partial class MainPage : ContentPage
         try
         {
             var settings = ReadHubSettings();
-            await Navigation.PushAsync(new SettingsPage(settings));
+            await PushStorePageAsync(new SettingsPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -369,7 +378,7 @@ public partial class MainPage : ContentPage
         try
         {
             var settings = ReadHubSettings();
-            await Navigation.PushAsync(new ReturnsPage(settings));
+            await PushStorePageAsync(new ReturnsPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -382,7 +391,7 @@ public partial class MainPage : ContentPage
         try
         {
             var settings = ReadHubSettings();
-            await Navigation.PushAsync(new InvoicesListPage(settings));
+            await PushStorePageAsync(new InvoicesListPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -394,7 +403,7 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            await Navigation.PushAsync(new DevicesPage());
+            await PushStorePageAsync(new DevicesPage());
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -406,7 +415,7 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            await Navigation.PushAsync(new StatesPage());
+            await PushStorePageAsync(new StatesPage());
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -481,6 +490,14 @@ public partial class MainPage : ContentPage
         }
 
         return Guid.TryParse(button.CommandParameter?.ToString(), out deviceId) && deviceId != Guid.Empty;
+    }
+
+    private async Task PushStorePageAsync(ContentPage page)
+    {
+#if ANDROID
+        AndroidStoreOfflineBanner.Attach(page);
+#endif
+        await Navigation.PushAsync(page);
     }
 
     private void UpdateActionButtonState()
