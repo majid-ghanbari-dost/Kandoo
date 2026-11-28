@@ -42,9 +42,7 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         {
             using var client = NewClient();
             var result = await client.GetInvoiceAsync(session.SessionToken, _storeId, _invoiceId);
-            if (result.HttpStatus == 401
-                || result.Status == CustomerApiStatus.Unauthenticated
-                || result.Status == CustomerApiStatus.Revoked)
+            if (CustomerSessionPolicy.ShouldClearSession(result))
             {
                 // Session expiry (backlog item 2): same path as the invoices list —
                 // forget the session (device id stays remembered) and fall back to the

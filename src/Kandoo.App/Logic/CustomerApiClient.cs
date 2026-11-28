@@ -137,6 +137,18 @@ public sealed class CustomerApiClient : IDisposable
             cancellationToken);
     }
 
+    /// <summary>GET /v1/customer/session — session resume (verify a remembered token).</summary>
+    public Task<CustomerApiResult<CustomerSessionResumeResponse>> GetSessionAsync(
+        string? sessionToken, CancellationToken cancellationToken = default) =>
+        SendAsync<CustomerSessionResumeResponse>(
+            HttpMethod.Get,
+            "/v1/customer/session",
+            body: null,
+            sessionToken,
+            idempotencyKey: null,
+            includeDeviceHeader: false,
+            cancellationToken);
+
     /// <summary>DELETE /v1/customer/session — revoke the remembered session.</summary>
     public Task<CustomerApiResult<CustomerStatusResponse>> LogoutAsync(
         string? sessionToken, CancellationToken cancellationToken = default) =>
@@ -195,22 +207,27 @@ public sealed class CustomerApiClient : IDisposable
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
         var raw = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         var httpStatus = (int)response.StatusCode;
+        // Throttle vectors obligation: surface Retry-After (60) on 429 so the caller
+        // can wait instead of hammering; never treat it as an authentication failure.
+        int? retryAfterSeconds = response.Headers.RetryAfter?.Delta is { } delta
+            ? (int)delta.TotalSeconds
+            : null;
 
         if (string.IsNullOrWhiteSpace(raw))
         {
-            return CustomerApiResult<T>.Failure(httpStatus, status: null, rawBody: raw);
+            return CustomerApiResult<T>.Failure(httpStatus, status: null, rawBody: raw, retryAfterSeconds);
         }
 
         try
         {
             var value = JsonSerializer.Deserialize<T>(raw, JsonOptions);
             return value is null
-                ? CustomerApiResult<T>.Failure(httpStatus, status: null, rawBody: raw)
-                : CustomerApiResult<T>.Ok(httpStatus, value, raw);
+                ? CustomerApiResult<T>.Failure(httpStatus, status: null, rawBody: raw, retryAfterSeconds)
+                : CustomerApiResult<T>.Ok(httpStatus, value, raw, retryAfterSeconds);
         }
         catch (JsonException)
         {
-            return CustomerApiResult<T>.Failure(httpStatus, status: null, rawBody: raw);
+            return CustomerApiResult<T>.Failure(httpStatus, status: null, rawBody: raw, retryAfterSeconds);
         }
     }
 

@@ -47,9 +47,7 @@ public partial class CustomerInvoicesPage : ContentPage
         {
             using var client = NewClient();
             var result = await client.ListInvoicesAsync(_session!.SessionToken);
-            if (result.HttpStatus == 401
-                || result.Status == CustomerApiStatus.Unauthenticated
-                || result.Status == CustomerApiStatus.Revoked)
+            if (CustomerSessionPolicy.ShouldClearSession(result))
             {
                 // Session expiry (backlog item 2): forget the session — the device id
                 // stays remembered — and return to the login board. No extra copy: the

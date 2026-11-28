@@ -191,6 +191,15 @@ public sealed class CustomerInvoiceDetailResponse
     public CustomerInvoiceDetail Invoice { get; set; } = new();
 }
 
+/// <summary>GET /v1/customer/session — session resume (P-31, throttle vectors
+/// scenario session-resume). The {"status":"VALID"} envelope is read by the result;
+/// only the recorded expiry remains here.</summary>
+public sealed class CustomerSessionResumeResponse
+{
+    [JsonPropertyName("expires_at")]
+    public long ExpiresAt { get; set; }
+}
+
 /// <summary>Generic {"status": "..."} envelope (errors, logout REVOKED).</summary>
 public sealed class CustomerStatusResponse
 {
@@ -204,12 +213,14 @@ public sealed class CustomerStatusResponse
 /// </summary>
 public sealed class CustomerApiResult<T>
 {
-    private CustomerApiResult(int httpStatus, string status, T? value, string? rawBody)
+    private CustomerApiResult(
+        int httpStatus, string status, T? value, string? rawBody, int? retryAfterSeconds)
     {
         HttpStatus = httpStatus;
         Status = status;
         Value = value;
         RawBody = rawBody;
+        RetryAfterSeconds = retryAfterSeconds;
     }
 
     public int HttpStatus { get; }
@@ -217,15 +228,21 @@ public sealed class CustomerApiResult<T>
     public T? Value { get; }
     public string? RawBody { get; }
 
+    /// <summary>Retry-After seconds when the server sent the header (429 responses);
+    /// the throttle vectors pin 60. Obligation: retry later, never as an auth failure.</summary>
+    public int? RetryAfterSeconds { get; }
+
     /// <summary>Success = 2xx AND a deserialized value. A 2xx with an empty or
     /// unparseable body is a failure, never a silent success.</summary>
     public bool IsSuccess => HttpStatus is >= 200 and < 300 && Value is not null;
 
-    public static CustomerApiResult<T> Ok(int httpStatus, T value, string rawBody) =>
-        new(httpStatus, ReadStatus(rawBody) ?? string.Empty, value, rawBody);
+    public static CustomerApiResult<T> Ok(
+        int httpStatus, T value, string rawBody, int? retryAfterSeconds = null) =>
+        new(httpStatus, ReadStatus(rawBody) ?? string.Empty, value, rawBody, retryAfterSeconds);
 
-    public static CustomerApiResult<T> Failure(int httpStatus, string? status, string? rawBody) =>
-        new(httpStatus, status ?? StatusFromHttp(httpStatus), default, rawBody);
+    public static CustomerApiResult<T> Failure(
+        int httpStatus, string? status, string? rawBody, int? retryAfterSeconds = null) =>
+        new(httpStatus, status ?? StatusFromHttp(httpStatus), default, rawBody, retryAfterSeconds);
 
     private static string? ReadStatus(string rawBody)
     {
