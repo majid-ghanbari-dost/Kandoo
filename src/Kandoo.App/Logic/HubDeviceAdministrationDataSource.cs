@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace Kandoo.App;
@@ -34,6 +38,57 @@ public sealed class HubDeviceAdministrationDataSource
 
         using var document = JsonDocument.Parse(body);
         return DeviceMapper.MapArray(document.RootElement);
+    }
+
+    public async Task<IssuedPairingGrant> IssuePairingGrantAsync(
+        Guid hubDeviceId,
+        string hubLanHttpsEndpoint,
+        string requestedLevel,
+        CancellationToken cancellationToken = default)
+    {
+        if (hubDeviceId == Guid.Empty)
+        {
+            throw new ArgumentException("Active Hub device ID is required.", nameof(hubDeviceId));
+        }
+
+        if (!DeviceLevels.IsSupported(requestedLevel))
+        {
+            throw new ArgumentException("A supported companion operator level is required.", nameof(requestedLevel));
+        }
+
+        if (!Uri.TryCreate(hubLanHttpsEndpoint?.Trim(), UriKind.Absolute, out var endpointUri) ||
+            endpointUri.Scheme != Uri.UriSchemeHttps ||
+            endpointUri.IsLoopback)
+        {
+            throw new ArgumentException(
+                "نشانی LAN هاب برای گوشی باید با https:// و آی‌پی شبکه محلی (غیر از localhost) باشد.",
+                nameof(hubLanHttpsEndpoint));
+        }
+
+        var normalizedEndpoint = endpointUri.AbsoluteUri.TrimEnd('/');
+        var payload = new Dictionary<string, object?>
+        {
+            ["hub_device_id"] = hubDeviceId,
+            ["hub_endpoint"] = normalizedEndpoint,
+            ["requested_device_role"] = "COMPANION",
+            ["requested_level"] = requestedLevel
+        };
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/pairing-grants");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(payload);
+        using var response = await _client.SendAsync(
+            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw Error(response, body);
+        }
+
+        using var document = JsonDocument.Parse(body);
+        return ParsePairingGrantResponse(document.RootElement);
     }
 
     public async Task<DeviceRow> ChangeLevelAsync(
@@ -82,6 +137,92 @@ public sealed class HubDeviceAdministrationDataSource
         {
             throw new JsonException("Hub returned an unsupported revoke result.");
         }
+    }
+
+    public static IssuedPairingGrant ParsePairingGrantResponse(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object ||
+            HubApiUtilities.RequiredString(root, "status") != "PAIRING_QR_ISSUED" ||
+            !root.TryGetProperty("qr", out var qr) ||
+            qr.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("Hub pairing grant response must contain PAIRING_QR_ISSUED and qr object.");
+        }
+
+        var rawQr = qr.GetRawText();
+        var parsed = PairingCodeParser.Parse(rawQr);
+        var hubDeviceId = HubApiUtilities.RequiredGuid(qr, "hub_device_id");
+        var level = HubApiUtilities.RequiredString(qr, "operator_level");
+        var issuedAt = DateTimeOffset.Parse(
+            HubApiUtilities.RequiredString(qr, "issued_at"),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind);
+        var expiresAt = DateTimeOffset.Parse(
+            HubApiUtilities.RequiredString(qr, "expires_at"),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind);
+
+        return new IssuedPairingGrant(
+            parsed.PairingId,
+            parsed.Nonce,
+            parsed.StoreId,
+            hubDeviceId,
+            level,
+            parsed.HubEndpoint,
+            issuedAt,
+            expiresAt,
+            rawQr);
+    }
+
+    public static string SuggestCompanionHttpsEndpoint(string? currentBaseUrl)
+    {
+        int port = 8443;
+        if (!string.IsNullOrWhiteSpace(currentBaseUrl) &&
+            Uri.TryCreate(currentBaseUrl.Trim(), UriKind.Absolute, out var uri))
+        {
+            if (uri.Scheme == Uri.UriSchemeHttps && !uri.IsLoopback)
+            {
+                return uri.AbsoluteUri.TrimEnd('/');
+            }
+
+            if (!uri.IsDefaultPort)
+            {
+                port = uri.Port;
+            }
+        }
+
+        var lanIp = TryDetectLanIpv4Address() ?? "192.168.1.10";
+        return $"https://{lanIp}:{port}";
+    }
+
+    private static string? TryDetectLanIpv4Address()
+    {
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up ||
+                    nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                {
+                    continue;
+                }
+
+                foreach (var unicast in nic.GetIPProperties().UnicastAddresses)
+                {
+                    if (unicast.Address.AddressFamily == AddressFamily.InterNetwork &&
+                        !IPAddress.IsLoopback(unicast.Address))
+                    {
+                        return unicast.Address.ToString();
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Best-effort network interface inspection; operator can edit URL directly.
+        }
+
+        return null;
     }
 
     private static InvalidOperationException Error(
