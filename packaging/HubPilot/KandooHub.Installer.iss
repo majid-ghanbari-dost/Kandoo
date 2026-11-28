@@ -142,6 +142,10 @@ end;
 
 procedure InitializeWizard;
 begin
+  { A wizard page is a convenience; it must never be able to fail an installation. /VERYSILENT
+    does not build wizard pages, and this code still runs, so every call is guarded. This is also
+    what made a silent install die within milliseconds of starting. }
+  try
   { A constant is only expandable at ssPostInstall unless it is actually referenced in the
     Code section; this line is what makes the app-dir constant usable on the wizard's data page.
     Without it the containment check would compare against an empty string and never refuse. }
@@ -168,12 +172,36 @@ begin
       point this at another drive, which is the usual reason a shop outgrows the default. }
     DataPage.Values[0] := ExpandConstant('{localappdata}\Kandoo');
   end;
+  except
+    Log('Data page unavailable in this install mode; the default data folder will be used.');
+    DataPage := nil;
+  end;
+end;
+
+{ True when this run has no user interface, where no page value exists. }
+function IsSilentInstall: Boolean;
+begin
+  Result := WizardSilent;
+end;
+
+{ The data folder to record. Falls back to the per-user default, which is also what
+  Start-KandooHub.ps1 falls back to, so a silent install and the launcher always agree. }
+function EffectiveDataDirectory: String;
+begin
+  if (DataPage <> nil) and (not IsSilentInstall) and (Trim(DataPage.Values[0]) <> '') then
+    Result := DataPage.Values[0]
+  else if ResolvedDataDirectory <> '' then
+    Result := ResolvedDataDirectory
+  else
+    Result := ExpandConstant('{localappdata}\Kandoo');
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if (DataPage <> nil) and (CurPageID = DataPage.ID) then
+  if (DataPage = nil) or IsSilentInstall then
+    Exit;
+  if CurPageID = DataPage.ID then
   begin
     if Trim(DataPage.Values[0]) = '' then
     begin
@@ -195,10 +223,7 @@ function GetDataDirectory(Param: String): String;
 begin
   { Read the page at the moment the registry entry is written, not from a cached value: the owner
     can go back and change it after InitializeWizard has run. }
-  if DataPage <> nil then
-    Result := DataPage.Values[0]
-  else
-    Result := ResolvedDataDirectory;
+  Result := EffectiveDataDirectory;
 end;
 
 { Runs before each runtime folder is populated. On an upgrade over an existing installation this
@@ -220,7 +245,13 @@ begin
   if DirExists(Target) then
   begin
     Log('Clearing stale runtime folder for upgrade: ' + Target);
-    DelTree(Target, True, True, True);
+    { If this fails, a locked file must not turn an upgrade into a failed installation: the
+      installer then simply overwrites in place, which is the old behaviour. }
+    try
+      DelTree(Target, True, True, True);
+    except
+      Log('Could not clear ' + Target + '; continuing with an in-place copy.');
+    end;
   end;
 end;
 
