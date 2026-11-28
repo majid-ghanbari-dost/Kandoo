@@ -809,9 +809,10 @@ jobs:
           $setup = "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output\Kandoo-Setup-x64.exe"
           if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "setup.exe not found at $setup" }
           $installDir = "C:\KandooInstallTest"
-          # Inno writes its log into the install folder by default, which is deleted and recreated
-          # below and may not exist when the installer itself fails. Point it at the workspace so it
+          # Inno refuses to start if it cannot create its log file, so the directory must exist
+          # before the installer runs. The log lives in the workspace (not the install folder) so it
           # survives a failed install and can be uploaded as evidence.
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts" | Out-Null
           $setupLog = "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log"
           $smokeFile = "$installDir\smoke.txt"
           $outcomeFile = "$env:GITHUB_WORKSPACE\artifacts\smoke-outcome.txt"
