@@ -99,6 +99,23 @@ jobs:
         shell: pwsh
         run: scripts/Invoke-CiStep.ps1 -StepName 'Build Android Release APK' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'AndroidRelease', '-ArtifactDirectory', 'artifacts')
 
+      # C-PLAT backlog item 6: the signed APK also gets a permanent link on every main build.
+      # Same moving release and the same helper as the installer, so one page can point at both.
+      - name: Publish the signed APK to the main-latest release (main only)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $apk = 'artifacts/kandoo-app-c59-android-release.apk'
+          if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw "MISSING $apk" }
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $notes = "Kandoo Android build from main at $sha. Debug-signed store candidate for the pilot, not a Play upload."
+          # The installer job may publish first; the helper updates the same release and only its
+          # own asset, so the two never fight over the tag.
+          scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $apk -AssetName 'kandoo-app-android-release.apk' -Notes $notes
+
       - name: Upload Android Release APK and certificate (C-59)
         uses: actions/upload-artifact@v4
         with:

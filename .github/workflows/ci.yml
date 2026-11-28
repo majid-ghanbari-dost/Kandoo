@@ -713,6 +713,25 @@ jobs:
           Write-Host "C87_SETUP_EXE_SIZE=$($setupFile.Length)"
 
 
+      # C-PLAT backlog item 6: every merge to main must leave a downloadable installer. Artifacts
+      # expire after 7 days, which is fine for review but not for "the owner tests the latest
+      # build whenever he wants", and anonymous browsers cannot use the artifact API at all. This
+      # publishes the same setup.exe as a Release asset on the moving tag main-latest.
+      - name: Publish the installer to the main-latest release (main only)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
+          $version = (Get-Item -LiteralPath $setup).VersionInfo.FileVersion
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $notes = "Kandoo installer built from main at $sha. This is a moving build, not a signed release."
+          # The helper deletes and re-creates the tag/asset, so the link never 404s after a rebuild.
+          scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Notes $notes
+
       - name: Upload C-87 setup.exe (C-87-fix-12)
         uses: actions/upload-artifact@v4
         if: success()

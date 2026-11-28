@@ -152,6 +152,12 @@ foreach ($wanted in $wantedArtifacts) {
 $openPrs = @(@((Invoke-GitHubSafe -Path "pulls?state=open&per_page=50" -Label 'open pull requests')) | ForEach-Object { $_ } | Where-Object { $null -ne $_ } | Sort-Object -Property created_at)
 $tags = @(@((Invoke-GitHubSafe -Path 'tags?per_page=8' -Label 'tags')) | ForEach-Object { $_ } | Where-Object { $null -ne $_ })
 $headCommit = Invoke-GitHubSafe -Path "commits/$shortRef" -Label 'head commit'
+# C-PLAT backlog item 6: the permanent channel. Artifacts expire after 7 days and need a signed-in
+# browser; a Release asset on the moving main-latest tag does not, so it is what the owner's
+# "test the latest build" link must point at.
+$latestRelease = Invoke-GitHubSafe -Path 'releases/tags/main-latest' -Label 'main-latest release'
+$latestAssets = @()
+if ($null -ne $latestRelease) { $latestAssets = @(@($latestRelease.assets) | Where-Object { $null -ne $_ }) }
 if ($null -eq $headCommit) {
     # Without a head commit the page still works; it just cannot print the branch tip.
     $headCommit = [pscustomobject]@{ sha = '0000000'; html_url = "https://github.com/$Repository"; commit = [pscustomobject]@{ message = '(head unavailable)' } }
@@ -200,6 +206,35 @@ $staleLanes = @($lanes | Where-Object { (-not $_.Green) -and (-not $_.Dormant) }
 if ($staleLanes.Count -gt 0) {
     Write-Line ('> [!WARNING]')
     Write-Line ('> These workflows have **no successful run on this branch**: ' + (($staleLanes | ForEach-Object { "``$($_.Name)``" }) -join ', ') + '.')
+    Write-Line ('')
+}
+
+Write-Line ('## Permanent download links')
+Write-Line ('')
+Write-Line ('These come from the `main-latest` release and do not expire. **Unsigned moving build**, not a')
+Write-Line ('released version: each link names the commit it was built from.')
+Write-Line ('')
+$wantedAssets = @(
+    @{ Name = 'Kandoo-Setup-x64.exe'; Label = 'Windows installer (setup.exe)' },
+    @{ Name = 'kandoo-app-android-release.apk'; Label = 'Android APK (signed, pilot)' }
+)
+$anyAsset = $false
+foreach ($wanted in $wantedAssets) {
+    $asset = $latestAssets | Where-Object { $_.name -eq $wanted.Name } | Select-Object -First 1
+    if ($asset) {
+        $anyAsset = $true
+        $mb = [math]::Round($asset.size / 1MB, 1)
+        Write-Line ("- **$($wanted.Label)** - [download]($($asset.browser_download_url)) ($mb MB, uploaded $(([datetime]$asset.created_at).ToString('yyyy-MM-dd HH:mm')) UTC)")
+    }
+    else {
+        Write-Line ("- **$($wanted.Label)** - not published yet; the next green ``$shortRef`` run that builds it creates the asset.")
+    }
+}
+Write-Line ('')
+if (-not $anyAsset) {
+    Write-Line ('> [!NOTE]')
+    Write-Line ('> The `main-latest` release is created by the first green `main` run that publishes an')
+    Write-Line ('> asset. Until then the artifact links below are the fallback.')
     Write-Line ('')
 }
 
@@ -299,7 +334,10 @@ if (Test-Path -LiteralPath $OutputPath) {
     $normalise = { param($text) ($text -split "`n" | Where-Object { $_ -notmatch '^\*\*Generated:' }) -join "`n" }
     if ((& $normalise $existing) -eq (& $normalise $content)) {
         Write-Host 'STATUS_PAGE_UNCHANGED'
-        return
+        # An explicit exit, not `return`: a top-level `return` in a script ends it with $LASTEXITCODE
+        # unset, and the runner then treated an unchanged page as a failed step. That is also why
+        # the failure was intermittent: it only happened when nothing but the timestamp changed.
+        exit 0
     }
 }
 
@@ -309,4 +347,6 @@ if ($directory -and -not (Test-Path -LiteralPath $directory)) {
 }
 $content | Out-File -FilePath $OutputPath -Encoding utf8 -NoNewline
 Write-Host "STATUS_PAGE_WRITTEN $OutputPath"
+# Explicit, for the same reason: the last expression must not decide the exit code.
 Write-Host "STATUS_PAGE_LANES $($lanes.Count) PRS $($openPrs.Count) ARTIFACTS_PRESENT $(@($artifactRows | Where-Object Url).Count)/$($artifactRows.Count)"
+exit 0
