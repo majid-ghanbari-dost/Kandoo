@@ -133,6 +133,7 @@ public sealed class HolooIncrementalSync
         }
 
         var schema = await source.InspectSchemaAsync(cancellationToken).ConfigureAwait(false);
+        durableStore?.RecordSchemaInspection(source.SourceKind, schema, syncedAt);
         if (!schema.Version.IsKnown || (!schema.IsCompatible && source.SourceKind != "csv_bundle"))
         {
             return new HolooSyncSummary(
@@ -338,8 +339,43 @@ public sealed class HolooIncrementalSync
             shadowInvoices.Add(shadow);
         }
 
+        var shadowUnits = dataset.Units
+            .Where(static u => !string.IsNullOrWhiteSpace(u.UnitCode))
+            .Select(u => new ShadowUnit(u.UnitCode, u.UnitName, u.UpdatedAt, schema.Version.Value, syncedAt))
+            .ToList();
+        foreach (var unit in shadowUnits)
+            _store.UpsertUnit(unit);
+
+        var shadowGroups = new List<ShadowProductGroup>(dataset.MainGroups.Count + dataset.SubGroups.Count);
+        foreach (var mg in dataset.MainGroups.Where(static g => !string.IsNullOrWhiteSpace(g.GroupCode)))
+        {
+            var g = new ShadowProductGroup("MAIN", mg.GroupCode, null, mg.GroupName, mg.WarehouseTypeCode, mg.UpdatedAt, schema.Version.Value, syncedAt);
+            _store.UpsertProductGroup(g);
+            shadowGroups.Add(g);
+        }
+
+        foreach (var sg in dataset.SubGroups.Where(static g => !string.IsNullOrWhiteSpace(g.MainGroupCode) && !string.IsNullOrWhiteSpace(g.GroupCode)))
+        {
+            var g = new ShadowProductGroup("SUB", sg.MainGroupCode, sg.GroupCode, sg.GroupName, null, sg.UpdatedAt, schema.Version.Value, syncedAt);
+            _store.UpsertProductGroup(g);
+            shadowGroups.Add(g);
+        }
+
+        var shadowWarehouseTypes = dataset.WarehouseTypes
+            .Where(static wt => !string.IsNullOrWhiteSpace(wt.TypeCode))
+            .Select(wt => new ShadowWarehouseType(wt.TypeCode, wt.TypeName, schema.Version.Value, syncedAt))
+            .ToList();
+        foreach (var wt in shadowWarehouseTypes)
+            _store.UpsertWarehouseType(wt);
+
         if (durableStore is not null)
         {
+            if (shadowUnits.Count > 0)
+                durableStore.UpsertUnits(shadowUnits);
+            if (shadowGroups.Count > 0)
+                durableStore.UpsertProductGroups(shadowGroups);
+            if (shadowWarehouseTypes.Count > 0)
+                durableStore.UpsertWarehouseTypes(shadowWarehouseTypes);
             if (shadowProducts.Count > 0)
                 durableStore.UpsertProducts(shadowProducts);
             if (shadowCustomers.Count > 0)
@@ -352,6 +388,11 @@ public sealed class HolooIncrementalSync
         var mode = canDelta ? HolooSyncMode.Delta : HolooSyncMode.Full;
         RecordSyncCheckpoint(schema, nextMarker);
 
+        var productsMarker = HolooDateUtil.MaxTimestamp(dataset.Products.Select(static p => p.UpdatedAt));
+        var customersMarker = HolooDateUtil.MaxTimestamp(dataset.Customers.Select(static c => c.UpdatedAt));
+        var invoicesMarker = HolooDateUtil.MaxTimestamp(dataset.Invoices.Select(static inv => inv.InvoiceDate));
+        var articlePriceMarker = HolooDateUtil.MaxTimestamp(dataset.ArticlePrices.Select(static ap => ap.ModifyDate));
+
         durableStore?.SaveCheckpoint(
             source.SourceKind,
             schema.Version.Value,
@@ -361,7 +402,11 @@ public sealed class HolooIncrementalSync
             syncedAt,
             shadowProducts.Count,
             shadowCustomers.Count,
-            shadowInvoices.Count);
+            shadowInvoices.Count,
+            productsMarker,
+            customersMarker,
+            invoicesMarker,
+            articlePriceMarker);
 
         var allProducts = durableStore?.ListProducts() ?? _store.Products;
         var missingPrices = allProducts.Count(static p => p.EvaluatePriceAndStock().EffectivePrice is null);
@@ -415,17 +460,15 @@ public sealed class HolooIncrementalSync
 
     private static string ComputeNextSyncMarker(HolooDataset dataset, DateTimeOffset syncedAt, string? previousMarker)
     {
-        var timestamps = dataset.Products.Select(static p => p.UpdatedAt)
-            .Concat(dataset.Customers.Select(static c => c.UpdatedAt))
-            .Concat(dataset.ArticlePrices.Select(static ap => ap.ModifyDate))
-            .Concat(dataset.Invoices.Select(static inv => inv.InvoiceDate))
-            .Where(static s => !string.IsNullOrWhiteSpace(s))
-            .Select(static s => s!.Trim())
-            .ToList();
+        var maxTs = HolooDateUtil.MaxTimestamp(
+            dataset.Products.Select(static p => p.UpdatedAt)
+                .Concat(dataset.Customers.Select(static c => c.UpdatedAt))
+                .Concat(dataset.ArticlePrices.Select(static ap => ap.ModifyDate))
+                .Concat(dataset.Invoices.Select(static inv => inv.InvoiceDate)));
 
-        if (timestamps.Count == 0)
+        if (string.IsNullOrWhiteSpace(maxTs))
             return previousMarker ?? syncedAt.ToString("O", CultureInfo.InvariantCulture);
 
-        return timestamps.Max(StringComparer.Ordinal) ?? syncedAt.ToString("O", CultureInfo.InvariantCulture);
+        return maxTs;
     }
 }

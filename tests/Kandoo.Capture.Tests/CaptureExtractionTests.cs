@@ -126,14 +126,137 @@ public sealed class CaptureExtractionTests
         }
     }
 
-    [Fact(Skip = "BLOCKED: owner-provided real SPL capture samples are absent; no real-capture input is fabricated.")]
-    public void C19_BLOCKED_RealSplCaptureCompatibility()
+    [Fact]
+    public void C19_EscPosRasterRejectsUnsupportedModeAndTruncatedPayload_AndSupportsDoubleScale()
     {
+        var extractor = new EscPosRasterExtractor();
+        Assert.Throws<InvalidDataException>(() => extractor.Extract(new byte[] { 0x00, 0x01, 0x02 }));
+        Assert.Throws<InvalidDataException>(() => extractor.Extract(new byte[] { 0x1D, 0x76, 0x30, 4, 1, 0, 1, 0, 0xFF }));
+        Assert.Throws<InvalidDataException>(() => extractor.Extract(new byte[] { 0x1D, 0x76, 0x30, 0, 2, 0, 2, 0, 0xFF }));
+
+        // Mode 3 = double width (2x) and double height (2x)
+        var scaled = extractor.Extract(new byte[] { 0x1D, 0x76, 0x30, 3, 1, 0, 1, 0, 0x80 });
+        Assert.Equal(16, scaled.Width);
+        Assert.Equal(2, scaled.Height);
+        Assert.True(scaled.IsBlack(0, 0));
+        Assert.True(scaled.IsBlack(1, 1));
+        Assert.False(scaled.IsBlack(2, 0));
     }
 
-    [Fact(Skip = "BLOCKED: owner-provided real SHD capture samples are absent; no real-capture input is fabricated.")]
-    public void C19_BLOCKED_RealShdCaptureCompatibility()
+    [Fact]
+    public async Task C19_CaptureFolderSpoolSink_Processes_Synthetic_Shd_And_OpenXps_Spl_With_Zero_Native_Effects()
     {
+        var directory = Path.Combine(Path.GetTempPath(), "kandoo-c19-shd-xps", Guid.NewGuid().ToString("N"));
+        var spool = Path.Combine(directory, "spool");
+        var captures = Path.Combine(directory, "captures");
+        Directory.CreateDirectory(spool);
+        try
+        {
+            byte[] xpsBytes;
+            using (var ms = new MemoryStream())
+            {
+                using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    var entry = zip.CreateEntry("Documents/1/Pages/1.fpage");
+                    using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
+                    writer.Write("""
+                        <FixedPage xmlns="http://schemas.openxps.org/oxps/v1.0">
+                          <Glyphs OriginX="10" OriginY="10" UnicodeString="باتک" />
+                        </FixedPage>
+                        """);
+                }
+                xpsBytes = ms.ToArray();
+            }
+
+            var shdBytes = new byte[] { 0x4B, 0x41, 0x4E, 0x44 };
+            await File.WriteAllBytesAsync(Path.Combine(spool, "00007.SHD"), shdBytes);
+            await File.WriteAllBytesAsync(Path.Combine(spool, "00007.SPL"), xpsBytes);
+
+            var packages = new List<CaptureReviewPackage>();
+            var sink = new CaptureFolderSpoolSink(
+                captures,
+                Guid.Parse("11111111-1111-4111-8111-111111111111"),
+                Guid.Parse("22222222-2222-4222-8222-222222222222"),
+                extractor: null,
+                onReviewReadyAsync: (pkg, _) =>
+                {
+                    packages.Add(pkg);
+                    return Task.CompletedTask;
+                });
+
+            var tracker = new SpoolFileTracker(new PrintCaptureOptions
+            {
+                SpoolDirectory = spool,
+                CaptureDirectory = captures,
+                StableScans = 2,
+            }, sink);
+
+            await tracker.ScanOnceAsync();
+            await tracker.ScanOnceAsync();
+
+            var shdHash = Convert.ToHexString(SHA256.HashData(shdBytes)).ToLowerInvariant();
+            var splHash = Convert.ToHexString(SHA256.HashData(xpsBytes)).ToLowerInvariant();
+
+            Assert.True(File.Exists(Path.Combine(captures, shdHash + ".shd.review.json")));
+            Assert.True(File.Exists(Path.Combine(captures, splHash + ".spl.review.json")));
+            var pkg = Assert.Single(packages);
+            Assert.Contains("کتاب", pkg.Evidence.XpsTextLines);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task C19_SpoolFileTracker_Retries_After_Transient_Sink_IOException()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "kandoo-c19-retry", Guid.NewGuid().ToString("N"));
+        var spool = Path.Combine(directory, "spool");
+        var captures = Path.Combine(directory, "captures");
+        Directory.CreateDirectory(spool);
+        try
+        {
+            await File.WriteAllBytesAsync(Path.Combine(spool, "00009.SPL"), new byte[] { 0x1B, 0x40, 0x0A });
+            var sink = new FlakyOnceSink();
+            var tracker = new SpoolFileTracker(new PrintCaptureOptions
+            {
+                SpoolDirectory = spool,
+                CaptureDirectory = captures,
+                StableScans = 2,
+            }, sink);
+
+            await tracker.ScanOnceAsync();
+            await tracker.ScanOnceAsync(); // fails transiently with IOException -> StableCount resets to 1
+            Assert.Equal(1, sink.Attempts);
+            Assert.False(sink.Succeeded);
+
+            await tracker.ScanOnceAsync(); // StableCount reaches 2 -> succeeds
+            Assert.Equal(2, sink.Attempts);
+            Assert.True(sink.Succeeded);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed class FlakyOnceSink : ICapturedSpoolSink
+    {
+        public int Attempts { get; private set; }
+        public bool Succeeded { get; private set; }
+
+        public Task<CaptureDisposition> AcceptAsync(CapturedSpoolArtifact artifact, CancellationToken cancellationToken = default)
+        {
+            Attempts++;
+            if (Attempts == 1)
+                throw new IOException("Simulated transient file lock.");
+
+            Succeeded = true;
+            return Task.FromResult(CaptureDisposition.Review);
+        }
     }
 
     private sealed record RecordedArtifact(CapturedSpoolArtifact Artifact, CaptureDisposition Disposition)
