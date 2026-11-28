@@ -168,7 +168,7 @@ public static class StatusMapper
         string? versionReason = null;
         if (root.TryGetProperty("version", out var verObj) && verObj.ValueKind == JsonValueKind.Object)
         {
-            versionVal = OptionalString(verObj, "value");
+            versionVal = OptionalString(verObj, "value") ?? OptionalString(verObj, "hub_version");
             versionReason = OptionalString(verObj, "reason");
         }
 

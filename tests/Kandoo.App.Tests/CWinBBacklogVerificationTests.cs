@@ -189,9 +189,8 @@ public sealed class CWinBBacklogVerificationTests
                     {
                       "status": "OK",
                       "version": {
-                        "product": "Kandoo Hub",
-                        "hub_version": "1.1.0",
-                        "status_contract": "v0"
+                        "state": "AVAILABLE",
+                        "value": "1.1.0"
                       },
                       "last_sync": {
                         "state": "RECORDED",
@@ -261,8 +260,9 @@ public sealed class CWinBBacklogVerificationTests
         Directory.CreateDirectory(captureDir);
         try
         {
-            File.WriteAllText(Path.Combine(captureDir, "job-01.review.json"), "{}");
-            File.WriteAllText(Path.Combine(captureDir, "job-02.review.json"), "{}");
+            File.WriteAllText(Path.Combine(captureDir, "job-01.review.json"), """{"status":"REVIEW"}""");
+            File.WriteAllText(Path.Combine(captureDir, "job-02.review.json"), """{"status":"REVIEW"}""");
+            File.WriteAllText(Path.Combine(captureDir, "job-03.review.json"), """{"status":"APPROVED"}""");
             File.WriteAllText(Path.Combine(captureDir, "job-02.spl"), "raw");
 
             var store = new StoreLocalSettingsStore(tempRoot);
