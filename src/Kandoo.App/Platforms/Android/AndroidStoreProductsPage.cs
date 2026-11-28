@@ -18,9 +18,11 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     };
 
     private readonly HttpClient _httpClient = new();
+    private readonly AndroidStoreProductOutbox? _outbox;
     private readonly ObservableCollection<ProductRow> _visibleRows = new();
     private readonly Entry _searchEntry;
     private readonly Label _statusLabel;
+    private readonly Label _countLabel;
     private readonly Label _emptyLabel;
     private readonly Button _allFilterButton;
     private readonly Button _incompleteFilterButton;
@@ -29,12 +31,17 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     private IReadOnlyList<ProductRow> _allRows = Array.Empty<ProductRow>();
     private ProductListFilter _activeFilter;
     private bool _isLoading;
+    private bool _connectivitySubscribed;
+    private bool _outboxUnavailable;
+    private int _pendingProductCount;
     private DateTimeOffset? _cachedAt;
     private EventHandler<ConnectivityChangedEventArgs>? _connectivityHandler;
 
     public AndroidStoreProductsPage(HubConnectionSettings? settings)
     {
         _settings = HubConnectionResolver.Resolve(settings) ?? settings;
+        var storeId = ResolveStoreId(_settings);
+        _outbox = storeId == Guid.Empty ? null : new AndroidStoreProductOutbox(storeId);
         Title = "کالاها";
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = StoreSidebarHelper.Cream;
@@ -94,6 +101,12 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             FontSize = 13,
             TextColor = StoreSidebarHelper.MutedInk
         };
+        _countLabel = new Label
+        {
+            FontFamily = "Vazirmatn",
+            FontSize = 12,
+            TextColor = StoreSidebarHelper.MutedInk
+        };
         _emptyLabel = new Label
         {
             Text = "هنوز کالایی در فهرست نیست.",
@@ -121,7 +134,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             Padding = new Thickness(16, 14),
             Spacing = 12,
-            Children = { headingGrid, _searchEntry, filters, _statusLabel }
+            Children = { headingGrid, _searchEntry, filters, _statusLabel, _countLabel }
         };
         var root = new Grid
         {
@@ -152,15 +165,20 @@ internal sealed class AndroidStoreProductsPage : ContentPage
                 MainThread.BeginInvokeOnMainThread(async () => await LoadProductsAsync());
             }
         };
-        Connectivity.Current.ConnectivityChanged += _connectivityHandler;
+        if (!_connectivitySubscribed)
+        {
+            Connectivity.Current.ConnectivityChanged += _connectivityHandler;
+            _connectivitySubscribed = true;
+        }
         await LoadProductsAsync();
     }
 
     protected override void OnDisappearing()
     {
-        if (_connectivityHandler is not null)
+        if (_connectivityHandler is not null && _connectivitySubscribed)
         {
             Connectivity.Current.ConnectivityChanged -= _connectivityHandler;
+            _connectivitySubscribed = false;
         }
         base.OnDisappearing();
     }
@@ -174,43 +192,47 @@ internal sealed class AndroidStoreProductsPage : ContentPage
 
         _isLoading = true;
         _statusLabel.Text = "در حال بارگذاری فهرست کالاها…";
+        await RefreshOutboxStateAsync();
         try
         {
             if (AndroidStoreOfflineBanner.IsOffline() || !HasValidSettings(_settings))
             {
+                AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
                 if (await LoadCachedProductsAsync())
                 {
-                    _statusLabel.Text = CachedStatus("نسخهٔ ذخیره‌شدهٔ فهرست کالا نمایش داده می‌شود.");
+                    _statusLabel.Text = WithOutboxStatus(CachedStatus("نسخهٔ ذخیره‌شدهٔ فهرست کالا نمایش داده می‌شود."));
                     return;
                 }
 
                 _allRows = Array.Empty<ProductRow>();
                 RenderRows();
-                _statusLabel.Text = AndroidStoreOfflineBanner.IsOffline()
+                _statusLabel.Text = WithOutboxStatus(AndroidStoreOfflineBanner.IsOffline()
                     ? "آفلاین هستید و هنوز فهرستی برای استفادهٔ آفلاین ذخیره نشده است."
-                    : "اتصال Hub یافت نشد و فهرست ذخیره‌شده‌ای در دسترس نیست.";
+                    : "اتصال Hub یافت نشد و فهرست ذخیره‌شده‌ای در دسترس نیست.");
                 return;
             }
 
             var source = new HubProductDataSource(_httpClient, _settings!);
             _allRows = await source.LoadProductsAsync(groupId: null, query: null, limit: 200);
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
             _cachedAt = DateTimeOffset.UtcNow;
             await SaveCachedProductsAsync(_allRows);
             RenderRows();
-            _statusLabel.Text = FormattableString.Invariant($"{_allRows.Count} کالا از Hub دریافت شد.");
+            _statusLabel.Text = WithOutboxStatus(FormattableString.Invariant($"{_allRows.Count} کالا از Hub دریافت شد."));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
             if (await LoadCachedProductsAsync())
             {
                 RenderRows();
-                _statusLabel.Text = CachedStatus("Hub در دسترس نیست؛ نسخهٔ ذخیره‌شدهٔ فهرست نمایش داده می‌شود.");
+                _statusLabel.Text = WithOutboxStatus(CachedStatus("Hub در دسترس نیست؛ نسخهٔ ذخیره‌شدهٔ فهرست نمایش داده می‌شود."));
             }
             else
             {
                 _allRows = Array.Empty<ProductRow>();
                 RenderRows();
-                _statusLabel.Text = "دریافت کالاها ناموفق بود و نسخهٔ ذخیره‌شده‌ای برای نمایش وجود ندارد.";
+                _statusLabel.Text = WithOutboxStatus("دریافت کالاها ناموفق بود و نسخهٔ ذخیره‌شده‌ای برای نمایش وجود ندارد.");
             }
         }
         finally
@@ -229,10 +251,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         }
         _emptyLabel.IsVisible = rows.Count == 0;
         _productsView.IsVisible = rows.Count > 0;
-        if (!_isLoading)
-        {
-            _statusLabel.Text = FormattableString.Invariant($"{rows.Count} کالا نمایش داده می‌شود.");
-        }
+        _countLabel.Text = FormattableString.Invariant($"{rows.Count} کالا نمایش داده می‌شود.");
     }
 
     private void SetFilter(ProductListFilter filter)
@@ -251,13 +270,13 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     private async void OnCreateProductClicked(object? sender, EventArgs e)
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
-        if (AndroidStoreOfflineBanner.IsOffline() || !HasValidSettings(_settings))
+        if (_outbox is null)
         {
-            await DisplayAlert("اتصال لازم است", "ثبت کالای جدید به اتصال Hub نیاز دارد. نسخهٔ ذخیره‌شده فقط برای مشاهده است.", "متوجه شدم");
+            await DisplayAlert("جفت‌سازی لازم است", "شناسهٔ فروشگاه پیدا نشد؛ ابتدا جفت‌سازی را کامل کنید.", "متوجه شدم");
             return;
         }
 
-        var editor = new ProductEditorPage(_settings);
+        var editor = new AndroidStoreProductCreatePage(_settings, _outbox);
         AndroidStoreOfflineBanner.Attach(editor);
         await Navigation.PushAsync(editor);
     }
@@ -320,6 +339,42 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     private string CachedStatus(string message) => _cachedAt is DateTimeOffset savedAt
         ? $"{message} آخرین دریافت: {savedAt.ToLocalTime():HH:mm}."
         : message;
+
+    private async Task RefreshOutboxStateAsync()
+    {
+        _outboxUnavailable = false;
+        if (_outbox is null)
+        {
+            _pendingProductCount = 0;
+            return;
+        }
+
+        try
+        {
+            _pendingProductCount = await _outbox.CountAsync();
+            if (_pendingProductCount > 0 && !AndroidStoreOfflineBanner.IsOffline() && HasValidSettings(_settings))
+            {
+                var result = await _outbox.SyncAsync(_settings);
+                _pendingProductCount = result.Remaining;
+                _outboxUnavailable = result.Error is not null;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException)
+        {
+            _outboxUnavailable = true;
+        }
+    }
+
+    private string WithOutboxStatus(string message)
+    {
+        if (_outboxUnavailable)
+        {
+            return $"{message} صف همگام‌سازی قابل‌خواندن یا ارسال نبود؛ اطلاعات محلی حفظ شده است.";
+        }
+        return _pendingProductCount > 0
+            ? $"{message} {_pendingProductCount} کالای جدید در صف همگام‌سازی است."
+            : message;
+    }
 
     private string? GetCachePath()
     {
@@ -433,6 +488,9 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         button.BackgroundColor = selected ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
         button.FontFamily = selected ? "Vazirmatn-Bold" : "Vazirmatn";
     }
+
+    private static Guid ResolveStoreId(HubConnectionSettings? settings) =>
+        settings?.StoreId ?? new SharedTokenFile().Load()?.StoreId ?? Guid.Empty;
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null && !string.IsNullOrWhiteSpace(settings.BaseUrl) &&
