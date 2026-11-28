@@ -76,10 +76,17 @@
                        FontFamily="{StaticResource FontFamilyBold}"
                        FontSize="22"
                        TextColor="{StaticResource Ink}" />
-                <Label Text="نقش: مشتری"
+                <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630" />
+                       TextColor="#5A4630">
+                    <!-- Interim identity-chip actions (Q-C97-02): tap = switch account,
+                         double-tap = demo LAN URL setting. Same as the invoices page. -->
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer NumberOfTapsRequired="1" Tapped="OnRoleChipTapped" />
+                        <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnRoleChipDoubleTapped" />
+                    </Label.GestureRecognizers>
+                </Label>
             </VerticalStackLayout>
             <Polygon Grid.Column="2"
                      Points="26,2 46,13 46,37 26,48 6,37 6,13"

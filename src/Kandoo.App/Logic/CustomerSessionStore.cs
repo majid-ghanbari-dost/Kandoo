@@ -230,6 +230,23 @@ public sealed class CustomerLocalConfig
         }
     }
 
+    /// <summary>
+    /// Persist this configuration. The file IS the setting (Decision 47): the backlog's
+    /// "LAN URL setting" in the demo profile is api_base_url here (e.g.
+    /// http://192.168.1.5:8080 for the local PHP Cloud). Rewrites the whole file.
+    /// </summary>
+    public void Save(string? folderPath = null)
+    {
+        folderPath ??= Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var path = Path.Combine(folderPath, FileName);
+        var stored = new StoredConfig
+        {
+            ApiBaseUrl = ApiBaseUrl,
+            TelegramUrl = TelegramUrl,
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(stored, JsonOptions));
+    }
+
     private sealed class StoredConfig
     {
         public string? ApiBaseUrl { get; set; }
