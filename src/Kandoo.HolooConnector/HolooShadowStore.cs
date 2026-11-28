@@ -88,6 +88,49 @@ public sealed class ShadowInvoice
     public DateTimeOffset ImportedAt { get; init; }
 }
 
+public sealed record ShadowUnit(
+    string UnitCode,
+    string? UnitName,
+    string? SourceEditedAt,
+    string SchemaVersion,
+    DateTimeOffset ImportedAt);
+
+public sealed record ShadowProductGroup(
+    string GroupKind,
+    string MainGroupCode,
+    string? SubGroupCode,
+    string? GroupName,
+    string? WarehouseTypeCode,
+    string? SourceEditedAt,
+    string SchemaVersion,
+    DateTimeOffset ImportedAt);
+
+public sealed record ShadowWarehouseType(
+    string TypeCode,
+    string? TypeName,
+    string SchemaVersion,
+    DateTimeOffset ImportedAt);
+
+public sealed record HolooSchemaHistoryEntry(
+    long InspectionId,
+    string SourceKind,
+    string SchemaVersion,
+    string SchemaFingerprint,
+    int TableCount,
+    int ColumnCount,
+    bool IsCompatible,
+    string DetectionSource,
+    DateTimeOffset DetectedAt);
+
+public sealed record HolooInvoiceReviewImportRecord(
+    Guid StoreId,
+    string InvoiceCode,
+    string ReviewId,
+    string CanonicalSha256,
+    string? InvoiceDate,
+    string SchemaVersion,
+    DateTimeOffset ImportedAt);
+
 public sealed record HolooSyncCheckpoint(
     long CheckpointId,
     string SourceKind,
@@ -98,7 +141,11 @@ public sealed record HolooSyncCheckpoint(
     DateTimeOffset SyncedAt,
     int ProductsImported,
     int CustomersImported,
-    int InvoicesImported);
+    int InvoicesImported,
+    string? ProductsMarker = null,
+    string? CustomersMarker = null,
+    string? InvoicesMarker = null,
+    string? ArticlePriceMarker = null);
 
 /// <summary>
 /// In-memory shadow store. Imported products default to StockUnverified=true.
@@ -110,12 +157,18 @@ public sealed class HolooShadowStore
     private readonly ConcurrentDictionary<string, ShadowProduct> _products = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ShadowCustomer> _customers = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ShadowInvoice> _invoices = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ShadowUnit> _units = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ShadowProductGroup> _groups = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, ShadowWarehouseType> _warehouseTypes = new(StringComparer.OrdinalIgnoreCase);
 
     public string SchemaVersion { get; init; } = string.Empty;
 
     public IReadOnlyList<ShadowProduct> Products => _products.Values.ToList();
     public IReadOnlyList<ShadowCustomer> Customers => _customers.Values.ToList();
     public IReadOnlyList<ShadowInvoice> Invoices => _invoices.Values.ToList();
+    public IReadOnlyList<ShadowUnit> Units => _units.Values.ToList();
+    public IReadOnlyList<ShadowProductGroup> ProductGroups => _groups.Values.ToList();
+    public IReadOnlyList<ShadowWarehouseType> WarehouseTypes => _warehouseTypes.Values.ToList();
 
     public int ProductCount => _products.Count;
     public int CustomerCount => _customers.Count;
@@ -179,6 +232,31 @@ public sealed class HolooShadowStore
             throw new ArgumentException("InvoiceCode is required.", nameof(invoice));
 
         _invoices[invoice.InvoiceCode] = invoice;
+    }
+
+    public void UpsertUnit(ShadowUnit unit)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        if (string.IsNullOrWhiteSpace(unit.UnitCode))
+            throw new ArgumentException("UnitCode is required.", nameof(unit));
+        _units[unit.UnitCode] = unit;
+    }
+
+    public void UpsertProductGroup(ShadowProductGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        if (string.IsNullOrWhiteSpace(group.MainGroupCode))
+            throw new ArgumentException("MainGroupCode is required.", nameof(group));
+        var key = $"{group.GroupKind.ToUpperInvariant()}:{group.MainGroupCode}:{group.SubGroupCode ?? string.Empty}";
+        _groups[key] = group;
+    }
+
+    public void UpsertWarehouseType(ShadowWarehouseType warehouseType)
+    {
+        ArgumentNullException.ThrowIfNull(warehouseType);
+        if (string.IsNullOrWhiteSpace(warehouseType.TypeCode))
+            throw new ArgumentException("TypeCode is required.", nameof(warehouseType));
+        _warehouseTypes[warehouseType.TypeCode] = warehouseType;
     }
 
     public ShadowProduct? GetProduct(string productCode) =>

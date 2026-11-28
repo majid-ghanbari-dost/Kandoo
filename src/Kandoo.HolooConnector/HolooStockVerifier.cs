@@ -104,7 +104,7 @@ public static class HolooPriceResolver
                 continue;
 
             var latestExplicit = group
-                .OrderByDescending(static ap => ap.ModifyDate ?? string.Empty, StringComparer.Ordinal)
+                .OrderByDescending(static ap => ap.ModifyDate ?? string.Empty, Comparer<string>.Create(HolooDateUtil.CompareTimestamps))
                 .ThenByDescending(static ap => ap.PriceRowId ?? 0L)
                 .First();
 
@@ -179,7 +179,7 @@ public static class HolooPriceResolver
         return resolved;
     }
 
-    private static bool IsSaleLikeInvoiceType(string? invoiceType)
+    internal static bool IsSaleLikeInvoiceType(string? invoiceType)
     {
         if (string.IsNullOrWhiteSpace(invoiceType))
             return true;
@@ -197,7 +197,7 @@ public static class HolooPriceResolver
         string dateA, string invoiceA, int lineA,
         string dateB, string invoiceB, int lineB)
     {
-        var dateCmp = CompareDates(dateA, dateB);
+        var dateCmp = HolooDateUtil.CompareTimestamps(dateA, dateB);
         if (dateCmp != 0)
             return dateCmp;
 
@@ -206,38 +206,6 @@ public static class HolooPriceResolver
             return invCmp;
 
         return lineA.CompareTo(lineB);
-    }
-
-    private static int CompareDates(string dateA, string dateB)
-    {
-        if (TryParseGregorianTimestamp(dateA, out var parsedA) &&
-            TryParseGregorianTimestamp(dateB, out var parsedB))
-        {
-            return parsedA.CompareTo(parsedB);
-        }
-
-        return StringComparer.Ordinal.Compare(dateA, dateB);
-    }
-
-    private static bool TryParseGregorianTimestamp(string raw, out DateTimeOffset timestamp)
-    {
-        timestamp = default;
-        if (string.IsNullOrWhiteSpace(raw))
-            return false;
-
-        // Avoid misinterpreting Jalali YYYY/MM/DD (13xx/14xx) as Gregorian medieval dates.
-        if (DateTimeOffset.TryParse(
-                raw.Trim(),
-                System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AssumeUniversal,
-                out var parsed) &&
-            parsed.Year >= 1900)
-        {
-            timestamp = parsed;
-            return true;
-        }
-
-        return false;
     }
 
     private static int CompareInvoiceCodes(string codeA, string codeB)

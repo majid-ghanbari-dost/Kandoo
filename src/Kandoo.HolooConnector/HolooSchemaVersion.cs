@@ -187,6 +187,36 @@ public sealed class HolooSchemaVersion
         return InspectColumns(columns.ToList(), explicitVersion, "sql_metadata");
     }
 
+    internal static string? TryExtractTrustedVersionFromMarkerText(string? rawMarker)
+    {
+        if (string.IsNullOrWhiteSpace(rawMarker))
+            return null;
+
+        var trimmed = rawMarker.Trim();
+        if (Known(trimmed) is { } direct)
+            return direct.Value;
+
+        if (trimmed.Contains("H1-8", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Contains("H1.8", StringComparison.OrdinalIgnoreCase))
+        {
+            return "H1-8";
+        }
+
+        if (trimmed.Contains("H1-7", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Contains("H1.7", StringComparison.OrdinalIgnoreCase))
+        {
+            return "H1-7";
+        }
+
+        if (trimmed.Contains("H1-6", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Contains("H1.6", StringComparison.OrdinalIgnoreCase))
+        {
+            return "H1-6";
+        }
+
+        return null;
+    }
+
     private static HolooSchemaInspection InspectColumns(
         IReadOnlyList<HolooSchemaColumn> columns,
         string? explicitVersion,
