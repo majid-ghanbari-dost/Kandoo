@@ -142,8 +142,8 @@ end;
 
 procedure InitializeWizard;
 begin
-  { A constant is only expandable at ssPostInstall unless it is actually referenced inside
-    [Code]; this line is what makes the app-dir constant usable on the wizard's data page.
+  { A constant is only expandable at ssPostInstall unless it is actually referenced in the
+    Code section; this line is what makes the app-dir constant usable on the wizard's data page.
     Without it the containment check would compare against an empty string and never refuse. }
   Log('Install folder: ' + ExpandConstant('{app}'));
   { Placement and title follow the Setup.dc.html board: the data folder is its own step, after
