@@ -75,7 +75,7 @@ public sealed class P34ThrottleServer : HttpMessageHandler
                 // 429 denied requests are not counted and never refill the bucket.
                 var throttled = JsonResponse(
                     (HttpStatusCode)429, "{\"status\": \"RATE_LIMITED\"}");
-                throttled.Headers.RetryCondition = new System.Net.Http.Headers.RetryConditionHeaderValue(
+                throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(
                     TimeSpan.FromSeconds(60));
                 throttled.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue
                 {
