@@ -163,8 +163,8 @@ public sealed class HolooC93Phase2Tests
         Assert.Equal("H1-7", run1.SchemaVersion);
         Assert.Equal(HolooSyncMode.Full, run1.SyncMode);
 
-        // Upgrade version marker to H1-8 -> fingerprint + version drift forces clean full re-read
-        await ExecuteNonQueryAsync(holooConn, "DELETE FROM HOLOO_VERSION; INSERT INTO HOLOO_VERSION (HolooVersion) VALUES ('H1-8');");
+        // Upgrade version marker to H1-8 -> version drift forces clean full re-read
+        await ExecuteNonQueryAsync(holooConn, "PRAGMA query_only = OFF; DELETE FROM HOLOO_VERSION; INSERT INTO HOLOO_VERSION (HolooVersion) VALUES ('H1-8');");
         var run2 = await sync.SyncAsync(source, null, DateTimeOffset.Parse("2026-11-02T10:00:00Z"));
         Assert.Equal("H1-8", run2.SchemaVersion);
         Assert.Equal(HolooSyncMode.Full, run2.SyncMode);
@@ -445,8 +445,10 @@ public sealed class HolooC93Phase2Tests
             Assert.Equal("HolooCopy", loaded.DatabaseName);
 
             var cs = loaded.ToReadOnlyConnectionString();
+            var parsedCs = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(cs);
+            Assert.Equal(Microsoft.Data.SqlClient.ApplicationIntent.ReadOnly, parsedCs.ApplicationIntent);
+            Assert.False(parsedCs.PersistSecurityInfo);
             Assert.Contains("Application Intent=ReadOnly", cs, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("Persist Security Info=False", cs, StringComparison.OrdinalIgnoreCase);
             Assert.Single(store.ListConsents());
 
             var unconfirmed = loaded with { ReadOnlyConfirmed = false };
