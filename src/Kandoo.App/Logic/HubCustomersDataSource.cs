@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using Kandoo.Core;
 
 namespace Kandoo.App;
 
@@ -27,10 +29,12 @@ public sealed record CustomerRow(
     long TotalPurchasesRials,
     long OutstandingRials = 0,
     IReadOnlyList<CustomerInvoiceSummary>? RecentInvoices = null,
-    bool IsSyntheticDemo = false)
+    bool IsSyntheticDemo = false,
+    string? OldestUnpaidDate = null)
 {
     public string TotalDisplay => FormattableString.Invariant($"{TotalPurchasesRials:N0} ریال");
     public string OutstandingDisplay => FormattableString.Invariant($"{OutstandingRials:N0} ریال");
+    public string OldestUnpaidDisplay => string.IsNullOrWhiteSpace(OldestUnpaidDate) ? "ثبت نشده" : OldestUnpaidDate!;
     public IReadOnlyList<CustomerInvoiceSummary> Invoices =>
         RecentInvoices ?? Array.Empty<CustomerInvoiceSummary>();
 }
@@ -156,7 +160,8 @@ public sealed class HubCustomersDataSource
                 new CustomerInvoiceSummary("فاکتور ۱۰۵ (ساختگی)", 1_750_000, "ISSUED"),
                 new CustomerInvoiceSummary("فاکتور ۹۸ (ساختگی)", 1_450_000, "ISSUED")
             },
-            IsSyntheticDemo: true),
+            IsSyntheticDemo: true,
+            OldestUnpaidDate: "1405/08/19 (ساختگی)"),
         new CustomerRow(
             "synthetic-cust-2",
             "علی محمدی (نمونه ساختگی)",
@@ -215,9 +220,18 @@ public static class CustomerMapper
             var outstanding = OptionalInt64(item, "outstanding_rials")
                 ?? OptionalInt64(item, "receivable_rials")
                 ?? 0;
+            var oldestUnpaid = OptionalString(item, "oldest_unpaid_date")
+                ?? OptionalString(item, "oldest_unpaid_invoice_date");
             var recent = ReadRecentInvoices(item);
 
-            rows.Add(new CustomerRow(customerId, name, phone, totalPurchases, outstanding, recent));
+            rows.Add(new CustomerRow(
+                customerId,
+                name,
+                phone,
+                totalPurchases,
+                outstanding,
+                recent,
+                OldestUnpaidDate: oldestUnpaid));
         }
 
         return rows;
@@ -263,6 +277,23 @@ public static class CustomerMapper
 
             acc.TotalPurchasesRials += Math.Max(0, amount);
             acc.OutstandingRials += Math.Max(0, remaining);
+            if (remaining > 0)
+            {
+                var unpaidDate = ExtractInvoiceDateDisplay(item, out var unpaidUtc);
+                if (unpaidUtc is DateTimeOffset dto)
+                {
+                    if (acc.OldestUnpaidUtc is null || dto < acc.OldestUnpaidUtc.Value)
+                    {
+                        acc.OldestUnpaidUtc = dto;
+                        acc.OldestUnpaidDisplay = unpaidDate;
+                    }
+                }
+                else if (acc.OldestUnpaidDisplay is null && unpaidDate is not null)
+                {
+                    acc.OldestUnpaidDisplay = unpaidDate;
+                }
+            }
+
             if (acc.RecentInvoices.Count < 5)
             {
                 acc.RecentInvoices.Add(new CustomerInvoiceSummary(number, Math.Max(0, amount), status));
@@ -277,7 +308,8 @@ public static class CustomerMapper
                 acc.Phone,
                 acc.TotalPurchasesRials,
                 acc.OutstandingRials,
-                acc.RecentInvoices.ToArray()))
+                acc.RecentInvoices.ToArray(),
+                OldestUnpaidDate: acc.OldestUnpaidDisplay))
             .ToArray();
     }
 
@@ -382,6 +414,30 @@ public static class CustomerMapper
         return result;
     }
 
+    private static string? ExtractInvoiceDateDisplay(JsonElement item, out DateTimeOffset? parsedUtc)
+    {
+        parsedUtc = null;
+        var jalali = OptionalString(item, "issued_at_jalali") ?? OptionalString(item, "jalali_date");
+        var iso = OptionalString(item, "issued_at_utc")
+            ?? OptionalString(item, "issued_at")
+            ?? OptionalString(item, "created_at");
+        if (iso is not null &&
+            DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto))
+        {
+            parsedUtc = dto;
+            if (!string.IsNullOrWhiteSpace(jalali))
+            {
+                return jalali;
+            }
+
+            var tehran = dto.ToOffset(TimeSpan.FromMinutes(210));
+            var j = JalaliDateConverter.FromGregorian(tehran.Year, tehran.Month, tehran.Day);
+            return string.Create(CultureInfo.InvariantCulture, $"{j.Year:0000}/{j.Month:00}/{j.Day:00}");
+        }
+
+        return jalali;
+    }
+
     private sealed class CustomerAccumulator(string key, string name, string phone)
     {
         public string Key { get; } = key;
@@ -389,6 +445,8 @@ public static class CustomerMapper
         public string Phone { get; } = phone;
         public long TotalPurchasesRials { get; set; }
         public long OutstandingRials { get; set; }
+        public DateTimeOffset? OldestUnpaidUtc { get; set; }
+        public string? OldestUnpaidDisplay { get; set; }
         public List<CustomerInvoiceSummary> RecentInvoices { get; } = new();
     }
 }

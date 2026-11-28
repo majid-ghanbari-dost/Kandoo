@@ -9,6 +9,7 @@ public sealed partial class ReturnsPage : ContentPage
     private readonly List<(CheckBox Box, InvoiceReturnLineCandidate Line)> _lineCheckboxes = new();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<ProductRow> _catalogProducts = Array.Empty<ProductRow>();
+    private string? _lastError;
 
     public ReturnsPage(HubConnectionSettings? settings = null)
     {
@@ -95,7 +96,8 @@ public sealed partial class ReturnsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            ShowStatus($"خطا در بررسی فاکتور: {exception.Message}", isError: true);
+            _lastError = exception.Message;
+            ShowStatus($"خطا در بررسی فاکتور: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
         {
@@ -242,7 +244,8 @@ public sealed partial class ReturnsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            ShowStatus($"ثبت برگشت ناموفق بود: {exception.Message}", isError: true);
+            _lastError = exception.Message;
+            ShowStatus($"ثبت برگشت ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
         {
@@ -270,11 +273,34 @@ public sealed partial class ReturnsPage : ContentPage
         }
     }
 
-    private void ShowStatus(string message, bool isError)
+    private async void OnCopyErrorClicked(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_lastError))
+        {
+            return;
+        }
+
+        try
+        {
+            await Clipboard.Default.SetTextAsync(_lastError);
+            CopyErrorButton.Text = "گزارش کپی شد";
+        }
+        catch (Exception exception)
+        {
+            CopyErrorButton.Text = $"کپی ناموفق: {exception.Message}";
+        }
+    }
+
+    private void ShowStatus(string message, bool isError, bool allowCopyError = false)
     {
         StatusLabel.IsVisible = true;
         StatusLabel.Text = message;
         StatusLabel.TextColor = isError ? StoreSidebarHelper.Review : StoreSidebarHelper.Green;
+        CopyErrorButton.IsVisible = allowCopyError && !string.IsNullOrWhiteSpace(_lastError);
+        if (CopyErrorButton.IsVisible)
+        {
+            CopyErrorButton.Text = "کپی گزارش خطا";
+        }
     }
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>

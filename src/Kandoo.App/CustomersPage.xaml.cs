@@ -25,6 +25,7 @@ public partial class CustomersPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(TableCard, 16);
         StoreSidebarHelper.ApplyRoundedCorners(EmptyState, 16);
         StoreSidebarHelper.ApplyRoundedCorners(DetailCard, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(SyntheticBanner, 10);
 
         SizeChanged += OnPageSizeChanged;
         StatusLabel.Text = HasValidSettings(_settings)
@@ -76,6 +77,18 @@ public partial class CustomersPage : ContentPage
         SyntheticBanner.IsVisible = false;
         ToggleSyntheticButton.Text = "پیش‌نمایش ساختگی";
         await LoadFromHubAsync();
+    }
+
+    private async void OnOpenReceivablesClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        await Navigation.PushAsync(new ReceivablesPage(_settings));
+    }
+
+    private async void OnOpenReturnsClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        await Navigation.PushAsync(new ReturnsPage(_settings));
     }
 
     private void OnToggleSyntheticClicked(object? sender, EventArgs e)
@@ -130,8 +143,9 @@ public partial class CustomersPage : ContentPage
             _allCustomers = Array.Empty<CustomerRow>();
             CustomerItems.Children.Clear();
             RenderDetailCard(null);
-            StatusLabel.Text = "خطا در دریافت مشتری‌ها.";
-            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message);
+            var isOffline = exception is HttpRequestException or TaskCanceledException;
+            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت مشتری‌ها.";
+            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
         }
         finally
         {
@@ -320,17 +334,24 @@ public partial class CustomersPage : ContentPage
         }
     }
 
-    private void UpdateEmptyState(bool isEmpty, string? errorMessage)
+    private void UpdateEmptyState(bool isEmpty, string? errorMessage, bool isHubOffline = false)
     {
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
+        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.StrokeThickness = hasError ? 2 : 1;
+        RetryLoadButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
         CopyReportButton.Text = "کپی گزارش خطا";
-        EmptyTitleLabel.Text = hasError ? "خطا در ارتباط با هاب" : "هیچ مشتری ثبت نشده است";
+        EmptyTitleLabel.Text = hasError
+            ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
+            : "هیچ مشتری ثبت نشده است";
         EmptyTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
         EmptySubtitleLabel.Text = hasError
-            ? "دریافت فهرست مشتری‌ها با خطا مواجه شد."
+            ? (isHubOffline
+                ? "ارتباط با سرویس هاب فروشگاه برقرار نشد. پس از بررسی هاب، «تلاش دوباره» را بزنید."
+                : "دریافت فهرست مشتری‌ها با خطا مواجه شد. گزارش خطا را کپی کنید یا دوباره تلاش کنید.")
             : "با صدور فاکتور با شماره موبایل، مشتری به فهرست اضافه می‌شود.";
         EmptyStateErrorLabel.Text = errorMessage ?? string.Empty;
         EmptyStateErrorLabel.IsVisible = hasError;
