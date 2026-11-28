@@ -786,6 +786,22 @@ jobs:
       - name: Install and smoke-test the installer (C-87-fix-12)
         shell: pwsh
         run: |
+          # Operating rule 3: a step that can fail must say why in an annotation, because job logs
+          # are not readable from the sandbox this repo is audited from. Without this wrapper a
+          # throw here produced only "Process completed with exit code 1" and the actual reason
+          # was invisible; that cost two CI rounds while writing the installer upgrade checks.
+          trap {
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::SMOKE_FAILED $message"
+            if ($env:GITHUB_STEP_SUMMARY) {
+              "## Installer smoke failed`n`n``````text`n$message`n``````" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            }
+            if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output") {
+              Get-ChildItem -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output" -File -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "::error::OUTPUT_FILE $($_.Name) $($_.Length) bytes" }
+            }
+            exit 1
+          }
           $setup = "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output\Kandoo-Setup-x64.exe"
           if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "setup.exe not found at $setup" }
           $installDir = "C:\KandooInstallTest"
