@@ -217,7 +217,9 @@ public sealed class CustomerApiResult<T>
     public T? Value { get; }
     public string? RawBody { get; }
 
-    public bool IsSuccess => HttpStatus is >= 200 and < 300;
+    /// <summary>Success = 2xx AND a deserialized value. A 2xx with an empty or
+    /// unparseable body is a failure, never a silent success.</summary>
+    public bool IsSuccess => HttpStatus is >= 200 and < 300 && Value is not null;
 
     public static CustomerApiResult<T> Ok(int httpStatus, T value, string rawBody) =>
         new(httpStatus, ReadStatus(rawBody) ?? string.Empty, value, rawBody);
