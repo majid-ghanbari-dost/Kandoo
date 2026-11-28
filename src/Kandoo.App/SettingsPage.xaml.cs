@@ -1,94 +1,409 @@
+using System.Security.Cryptography;
 using System.Text.Json;
+using Kandoo.Core;
 
 namespace Kandoo.App;
 
 public partial class SettingsPage : ContentPage
 {
     private readonly HttpClient _httpClient = new();
-    private readonly HubConnectionSettings? _settings;
+    private readonly StoreLocalSettingsStore _localSettingsStore = new();
+    private HubConnectionSettings? _settings;
     private string? _lastError;
 
     public SettingsPage(HubConnectionSettings? settings = null)
     {
-        _settings = settings;
+        _settings = HubConnectionResolver.Resolve(settings) ?? settings;
         InitializeComponent();
-        StatusLabel.Text = _settings is null
-            ? "تنظیمات هاب فراهم نشده است."
-            : "آماده بررسی تنظیمات.";
+        StoreSidebarHelper.AttachSidebar(
+            this,
+            SidebarHost,
+            StoreSidebarSection.Settings,
+            () => _settings);
+
+        ApplyRoundedChrome();
+        LoadLocalSettings();
+        RefreshLocalOutboxSummary();
+        RefreshCaptureManifestSummary();
+
+        StatusLabel.Text = HasValidSettings(_settings)
+            ? "آماده بررسی وضعیت هاب."
+            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
     }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        StoreIdValueEntry.Text = _settings is not null && _settings.StoreId != Guid.Empty
+            ? _settings.StoreId.ToString("D")
+            : "ثبت نشده";
+        RefreshCaptureManifestSummary();
+
+        if (HasValidSettings(_settings))
+        {
+            await RefreshStatusFromHubAsync();
+        }
+    }
+
+    private void ApplyRoundedChrome()
+    {
+        Border[] cards =
+        {
+            ErrorStateCard, HubStatusCard, StoreProfileCard, SmsCard, BackupCard, PrinterCaptureCard
+        };
+        foreach (var card in cards)
+        {
+            StoreSidebarHelper.ApplyRoundedCorners(card, 12);
+        }
+
+        Border[] inputs =
+        {
+            RestoreButtonBorder, StoreNameBorder, ManagerNameBorder, ManagerPhoneBorder,
+            StoreIdBorder, SmsApiKeyBorder, SmsSenderLineBorder, SmsTestPhoneBorder,
+            BackupPathBorder, PrinterNameBorder, SpoolDirBorder, CaptureDirBorder
+        };
+        foreach (var border in inputs)
+        {
+            StoreSidebarHelper.ApplyRoundedCorners(border, 8);
+        }
+    }
+
+    private void LoadLocalSettings()
+    {
+        var record = _localSettingsStore.Load();
+        StoreNameEntry.Text = record.StoreName;
+        ManagerNameEntry.Text = record.ManagerName;
+        ManagerPhoneEntry.Text = record.ManagerPhone;
+        StoreIdValueEntry.Text = _settings is not null && _settings.StoreId != Guid.Empty
+            ? _settings.StoreId.ToString("D")
+            : "ثبت نشده";
+
+        SmsEnabledCheckBox.IsChecked = record.SmsEnabled;
+        SmsSenderLineEntry.Text = record.SmsSenderLine;
+        SmsTestPhoneEntry.Text = record.SmsTestPhone;
+
+        BackupPathEntry.Text = record.BackupDirectory;
+        BackupScheduleValueLabel.Text = record.BackupSchedule;
+
+        DefaultPrintCheckBox.IsChecked = record.DefaultPrintCustomerInvoice;
+        PrinterNameEntry.Text = record.PrinterName;
+        CaptureEnabledCheckBox.IsChecked = record.CaptureEnabled;
+        SpoolDirectoryEntry.Text = record.SpoolDirectory;
+        CaptureDirectoryEntry.Text = record.CaptureDirectory;
+    }
+
+    private StoreLocalSettingsRecord BuildCurrentRecord() => new(
+        StoreName: StoreNameEntry.Text ?? string.Empty,
+        ManagerName: ManagerNameEntry.Text ?? string.Empty,
+        ManagerPhone: ManagerPhoneEntry.Text ?? string.Empty,
+        SmsEnabled: SmsEnabledCheckBox.IsChecked,
+        SmsSenderLine: SmsSenderLineEntry.Text ?? string.Empty,
+        SmsTestPhone: SmsTestPhoneEntry.Text ?? string.Empty,
+        BackupDirectory: BackupPathEntry.Text ?? string.Empty,
+        BackupSchedule: BackupScheduleValueLabel.Text ?? "هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب",
+        DefaultPrintCustomerInvoice: DefaultPrintCheckBox.IsChecked,
+        PrinterName: PrinterNameEntry.Text ?? string.Empty,
+        CaptureEnabled: CaptureEnabledCheckBox.IsChecked,
+        SpoolDirectory: SpoolDirectoryEntry.Text ?? string.Empty,
+        CaptureDirectory: CaptureDirectoryEntry.Text ?? string.Empty);
 
     private async void OnRefreshStatusClicked(object? sender, EventArgs e)
     {
-        if (_settings is null)
+        await RefreshStatusFromHubAsync();
+    }
+
+    private async Task RefreshStatusFromHubAsync()
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
         {
-            StatusLabel.Text = "تنظیمات هاب لازم است.";
+            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            return;
+        }
+
+        RefreshStatusButton.IsEnabled = false;
+        _lastError = null;
+        ErrorStateCard.IsVisible = false;
+        try
+        {
+            var statusSource = new HubStatusDataSource(_httpClient, _settings!);
+            var status = await statusSource.GetStatusAsync();
+            var stats = await statusSource.GetStatsAsync();
+
+            HubVersionValueLabel.Text = status.VersionDisplay;
+            HubLastSyncValueLabel.Text = status.LastSyncDisplay;
+            HubLastBackupValueLabel.Text = status.LastBackupDisplay;
+            HubFreeDiskValueLabel.Text = status.FreeDiskDisplay;
+            HubSmsStateValueLabel.Text = status.SmsDisplay;
+            if (status.SmsEnabled is bool smsEn)
+            {
+                SmsEnabledCheckBox.IsChecked = smsEn;
+            }
+
+            StatusLabel.TextColor = StoreSidebarHelper.Green;
+            StatusLabel.Text = FormattableString.Invariant(
+                $"وضعیت هاب بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = exception.Message;
+            var isOffline = exception is HttpRequestException or TaskCanceledException;
+            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در بررسی وضعیت هاب.";
+            ErrorTitleLabel.Text = isOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyStatusLabel.Text = string.Empty;
+            ErrorStateCard.IsVisible = true;
+        }
+        finally
+        {
+            RefreshStatusButton.IsEnabled = true;
+        }
+    }
+
+    private void OnSaveStoreProfileClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var saved = _localSettingsStore.Save(BuildCurrentRecord());
+            StoreNameEntry.Text = saved.StoreName;
+            ManagerNameEntry.Text = saved.ManagerName;
+            ManagerPhoneEntry.Text = saved.ManagerPhone;
+            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Green;
+            StoreProfileStatusLabel.Text = "مشخصات فروشگاه و مدیر در تنظیمات محلی ذخیره شد.";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Review;
+            StoreProfileStatusLabel.Text = $"ذخیرهٔ مشخصات فروشگاه ناموفق بود: {exception.Message}";
+        }
+    }
+
+    private async void OnOpenDevicesClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        await Navigation.PushAsync(new DevicesPage(_settings));
+    }
+
+    private void OnSaveSmsClicked(object? sender, EventArgs e)
+    {
+        // Security rule from Settings.dc.html: never persist or echo raw API keys in UI or local settings JSON.
+        var hadKeyInput = !string.IsNullOrWhiteSpace(SmsApiKeyEntry.Text);
+        SmsApiKeyEntry.Text = string.Empty;
+
+        try
+        {
+            var saved = _localSettingsStore.Save(BuildCurrentRecord());
+            SmsSenderLineEntry.Text = saved.SmsSenderLine;
+            SmsTestPhoneEntry.Text = saved.SmsTestPhone;
+            OutboxValueLabel.TextColor = StoreSidebarHelper.Green;
+            OutboxValueLabel.Text = hadKeyInput
+                ? "خط فرستنده ذخیره شد. کلید دسترسی در رابط کاربری ذخیره یا بازنمایش نمی‌شود؛ کلید درگاه فقط در تنظیمات امن میزبان هاب نگه‌داری می‌شود."
+                : "تنظیمات پیامک در این دستگاه ذخیره شد.";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            OutboxValueLabel.TextColor = StoreSidebarHelper.Review;
+            OutboxValueLabel.Text = $"ذخیرهٔ تنظیمات پیامک ناموفق بود: {exception.Message}";
+        }
+    }
+
+    private void OnSendTestSmsClicked(object? sender, EventArgs e)
+    {
+        var phone = HubConnectionResolver.NormalizeAsciiDigits(SmsTestPhoneEntry.Text);
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            phone = HubConnectionResolver.NormalizeAsciiDigits(ManagerPhoneEntry.Text);
+        }
+
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            OutboxValueLabel.TextColor = StoreSidebarHelper.Review;
+            OutboxValueLabel.Text = "شمارهٔ موبایل را در فیلد «شماره‌ی من برای ارسال آزمایشی» یا «موبایل مدیر» وارد کنید.";
             return;
         }
 
         try
         {
-            var statusSource = new HubStatusDataSource(_httpClient, _settings);
-            var status = await statusSource.GetStatusAsync();
-            var stats = await statusSource.GetStatsAsync();
-
-            StatusValueLabel.Text = $"وضعیت: {status.Status}";
-            StatsValueLabel.Text = $"فاکتورها: {stats.InvoiceCount}، فروش: {stats.SalesDisplay}";
-            StatusLabel.Text = "وضعیت هاب با موفقیت بارگذاری شد.";
+            var outboxDir = GetLocalOutboxDirectory();
+            var provider = new DemoSmsProvider(outboxDir);
+            provider.Send(phone, "پیامک آزمایشی کندو — اتصال محلی پیامک بررسی شد.");
+            RefreshLocalOutboxSummary(
+                prefix: $"پیامک آزمایشی برای {phone} در outbox محلی ثبت شد (ارسال شبکه‌ای در دمو غیرفعال است).");
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
-            StatusLabel.Text = exception.Message;
-            CopyReportButton.IsVisible = true;
+            OutboxValueLabel.TextColor = StoreSidebarHelper.Review;
+            OutboxValueLabel.Text = $"ثبت پیامک آزمایشی ناموفق بود: {exception.Message}";
         }
     }
 
-    private async void OnShowOutboxClicked(object? sender, EventArgs e)
+    private void RefreshLocalOutboxSummary(string? prefix = null)
     {
-        // Demo SMS outbox is local; read from the shared demo SMS provider path if available.
-        var outboxPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "outbox",
-            "demo-sms.log");
-
-        if (File.Exists(outboxPath))
-        {
-            var lines = File.ReadAllLines(outboxPath);
-            OutboxValueLabel.Text = lines.Length > 0
-                ? $"تعداد پیامک در outbox: {lines.Length}"
-                : "outbox خالی است.";
-        }
-        else
-        {
-            OutboxValueLabel.Text = "فایل outbox یافت نشد (هیچ پیامک نمایشی ارسال نشده است).";
-        }
+        var outboxFile = Path.Combine(GetLocalOutboxDirectory(), "demo-sms.log");
+        var count = File.Exists(outboxFile) ? File.ReadAllLines(outboxFile).Length : 0;
+        var summary = FormattableString.Invariant($"تعداد پیامک‌های ثبت‌شده در outbox محلی: {count:N0}");
+        OutboxValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+        OutboxValueLabel.Text = string.IsNullOrWhiteSpace(prefix)
+            ? summary
+            : $"{prefix} · {summary}";
     }
 
-    private async void OnBackupClicked(object? sender, EventArgs e)
+    private static string GetLocalOutboxDirectory() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox");
+
+    private void OnBackupClicked(object? sender, EventArgs e)
     {
-        // Local SQLite backup is best-effort; show a status message.
         try
         {
-            var dbPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "kandoo-hub.db");
-            if (File.Exists(dbPath))
+            var saved = _localSettingsStore.Save(BuildCurrentRecord());
+            var backupDir = saved.BackupDirectory;
+
+            var dbPath = FindLocalHubDatabasePath();
+            if (dbPath is null)
             {
-                var backupPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    $"kandoo-hub-backup-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}.db");
-                File.Copy(dbPath, backupPath, overwrite: true);
-                BackupValueLabel.Text = $"پشتیبان گرفته شد: {backupPath}";
+                BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+                BackupValueLabel.Text =
+                    "فایل پایگاه دادهٔ محلی هاب (kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر هاب روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه هاب اجرا شود.";
+                return;
             }
-            else
-            {
-                BackupValueLabel.Text = "فایل دیتابیس محلی یافت نشد.";
-            }
+
+            Directory.CreateDirectory(backupDir);
+            var targetPath = Path.Combine(
+                backupDir,
+                HubStatusDataSource.BuildBackupFileName(DateTimeOffset.UtcNow));
+            File.Copy(dbPath, targetPath, overwrite: true);
+
+            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+            BackupValueLabel.Text = $"پشتیبان تازه ساخته شد: {targetPath}";
         }
-        catch (Exception exception)
+        catch (Exception exception) when (IsExpected(exception))
         {
-                BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق: {exception.Message}";
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود: {exception.Message}";
         }
+    }
+
+    private async void OnRestoreBackupClicked(object? sender, EventArgs e)
+    {
+        var backupDir = ResolveBackupDirectory();
+        if (!Directory.Exists(backupDir))
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = $"پوشهٔ پشتیبان یافت نشد: {backupDir}";
+            return;
+        }
+
+        var latestBackup = Directory.EnumerateFiles(backupDir, "*.db", SearchOption.TopDirectoryOnly)
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .FirstOrDefault();
+        if (latestBackup is null)
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = "هیچ فایل پشتیبانی (*.db) در مسیر انتخاب‌شده یافت نشد.";
+            return;
+        }
+
+        var dbPath = FindLocalHubDatabasePath();
+        if (dbPath is null)
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = "پایگاه دادهٔ محلی هاب روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان هاب امکان‌پذیر است.";
+            return;
+        }
+
+        var firstConfirm = await DisplayAlert(
+            "بازیابی از پشتیبان (تأیید اول)",
+            $"آیا مطمئن هستید که اطلاعات فعلی با فایل پشتیبان زیر جایگزین شود؟\n{Path.GetFileName(latestBackup)}\nقبل از جایگزینی، یک پشتیبان ایمنی تازه ساخته می‌شود.",
+            "ادامه",
+            "انصراف");
+        if (!firstConfirm)
+        {
+            return;
+        }
+
+        try
+        {
+            var safetyBackupPath = Path.Combine(
+                backupDir,
+                HubStatusDataSource.BuildBackupFileName(DateTimeOffset.UtcNow));
+            File.Copy(dbPath, safetyBackupPath, overwrite: true);
+
+            var secondConfirm = await DisplayAlert(
+                "تأیید نهایی بازیابی",
+                $"پشتیبان ایمنی در «{Path.GetFileName(safetyBackupPath)}» ذخیره شد. آیا جایگزینی نهایی اجرا شود؟",
+                "بله، بازیابی شود",
+                "لغو");
+            if (!secondConfirm)
+            {
+                BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+                BackupValueLabel.Text = $"بازیابی لغو شد. پشتیبان ایمنی حفظ شد: {safetyBackupPath}";
+                return;
+            }
+
+            File.Copy(latestBackup, dbPath, overwrite: true);
+            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+            BackupValueLabel.Text = $"بازیابی از «{Path.GetFileName(latestBackup)}» انجام شد (پشتیبان قبلی: {Path.GetFileName(safetyBackupPath)}).";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
+        }
+    }
+
+    private void OnSavePrinterCaptureClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var saved = _localSettingsStore.Save(BuildCurrentRecord());
+            if (saved.CaptureEnabled && !string.IsNullOrWhiteSpace(saved.CaptureDirectory))
+            {
+                Directory.CreateDirectory(saved.CaptureDirectory);
+            }
+
+            RefreshCaptureManifestSummary(prefix: "تنظیمات چاپگر و پوشهٔ دریافت چاپ ذخیره شد");
+            CaptureQueueCountLabel.TextColor = StoreSidebarHelper.Green;
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            CaptureQueueCountLabel.TextColor = StoreSidebarHelper.Review;
+            CaptureQueueCountLabel.Text = $"ذخیرهٔ تنظیمات چاپ ناموفق بود: {exception.Message}";
+        }
+    }
+
+    private void RefreshCaptureManifestSummary(string? prefix = null)
+    {
+        var captureDir = CaptureDirectoryEntry?.Text;
+        var pending = StoreLocalSettingsStore.CountPendingCaptureReviewManifests(captureDir);
+        var summary = FormattableString.Invariant($"چاپ‌های منتظر در پوشهٔ بازبینی: {pending:N0}");
+        CaptureQueueCountLabel.TextColor = StoreSidebarHelper.MutedInk;
+        CaptureQueueCountLabel.Text = string.IsNullOrWhiteSpace(prefix)
+            ? summary
+            : $"{prefix} · {summary}";
+    }
+
+    private string ResolveBackupDirectory()
+    {
+        var configured = BackupPathEntry.Text?.Trim();
+        return string.IsNullOrWhiteSpace(configured)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "backups")
+            : configured;
+    }
+
+    private static string? FindLocalHubDatabasePath()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var candidates = new[]
+        {
+            Path.Combine(localAppData, "kandoo-hub.db"),
+            Path.Combine(localAppData, "KandooHub", "kandoo-hub.db"),
+            Path.Combine(AppContext.BaseDirectory, "kandoo-hub.db"),
+        };
+
+        return candidates.FirstOrDefault(File.Exists);
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)
@@ -99,7 +414,7 @@ public partial class SettingsPage : ContentPage
         try
         {
             await Clipboard.Default.SetTextAsync(_lastError);
-            CopyStatusLabel.Text = "گزارش کپی شد.";
+            CopyStatusLabel.Text = "گزارش خطا در حافظه موقت کپی شد.";
         }
         catch (Exception exception)
         {
@@ -107,12 +422,13 @@ public partial class SettingsPage : ContentPage
         }
     }
 
-    private async void OnBackClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PopAsync();
-    }
+    private static bool HasValidSettings(HubConnectionSettings? settings) =>
+        settings is not null &&
+        !string.IsNullOrWhiteSpace(settings.BaseUrl) &&
+        settings.StoreId != Guid.Empty &&
+        !string.IsNullOrWhiteSpace(settings.SessionToken);
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or
         FormatException or HttpRequestException or JsonException or InvalidOperationException or
-        TaskCanceledException or IOException or UnauthorizedAccessException;
+        TaskCanceledException or IOException or UnauthorizedAccessException or CryptographicException;
 }
