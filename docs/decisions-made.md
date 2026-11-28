@@ -227,3 +227,7 @@ Autonomous technical decisions, one per line (what / why / rejected option), per
 69. **CI change detection compares a push against `main`, not against the previous commit**
     (`github.event.before` is one commit, so a docs-only tip skipped the build and installer lanes
     on a branch that had packaging changes). An empty change set means "run everything".
+
+## C-AND-CUST P-34 throttle-vector acceptance (2026-11-27) — one line
+
+70. **P-34 customer throttle vectors ACCEPTED by the C# side (Q-P34-02 option 1):** `docs/vectors/customer-api-throttle-v1-2-proposed.json` (byte-identical copy of PHP-B's file, sha256 prefix 81b156d9) is replayed end-to-end against the real `CustomerApiClient` in `P34ThrottleVectorReplayTests` + `P34ThrottleServer` (fixed 1-minute buckets per peer AND per session, denied requests not counted, unknown Bearer = 401 without consuming budget) — all three scenarios (session-budget, peer-budget, session-resume) green in CI; client obligations implemented and pinned: 429 surfaces `RetryAfterSeconds` and NEVER clears the session (`CustomerSessionPolicy.ShouldClearSession`, now the single source of truth used by both customer pages), only 401 UNAUTHENTICATED/REVOKED returns the customer to the login board, `GetSessionAsync` added for session resume.
