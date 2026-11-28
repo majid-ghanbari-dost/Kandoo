@@ -46,6 +46,23 @@ function Get-ChangedFiles {
         }
     }
 
+    # On a push, `github.event.before` is the PREVIOUS COMMIT, not the branch point, so a push
+    # carrying five commits was judged on the last one only: an empty or docs-only tip skipped the
+    # build lanes even though the push contained code (this actually happened to the installer
+    # change). A push is therefore judged against the default branch, which is the question the
+    # lanes really ask: what does this branch change relative to main?
+    if ($Event -ne 'pull_request') {
+        $defaultBranch = 'main'
+        if ($Env:GITHUB_EVENT_PATH -and (Test-Path -LiteralPath $Env:GITHUB_EVENT_PATH)) {
+            $event = Get-Content -LiteralPath $Env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+            if ($null -ne $event.repository -and -not [string]::IsNullOrWhiteSpace([string]$event.repository.default_branch)) {
+                $defaultBranch = [string]$event.repository.default_branch
+            }
+        }
+        $Base = $defaultBranch
+        $Head = $Sha
+    }
+
     if ($Base -and $Head -and $Base -ne '0000000000000000000000000000000000000000') {
         $uri = "https://api.github.com/repos/$Repo/compare/$Base...$Head"
         try {
@@ -53,6 +70,13 @@ function Get-ChangedFiles {
                 Authorization = "Bearer $env:GITHUB_TOKEN"
                 Accept        = 'application/vnd.github+json'
             } -TimeoutSec 30
+            # status "identical" / zero files: the ref carries no change relative to the base.
+            # That is the normal case on main, where every lane must run, so it is treated as
+            # "everything" rather than "nothing".
+            if ($null -eq $response.files -or $response.files.Count -eq 0) {
+                Write-Host "CHANGESET_EMPTY base=$Base head=$Head - assuming every job has work"
+                return @('**')
+            }
             foreach ($file in $response.files) { $files.Add([string]$file.filename) }
             if ($response.files.Count -ge 300) {
                 # The compare endpoint caps at 300 files; treat a capped answer as "everything".

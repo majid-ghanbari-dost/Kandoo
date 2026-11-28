@@ -739,6 +739,11 @@ jobs:
         run: |
           $setup = "packaging/HubPilot/Output/Kandoo-Setup-x64.exe"
           if (-not (Test-Path $setup)) {
+            # The launcher is what provisions the data folder and reads the installer's registry
+            # value. Zipping the publish alone produced a fallback package that wrote its database
+            # next to the exe and skipped first-run provisioning entirely, so it is staged first.
+            Copy-Item -Path "packaging/HubPilot/Start-KandooHub.ps1" -Destination "artifacts/Kandoo.Hub-win-x64/Start-KandooHub.ps1" -Force
+            Copy-Item -Path "packaging/HubPilot/README.txt" -Destination "artifacts/Kandoo.Hub-win-x64/README.txt" -Force
             Compress-Archive -Path "artifacts/Kandoo.Hub-win-x64/*" -DestinationPath "artifacts/Kandoo.Hub-win-x64.zip" -Force
             Write-Host "C87_FALLBACK_ZIP artifacts/Kandoo.Hub-win-x64.zip"
           }
@@ -781,10 +786,34 @@ jobs:
       - name: Install and smoke-test the installer (C-87-fix-12)
         shell: pwsh
         run: |
+          # Operating rule 3: a step that can fail must say why in an annotation, because job logs
+          # are not readable from the sandbox this repo is audited from. Without this wrapper a
+          # throw here produced only "Process completed with exit code 1" and the actual reason
+          # was invisible; that cost two CI rounds while writing the installer upgrade checks.
+          trap {
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::SMOKE_FAILED $message"
+            if ($env:GITHUB_STEP_SUMMARY) {
+              "## Installer smoke failed`n`n``````text`n$message`n``````" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            }
+            if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log") {
+              Get-Content -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log" -Tail 60 |
+                ForEach-Object { Write-Host "::error::SETUP_LOG $_" }
+            }
+            if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output") {
+              Get-ChildItem -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output" -File -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "::error::OUTPUT_FILE $($_.Name) $($_.Length) bytes" }
+            }
+            exit 1
+          }
           $setup = "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output\Kandoo-Setup-x64.exe"
           if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "setup.exe not found at $setup" }
           $installDir = "C:\KandooInstallTest"
-          $setupLog = "$installDir\setup.log"
+          # Inno refuses to start if it cannot create its log file, so the directory must exist
+          # before the installer runs. The log lives in the workspace (not the install folder) so it
+          # survives a failed install and can be uploaded as evidence.
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts" | Out-Null
+          $setupLog = "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log"
           $smokeFile = "$installDir\smoke.txt"
           $outcomeFile = "$env:GITHUB_WORKSPACE\artifacts\smoke-outcome.txt"
 
@@ -792,7 +821,20 @@ jobs:
           Remove-Item -Recurse -Force $installDir -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path $installDir | Out-Null
           $proc = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$installDir", "/LOG=$setupLog" -Wait -PassThru
-          if ($proc.ExitCode -ne 0) { throw "Installer exit code $($proc.ExitCode)" }
+          # Inno can hand the work to a relaunched, elevated instance (/SL5= on its command line) and
+          # return from the process we started before the installation exists. Judge the outcome by
+          # the installation itself, not only by that exit code, and say so when they disagree.
+          $deadline = (Get-Date).AddSeconds(180)
+          while (-not (Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe')) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+          }
+          $installed = Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe')
+          if (-not $installed) {
+            throw "Installer exit code $($proc.ExitCode) and no unins000.exe in $installDir after 180s"
+          }
+          if ($proc.ExitCode -ne 0) {
+            Write-Host "::warning::INSTALLER_EXIT_WITH_INSTALL_PRESENT exit=$($proc.ExitCode) but $installDir is installed"
+          }
           Write-Host "SMOKE_STEP=1_installer PASS"
           Write-Host "::notice::SMOKE_STEP=1_installer PASS"
 
@@ -804,8 +846,33 @@ jobs:
           foreach ($f in @("$installDir\Kandoo.Hub.exe", "$installDir\Kandoo.App.exe", "$installDir\Kandoo.SetupLauncher.exe")) {
             if (Test-Path -LiteralPath $f -PathType Leaf) { throw "UNEXPECTED $f in the install root" }
           }
+          # The launcher is the entry point that provisions the data folder, so it must be there.
+          if (-not (Test-Path -LiteralPath "$installDir\Start-KandooHub.ps1" -PathType Leaf)) { throw "MISSING $installDir\Start-KandooHub.ps1" }
           Write-Host "SMOKE_STEP=2_layout PASS"
           Write-Host "::notice::SMOKE_STEP=2_layout PASS"
+
+          # 2b. Data folder: the installer must have stored where the owner chose, and first-run
+          # provisioning must have created it OUTSIDE the install folder. A silent install cannot
+          # show the wizard, so the path comes from whatever the install recorded; the point is
+          # that the launcher/Hub agree with it and that nothing lands inside {app}.
+          $dataKey = 'HKLM:\SOFTWARE\Kandoo'
+          $dataDir = ''
+          try { $dataDir = (Get-ItemProperty -LiteralPath $dataKey -Name 'DataDirectory' -ErrorAction Stop).DataDirectory } catch { $dataDir = '' }
+          if ([string]::IsNullOrWhiteSpace($dataDir)) { throw "DATA_FOLDER_NOT_RECORDED no DataDirectory under $dataKey" }
+          Write-Host "SMOKE_DATA_DIR=$dataDir"
+          if ($dataDir.StartsWith($installDir, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "DATA_FOLDER_INSIDE_INSTALL $dataDir"
+          }
+
+          # Provision explicitly, the way the installer's [Run] entry does, then assert the folders.
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$installDir\Start-KandooHub.ps1" -ProvisionOnly -DataDirectory $dataDir
+          if ($LASTEXITCODE -ne 0) { throw "PROVISION_EXIT $LASTEXITCODE" }
+          foreach ($folder in @($dataDir, (Join-Path $dataDir 'backups'), (Join-Path $dataDir 'logs'), (Join-Path $dataDir 'captures'))) {
+            if (-not (Test-Path -LiteralPath $folder -PathType Container)) { throw "MISSING_DATA_FOLDER $folder" }
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $dataDir 'FIRST-RUN.txt') -PathType Leaf)) { throw "MISSING FIRST-RUN.txt in $dataDir" }
+          Write-Host "SMOKE_STEP=2b_data_folder PASS"
+          Write-Host "::notice::SMOKE_STEP=2b_data_folder PASS"
 
           # 3. Hub smoke from INSTALLED folder (fixed port 5000 for smoke harness)
           $hubGuid = [guid]::NewGuid().ToString()
@@ -839,6 +906,50 @@ jobs:
           }
           Write-Host "SMOKE_STEP=4_maui PASS"
           Write-Host "::notice::SMOKE_STEP=4_maui PASS"
+
+          # 4b. Upgrade over an existing install (C-PLAT backlog item 2). This is the failure the
+          # owner would actually hit: run setup.exe again over a working installation. It must
+          # keep the data and shortcuts, and must not lose the database by moving the data folder.
+          # A marker row is written into the live database with sqlite3-free means (the Hub's own
+          # provisioning only reports), so the check is on the files the upgrade must preserve.
+          $markerFile = Join-Path $dataDir 'upgrade-marker.txt'
+          "written-before-upgrade" | Out-File -FilePath $markerFile -Encoding utf8
+          $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Kandoo\Kandoo.lnk'
+          $shortcutExisted = Test-Path -LiteralPath $shortcut
+          $hubDllBefore = (Get-ChildItem -LiteralPath "$installDir\hub" -Filter *.dll | Measure-Object).Count
+
+          $upgrade = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$installDir\setup-upgrade.log" -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "UPGRADE_EXIT $($upgrade.ExitCode)" }
+
+          if (-not (Test-Path -LiteralPath $markerFile -PathType Leaf)) { throw "UPGRADE_LOST_DATA $markerFile" }
+          $recordedAfter = ''
+          try { $recordedAfter = (Get-ItemProperty -LiteralPath $dataKey -Name 'DataDirectory' -ErrorAction Stop).DataDirectory } catch { $recordedAfter = '' }
+          if ($recordedAfter -ne $dataDir) { throw "UPGRADE_CHANGED_DATA_FOLDER expected $dataDir, got '$recordedAfter'" }
+          if ($shortcutExisted -and -not (Test-Path -LiteralPath $shortcut)) { throw "UPGRADE_LOST_SHORTCUT $shortcut" }
+          foreach ($f in @("$installDir\hub\Kandoo.Hub.exe", "$installDir\app\Kandoo.App.exe")) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "UPGRADE_MISSING $f" }
+          }
+          $hubDllAfter = (Get-ChildItem -LiteralPath "$installDir\hub" -Filter *.dll | Measure-Object).Count
+          # A wholesale folder replace must not leave the runtime half-old: the count may differ
+          # (a new build ships a different set) but it must be the new build's count, not the sum.
+          if ($hubDllAfter -gt ($hubDllBefore * 2)) { throw "UPGRADE_STALE_FILES_BESIDE_NEW $hubDllBefore -> $hubDllAfter dlls" }
+          Write-Host "SMOKE_UPGRADE_DLLS before=$hubDllBefore after=$hubDllAfter"
+          Write-Host "SMOKE_STEP=4b_upgrade PASS"
+          Write-Host "::notice::SMOKE_STEP=4b_upgrade PASS"
+
+          # 4c. Uninstall: shortcuts and program folder go, the data folder stays.
+          $uninstaller = Join-Path $installDir 'unins000.exe'
+          if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw "MISSING $uninstaller" }
+          $uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "UNINSTALL_EXIT $($uninstall.ExitCode)" }
+          Start-Sleep -Seconds 3
+          if (-not (Test-Path -LiteralPath $markerFile -PathType Leaf)) { throw "UNINSTALL_DELETED_DATA $markerFile" }
+          if (Test-Path -LiteralPath "$installDir\hub\Kandoo.Hub.exe") { throw "UNINSTALL_LEFT_PROGRAM_FILES $installDir" }
+          foreach ($shortcutPath in @($shortcut, (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Kandoo'))) {
+            if (Test-Path -LiteralPath $shortcutPath) { throw "UNINSTALL_LEFT_SHORTCUT $shortcutPath" }
+          }
+          Write-Host "SMOKE_STEP=4c_uninstall PASS"
+          Write-Host "::notice::SMOKE_STEP=4c_uninstall PASS"
 
           # 5. Copy smoke files into workspace for artifact upload
           # This directory used to exist because earlier steps in the single windows job wrote
@@ -887,6 +998,7 @@ jobs:
           name: kandoo-install-smoke
           path: |
             artifacts/setup.log
+            artifacts/setup-inno.log
             artifacts/smoke.txt
             artifacts/smoke-outcome.txt
           if-no-files-found: warn

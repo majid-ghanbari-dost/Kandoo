@@ -10,6 +10,16 @@ using Microsoft.OpenApi.Models;
 // configuration chain. The executable remains an ordinary console process,
 // so a Windows-service adapter can host the same application later.
 
+// First-run provisioning (the installed launcher calls this before starting the host). Checked
+// before any host or configuration work so it cannot be affected by a missing/broken appsettings.
+// Set the exit code and stop: a top-level `return <value>` is not a statement form the compiler
+// accepts here, and the launcher depends on a non-zero code for a refused data folder.
+if (KandooDataProvisioner.IsProvisioningRequest(args))
+{
+    Environment.ExitCode = KandooDataProvisioner.Run(args, Console.Out, Console.Error);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(options =>
 {

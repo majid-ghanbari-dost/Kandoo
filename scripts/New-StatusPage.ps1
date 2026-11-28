@@ -60,6 +60,8 @@ $workflows = Invoke-GitHub -Path "actions/workflows?per_page=100"
 $lanes = @()
 foreach ($workflow in $workflows.workflows) {
     if ($workflow.state -ne 'active') { continue }
+    # The page must not report itself as a build lane.
+    if ($workflow.path -eq '.github/workflows/status.yml') { continue }
     $runs = Invoke-GitHub -Path "actions/workflows/$($workflow.id)/runs?branch=$shortRef&per_page=20"
     if (-not $runs.workflow_runs -or $runs.workflow_runs.Count -eq 0) { continue }
 
@@ -110,7 +112,9 @@ foreach ($wanted in $wantedArtifacts) {
             # have in a browser. This URL opens the artifact page and downloads with his
             # existing GitHub session.
             Url      = "https://github.com/$Repository/actions/runs/$($pick.workflow_run.id)/artifacts/$($pick.id)"
-            RunUrl   = $pick.workflow_run.html_url
+            # The artifacts list endpoint's workflow_run object has an id but no html_url,
+            # so the run link is built rather than read (it came out empty in the first run).
+            RunUrl   = "https://github.com/$Repository/actions/runs/$($pick.workflow_run.id)"
             Created  = $created
             Age      = Format-Age -When $created -Now $now
             Expires  = $expires
@@ -128,8 +132,8 @@ foreach ($wanted in $wantedArtifacts) {
 }
 
 # ---------------------------------------------------------------- open PRs and tags
-$openPrs = @(Invoke-GitHub -Path "pulls?state=open&per_page=50" | Sort-Object -Property created_at)
-$tags = @(Invoke-GitHub -Path 'tags?per_page=8')
+$openPrs = @(Invoke-GitHub -Path "pulls?state=open&per_page=50" | ForEach-Object { $_ } | Sort-Object -Property created_at)
+$tags = @(Invoke-GitHub -Path 'tags?per_page=8' | ForEach-Object { $_ })
 $headCommit = Invoke-GitHub -Path "commits/$shortRef"
 
 # ---------------------------------------------------------------- build the page
@@ -232,7 +236,8 @@ else {
         $draft = if ($pr.draft) { ' *(draft)*' } else { '' }
         # A pipe inside a PR title would break the table, so escape it before interpolating.
         $safeTitle = $pr.title.Replace('|', '\|').Replace("`n", ' ')
-        Write-Line ("| [#$($pr.number)]($($pr.html_url)) | $safeTitle$draft | @$($pr.user.login) | $(([datetime]$pr.created_at).ToString('yyyy-MM-dd HH:mm')) | $age | $($pr.mergeable_state) |")
+        $state = if ([string]::IsNullOrWhiteSpace($pr.mergeable_state)) { 'computing' } else { $pr.mergeable_state }
+        Write-Line ("| [#$($pr.number)]($($pr.html_url)) | $safeTitle$draft | @$($pr.user.login) | $(([datetime]$pr.created_at).ToString('yyyy-MM-dd HH:mm')) | $age | $state |")
     }
 }
 Write-Line ('')
