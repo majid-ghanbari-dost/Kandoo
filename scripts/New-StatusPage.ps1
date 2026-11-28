@@ -30,6 +30,22 @@ $headers = @{
     'X-GitHub-Api-Version' = '2022-11-28'
 }
 
+# Sections that could not be read, reported in the page instead of killing it.
+$script:degraded = [System.Collections.Generic.List[string]]::new()
+
+function Invoke-GitHubSafe {
+    param([string]$Path, [string]$Label)
+    try {
+        return Invoke-GitHub -Path $Path
+    }
+    catch {
+        $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+        Write-Host "::warning::STATUS_SECTION_UNAVAILABLE $Label : $message"
+        $script:degraded.Add($Label)
+        return $null
+    }
+}
+
 function Invoke-GitHub {
     param([string]$Path, [string]$Method = 'Get', [object]$Body)
     $uri = "https://api.github.com/repos/$Repository/$Path"
@@ -56,14 +72,15 @@ $shortRef = $Ref
 # "Per lane" in the backlog means per workflow: ci.yml and kandoo-app.yml are the two lanes that
 # produce a shippable thing. Runs are queried per branch so this never reports another lane's
 # branch as main's state.
-$workflows = Invoke-GitHub -Path "actions/workflows?per_page=100"
+$workflows = Invoke-GitHubSafe -Path "actions/workflows?per_page=100" -Label 'workflow list'
 $lanes = @()
-foreach ($workflow in $workflows.workflows) {
+foreach ($workflow in @($workflows.workflows)) {
+    if ($null -eq $workflow) { continue }
     if ($workflow.state -ne 'active') { continue }
     # The page must not report itself as a build lane.
     if ($workflow.path -eq '.github/workflows/status.yml') { continue }
-    $runs = Invoke-GitHub -Path "actions/workflows/$($workflow.id)/runs?branch=$shortRef&per_page=20"
-    if (-not $runs.workflow_runs -or $runs.workflow_runs.Count -eq 0) { continue }
+    $runs = Invoke-GitHubSafe -Path "actions/workflows/$($workflow.id)/runs?branch=$shortRef&per_page=20" -Label "runs for $($workflow.name)"
+    if ($null -eq $runs -or -not $runs.workflow_runs -or $runs.workflow_runs.Count -eq 0) { continue }
 
     $latest = $runs.workflow_runs[0]
     # The green run is not always the latest (a docs push can fail, a run can be cancelled).
@@ -95,8 +112,8 @@ $wantedArtifacts = @(
 
 $artifactRows = @()
 foreach ($wanted in $wantedArtifacts) {
-    $found = Invoke-GitHub -Path "actions/artifacts?name=$($wanted.Name)&per_page=20"
-    $candidates = @($found.artifacts | Where-Object { -not $_.expired })
+    $found = Invoke-GitHubSafe -Path "actions/artifacts?name=$($wanted.Name)&per_page=20" -Label "artifact $($wanted.Name)"
+    $candidates = @(@($found.artifacts) | Where-Object { $null -ne $_ -and -not $_.expired })
     $pick = $candidates | Where-Object { $_.workflow_run.head_branch -eq $shortRef } |
         Sort-Object -Property created_at -Descending | Select-Object -First 1
     if (-not $pick) { $pick = $candidates | Sort-Object -Property created_at -Descending | Select-Object -First 1 }
@@ -132,9 +149,13 @@ foreach ($wanted in $wantedArtifacts) {
 }
 
 # ---------------------------------------------------------------- open PRs and tags
-$openPrs = @(Invoke-GitHub -Path "pulls?state=open&per_page=50" | ForEach-Object { $_ } | Sort-Object -Property created_at)
-$tags = @(Invoke-GitHub -Path 'tags?per_page=8' | ForEach-Object { $_ })
-$headCommit = Invoke-GitHub -Path "commits/$shortRef"
+$openPrs = @(@((Invoke-GitHubSafe -Path "pulls?state=open&per_page=50" -Label 'open pull requests')) | ForEach-Object { $_ } | Where-Object { $null -ne $_ } | Sort-Object -Property created_at)
+$tags = @(@((Invoke-GitHubSafe -Path 'tags?per_page=8' -Label 'tags')) | ForEach-Object { $_ } | Where-Object { $null -ne $_ })
+$headCommit = Invoke-GitHubSafe -Path "commits/$shortRef" -Label 'head commit'
+if ($null -eq $headCommit) {
+    # Without a head commit the page still works; it just cannot print the branch tip.
+    $headCommit = [pscustomobject]@{ sha = '0000000'; html_url = "https://github.com/$Repository"; commit = [pscustomobject]@{ message = '(head unavailable)' } }
+}
 
 # ---------------------------------------------------------------- build the page
 $lines = [System.Collections.Generic.List[string]]::new()
@@ -151,6 +172,12 @@ Write-Line ("**Generated:** $($now.ToString('yyyy-MM-dd HH:mm')) UTC &nbsp;·&nb
 Write-Line ('')
 
 # --- the two links the owner needs, first on the page
+if ($script:degraded.Count -gt 0) {
+    Write-Line ('> [!WARNING]')
+    Write-Line ('> This page is incomplete: the GitHub API could not be read for ' + (($script:degraded | ForEach-Object { "**$_" } ) -join ', ') + '. The rest of the page is current.')
+    Write-Line ('')
+}
+
 Write-Line ('## Test the product now')
 Write-Line ('')
 $installer = $artifactRows | Where-Object { $_.Name -eq 'kandoo-hub-c87-setup-exe' }
@@ -246,7 +273,12 @@ Write-Line ('## Recent tags')
 Write-Line ('')
 if ($tags.Count -eq 0) { Write-Line ('No tags.') }
 else {
-    foreach ($tag in $tags) { Write-Line ("- ``$($tag.name)`` — ``$((([string]$tag.commit.sha).Substring(0,7)))``") }
+    foreach ($tag in $tags) {
+        # A lightweight tag still has commit.sha; a malformed entry must not break the page.
+        $sha = [string]$tag.commit.sha
+        $short = if ($sha.Length -ge 7) { $sha.Substring(0,7) } else { $sha }
+        Write-Line ("- ``$($tag.name)`` — ``$short``")
+    }
 }
 Write-Line ('')
 

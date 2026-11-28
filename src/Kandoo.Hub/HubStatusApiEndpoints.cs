@@ -232,6 +232,44 @@ public static partial class HubApiFirstEndpoints
                 }
             }, HubJson.Options);
         });
+
+        // C-PLAT backlog item 3: the sync chip. Read-only, like the rest of the status surface:
+        // it reports the outbox and the last push, and never triggers one. The app polls this to
+        // tell the owner whether the queue is draining, so the numbers are the queue itself rather
+        // than a cached guess.
+        app.MapGet("/v1/stores/{store_id}/replication/v0", (
+            Guid store_id,
+            HttpContext context,
+            IHubAccessStore access,
+            IClock clock,
+            IHubReplicationSource source,
+            HubReplicationState state) =>
+        {
+            var auth = Authenticate(context, store_id, access, clock);
+            if (!auth.IsAuthenticated)
+            {
+                return AuthError(auth.Code);
+            }
+
+            var now = clock.UtcNow;
+            var snapshot = state.Current;
+            var depth = source.GetOutboxDepth(store_id);
+            return Results.Json(new
+            {
+                status = "OK",
+                store_id,
+                generated_at_utc = now.ToUniversalTime(),
+                chip = snapshot.ChipState(now),
+                outbox_depth = depth,
+                last_attempt_at_utc = snapshot.LastAttemptAt?.ToUniversalTime(),
+                last_success_at_utc = snapshot.LastSuccessAt?.ToUniversalTime(),
+                last_status = snapshot.LastStatus,
+                last_reason = snapshot.LastReason,
+                consecutive_failures = snapshot.ConsecutiveFailures,
+                next_attempt_at_utc = snapshot.NextAttemptAt?.ToUniversalTime(),
+                writer_fenced = source.IsWriterFenced(store_id)
+            }, HubJson.Options);
+        });
     }
 
     private static object StatusTextBody(HubStatusTextObservation value) => new
