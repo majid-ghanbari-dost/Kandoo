@@ -261,20 +261,12 @@ public partial class CustomerInvoicesPage : ContentPage
 
     /// <summary>
     /// Backlog item 3 «LAN URL setting» in the demo profile: double-tap on the identity
-    /// chip edits api_base_url of kandoo.customer-config.json — the file IS the setting
+    /// chip opens the LanUrlPrompt dialog editing api_base_url of kandoo.customer-config.json — the file IS the setting
     /// (Decision 47). Demo-only tooling until PM records its designed home (Q-C97-02).
     /// </summary>
     private async Task EditLanUrlAsync()
     {
-        var url = await DisplayPrompt(
-            "LAN URL (دمو)",
-            CustomerLocalConfig.FileName,
-            "ذخیره",
-            "انصراف",
-            "http://192.168.1.5:8080",
-            maxLength: 200,
-            keyboard: Keyboard.Url,
-            initialValue: _config.ApiBaseUrl);
+        var url = await LanUrlPrompt.ShowAsync(Navigation, _config.ApiBaseUrl);
         if (string.IsNullOrWhiteSpace(url))
         {
             return;
