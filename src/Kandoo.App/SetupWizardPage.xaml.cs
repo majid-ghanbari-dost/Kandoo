@@ -18,6 +18,10 @@ public partial class SetupWizardPage : ContentPage
     private Process? _hubProcess;
     private string? _hubBaseUrl;
     private LocalUserProfile? _shopProfile;
+    private DeviceTokenRecord? _pendingToken;
+    private Task? _setupTask;
+    private readonly SetupDemoVerification _verification = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox"));
 
     // C-95: Hub port is chosen dynamically per run (free localhost port)
     // so this run never conflicts with a Hub from a previous run.
@@ -53,7 +57,7 @@ public partial class SetupWizardPage : ContentPage
         Step2Label.TextColor = Colors.Black;
         Step3Label.TextColor = Colors.Gray;
 
-        StatusLabel.Text = "مرحله ۲: تنظیمات خودکار فروشگاه در حال اجرا است…";
+        StatusLabel.Text = "مرحله ۲: کد نمایشی را وارد کنید.";
     }
 
     private void AdvanceToStep3()
@@ -66,40 +70,92 @@ public partial class SetupWizardPage : ContentPage
         Step2Label.TextColor = Colors.Gray;
         Step3Label.TextColor = Colors.Black;
 
-        StatusLabel.Text = "مرحله ۳: فروشگاه آماده است. وارد شدن به برنامه…";
+        StatusLabel.Text = "مرحله پایانی: برای ورود ادامه دهید.";
     }
 
-    private async void OnStartShopClicked(object? sender, EventArgs e)
+    private void OnStartShopClicked(object? sender, EventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(StoreNameEntry.Text))
+        if (string.IsNullOrWhiteSpace(StoreNameEntry.Text) || string.IsNullOrWhiteSpace(ManagerNameEntry.Text))
         {
-            StatusLabel.Text = "نام فروشگاه را وارد کنید.";
-            CopyReportButton.IsVisible = false;
+            StatusLabel.Text = "نام فروشگاه و نام مدیر را وارد کنید.";
             return;
         }
 
-        _lastError = null;
-        CopyReportButton.IsVisible = false;
-        StartShopButton.IsEnabled = false;
-        AdvanceToStep2();
-
         try
         {
-            await ConfigureShopAsync(StoreNameEntry.Text.Trim());
+            _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
+            _lastError = null;
+            CopyReportButton.IsVisible = false;
+            AdvanceToStep2();
+            // Start now, without blocking the code entry step.
+            SetupActivityIndicator.IsRunning = true;
+            SetupActivityIndicator.IsVisible = true;
+            _setupTask = InitializeInBackgroundAsync(StoreNameEntry.Text.Trim());
         }
-        catch (Exception exception) when (IsExpected(exception))
+        catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
+        {
+            _lastError = exception.Message;
+            StatusLabel.Text = "کد نمایشی در صندوق خروجی نوشته نشد: " + exception.Message;
+            CopyReportButton.IsVisible = true;
+        }
+    }
+
+    private void OnResendCodeClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
+            DemoCodeEntry.Text = string.Empty;
+            StatusLabel.Text = "کد نمایشی جدید در صندوق خروجی نوشته شد.";
+        }
+        catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
+        {
+            _lastError = exception.Message;
+            StatusLabel.Text = "نوشتن کد نمایشی ناموفق بود: " + exception.Message;
+            CopyReportButton.IsVisible = true;
+        }
+    }
+
+    private async void OnVerifyCodeClicked(object? sender, EventArgs e)
+    {
+        if (!_verification.Verify(DemoCodeEntry.Text))
+        {
+            StatusLabel.Text = "کد نمایشی نادرست یا منقضی است؛ در صورت نیاز کد جدید بگیرید.";
+            return;
+        }
+
+        VerifyCodeButton.IsEnabled = false;
+        ResendCodeButton.IsEnabled = false;
+        try
+        {
+            StatusLabel.Text = "کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…";
+            await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی هاب شروع نشده است."));
+            AdvanceToStep3();
+        }
+        catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
             StatusLabel.Text = "خطا در راه‌اندازی خودکار: " + exception.Message;
             CopyReportButton.IsVisible = true;
-            Step2Panel.IsVisible = false;
-            Step1Panel.IsVisible = true;
-            Step1Label.TextColor = Colors.Black;
-            Step2Label.TextColor = Colors.Gray;
+            UpdateStepVisibility();
         }
         finally
         {
-            StartShopButton.IsEnabled = true;
+            VerifyCodeButton.IsEnabled = true;
+            ResendCodeButton.IsEnabled = true;
+        }
+    }
+
+    private async Task InitializeInBackgroundAsync(string storeName)
+    {
+        try
+        {
+            await ConfigureShopAsync(storeName);
+        }
+        finally
+        {
+            SetupActivityIndicator.IsRunning = false;
+            SetupActivityIndicator.IsVisible = false;
         }
     }
 
@@ -154,7 +210,7 @@ public partial class SetupWizardPage : ContentPage
         }
 
         // C-95: Wait for Hub to become available on the chosen port.
-        StatusLabel.Text = "در حال راه‌اندازی سرویس هاب محلی…";
+
         await WaitForHubAsync(TimeSpan.FromSeconds(30));
 
         // C-87: Create a store ID for this shop and issue an owner session.
@@ -165,7 +221,7 @@ public partial class SetupWizardPage : ContentPage
         var storeId = Guid.NewGuid();
         var hubDeviceId = Guid.NewGuid();
         var ownerUserId = Guid.NewGuid();
-        StatusLabel.Text = "در حال ایجاد نشست مالک فروشگاه…";
+
 
         var ownerSessionBody = new
         {
@@ -201,17 +257,25 @@ public partial class SetupWizardPage : ContentPage
         // C-95: Save profile, session token, and Hub base URL so the app can
         // connect to the Hub this setup started.
         _shopProfile = new LocalUserProfile(AppUserRole.Store);
-        _profiles.Save(_shopProfile);
-
-        _tokenFile.Save(new DeviceTokenRecord(sessionToken, storeId));
-        SaveHubBaseUrl(_hubBaseUrl);
-
-        AdvanceToStep3();
+        _pendingToken = new DeviceTokenRecord(sessionToken, storeId);
     }
 
     private async void OnFinishClicked(object? sender, EventArgs e)
     {
-        // Small delay so the user sees the "ready" message, then navigate.
+        if (_pendingToken is null || _hubBaseUrl is null) return;
+        try
+        {
+            _tokenFile.Save(_pendingToken);
+            SaveHubBaseUrl(_hubBaseUrl);
+            _profiles.Save(_shopProfile!);
+        }
+        catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
+        {
+            _lastError = exception.Message;
+            StatusLabel.Text = "ذخیره تنظیمات ناموفق بود: " + exception.Message;
+            CopyReportButton.IsVisible = true;
+            return;
+        }
         await Task.Delay(200);
         Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
@@ -294,5 +358,5 @@ public partial class SetupWizardPage : ContentPage
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or
         FormatException or InvalidOperationException or IOException or HttpRequestException or
-        TaskCanceledException or Win32Exception or SocketException;
+        TaskCanceledException or Win32Exception or SocketException or JsonException;
 }
