@@ -73,6 +73,58 @@ public sealed class CustomerHardeningTests
         Assert.Null(CustomerDates.FormatDetailDateTime(issuedAt));
     }
 
+    // The pages route by IsSuccess/Value; a 2xx with an empty or unparseable body
+    // must be an explicit failure (Value null), never a silent success.
+    [Fact]
+    public void C97_ApiResult_Requires_A_Value_For_Success()
+    {
+        Assert.False(CustomerApiResult<string>.Failure(200, status: null, rawBody: "{oops").IsSuccess);
+        Assert.False(CustomerApiResult<string>.Failure(204, status: null, rawBody: string.Empty).IsSuccess);
+        Assert.True(CustomerApiResult<string>.Ok(200, "v", "{}").IsSuccess);
+    }
+
+    // Mid-demo the phone may hit a proxy/captive portal instead of the API. Garbage
+    // bodies must fail explicitly and keep the raw body for the error copy — never
+    // crash the customer app or invent a status.
+    [Theory]
+    [InlineData("{not-json", 200, "")]
+    [InlineData("<html><body>502 Bad Gateway</body></html>", 502, "")]
+    [InlineData("", 200, "")]
+    public async Task C97_ApiClient_Garbage_Bodies_Fail_Explicitly_Not_A_Crash(
+        string body, int httpStatus, string expectedStatus)
+    {
+        using var client = new CustomerApiClient(
+            "http://127.0.0.1:9", CustomerDeviceId.New(), new FixedResponseHandler(httpStatus, body));
+        var result = await client.ListInvoicesAsync("session-token");
+        Assert.False(result.IsSuccess);
+        Assert.Null(result.Value);
+        Assert.Equal(httpStatus, result.HttpStatus);
+        Assert.Equal(expectedStatus, result.Status);
+        Assert.Equal(body, result.RawBody);
+    }
+
+    private sealed class FixedResponseHandler : HttpMessageHandler
+    {
+        private readonly int _status;
+        private readonly string _body;
+
+        public FixedResponseHandler(int status, string body)
+        {
+            _status = status;
+            _body = body;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage((System.Net.HttpStatusCode)_status)
+            {
+                Content = new StringContent(_body),
+            };
+            return Task.FromResult(response);
+        }
+    }
+
     // The «فاکتور جدید» badge depends on this store: round-trip, idempotent marks,
     // and a corrupt file must degrade to an empty set instead of throwing.
     [Fact]
