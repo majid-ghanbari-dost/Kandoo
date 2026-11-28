@@ -91,7 +91,11 @@ public sealed class P34ThrottleVectorReplayTests
             {
                 Assert.True(observed.IsSuccess,
                     $"[{scenarioId}/{stepId}] 200 step must be a client success with a value");
-                AssertBodySubset(scenarioId, stepId, expect.GetProperty("body"), JsonDocument.Parse(observed.RawBody!).RootElement);
+                AssertBodySubset(
+                    scenarioId,
+                    stepId,
+                    ExpandElement(expect.GetProperty("body"), values),
+                    JsonDocument.Parse(observed.RawBody!).RootElement);
             }
             else if (expectedHttp == 429)
             {
