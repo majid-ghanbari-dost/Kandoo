@@ -38,7 +38,24 @@ jobs:
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: scripts/New-StatusPage.ps1 -Ref main -OutputPath docs/STATUS.md
+        run: |
+          # Operating rule 3: a step that can fail must say why in an annotation. Job logs are not
+          # readable from the sandbox this repo is audited from, and this generator failed once with
+          # nothing but "exit code 1". The trap names the message and the line.
+          try {
+            scripts/New-StatusPage.ps1 -Ref main -OutputPath docs/STATUS.md
+            if ($LASTEXITCODE -ne 0) { throw "generator exited $LASTEXITCODE" }
+          }
+          catch {
+            $line = $_.InvocationInfo.ScriptLineNumber
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::STATUS_GENERATE_FAILED line=$line $message"
+            if ($_.ScriptStackTrace) {
+              $_.ScriptStackTrace -split "`n" | Select-Object -First 6 |
+                ForEach-Object { Write-Host "::error::STATUS_STACK $_" }
+            }
+            throw
+          }
 
       # The generator is idempotent: it leaves the file untouched when nothing but the timestamp
       # changed, so a quiet hour produces no commits and no notification noise.
