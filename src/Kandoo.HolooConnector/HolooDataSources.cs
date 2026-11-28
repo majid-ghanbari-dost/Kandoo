@@ -86,7 +86,8 @@ internal static class HolooSqlDatasetBuilder
             sinceValue: sinceMarker, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var priceRows = await QueryTableAsync(connection, columnsByTable, "ArticlePrice", ArticlePriceColumns, isSqlServer,
-            sinceColumn: null, sinceValue: null, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+            sinceColumn: HasColumn(columnsByTable, "ArticlePrice", "ModifyDate") ? "ModifyDate" : null,
+            sinceValue: sinceMarker, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var customerRows = await QueryTableAsync(connection, columnsByTable, "CUSTOMER", CustomerColumns, isSqlServer,
             sinceColumn: HasColumn(columnsByTable, "CUSTOMER", "Endeditdate") ? "Endeditdate" : null,
@@ -287,6 +288,46 @@ internal static class HolooSqlDatasetBuilder
         return rows;
     }
 
+    internal static async Task<string?> ProbeExplicitSqlSchemaVersionAsync(
+        DbConnection connection,
+        IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
+        bool isSqlServer,
+        CancellationToken cancellationToken)
+    {
+        foreach (var tableName in new[] { "HOLOO_VERSION", "H_SETTING", "SETTING", "DB_INFO" })
+        {
+            if (!columnsByTable.TryGetValue(tableName, out var cols))
+                continue;
+
+            foreach (var colName in new[] { "schema_version", "HolooVersion", "H_Ver", "Version", "AppVersion" })
+            {
+                if (!cols.Contains(colName))
+                    continue;
+
+                var sql = $"SELECT {QuoteIdent(colName, isSqlServer)} AS VersionMarker FROM {QuoteIdent(tableName, isSqlServer)};";
+                try
+                {
+                    var rows = await ExecuteSelectAsync(connection, sql, null, cancellationToken).ConfigureAwait(false);
+                    foreach (var row in rows)
+                    {
+                        if (row.TryGetValue("VersionMarker", out var raw))
+                        {
+                            var trusted = HolooSchemaVersion.TryExtractTrustedVersionFromMarkerText(raw);
+                            if (trusted is not null)
+                                return trusted;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Never allow optional metadata lookup failure to guess or mask real schema checks.
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static bool HasColumn(
         IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
         string tableName,
@@ -362,7 +403,8 @@ public sealed class SqlServerHolooSource : IHolooDataSource
         }
 
         _cachedColumnsByTable = map;
-        return HolooSchemaVersion.DetectFromColumns(columns);
+        var explicitVersion = await HolooSqlDatasetBuilder.ProbeExplicitSqlSchemaVersionAsync(connection, map, isSqlServer: true, cancellationToken).ConfigureAwait(false);
+        return HolooSchemaVersion.DetectFromColumns(columns, explicitVersion);
     }
 
     public async Task<HolooDataset> ReadDatasetAsync(
@@ -442,7 +484,8 @@ public sealed class SqliteSyntheticHolooSource : IHolooDataSource
         }
 
         _cachedColumnsByTable = map;
-        return HolooSchemaVersion.DetectFromColumns(columns);
+        var explicitVersion = await HolooSqlDatasetBuilder.ProbeExplicitSqlSchemaVersionAsync(_connection, map, isSqlServer: false, cancellationToken).ConfigureAwait(false);
+        return HolooSchemaVersion.DetectFromColumns(columns, explicitVersion);
     }
 
     public async Task<HolooDataset> ReadDatasetAsync(
@@ -640,27 +683,39 @@ public sealed class CsvBundleHolooSource : IHolooDataSource
         var products = ReadIfExists("products_sample.csv", "ARTICLE.csv")
             .Select(HolooMapper.MapArticleFull)
             .Where(static p => !string.IsNullOrWhiteSpace(p.ProductCode))
-            .Where(p => string.IsNullOrWhiteSpace(sinceMarker) || p.UpdatedAt is null || StringComparer.Ordinal.Compare(p.UpdatedAt, sinceMarker) > 0)
+            .Where(p => string.IsNullOrWhiteSpace(sinceMarker) ||
+                        (!string.IsNullOrWhiteSpace(p.UpdatedAt) && HolooDateUtil.CompareTimestamps(p.UpdatedAt, sinceMarker) > 0))
             .ToList();
 
         var articlePrices = ReadIfExists("ArticlePrice.csv")
             .Select(HolooMapper.MapArticlePrice)
             .Where(static ap => !string.IsNullOrWhiteSpace(ap.ProductCode))
+            .Where(ap => string.IsNullOrWhiteSpace(sinceMarker) ||
+                         (!string.IsNullOrWhiteSpace(ap.ModifyDate) && HolooDateUtil.CompareTimestamps(ap.ModifyDate, sinceMarker) > 0))
             .ToList();
 
         var customers = ReadIfExists("customers_sample.csv", "CUSTOMER.csv")
             .Select(HolooMapper.MapCustomerFull)
             .Where(static c => !string.IsNullOrWhiteSpace(c.CustomerCode))
+            .Where(c => string.IsNullOrWhiteSpace(sinceMarker) ||
+                        (!string.IsNullOrWhiteSpace(c.UpdatedAt) && HolooDateUtil.CompareTimestamps(c.UpdatedAt, sinceMarker) > 0))
             .ToList();
 
         var invoices = ReadIfExists("invoices_sample.csv", "FACTURE.csv")
             .Select(HolooMapper.MapFactureFull)
             .Where(static inv => !string.IsNullOrWhiteSpace(inv.InvoiceCode))
+            .Where(inv => string.IsNullOrWhiteSpace(sinceMarker) ||
+                          (!string.IsNullOrWhiteSpace(inv.InvoiceDate) && HolooDateUtil.CompareTimestamps(inv.InvoiceDate, sinceMarker) >= 0))
             .ToList();
+
+        HashSet<string>? filteredInvoiceCodes = string.IsNullOrWhiteSpace(sinceMarker)
+            ? null
+            : invoices.Select(static inv => inv.InvoiceCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var items = ReadIfExists("invoice_items_sample.csv", "FACTART.csv")
             .Select(HolooMapper.MapFactArtFull)
             .Where(static it => !string.IsNullOrWhiteSpace(it.ProductCode))
+            .Where(it => filteredInvoiceCodes is null || filteredInvoiceCodes.Contains(it.InvoiceCode))
             .ToList();
 
         var mainGroups = ReadIfExists("M_GROUP.csv").Select(HolooMapper.MapMainGroup).ToList();
