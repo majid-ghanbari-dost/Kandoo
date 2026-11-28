@@ -242,7 +242,7 @@ public sealed class CWinBBacklogVerificationTests
         Assert.Contains("1405/09/06", status.LastSyncDisplay, StringComparison.Ordinal);
         Assert.Contains("گیگابایت", status.FreeDiskDisplay, StringComparison.Ordinal);
         Assert.False(status.SmsEnabled);
-        Assert.Contains("غیرفعال", status.SmsDisplay, StringComparison.Ordinal);
+        Assert.Equal("خاموش", status.SmsDisplay);
 
         Assert.Equal(7, stats.InvoiceCount);
         Assert.Equal(8_450_000, stats.SalesRials);
@@ -323,7 +323,7 @@ public sealed class CWinBBacklogVerificationTests
                     "device_role": "COMPANION",
                     "operator_level": "OPERATOR",
                     "hub_endpoint": "https://192.168.1.20:8443",
-                    "nonce": "AB12CD34EF56",
+                    "nonce": "AB12CD34EF567890",
                     "issued_at": "2026-11-27T12:00:00Z",
                     "expires_at": "2026-11-27T12:05:00Z",
                     "single_use": true
@@ -344,7 +344,7 @@ public sealed class CWinBBacklogVerificationTests
 
         Assert.Equal("pair-grant-42", grant.PairingId);
         Assert.Equal(DeviceLevels.Operator, grant.OperatorLevel);
-        Assert.Contains("-", grant.DisplayCode, StringComparison.Ordinal);
+        Assert.Equal("AB12CD-7890", grant.DisplayCode);
 
         Assert.NotNull(sentBody);
         using var doc = JsonDocument.Parse(sentBody!);
