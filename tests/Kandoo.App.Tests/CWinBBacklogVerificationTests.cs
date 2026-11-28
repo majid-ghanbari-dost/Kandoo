@@ -314,8 +314,8 @@ public sealed class CWinBBacklogVerificationTests
 
             return JsonResponse(HttpStatusCode.OK, $$"""
                 {
-                  "status": "PAIRING_GRANT_ISSUED",
-                  "grant": {
+                  "status": "PAIRING_QR_ISSUED",
+                  "qr": {
                     "protocol_version": "0",
                     "pairing_id": "pair-grant-42",
                     "store_id": "{{TestSettings.StoreId}}",
@@ -327,8 +327,7 @@ public sealed class CWinBBacklogVerificationTests
                     "issued_at": "2026-11-27T12:00:00Z",
                     "expires_at": "2026-11-27T12:05:00Z",
                     "single_use": true
-                  },
-                  "qr_json": "{\"protocol_version\":\"0\",\"pairing_id\":\"pair-grant-42\"}"
+                  }
                 }
                 """);
         });

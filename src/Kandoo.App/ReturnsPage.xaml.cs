@@ -273,6 +273,22 @@ public sealed partial class ReturnsPage : ContentPage
         }
     }
 
+    private async void OnRetryReturnsClicked(object? sender, EventArgs e)
+    {
+        RefreshLocalHistory();
+        if (HasValidSettings(_settings))
+        {
+            await TryLoadCatalogProductsAsync();
+            if (!string.IsNullOrWhiteSpace(InvoiceNumberEntry.Text))
+            {
+                OnLookupInvoiceClicked(sender, e);
+                return;
+            }
+        }
+
+        ShowStatus("فهرست کالاهای انبار و سوابق برگشت بروزرسانی شد.", isError: false);
+    }
+
     private async void OnCopyErrorClicked(object? sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_lastError))
@@ -296,7 +312,9 @@ public sealed partial class ReturnsPage : ContentPage
         StatusLabel.IsVisible = true;
         StatusLabel.Text = message;
         StatusLabel.TextColor = isError ? StoreSidebarHelper.Review : StoreSidebarHelper.Green;
-        CopyErrorButton.IsVisible = allowCopyError && !string.IsNullOrWhiteSpace(_lastError);
+        var showRecovery = allowCopyError && !string.IsNullOrWhiteSpace(_lastError);
+        RetryReturnsButton.IsVisible = showRecovery;
+        CopyErrorButton.IsVisible = showRecovery;
         if (CopyErrorButton.IsVisible)
         {
             CopyErrorButton.Text = "کپی گزارش خطا";

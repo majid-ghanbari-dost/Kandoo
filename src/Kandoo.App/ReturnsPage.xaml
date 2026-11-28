@@ -23,6 +23,16 @@
                            TextColor="#5A4630"
                            IsVisible="False"
                            VerticalOptions="Center" />
+                    <Button x:Name="RetryReturnsButton"
+                            IsVisible="False"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Honey}"
+                            TextColor="{StaticResource Ink}"
+                            CornerRadius="8"
+                            MinimumHeightRequest="38"
+                            Padding="12,4"
+                            Text="تلاش دوباره"
+                            Clicked="OnRetryReturnsClicked" />
                     <Button x:Name="CopyErrorButton"
                             IsVisible="False"
                             Style="{StaticResource SecondaryButtonStyle}"

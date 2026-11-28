@@ -223,7 +223,7 @@ public partial class ProductEditorPage : ContentPage
         {
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
             var created = await source.CreateGroupAsync(entered.Trim(), parentId, parentName);
-            await LoadGroupsAsync();
+            await TryLoadGroupsAsync();
             PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
             ShowStatus($"گروه «{created.Name}» ثبت و انتخاب شد.", isError: false);
         }
