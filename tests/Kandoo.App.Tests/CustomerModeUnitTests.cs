@@ -137,6 +137,32 @@ public sealed class CustomerModeUnitTests
         Assert.Equal("نقش: مشتری", RoleStart.RoleLabel(AppUserRole.Customer));
     }
 
+    [Fact]
+    public void C97_LocalConfig_Save_Persists_LanUrl_Setting_In_Snake_Case()
+    {
+        // Backlog item 3: the LAN URL setting IS kandoo.customer-config.json
+        // (Decision 47). Save() must round-trip through Load() and keep the
+        // snake_case keys the PHP customer web page (kit) already reads.
+        var dir = TempDir();
+        try
+        {
+            var config = new CustomerLocalConfig("http://192.168.1.5:8080/", "https://t.me/example");
+            config.Save(dir);
+
+            var json = File.ReadAllText(Path.Combine(dir, CustomerLocalConfig.FileName));
+            Assert.Contains("\"api_base_url\"", json);
+            Assert.Contains("\"telegram_url\"", json);
+
+            var reloaded = CustomerLocalConfig.Load(dir);
+            Assert.Equal("http://192.168.1.5:8080", reloaded.ApiBaseUrl);
+            Assert.Equal("https://t.me/example", reloaded.TelegramUrl);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     private static string TempDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"kandoo-c92-unit-{Guid.NewGuid():N}");
