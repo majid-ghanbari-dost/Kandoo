@@ -796,6 +796,10 @@ jobs:
             if ($env:GITHUB_STEP_SUMMARY) {
               "## Installer smoke failed`n`n``````text`n$message`n``````" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
             }
+            if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log") {
+              Get-Content -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log" -Tail 25 |
+                ForEach-Object { Write-Host "::error::SETUP_LOG $_" }
+            }
             if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output") {
               Get-ChildItem -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output" -File -ErrorAction SilentlyContinue |
                 ForEach-Object { Write-Host "::error::OUTPUT_FILE $($_.Name) $($_.Length) bytes" }
@@ -805,7 +809,10 @@ jobs:
           $setup = "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output\Kandoo-Setup-x64.exe"
           if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "setup.exe not found at $setup" }
           $installDir = "C:\KandooInstallTest"
-          $setupLog = "$installDir\setup.log"
+          # Inno writes its log into the install folder by default, which is deleted and recreated
+          # below and may not exist when the installer itself fails. Point it at the workspace so it
+          # survives a failed install and can be uploaded as evidence.
+          $setupLog = "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log"
           $smokeFile = "$installDir\smoke.txt"
           $outcomeFile = "$env:GITHUB_WORKSPACE\artifacts\smoke-outcome.txt"
 
@@ -977,6 +984,7 @@ jobs:
           name: kandoo-install-smoke
           path: |
             artifacts/setup.log
+            artifacts/setup-inno.log
             artifacts/smoke.txt
             artifacts/smoke-outcome.txt
           if-no-files-found: warn
