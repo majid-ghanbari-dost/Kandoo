@@ -334,7 +334,10 @@ if (Test-Path -LiteralPath $OutputPath) {
     $normalise = { param($text) ($text -split "`n" | Where-Object { $_ -notmatch '^\*\*Generated:' }) -join "`n" }
     if ((& $normalise $existing) -eq (& $normalise $content)) {
         Write-Host 'STATUS_PAGE_UNCHANGED'
-        return
+        # An explicit exit, not `return`: a top-level `return` in a script ends it with $LASTEXITCODE
+        # unset, and the runner then treated an unchanged page as a failed step. That is also why
+        # the failure was intermittent: it only happened when nothing but the timestamp changed.
+        exit 0
     }
 }
 
@@ -344,4 +347,6 @@ if ($directory -and -not (Test-Path -LiteralPath $directory)) {
 }
 $content | Out-File -FilePath $OutputPath -Encoding utf8 -NoNewline
 Write-Host "STATUS_PAGE_WRITTEN $OutputPath"
+# Explicit, for the same reason: the last expression must not decide the exit code.
 Write-Host "STATUS_PAGE_LANES $($lanes.Count) PRS $($openPrs.Count) ARTIFACTS_PRESENT $(@($artifactRows | Where-Object Url).Count)/$($artifactRows.Count)"
+exit 0
