@@ -163,12 +163,13 @@ public sealed class HolooModeBHubIntegrationTests
             JsonSerializer.SerializeToElement("موتور پمپ اصلاح‌شده"),
             "operator-holoo");
         Assert.Equal("REVIEW", corrected.Status);
-        Assert.Equal("REVIEW", reviewService.SetCustomerPhone(imported.ReviewId, "09120001234", "operator-holoo").Status);
+        Assert.Equal("REVIEW", reviewService.SetCustomerPhone(imported.ReviewId, "+989120001234", "operator-holoo").Status);
 
         Assert.Empty(reviewService.ListAttention(imported.ReviewId));
         var issued = reviewService.Issue(imported.ReviewId, operatorSession.Session);
         Assert.Equal("ISSUED", issued.Status);
         var native = hubStore.GetInvoice(TestStoreId, issued.InvoiceId!.Value);
+        Assert.NotNull(native);
         Assert.Equal("موتور پمپ اصلاح‌شده", Assert.Single(native!.Items).Description);
     }
 

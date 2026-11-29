@@ -98,7 +98,7 @@ public sealed class CaptureModeBHubIntegrationTests
                     "operator-capture").Status);
             Assert.Equal(
                 "REVIEW",
-                reviewService.SetCustomerPhone(reviewId, "09123450029", "operator-capture").Status);
+                reviewService.SetCustomerPhone(reviewId, "+989123450029", "operator-capture").Status);
 
             Assert.Empty(reviewService.ListAttention(reviewId));
 
