@@ -611,10 +611,17 @@ jobs:
     # always on main, so the release kit keeps continuous evidence without taxing every PR.
     if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
+    permissions:
+      contents: write
+      actions: read
     steps:
 
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Test release publisher and status page scripts
+        shell: pwsh
+        run: scripts/Test-PublishMainArtifact.ps1
 
 
       # Each artifact is downloaded into its own private directory. Sharing one download root was

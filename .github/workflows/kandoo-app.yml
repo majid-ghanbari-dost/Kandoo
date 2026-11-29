@@ -15,6 +15,7 @@ on:
       - 'scripts/Inspect-KandooApk.py'
       - 'scripts/Invoke-C50AndroidSmoke.sh'
       - 'scripts/Inspect-C58Evidence.py'
+      - 'scripts/Publish-MainArtifact.ps1'
       - '.github/workflows/kandoo-app.yml'
   pull_request:
     # M-013 §4, per-lane path filters. A pull_request run is diffed against the base branch, so
@@ -30,6 +31,7 @@ on:
       - 'scripts/Inspect-KandooApk.py'
       - 'scripts/Invoke-C50AndroidSmoke.sh'
       - 'scripts/Inspect-C58Evidence.py'
+      - 'scripts/Publish-MainArtifact.ps1'
       - '.github/workflows/kandoo-app.yml'
   workflow_dispatch:
 
@@ -38,8 +40,9 @@ concurrency:
   group: kandoo-app-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
+# main builds publish kandoo-app-android-release.apk to the moving main-latest release.
 permissions:
-  contents: read
+  contents: write
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'

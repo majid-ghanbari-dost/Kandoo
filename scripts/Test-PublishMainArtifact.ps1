@@ -1,0 +1,290 @@
+<#
+Self-contained loopback HTTP smoke test for scripts/Publish-MainArtifact.ps1 and
+scripts/New-StatusPage.ps1. Exercises release creation, concurrent 422 create-race recovery,
+multi-asset note preservation, same-name asset replacement, and 404 main-latest status rendering
+without touching GitHub.
+#>
+$ErrorActionPreference = 'Stop'
+
+$publishScript = Join-Path $PSScriptRoot 'Publish-MainArtifact.ps1'
+$statusScript = Join-Path $PSScriptRoot 'New-StatusPage.ps1'
+$pwshExe = (Get-Process -Id $PID).Path
+
+$tcp = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$tcp.Start()
+$port = ([System.Net.IPEndPoint]$tcp.LocalEndpoint).Port
+$tcp.Stop()
+
+$baseUrl = "http://127.0.0.1:$port"
+$listener = [System.Net.HttpListener]::new()
+$listener.Prefixes.Add("$baseUrl/")
+$listener.Start()
+
+$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("kandoo-pubtest-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
+
+function Send-JsonResponse {
+    param(
+        [System.Net.HttpListenerResponse]$Response,
+        [int]$StatusCode,
+        [object]$Body
+    )
+    $Response.StatusCode = $StatusCode
+    $json = if ($Body -is [string]) { $Body } else { $Body | ConvertTo-Json -Depth 10 -Compress }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+    $Response.ContentType = 'application/json; charset=utf-8'
+    $Response.ContentLength64 = $bytes.Length
+    $Response.OutputStream.Write($bytes, 0, $bytes.Length)
+    $Response.Close()
+}
+
+function Invoke-PwshUnderMockServer {
+    param(
+        [string[]]$ArgumentList,
+        [hashtable]$Environment,
+        [scriptblock]$Handler
+    )
+    $psi = [System.Diagnostics.ProcessStartInfo]::new($pwshExe)
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    foreach ($arg in $ArgumentList) { $null = $psi.ArgumentList.Add($arg) }
+    foreach ($key in $Environment.Keys) { $psi.Environment[$key] = [string]$Environment[$key] }
+
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+    $stderrTask = $proc.StandardError.ReadToEndAsync()
+
+    $deadline = [datetime]::UtcNow.AddSeconds(45)
+    $pending = $listener.GetContextAsync()
+    while (-not $proc.HasExited) {
+        if ([datetime]::UtcNow -gt $deadline) {
+            try { $proc.Kill($true) } catch { }
+            throw 'Mock HTTP server timed out waiting for child pwsh process.'
+        }
+        if ($pending.Wait(25)) {
+            $ctx = $pending.Result
+            & $Handler $ctx
+            $pending = $listener.GetContextAsync()
+        }
+    }
+    $proc.WaitForExit()
+    while ($pending.IsCompleted) {
+        $ctx = $pending.Result
+        & $Handler $ctx
+        $pending = $listener.GetContextAsync()
+    }
+
+    return [pscustomobject]@{
+        ExitCode = $proc.ExitCode
+        StdOut   = $stdoutTask.GetAwaiter().GetResult()
+        StdErr   = $stderrTask.GetAwaiter().GetResult()
+    }
+}
+
+try {
+    # ---------------------------------------------------------------- Test 1: create + upload
+    $setupFile = Join-Path $tempDir 'Kandoo-Setup-x64.exe'
+    [System.IO.File]::WriteAllBytes($setupFile, [System.Text.Encoding]::ASCII.GetBytes('MZ-SYNTHETIC-INSTALLER'))
+
+    $state1 = @{ Created = $false; Uploaded = 0L }
+    $res1 = Invoke-PwshUnderMockServer `
+        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-Notes', 'Kandoo installer built from main at 1111111.', '-ApiBaseUrl', $baseUrl) `
+        -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = '1111111222222333333444444555555666666777' } `
+        -Handler {
+            param($ctx)
+            $req = $ctx.Request
+            $res = $ctx.Response
+            $path = $req.Url.AbsolutePath
+            if ($req.HttpMethod -eq 'GET' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/releases/tags/main-latest') {
+                if (-not $state1.Created) {
+                    Send-JsonResponse -Response $res -StatusCode 404 -Body @{ message = 'Not Found' }
+                }
+                else {
+                    Send-JsonResponse -Response $res -StatusCode 200 -Body @{
+                        id         = 101
+                        upload_url = "$baseUrl/upload/101{?name,label}"
+                        body       = 'created'
+                        assets     = @()
+                    }
+                }
+            }
+            elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/releases') {
+                $state1.Created = $true
+                Send-JsonResponse -Response $res -StatusCode 201 -Body @{
+                    id         = 101
+                    upload_url = "$baseUrl/upload/101{?name,label}"
+                    body       = 'created'
+                    assets     = @()
+                }
+            }
+            elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/upload/101') {
+                $ms = [System.IO.MemoryStream]::new()
+                $req.InputStream.CopyTo($ms)
+                $state1.Uploaded = $ms.Length
+                Send-JsonResponse -Response $res -StatusCode 201 -Body @{
+                    id                   = 1
+                    name                 = 'Kandoo-Setup-x64.exe'
+                    size                 = $ms.Length
+                    browser_download_url = "$baseUrl/download/main-latest/Kandoo-Setup-x64.exe"
+                }
+            }
+            else {
+                Send-JsonResponse -Response $res -StatusCode 500 -Body @{ error = "unexpected $($req.HttpMethod) $path" }
+            }
+        }
+
+    if ($res1.ExitCode -ne 0) { throw "Test 1 failed (exit $($res1.ExitCode)):`n$($res1.StdOut)`n$($res1.StdErr)" }
+    if ($res1.StdOut -notmatch 'PUBLISH_OK http://127\.0\.0\.1:\d+/download/main-latest/Kandoo-Setup-x64\.exe') {
+        throw "Test 1 missing PUBLISH_OK:`n$($res1.StdOut)"
+    }
+    if ($state1.Uploaded -ne 22) { throw "Test 1 uploaded byte mismatch: $($state1.Uploaded)" }
+    Write-Host 'TEST1_PASS create-and-upload'
+
+    # ---------------------------------------------------------------- Test 2: 422 create race + preserve other asset note + replace own asset
+    $apkFile = Join-Path $tempDir 'kandoo-app-c59-android-release.apk'
+    [System.IO.File]::WriteAllBytes($apkFile, [System.Text.Encoding]::ASCII.GetBytes('PK-SYNTHETIC-APK'))
+
+    $state2 = @{ GetCount = 0; DeletedIds = [System.Collections.Generic.List[int]]::new(); PatchedBody = ''; UploadedSize = 0L }
+    $res2 = Invoke-PwshUnderMockServer `
+        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $apkFile, '-AssetName', 'kandoo-app-android-release.apk', '-Notes', 'Kandoo Android build from main at abcdef1.', '-ApiBaseUrl', $baseUrl) `
+        -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = 'abcdef1234567890abcdef1234567890abcdef12' } `
+        -Handler {
+            param($ctx)
+            $req = $ctx.Request
+            $res = $ctx.Response
+            $path = $req.Url.AbsolutePath
+            if ($req.HttpMethod -eq 'GET' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/releases/tags/main-latest') {
+                $state2.GetCount++
+                if ($state2.GetCount -eq 1) {
+                    Send-JsonResponse -Response $res -StatusCode 404 -Body @{ message = 'Not Found' }
+                }
+                else {
+                    Send-JsonResponse -Response $res -StatusCode 200 -Body @{
+                        id         = 101
+                        upload_url = "$baseUrl/upload/101{?name,label}"
+                        body       = "Kandoo — latest main build`n`n- **Kandoo-Setup-x64.exe**: Kandoo installer built from main at 1111111."
+                        assets     = @(
+                            @{ id = 1; name = 'Kandoo-Setup-x64.exe' },
+                            @{ id = 2; name = 'kandoo-app-android-release.apk' }
+                        )
+                    }
+                }
+            }
+            elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/releases') {
+                Send-JsonResponse -Response $res -StatusCode 422 -Body @{ message = 'Validation Failed'; errors = @(@{ code = 'already_exists' }) }
+            }
+            elseif ($req.HttpMethod -eq 'PATCH' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/releases/101') {
+                $reader = [System.IO.StreamReader]::new($req.InputStream, [System.Text.Encoding]::UTF8)
+                $patchObj = $reader.ReadToEnd() | ConvertFrom-Json
+                $state2.PatchedBody = [string]$patchObj.body
+                Send-JsonResponse -Response $res -StatusCode 200 -Body @{
+                    id         = 101
+                    upload_url = "$baseUrl/upload/101{?name,label}"
+                    body       = $patchObj.body
+                    assets     = @(
+                        @{ id = 1; name = 'Kandoo-Setup-x64.exe' },
+                        @{ id = 2; name = 'kandoo-app-android-release.apk' }
+                    )
+                }
+            }
+            elseif ($req.HttpMethod -eq 'DELETE' -and $path -match '^/repos/majid-ghanbari-dost/Kandoo/releases/assets/(\d+)$') {
+                $state2.DeletedIds.Add([int]$Matches[1])
+                Send-JsonResponse -Response $res -StatusCode 204 -Body ''
+            }
+            elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/upload/101') {
+                $ms = [System.IO.MemoryStream]::new()
+                $req.InputStream.CopyTo($ms)
+                $state2.UploadedSize = $ms.Length
+                Send-JsonResponse -Response $res -StatusCode 201 -Body @{
+                    id                   = 3
+                    name                 = 'kandoo-app-android-release.apk'
+                    size                 = $ms.Length
+                    browser_download_url = "$baseUrl/download/main-latest/kandoo-app-android-release.apk"
+                }
+            }
+            else {
+                Send-JsonResponse -Response $res -StatusCode 500 -Body @{ error = "unexpected $($req.HttpMethod) $path" }
+            }
+        }
+
+    if ($res2.ExitCode -ne 0) { throw "Test 2 failed (exit $($res2.ExitCode)):`n$($res2.StdOut)`n$($res2.StdErr)" }
+    if ($state2.DeletedIds.Count -ne 1 -or $state2.DeletedIds[0] -ne 2) {
+        throw "Test 2 expected only asset 2 deleted, got: $($state2.DeletedIds -join ',')"
+    }
+    if (-not $state2.PatchedBody.Contains('- **Kandoo-Setup-x64.exe**:') -or -not $state2.PatchedBody.Contains('- **kandoo-app-android-release.apk**:')) {
+        throw "Test 2 release body did not preserve both asset lines: $($state2.PatchedBody)"
+    }
+    if ($state2.UploadedSize -ne 16) { throw "Test 2 uploaded byte mismatch: $($state2.UploadedSize)" }
+    Write-Host 'TEST2_PASS race-recovery-and-body-merge'
+
+    # ---------------------------------------------------------------- Test 3: 403 emits ::error:: annotation
+    $res3 = Invoke-PwshUnderMockServer `
+        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-ApiBaseUrl', $baseUrl) `
+        -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = '1111111222222333333444444555555666666777' } `
+        -Handler {
+            param($ctx)
+            $req = $ctx.Request
+            $res = $ctx.Response
+            if ($req.HttpMethod -eq 'GET') {
+                Send-JsonResponse -Response $res -StatusCode 404 -Body @{ message = 'Not Found' }
+            }
+            else {
+                Send-JsonResponse -Response $res -StatusCode 403 -Body @{ message = 'Resource not accessible by integration' }
+            }
+        }
+
+    if ($res3.ExitCode -eq 0) { throw 'Test 3 expected non-zero exit on 403' }
+    if (-not $res3.StdOut.Contains('::error::PUBLISH_MAIN_ARTIFACT_FAILED') -or -not $res3.StdOut.Contains('status=403')) {
+        throw "Test 3 missing ::error:: status=403 annotation:`n$($res3.StdOut)"
+    }
+    Write-Host 'TEST3_PASS error-annotation-on-403'
+
+    # ---------------------------------------------------------------- Test 4: New-StatusPage handles 404 main-latest cleanly
+    $statusOut = Join-Path $tempDir 'STATUS.md'
+    $res4 = Invoke-PwshUnderMockServer `
+        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $statusScript, '-Repository', 'majid-ghanbari-dost/Kandoo', '-Ref', 'main', '-OutputPath', $statusOut, '-ApiBaseUrl', $baseUrl) `
+        -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo' } `
+        -Handler {
+            param($ctx)
+            $path = $ctx.Request.Url.AbsolutePath
+            $res = $ctx.Response
+            if ($path -eq '/repos/majid-ghanbari-dost/Kandoo/actions/workflows') {
+                Send-JsonResponse -Response $res -StatusCode 200 -Body @{ workflows = @() }
+            }
+            elseif ($path -eq '/repos/majid-ghanbari-dost/Kandoo/actions/artifacts') {
+                Send-JsonResponse -Response $res -StatusCode 200 -Body @{ artifacts = @() }
+            }
+            elseif ($path -eq '/repos/majid-ghanbari-dost/Kandoo/pulls') {
+                Send-JsonResponse -Response $res -StatusCode 200 -Body '[]'
+            }
+            elseif ($path -eq '/repos/majid-ghanbari-dost/Kandoo/tags') {
+                Send-JsonResponse -Response $res -StatusCode 200 -Body '[]'
+            }
+            elseif ($path -eq '/repos/majid-ghanbari-dost/Kandoo/commits/main') {
+                Send-JsonResponse -Response $res -StatusCode 200 -Body @{
+                    sha      = 'abcdef1234567890'
+                    html_url = 'https://github.com/majid-ghanbari-dost/Kandoo/commit/abcdef1'
+                    commit   = @{ message = 'test head' }
+                }
+            }
+            else {
+                Send-JsonResponse -Response $res -StatusCode 404 -Body @{ message = 'Not Found' }
+            }
+        }
+
+    if ($res4.ExitCode -ne 0) { throw "Test 4 failed (exit $($res4.ExitCode)):`n$($res4.StdOut)`n$($res4.StdErr)" }
+    $rendered = Get-Content -LiteralPath $statusOut -Raw
+    if ($rendered.Contains('This page is incomplete')) {
+        throw "Test 4 unexpected incomplete warning when main-latest is 404:`n$rendered"
+    }
+    if (-not $rendered.Contains('> [!NOTE]')) {
+        throw "Test 4 missing main-latest note:`n$rendered"
+    }
+    Write-Host 'TEST4_PASS status-page-404-clean'
+}
+finally {
+    if ($listener.IsListening) { $listener.Stop() }
+    $listener.Close()
+    if (Test-Path -LiteralPath $tempDir) { Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue }
+}

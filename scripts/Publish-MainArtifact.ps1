@@ -25,81 +25,187 @@ param(
     [string]$Notes = '',
     [string]$Repository = $env:GITHUB_REPOSITORY,
     [string]$Token = $env:GITHUB_TOKEN,
-    [string]$CommitSha = $env:GITHUB_SHA
+    [string]$CommitSha = $env:GITHUB_SHA,
+    [string]$ApiBaseUrl = 'https://api.github.com'
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-if (-not (Test-Path -LiteralPath $AssetPath -PathType Leaf)) {
-    throw "ASSET_MISSING $AssetPath"
+function Get-HttpErrorInfo {
+    param([System.Management.Automation.ErrorRecord]$ErrorRecord)
+    $statusCode = $null
+    if ($null -ne $ErrorRecord.Exception.Response) {
+        try { $statusCode = [int]$ErrorRecord.Exception.Response.StatusCode } catch { $statusCode = $null }
+    }
+    $detail = ''
+    if ($null -ne $ErrorRecord.ErrorDetails -and -not [string]::IsNullOrWhiteSpace($ErrorRecord.ErrorDetails.Message)) {
+        $detail = ($ErrorRecord.ErrorDetails.Message -replace "[`r`n]+", ' ').Trim()
+    }
+    $msg = ($ErrorRecord.Exception.Message -replace "[`r`n]+", ' ').Trim()
+    return [pscustomobject]@{ StatusCode = $statusCode; Message = $msg; Detail = $detail }
 }
 
-$headers = @{
-    Authorization          = "Bearer $Token"
-    Accept                 = 'application/vnd.github+json'
-    'X-GitHub-Api-Version' = '2022-11-28'
-}
-$api = "https://api.github.com/repos/$Repository"
-
-function Invoke-Api {
-    param([string]$Method, [string]$Path, [object]$Body, [switch]$AllowNotFound)
-    try {
-        $arguments = @{ Uri = "$api$Path"; Headers = $headers; Method = $Method; TimeoutSec = 60 }
-        if ($null -ne $Body) {
-            $arguments.ContentType = 'application/json'
-            $arguments.Body = ($Body | ConvertTo-Json -Depth 6 -Compress)
+function Merge-ReleaseBody {
+    param([string]$ExistingBody, [string]$Asset, [string]$NoteLine)
+    $header = 'Kandoo — latest main build (unsigned moving build, not a released version).'
+    $effectiveNote = if ([string]::IsNullOrWhiteSpace($NoteLine)) { "Published from $CommitSha" } else { $NoteLine.Trim() }
+    $entryPrefix = "- **${Asset}**: "
+    $escapedAsset = [regex]::Escape($Asset)
+    $keptLines = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($ExistingBody)) {
+        foreach ($line in ($ExistingBody -split "`r?`n")) {
+            if ($line -match '^\-\s+\*\*[^*]+\*\*:\s+' -and $line -notmatch ("^\-\s+\*\*" + $escapedAsset + "\*\*:\s+")) {
+                $keptLines.Add($line)
+            }
         }
-        return Invoke-RestMethod @arguments
     }
-    catch {
-        if ($AllowNotFound -and $_.Exception.Response.StatusCode.value__ -eq 404) { return $null }
-        throw
-    }
+    $keptLines.Add("$entryPrefix$effectiveNote")
+    return $header + "`n`n" + ($keptLines -join "`n")
 }
 
-# 1. Find or create the release for the moving tag.
-$release = Invoke-Api -Method Get -Path "/releases/tags/$Tag" -AllowNotFound
-if ($null -eq $release) {
-    Write-Host "PUBLISH_RELEASE_CREATE $Tag"
-    $release = Invoke-Api -Method Post -Path '/releases' -Body @{
-        tag_name         = $Tag
-        target_commitish = 'main'
-        name             = 'Kandoo — latest main build'
-        body             = $Notes
-        draft            = $false
-        prerelease       = $true
+$currentStep = 'validate'
+try {
+    if (-not (Test-Path -LiteralPath $AssetPath -PathType Leaf)) {
+        throw "ASSET_MISSING $AssetPath"
     }
-}
-else {
-    Write-Host "PUBLISH_RELEASE_UPDATE $Tag (id $($release.id))"
-    $release = Invoke-Api -Method Patch -Path "/releases/$($release.id)" -Body @{
-        name       = 'Kandoo — latest main build'
-        body       = $Notes
-        prerelease = $true
+    if ([string]::IsNullOrWhiteSpace($Repository)) {
+        throw 'PUBLISH_MISSING_REPOSITORY GITHUB_REPOSITORY is empty'
     }
-}
-
-# 2. Replace the previous asset with the same name. Deleting first keeps one canonical name; the
-#    upload is what makes the release valid, so a failure here leaves no half-published asset.
-foreach ($asset in @($release.assets)) {
-    if ($asset.name -eq $AssetName) {
-        Write-Host "PUBLISH_ASSET_REPLACE $($asset.id)"
-        $null = Invoke-Api -Method Delete -Path "/releases/assets/$($asset.id)" -AllowNotFound
+    if ([string]::IsNullOrWhiteSpace($Token)) {
+        throw 'PUBLISH_MISSING_TOKEN GITHUB_TOKEN is empty'
     }
+
+    $resolvedAssetPath = (Resolve-Path -LiteralPath $AssetPath).Path
+    $headers = @{
+        Authorization          = "Bearer $Token"
+        Accept                 = 'application/vnd.github+json'
+        'X-GitHub-Api-Version' = '2022-11-28'
+    }
+    $api = "$($ApiBaseUrl.TrimEnd('/'))/repos/$Repository"
+
+    function Invoke-Api {
+        param([string]$Method, [string]$Path, [object]$Body, [switch]$AllowNotFound)
+        try {
+            $arguments = @{ Uri = "$api$Path"; Headers = $headers; Method = $Method; TimeoutSec = 60 }
+            if ($null -ne $Body) {
+                $arguments.ContentType = 'application/json; charset=utf-8'
+                $arguments.Body = ($Body | ConvertTo-Json -Depth 6 -Compress)
+            }
+            return Invoke-RestMethod @arguments
+        }
+        catch {
+            $info = Get-HttpErrorInfo $_
+            if ($AllowNotFound -and $info.StatusCode -eq 404) { return $null }
+            throw
+        }
+    }
+
+    # 1. Find or create the release for the moving tag. Concurrent main jobs (Windows installer
+    #    in ci.yml and Android APK in kandoo-app.yml) can reach this at the same instant when
+    #    main-latest does not exist yet, so retry on 422/409 create races.
+    $release = $null
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        $currentStep = "lookup-release-attempt-$attempt"
+        $release = Invoke-Api -Method Get -Path "/releases/tags/$Tag" -AllowNotFound
+        if ($null -eq $release) {
+            $currentStep = "create-release-attempt-$attempt"
+            Write-Host "PUBLISH_RELEASE_CREATE $Tag (attempt $attempt)"
+            $initialBody = Merge-ReleaseBody -ExistingBody '' -Asset $AssetName -NoteLine $Notes
+            try {
+                $release = Invoke-Api -Method Post -Path '/releases' -Body @{
+                    tag_name         = $Tag
+                    target_commitish = 'main'
+                    name             = 'Kandoo — latest main build'
+                    body             = $initialBody
+                    draft            = $false
+                    prerelease       = $true
+                }
+                break
+            }
+            catch {
+                $info = Get-HttpErrorInfo $_
+                if ($attempt -lt 5 -and ($info.StatusCode -eq 422 -or $info.StatusCode -eq 409)) {
+                    Write-Host "PUBLISH_RELEASE_RACE $Tag status=$($info.StatusCode); retrying lookup"
+                    Start-Sleep -Milliseconds (250 * $attempt)
+                    continue
+                }
+                throw
+            }
+        }
+        else {
+            $currentStep = "update-release-attempt-$attempt"
+            Write-Host "PUBLISH_RELEASE_UPDATE $Tag (id $($release.id))"
+            $mergedBody = Merge-ReleaseBody -ExistingBody ([string]$release.body) -Asset $AssetName -NoteLine $Notes
+            try {
+                $release = Invoke-Api -Method Patch -Path "/releases/$($release.id)" -Body @{
+                    name       = 'Kandoo — latest main build'
+                    body       = $mergedBody
+                    prerelease = $true
+                }
+                break
+            }
+            catch {
+                $info = Get-HttpErrorInfo $_
+                if ($attempt -lt 5 -and ($info.StatusCode -eq 409 -or $info.StatusCode -eq 422 -or $info.StatusCode -eq 404)) {
+                    Write-Host "PUBLISH_RELEASE_PATCH_RETRY $Tag status=$($info.StatusCode); retrying lookup"
+                    Start-Sleep -Milliseconds (250 * $attempt)
+                    continue
+                }
+                throw
+            }
+        }
+    }
+
+    if ($null -eq $release) {
+        throw "PUBLISH_RELEASE_UNAVAILABLE could not create or load release for tag '$Tag'"
+    }
+
+    # 2. Replace the previous asset with the same name. Deleting first keeps one canonical name;
+    #    re-fetch the release on retry so concurrent deletes/uploads stay isolated per AssetName.
+    $uploadedAsset = $null
+    for ($uploadAttempt = 1; $uploadAttempt -le 3; $uploadAttempt++) {
+        $currentStep = "refresh-assets-attempt-$uploadAttempt"
+        $latestRelease = Invoke-Api -Method Get -Path "/releases/tags/$Tag"
+        foreach ($existingAsset in @($latestRelease.assets)) {
+            if ($null -ne $existingAsset -and $existingAsset.name -eq $AssetName) {
+                $currentStep = "delete-asset-$($existingAsset.id)"
+                Write-Host "PUBLISH_ASSET_REPLACE $($existingAsset.id)"
+                $null = Invoke-Api -Method Delete -Path "/releases/assets/$($existingAsset.id)" -AllowNotFound
+            }
+        }
+
+        $uploadUri = ($latestRelease.upload_url -replace '\{.*\}', '') + "?name=" + [uri]::EscapeDataString($AssetName)
+        $currentStep = "upload-asset-attempt-$uploadAttempt"
+        Write-Host "PUBLISH_ASSET_UPLOAD $AssetName (attempt $uploadAttempt)"
+        try {
+            $uploadedAsset = Invoke-RestMethod -Uri $uploadUri -Method Post -Headers $headers `
+                -ContentType 'application/octet-stream' -InFile $resolvedAssetPath -TimeoutSec 900
+            break
+        }
+        catch {
+            $info = Get-HttpErrorInfo $_
+            if ($uploadAttempt -lt 3 -and ($info.StatusCode -eq 409 -or $info.StatusCode -eq 422 -or ($null -ne $info.StatusCode -and $info.StatusCode -ge 500))) {
+                Write-Host "PUBLISH_UPLOAD_RETRY $AssetName status=$($info.StatusCode); retrying"
+                Start-Sleep -Milliseconds (300 * $uploadAttempt)
+                continue
+            }
+            throw
+        }
+    }
+
+    if ($null -eq $uploadedAsset -or [string]::IsNullOrWhiteSpace([string]$uploadedAsset.browser_download_url)) {
+        throw 'PUBLISH_FAILED upload returned no download URL'
+    }
+
+    Write-Host "PUBLISH_OK $($uploadedAsset.browser_download_url)"
+    Write-Host "PUBLISH_SIZE_BYTES $($uploadedAsset.size)"
+    Write-Host "PUBLISH_TAG $Tag"
+    Write-Host "PUBLISH_COMMIT $CommitSha"
 }
-
-$uploadUri = ($release.upload_url -replace '\{.*\}', '') + "?name=" + [uri]::EscapeDataString($AssetName)
-Write-Host "PUBLISH_ASSET_UPLOAD $AssetName"
-$bytes = [System.IO.File]::ReadAllBytes($AssetPath)
-$uploadHeaders = $headers + @{ 'Content-Type' = 'application/octet-stream' }
-$asset = Invoke-RestMethod -Uri $uploadUri -Method Post -Headers $uploadHeaders -Body $bytes -TimeoutSec 900
-
-if ($null -eq $asset -or [string]::IsNullOrWhiteSpace([string]$asset.browser_download_url)) {
-    throw "PUBLISH_FAILED upload returned no download URL"
+catch {
+    $info = Get-HttpErrorInfo $_
+    $statusText = if ($null -eq $info.StatusCode) { 'none' } else { "$($info.StatusCode)" }
+    Write-Host "::error::PUBLISH_MAIN_ARTIFACT_FAILED step=$currentStep asset=$AssetName status=$statusText message=$($info.Message) detail=$($info.Detail)"
+    throw
 }
-
-Write-Host "PUBLISH_OK $($asset.browser_download_url)"
-Write-Host "PUBLISH_SIZE_BYTES $($asset.size)"
-Write-Host "PUBLISH_TAG $Tag"
-Write-Host "PUBLISH_COMMIT $CommitSha"

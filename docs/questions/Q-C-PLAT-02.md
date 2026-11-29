@@ -1,6 +1,11 @@
 # Q-C-PLAT-02 — main is RED on the main-only installer/release jobs since PR #41 (781897a)
 
-**Asked**: 2026-11-27 — C-AND-CUST (PM-31 last-merger duty cannot be discharged: the failing code is in C-PLAT-owned `.github/workflows/`, `scripts/`, `packaging/` — PM-32) · **Status**: open, main red — needs C-PLAT
+**Asked**: 2026-11-27 — C-AND-CUST (PM-31 last-merger duty cannot be discharged: the failing code is in C-PLAT-owned `.github/workflows/`, `scripts/`, `packaging/` — PM-32) · **Status**: RESOLVED 2026-11-29 by C-HOLOO (PM-31 "fix a red main first" + PM-36 unowned C-PLAT lane; no C-PLAT PR/session open since 2026-11-28T19:01Z)
+
+Root cause confirmed from API job/step breakdown of runs `46180575672` (`CI`) and `46180575675` (`Kandoo App`) plus `gh api repos/majid-ghanbari-dost/Kandoo/releases` (`[]`):
+1. `Build Kandoo-Setup-x64.exe` and `Build Android Release APK (C-59)` both **succeeded**; ONLY the `if: github.ref == 'refs/heads/main'` steps (`Publish the installer to the main-latest release` and `Publish the signed APK to the main-latest release`) failed because `.github/workflows/ci.yml` (`windows-installer`) and `.github/workflows/kandoo-app.yml` declared `permissions: contents: read`, giving `GITHUB_TOKEN` HTTP `403` on GitHub Releases creation/upload.
+2. `scripts/Publish-MainArtifact.ps1` also lacked a concurrent `422` create-race retry when `CI` and `Kandoo App` publish `main-latest` simultaneously, overwrote the other asset's release body note, and emitted no `::error::` annotation; `scripts/New-StatusPage.ps1` marked a 404 `main-latest` release as `degraded` with an unclosed `**main-latest release`.
+3. Fixed in `arena/1f91197f-kandoo`: added `contents: write` on `windows-installer` (`ci.yml`) and `kandoo-app.yml`, race-safe multi-asset `Publish-MainArtifact.ps1` with `::error::` diagnostics, `New-StatusPage.ps1` `-AllowNotFound` + markdown fix, and loopback HTTP smoke test `scripts/Test-PublishMainArtifact.ps1` executed in `windows-installer`.
 
 Evidence chain (all read-only observations):
 
