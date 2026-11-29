@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Kandoo.Core;
 
@@ -152,7 +153,13 @@ public static class AppUpdateChecker
                     }
                 }
 
-                return (tag, ExtractVersionFromTag(tag), preferred ?? fallback, notes);
+                // 'name' is already used for the asset loop above; a second declaration of it in
+                // this scope is a compile error, not a warning.
+                var releaseName = release.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
+                var body = release.TryGetProperty("body", out var bodyElement) ? bodyElement.GetString() : null;
+                var version = ExtractVersionFromTag(tag) ?? ExtractVersionFromNotes(releaseName, body);
+
+                return (tag, version, preferred ?? fallback, notes);
             }
 
             return null;
@@ -161,6 +168,44 @@ public static class AppUpdateChecker
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Finds a version the release itself advertises when its tag does not carry one.
+    /// </summary>
+    /// <remarks>
+    /// Q-REVIEW-PR60 finding 1: the published tag is the bare <c>main-latest</c> (it must stay
+    /// fixed so the download link in <c>docs/STATUS.md</c> never changes), so the tag alone can
+    /// never say which build it holds. The publish step now writes <c>version=1.1.0.&lt;run&gt;</c>
+    /// into the release notes; this reads that, and falls back to a plain dotted version in the
+    /// release name for a release published before the stamp existed.
+    /// </remarks>
+    public static string? ExtractVersionFromNotes(string? releaseName, string? releaseBody)
+    {
+        foreach (var text in new[] { releaseBody, releaseName })
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                continue;
+            }
+
+            // Prefer the explicit stamp the publish step writes.
+            var stamped = Regex.Match(text, @"\bversion\s*=\s*(\d+(?:\.\d+)+)", RegexOptions.IgnoreCase);
+            if (stamped.Success)
+            {
+                return stamped.Groups[1].Value;
+            }
+
+            // Then any bare dotted version, so a release published (or renamed) before the stamp
+            // existed still answers instead of falling back to "cannot compare".
+            var bare = Regex.Match(text, @"\b(\d+\.\d+(?:\.\d+)+)\b");
+            if (bare.Success)
+            {
+                return bare.Groups[1].Value;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Pulls the dotted version out of a tag such as <c>main-latest-1.0.0.4</c>.</summary>

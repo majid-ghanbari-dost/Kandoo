@@ -62,6 +62,98 @@ public sealed class AppUpdateCheckerTests
         Assert.Equal(expected, AppUpdateChecker.ExtractVersionFromTag(tag));
     }
 
+    // ---- Q-REVIEW-PR60 finding 1: the tag is a fixed name, so the version must come from notes ----
+
+    [Theory]
+    [InlineData("version=1.1.0.412", "1.1.0.412")]
+    [InlineData("Kandoo installer built from main at abc1234. version=1.1.0.7 — moving build", "1.1.0.7")]
+    [InlineData("Version = 2.0.1", "2.0.1")]
+    public void ExtractVersionFromNotes_reads_the_publish_stamp(string body, string expected)
+    {
+        Assert.Equal(expected, AppUpdateChecker.ExtractVersionFromNotes(null, body));
+    }
+
+    [Theory]
+    [InlineData("Kandoo installer built from main at abc1234", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void ExtractVersionFromNotes_returns_null_when_there_is_no_stamp(string? body, string? expected)
+    {
+        Assert.Equal(expected, AppUpdateChecker.ExtractVersionFromNotes(null, body));
+    }
+
+    [Fact]
+    public void ExtractVersionFromNotes_falls_back_to_the_release_name()
+    {
+        // A release named after its version, published before the notes stamp existed.
+        Assert.Equal("1.1.0", AppUpdateChecker.ExtractVersionFromNotes("Kandoo 1.1.0", "no stamp here"));
+    }
+
+    [Fact]
+    public void FindLatestRelease_uses_the_notes_stamp_when_the_tag_is_the_bare_name()
+    {
+        // This is the release the workflows actually publish: tag 'main-latest', version in notes.
+        const string json = """
+        [
+          {
+            "tag_name": "main-latest",
+            "name": "Kandoo main-latest",
+            "draft": false,
+            "body": "version=1.1.0.412\n\nKandoo installer built from main at abc1234.",
+            "html_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/tag/main-latest",
+            "assets": [
+              { "name": "Kandoo-Setup-x64.exe",
+                "browser_download_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/Kandoo-Setup-x64.exe" }
+            ]
+          }
+        ]
+        """;
+
+        var found = AppUpdateChecker.FindLatestRelease(json);
+
+        Assert.NotNull(found);
+        Assert.Equal("1.1.0.412", found!.Value.Version);
+    }
+
+    [Fact]
+    public void A_bare_tag_release_now_produces_a_real_answer_instead_of_cannot_compare()
+    {
+        const string json = """
+        [
+          {
+            "tag_name": "main-latest",
+            "draft": false,
+            "body": "version=1.1.0.412\n\nmoving build",
+            "assets": [
+              { "name": "Kandoo-Setup-x64.exe", "browser_download_url": "https://example.invalid/setup.exe" }
+            ]
+          }
+        ]
+        """;
+
+        // Running 1.1.0.400 behind a published 1.1.0.412: the user must be told there is an update.
+        var info = AppUpdateChecker.Evaluate("1.1.0.400", json);
+
+        Assert.True(info.IsUpdateAvailable);
+        Assert.Equal("1.1.0.412", info.LatestVersion);
+        Assert.DoesNotContain("قابل مقایسه نیست", info.StatusMessage);
+    }
+
+    [Fact]
+    public void A_bare_tag_release_with_no_stamp_still_says_it_cannot_compare()
+    {
+        const string json = """
+        [
+          { "tag_name": "main-latest", "draft": false, "body": "moving build", "assets": [] }
+        ]
+        """;
+
+        var info = AppUpdateChecker.Evaluate("1.1.0.400", json);
+
+        Assert.False(info.IsUpdateAvailable);
+        Assert.Contains("قابل مقایسه نیست", info.StatusMessage);
+    }
+
     [Fact]
     public void FindLatestRelease_prefers_the_windows_installer()
     {
