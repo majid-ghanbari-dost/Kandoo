@@ -154,6 +154,30 @@
                                     Clicked="OnOpenLatestReleaseClicked"
                                     SemanticProperties.Description="باز کردن صفحه دانلود دستی آخرین نسخه بدون ردیابی" />
                         </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="پوشهٔ گزارش‌های خطا و تشخیصی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                                <Label x:Name="LogsDirectoryValueLabel"
+                                       Style="{StaticResource DeviceIdStyle}"
+                                       FontSize="12.5"
+                                       TextColor="#5A4630"
+                                       SemanticProperties.Description="مسیر پوشه گزارش‌های خطا روی دستگاه" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1"
+                                    x:Name="OpenCrashReportButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    MinimumHeightRequest="40"
+                                    Padding="14,6"
+                                    VerticalOptions="Center"
+                                    Text="مشاهدهٔ گزارش خطا"
+                                    Clicked="OnOpenCrashReportClicked"
+                                    SemanticProperties.Description="باز کردن صفحه گزارش تشخیصی و خطاها" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
 
