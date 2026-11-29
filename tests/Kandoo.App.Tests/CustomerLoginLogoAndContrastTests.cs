@@ -9,16 +9,25 @@ namespace Kandoo.App.Tests;
 public sealed class CustomerLoginLogoAndContrastTests
 {
     [Fact]
-    public void Customer_Login_Uses_The_Owner_Brand_Logo_Not_A_Redrawn_Hex()
+    public void Customer_Screens_Use_The_Owner_Brand_Logo_Not_A_Redrawn_Hex()
     {
         var page = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/CustomerOtpPage.xaml"));
         var csproj = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/Kandoo.App.csproj"));
 
-        // The screen references the compiled brand image …
-        Assert.Contains("kandoo_logo.png", page);
-        // … and the hand-drawn hex mark (a redraw, forbidden by M-015 §4) is gone.
-        Assert.DoesNotContain("<Polygon", page);
-        Assert.DoesNotContain("M17,27 L23,33 L35,19", page);
+        // Every customer screen references the compiled brand image …
+        foreach (var screen in new[]
+                 {
+                     "src/Kandoo.App/CustomerOtpPage.xaml",
+                     "src/Kandoo.App/CustomerInvoicesPage.xaml",
+                     "src/Kandoo.App/CustomerInvoiceDetailPage.xaml",
+                 })
+        {
+            var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen));
+            Assert.Contains("kandoo_logo.png", xaml);
+            // … and no hand-drawn hex mark (a redraw, forbidden by M-015 §4) remains.
+            Assert.DoesNotContain("<Polygon", xaml);
+            Assert.DoesNotContain("M17,27 L23,33 L35,19", xaml);
+        }
 
         // The image is registered from the single source of truth, not a copied asset.
         Assert.Contains("assets/brand/kandoo-logo-128.png", csproj.Replace("\\", "/"));
@@ -49,8 +58,21 @@ public sealed class CustomerLoginLogoAndContrastTests
         Assert.Contains("#FFF8E7", tokens); // Cream
         Assert.Contains("#F5E9C8", tokens); // Wax
         Assert.Contains("#9A3B0A", tokens); // Review
+        Assert.True(Contrast("#756348", "#F5E9C8") >= 4.5, "nav label on Wax");
+        Assert.True(Contrast("#756348", "#FFFFFF") >= 4.5, "nav label on White");
+
         var page = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/CustomerOtpPage.xaml"));
         Assert.Contains("#5A4630", page); // muted label color is hardcoded on this screen
+
+        // The old nav-label gray (#8C7B5E = 3.40:1 on Wax) must not come back.
+        foreach (var screen in new[]
+                 {
+                     "src/Kandoo.App/CustomerInvoicesPage.xaml",
+                     "src/Kandoo.App/CustomerInvoiceDetailPage.xaml",
+                 })
+        {
+            Assert.DoesNotContain("#8C7B5E", File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen)));
+        }
     }
 
     /// <summary>WCAG 2.x relative-luminance contrast ratio.</summary>
