@@ -621,7 +621,7 @@ jobs:
 
       - name: Test release publisher and status page scripts
         shell: pwsh
-        run: scripts/Test-PublishMainArtifact.ps1
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Test release publisher and status page scripts' -ScriptPath scripts/Test-PublishMainArtifact.ps1
 
 
       # Each artifact is downloaded into its own private directory. Sharing one download root was

@@ -1,24 +1,14 @@
 <#
 Self-contained loopback HTTP smoke test for scripts/Publish-MainArtifact.ps1 and
 scripts/New-StatusPage.ps1. Exercises release creation, concurrent 422 create-race recovery,
-multi-asset note preservation, same-name asset replacement, and 404 main-latest status rendering
-without touching GitHub.
+multi-asset note preservation, same-name asset replacement, 403 error annotation, and 404
+main-latest status rendering without touching GitHub.
 #>
 $ErrorActionPreference = 'Stop'
 
 $publishScript = Join-Path $PSScriptRoot 'Publish-MainArtifact.ps1'
 $statusScript = Join-Path $PSScriptRoot 'New-StatusPage.ps1'
 $pwshExe = (Get-Process -Id $PID).Path
-
-$tcp = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
-$tcp.Start()
-$port = ([System.Net.IPEndPoint]$tcp.LocalEndpoint).Port
-$tcp.Stop()
-
-$baseUrl = "http://127.0.0.1:$port"
-$listener = [System.Net.HttpListener]::new()
-$listener.Prefixes.Add("$baseUrl/")
-$listener.Start()
 
 $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("kandoo-pubtest-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
@@ -30,55 +20,74 @@ function Send-JsonResponse {
         [object]$Body
     )
     $Response.StatusCode = $StatusCode
-    $json = if ($Body -is [string]) { $Body } else { $Body | ConvertTo-Json -Depth 10 -Compress }
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
-    $Response.ContentType = 'application/json; charset=utf-8'
-    $Response.ContentLength64 = $bytes.Length
-    $Response.OutputStream.Write($bytes, 0, $bytes.Length)
+    if ($StatusCode -ne 204) {
+        $json = if ($Body -is [string]) { $Body } else { $Body | ConvertTo-Json -Depth 10 -Compress }
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+        $Response.ContentType = 'application/json; charset=utf-8'
+        $Response.ContentLength64 = $bytes.Length
+        $Response.OutputStream.Write($bytes, 0, $bytes.Length)
+    }
     $Response.Close()
 }
 
 function Invoke-PwshUnderMockServer {
     param(
-        [string[]]$ArgumentList,
+        [scriptblock]$BuildArgumentList,
         [hashtable]$Environment,
         [scriptblock]$Handler
     )
-    $psi = [System.Diagnostics.ProcessStartInfo]::new($pwshExe)
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    foreach ($arg in $ArgumentList) { $null = $psi.ArgumentList.Add($arg) }
-    foreach ($key in $Environment.Keys) { $psi.Environment[$key] = [string]$Environment[$key] }
+    $tcp = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+    $tcp.Start()
+    $port = ([System.Net.IPEndPoint]$tcp.LocalEndpoint).Port
+    $tcp.Stop()
 
-    $proc = [System.Diagnostics.Process]::Start($psi)
-    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
-    $stderrTask = $proc.StandardError.ReadToEndAsync()
+    $baseUrl = "http://127.0.0.1:$port"
+    $listener = [System.Net.HttpListener]::new()
+    $listener.Prefixes.Add("$baseUrl/")
+    $listener.Start()
 
-    $deadline = [datetime]::UtcNow.AddSeconds(45)
-    $pending = $listener.GetContextAsync()
-    while (-not $proc.HasExited) {
-        if ([datetime]::UtcNow -gt $deadline) {
-            try { $proc.Kill($true) } catch { }
-            throw 'Mock HTTP server timed out waiting for child pwsh process.'
+    try {
+        [string[]]$argumentList = & $BuildArgumentList $baseUrl
+        $psi = [System.Diagnostics.ProcessStartInfo]::new($pwshExe)
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        foreach ($arg in $argumentList) { $null = $psi.ArgumentList.Add($arg) }
+        foreach ($key in $Environment.Keys) { $psi.Environment[$key] = [string]$Environment[$key] }
+
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
+
+        $deadline = [datetime]::UtcNow.AddSeconds(45)
+        $pending = $listener.GetContextAsync()
+        while (-not $proc.HasExited) {
+            if ([datetime]::UtcNow -gt $deadline) {
+                try { $proc.Kill($true) } catch { }
+                throw 'Mock HTTP server timed out waiting for child pwsh process.'
+            }
+            if ($pending.Wait(25)) {
+                $ctx = $pending.Result
+                & $Handler $ctx $baseUrl
+                $pending = $listener.GetContextAsync()
+            }
         }
-        if ($pending.Wait(25)) {
+        $proc.WaitForExit()
+        while ($pending.IsCompleted) {
             $ctx = $pending.Result
-            & $Handler $ctx
+            & $Handler $ctx $baseUrl
             $pending = $listener.GetContextAsync()
         }
-    }
-    $proc.WaitForExit()
-    while ($pending.IsCompleted) {
-        $ctx = $pending.Result
-        & $Handler $ctx
-        $pending = $listener.GetContextAsync()
-    }
 
-    return [pscustomobject]@{
-        ExitCode = $proc.ExitCode
-        StdOut   = $stdoutTask.GetAwaiter().GetResult()
-        StdErr   = $stderrTask.GetAwaiter().GetResult()
+        return [pscustomobject]@{
+            ExitCode = $proc.ExitCode
+            StdOut   = $stdoutTask.GetAwaiter().GetResult()
+            StdErr   = $stderrTask.GetAwaiter().GetResult()
+        }
+    }
+    finally {
+        if ($listener.IsListening) { $listener.Stop() }
+        $listener.Close()
     }
 }
 
@@ -89,10 +98,10 @@ try {
 
     $state1 = @{ Created = $false; Uploaded = 0L }
     $res1 = Invoke-PwshUnderMockServer `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-Notes', 'Kandoo installer built from main at 1111111.', '-ApiBaseUrl', $baseUrl) `
+        -BuildArgumentList { param($u) @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-Notes', 'Kandoo installer built from main at 1111111.', '-ApiBaseUrl', $u) } `
         -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = '1111111222222333333444444555555666666777' } `
         -Handler {
-            param($ctx)
+            param($ctx, $baseUrl)
             $req = $ctx.Request
             $res = $ctx.Response
             $path = $req.Url.AbsolutePath
@@ -147,10 +156,10 @@ try {
 
     $state2 = @{ GetCount = 0; DeletedIds = [System.Collections.Generic.List[int]]::new(); PatchedBody = ''; UploadedSize = 0L }
     $res2 = Invoke-PwshUnderMockServer `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $apkFile, '-AssetName', 'kandoo-app-android-release.apk', '-Notes', 'Kandoo Android build from main at abcdef1.', '-ApiBaseUrl', $baseUrl) `
+        -BuildArgumentList { param($u) @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $apkFile, '-AssetName', 'kandoo-app-android-release.apk', '-Notes', 'Kandoo Android build from main at abcdef1.', '-ApiBaseUrl', $u) } `
         -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = 'abcdef1234567890abcdef1234567890abcdef12' } `
         -Handler {
-            param($ctx)
+            param($ctx, $baseUrl)
             $req = $ctx.Request
             $res = $ctx.Response
             $path = $req.Url.AbsolutePath
@@ -220,10 +229,10 @@ try {
 
     # ---------------------------------------------------------------- Test 3: 403 emits ::error:: annotation
     $res3 = Invoke-PwshUnderMockServer `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-ApiBaseUrl', $baseUrl) `
+        -BuildArgumentList { param($u) @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-ApiBaseUrl', $u) } `
         -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = '1111111222222333333444444555555666666777' } `
         -Handler {
-            param($ctx)
+            param($ctx, $baseUrl)
             $req = $ctx.Request
             $res = $ctx.Response
             if ($req.HttpMethod -eq 'GET') {
@@ -243,10 +252,10 @@ try {
     # ---------------------------------------------------------------- Test 4: New-StatusPage handles 404 main-latest cleanly
     $statusOut = Join-Path $tempDir 'STATUS.md'
     $res4 = Invoke-PwshUnderMockServer `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $statusScript, '-Repository', 'majid-ghanbari-dost/Kandoo', '-Ref', 'main', '-OutputPath', $statusOut, '-ApiBaseUrl', $baseUrl) `
+        -BuildArgumentList { param($u) @('-NoProfile', '-NonInteractive', '-File', $statusScript, '-Repository', 'majid-ghanbari-dost/Kandoo', '-Ref', 'main', '-OutputPath', $statusOut, '-ApiBaseUrl', $u) } `
         -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo' } `
         -Handler {
-            param($ctx)
+            param($ctx, $baseUrl)
             $path = $ctx.Request.Url.AbsolutePath
             $res = $ctx.Response
             if ($path -eq '/repos/majid-ghanbari-dost/Kandoo/actions/workflows') {
@@ -283,8 +292,10 @@ try {
     }
     Write-Host 'TEST4_PASS status-page-404-clean'
 }
+catch {
+    Write-Host "::error::TEST_PUBLISH_MAIN_ARTIFACT_FAILED $(($_.Exception.Message -replace "[`r`n]+", ' '))"
+    throw
+}
 finally {
-    if ($listener.IsListening) { $listener.Stop() }
-    $listener.Close()
     if (Test-Path -LiteralPath $tempDir) { Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
