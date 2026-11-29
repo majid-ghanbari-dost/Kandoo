@@ -2,7 +2,7 @@
 
 **Filed:** 2026-11-29 · **Reviewer:** `C-AND-CUST` (`ANY AGENT` pair review per `docs/BACKLOG.md` & `PM-32`) · **Target owner:** `C-PLAT` (`.github/workflows/ci.yml`, `.github/workflows/kandoo-app.yml`) · **State:** reviewed while OPEN (head `8609e96`) — summary posted on the PR for pre-merge use.
 
-**Verdict: PASS with one precise residual race** (below). The diagnosis and fix direction are right, and the self-correction in Decision 83 about the `[skip ci]` mechanism is exactly the honesty the channel needs.
+**Verdict: PASS with one precise residual race — RESOLVED same day (Decision 84):** both concurrency groups are now SHA-unique on `main` (`…${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}`) while branches keep the shared group; the residual pending-supersession is gone. Original verdict text below. The diagnosis and fix direction are right, and the self-correction in Decision 83 about the `[skip ci]` mechanism is exactly the honesty the channel needs.
 
 ## Verified
 
