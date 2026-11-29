@@ -31,6 +31,10 @@ public sealed class StorePageDiagnostics
         @"(https?://)[^/\s:@]+:[^/\s@]+@",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+    private static readonly Regex IranianPhoneRegex = new(
+        @"(?<![0-9A-Fa-f۰-۹٠-٩])(?:\+?(?:98|۹۸|٩٨)|[0۰٠])[9۹٩][0-9۰-۹٠-٩]{9}(?![0-9A-Fa-f۰-۹٠-٩])",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     private static readonly Lazy<StorePageDiagnostics> LazyDefault =
         new(() => new StorePageDiagnostics(ResolveDefaultLogsDirectory()));
 
@@ -224,6 +228,7 @@ public sealed class StorePageDiagnostics
         redacted = JsonSecretRegex.Replace(redacted, "$1[REDACTED]$3");
         redacted = QuerySecretRegex.Replace(redacted, "$1[REDACTED]");
         redacted = UrlUserInfoRegex.Replace(redacted, "$1[REDACTED]@");
+        redacted = IranianPhoneRegex.Replace(redacted, "[REDACTED_PHONE]");
         return redacted;
     }
 
