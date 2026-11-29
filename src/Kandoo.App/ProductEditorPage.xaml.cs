@@ -41,6 +41,7 @@ public partial class ProductEditorPage : ContentPage
             () => _settings);
 
         ApplyRoundedChrome();
+        WireKeyboardFocusChain();
 
         if (_editingProduct is null)
         {
@@ -122,6 +123,42 @@ public partial class ProductEditorPage : ContentPage
         foreach (var border in inputBorders)
         {
             StoreSidebarHelper.ApplyRoundedCorners(border, 8);
+        }
+    }
+
+    private void WireKeyboardFocusChain()
+    {
+        CreateNameEntry.Completed += (_, _) => FocusNextVisibleEntry(CreateTypeRow, CreateTypeEntry, CreateColorRow, CreateColorEntry, CreatePriceRow, CreatePriceEntry);
+        CreateTypeEntry.Completed += (_, _) => FocusNextVisibleEntry(CreateColorRow, CreateColorEntry, CreatePriceRow, CreatePriceEntry, CreateStockRow, CreateStockEntry);
+        CreateColorEntry.Completed += (_, _) => FocusNextVisibleEntry(CreatePriceRow, CreatePriceEntry, CreateStockRow, CreateStockEntry, CreateStockRow, CreateStockEntry);
+        CreatePriceEntry.Completed += (_, _) => FocusNextVisibleEntry(CreatePurchasePriceRow, CreatePurchasePriceEntry, CreateTagRow, CreateTagEntry, CreateStockRow, CreateStockEntry);
+        CreatePurchasePriceEntry.Completed += (_, _) => FocusNextVisibleEntry(CreateTagRow, CreateTagEntry, CreateStockRow, CreateStockEntry, CreateStockRow, CreateStockEntry);
+        CreateTagEntry.Completed += (_, _) => CreateStockEntry.Focus();
+        CreateStockEntry.Completed += (_, _) =>
+        {
+            if (CreateLegacyCodeRow.IsVisible)
+            {
+                CreateLegacyCodeEntry.Focus();
+            }
+        };
+    }
+
+    private static void FocusNextVisibleEntry(
+        VisualElement firstRow, Entry firstEntry,
+        VisualElement secondRow, Entry secondEntry,
+        VisualElement fallbackRow, Entry fallbackEntry)
+    {
+        if (firstRow.IsVisible)
+        {
+            firstEntry.Focus();
+        }
+        else if (secondRow.IsVisible)
+        {
+            secondEntry.Focus();
+        }
+        else if (fallbackRow.IsVisible)
+        {
+            fallbackEntry.Focus();
         }
     }
 

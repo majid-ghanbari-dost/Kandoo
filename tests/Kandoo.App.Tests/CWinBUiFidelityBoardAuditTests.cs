@@ -247,9 +247,14 @@ public sealed class CWinBUiFidelityBoardAuditTests
         Assert.Equal(2, updated.Version);
         Assert.Equal(15_000, updated.StockMillis);
         Assert.NotNull(capturedPatchBody);
-        Assert.DoesNotContain("unconfirmed", capturedPatchBody!, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("لاتکس", capturedPatchBody!, StringComparison.Ordinal);
-        Assert.Contains("۱۰ عددی", capturedPatchBody!, StringComparison.Ordinal);
+        using var patchDoc = JsonDocument.Parse(capturedPatchBody!);
+        var patchPayload = patchDoc.RootElement.GetProperty("payload");
+        var sentFields = patchPayload.GetProperty("operator_fields");
+        Assert.Equal(2, sentFields.GetArrayLength());
+        Assert.Equal("جنس", sentFields[0].GetProperty("key").GetString());
+        Assert.Equal("لاتکس", sentFields[0].GetProperty("value").GetString());
+        Assert.Equal("بسته‌بندی", sentFields[1].GetProperty("key").GetString());
+        Assert.Equal("۱۰ عددی", sentFields[1].GetProperty("value").GetString());
 
         // Verify ProductMapper now treats the counted item as ReadyForSale (#256B43)
         using var mappedDoc = JsonDocument.Parse("""
@@ -361,7 +366,7 @@ public sealed class CWinBUiFidelityBoardAuditTests
                      "اگر نام، قیمت یا تعداد خالی باشد، کالا ساخته نمی‌شود و خطا نشان داده می‌شود.",
                      "تغییر موجودی", "تعداد (مثبت یا منفی)", "دلیل (الزامی)", "ثبت تغییر",
                      "تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند.", "ذخیره",
-                     "فیلدهای دلخواه فروشگاه", "TabIndex=\"10\"", "TabIndex=\"40\"", "TabIndex=\"70\""
+                     "فیلدهای دلخواه فروشگاه", "ReturnType=\"Next\""
                  })
         {
             Assert.Contains(expected, editorXaml, StringComparison.Ordinal);
