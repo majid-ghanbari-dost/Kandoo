@@ -4,14 +4,17 @@ using System.Text;
 namespace Kandoo.Core;
 
 /// <summary>
-/// C-PLAT item 5 — the log folder behind the crash/diagnostic report.
+/// A bounded, local-only writer for the <c>&lt;dataRoot&gt;\logs</c> folder (C-PLAT item 5).
 /// </summary>
 /// <remarks>
-/// <see cref="KandooDataPaths.LogsDirectory"/> was created by the installer and printed in
-/// FIRST-RUN.txt, but nothing ever wrote a file into it: the folder existed and stayed empty, so
-/// a user or a support agent who was told "check the log folder" found nothing to check.
+/// The app side of the log folder is already served by <c>StorePageDiagnostics</c> (C-WIN-B,
+/// Decision 76), which writes redacted page diagnostics there. The Hub was the part still missing:
+/// it created the folder, printed it in FIRST-RUN.txt, and only ever logged when
+/// <c>Hub:LogDirectory</c> was configured — which it never was. So a Hub process that misbehaved
+/// left no file for the owner or a support agent to read, and the diagnostics the app collects
+/// were the only half of the story.
 ///
-/// This type is that missing writer. Rules it holds to, because it runs inside a shop that must
+/// This type is the Hub's writer. Rules it holds to, because it runs beside a shop that must
 /// keep selling while it does so:
 /// - <b>local only</b> — it writes files and never opens a socket. Nothing leaves the machine;
 /// - <b>never throws</b> — a logging call that fails must not become a second failure on the

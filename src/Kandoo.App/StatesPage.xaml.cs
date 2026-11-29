@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Kandoo.App;
 
 public sealed partial class StatesPage : ContentPage
@@ -50,6 +48,7 @@ public sealed partial class StatesPage : ContentPage
         }
         catch (Exception exception)
         {
+            _ = StorePageDiagnostics.RecordPageError(nameof(StatesPage), exception, _settings);
             ShowProbeStatus($"ارتباط با هاب هنوز قطع است: {exception.Message}", isError: true);
         }
         finally
@@ -64,18 +63,17 @@ public sealed partial class StatesPage : ContentPage
         try
         {
             var lastCrash = AppCrashReports.Store.LoadLastReport();
-            var payload = string.IsNullOrWhiteSpace(lastCrash)
-                ? string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Kandoo diagnostic summary\nUTC: {DateTimeOffset.UtcNow:O}\nStatus: No unhandled crash recorded on this device.\n")
-                : lastCrash;
+            var payload = StorePageDiagnostics.Default.BuildSummaryBundle(
+                lastCrash,
+                hubBaseUrl: _settings?.BaseUrl,
+                storeId: _settings?.StoreId);
 
             await Clipboard.Default.SetTextAsync(payload);
             CopyReportButton.Text = "کپی گزارش خطا ✓";
             ShowProbeStatus(
                 string.IsNullOrWhiteSpace(lastCrash)
-                    ? "هیچ خطای ثبت‌شده‌ای وجود نداشت؛ خلاصهٔ تشخیصی در حافظه موقت کپی شد."
-                    : "آخرین گزارش خطا در حافظه موقت کپی شد.",
+                    ? $"خلاصهٔ تشخیصی و مسیر پوشهٔ گزارش‌ها ({StorePageDiagnostics.Default.LogsDirectory}) در حافظه موقت کپی شد."
+                    : "گزارش تشخیصی و آخرین خطای برنامه در حافظه موقت کپی شد.",
                 isError: false);
         }
         catch (Exception exception)

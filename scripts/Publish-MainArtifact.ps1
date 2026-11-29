@@ -128,8 +128,17 @@ try {
         else {
             "would update release '$Tag' (id $($release.id), $(@($release.assets).Count) asset(s))"
         }
+        $currentStep = 'rehearse-lookup-tag-ref'
+        $tagRef = Invoke-Api -Method Get -Path "/git/refs/tags/$Tag" -AllowNotFound
+        $tagProbe = if ($null -eq $tagRef) {
+            "would create tag ref '$Tag' -> $CommitSha"
+        }
+        else {
+            "would move tag ref '$Tag' from $($tagRef.object.sha) to $CommitSha"
+        }
         $size = (Get-Item -LiteralPath $resolvedAssetPath).Length
         Write-Host "PUBLISH_REHEARSAL_OK $probe; would upload $AssetName ($size bytes) to $uploadPreview"
+        Write-Host "PUBLISH_REHEARSAL_TAG $tagProbe"
         Write-Host "PUBLISH_REHEARSAL_BODY_LINES $((@($mergedPreview -split "`r?`n" | Where-Object { $_ -match '^\-\s+\*\*' })).Count)"
         Write-Host "PUBLISH_REHEARSAL_ASSET https://github.com/$Repository/releases/download/$Tag/$AssetName"
         exit 0
@@ -231,6 +240,31 @@ try {
     if ($null -eq $uploadedAsset -or [string]::IsNullOrWhiteSpace([string]$uploadedAsset.browser_download_url)) {
         throw 'PUBLISH_FAILED upload returned no download URL'
     }
+
+    # 3. Move the moving tag to this build's commit. PATCH /releases only edits name and body —
+    #    it never touches refs/tags/$Tag — so without this the tag stays pinned at the commit of
+    #    the very first publish while the assets keep updating (Q-REVIEW-PR40-PR41 finding 2).
+    $currentStep = 'move-tag-ref'
+    $moved = $false
+    for ($tagAttempt = 1; $tagAttempt -le 2 -and -not $moved; $tagAttempt++) {
+        try {
+            $null = Invoke-Api -Method Patch -Path "/git/refs/tags/$Tag" -Body @{ sha = $CommitSha; force = $true }
+            $moved = $true
+        }
+        catch {
+            $info = Get-HttpErrorInfo $_
+            if ($info.StatusCode -eq 404 -and $tagAttempt -eq 1) {
+                # Ref missing (never created or cleaned up): create it instead of failing.
+                Write-Host "PUBLISH_TAG_REF_CREATE $Tag -> $CommitSha"
+                $null = Invoke-Api -Method Post -Path '/git/refs' -Body @{ ref = "refs/tags/$Tag"; sha = $CommitSha }
+                $moved = $true
+            }
+            elseif ($tagAttempt -ge 2) {
+                throw
+            }
+        }
+    }
+    Write-Host "PUBLISH_TAG_MOVED $Tag -> $CommitSha"
 
     Write-Host "PUBLISH_OK $($uploadedAsset.browser_download_url)"
     Write-Host "PUBLISH_SIZE_BYTES $($uploadedAsset.size)"
