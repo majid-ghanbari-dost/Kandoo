@@ -12,14 +12,14 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         "kandoo-cwinb-diag-" + Guid.NewGuid().ToString("N"));
 
     [Fact]
-    public void CrashReportStore_RedactsSecretsAcrossBearerJsonQueryAndUrlCredentials()
+    public void StorePageDiagnostics_RedactsSecretsAcrossBearerJsonQueryAndUrlCredentials()
     {
         const string raw =
             "Failed GET https://admin:superSecretPass@192.168.1.10:5199/v1/stores?token=tok_abc123&api_key=faraz_999 " +
             "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.secret.sig " +
             "{\"session_token\":\"sess_secret_42\",\"device_token\":\"dev_secret_77\",\"api_key\":\"key_88\"}";
 
-        var sanitized = CrashReportStore.RedactSecrets(raw);
+        var sanitized = StorePageDiagnostics.RedactSecrets(raw);
 
         Assert.DoesNotContain("superSecretPass", sanitized, StringComparison.Ordinal);
         Assert.DoesNotContain("tok_abc123", sanitized, StringComparison.Ordinal);
@@ -35,30 +35,26 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
     }
 
     [Fact]
-    public void CrashReportStore_WritesDailyDiagnosticLogsWithRedactionBundleAndFourteenDayRetention()
+    public void StorePageDiagnostics_WritesDailyDiagnosticLogsWithRedactionBundleAndFourteenDayRetention()
     {
-        var dataDir = Path.Combine(_tempRoot, "data");
-        var logsDir = Path.Combine(dataDir, "logs");
+        var logsDir = Path.Combine(_tempRoot, "logs");
         var currentUtc = new DateTimeOffset(2026, 11, 29, 8, 30, 0, TimeSpan.Zero);
-        var store = new CrashReportStore(
-            dataDir,
-            () => currentUtc,
-            logsDirectory: logsDir);
+        var diagnostics = new StorePageDiagnostics(logsDir, () => currentUtc);
 
         Directory.CreateDirectory(logsDir);
         for (var day = 1; day <= 18; day++)
         {
-            var oldPath = Path.Combine(logsDir, $"kandoo-app-2026-10-{day:D2}.log");
+            var oldPath = Path.Combine(logsDir, $"kandoo-ui-diagnostics-2026-10-{day:D2}.log");
             File.WriteAllText(oldPath, $"old-{day}", Encoding.UTF8);
         }
 
         var storeId = Guid.Parse("11111111-2222-3333-4444-555555555555");
-        var diagReport = store.RecordDiagnostic(
+        var diagReport = diagnostics.RecordDiagnostic(
             "ProductsPage",
             new HttpRequestException("Connection refused with Bearer topSecretSessionToken99"),
             hubBaseUrl: "http://192.168.1.50:5199?token=querySecret88",
             storeId: storeId,
-            appVersion: "0.9.5 (52)");
+            appVersion: "0.9.5 (59)");
 
         Assert.Contains("Kandoo diagnostic report", diagReport, StringComparison.Ordinal);
         Assert.Contains("Source: ProductsPage", diagReport, StringComparison.Ordinal);
@@ -67,29 +63,30 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         Assert.DoesNotContain("topSecretSessionToken99", diagReport, StringComparison.Ordinal);
         Assert.DoesNotContain("querySecret88", diagReport, StringComparison.Ordinal);
 
-        var todayLogPath = store.GetDailyLogPath(currentUtc);
+        var todayLogPath = diagnostics.GetDailyLogPath(currentUtc);
         Assert.True(File.Exists(todayLogPath));
         var logText = File.ReadAllText(todayLogPath, Encoding.UTF8);
         Assert.Contains("[DIAGNOSTIC]", logText, StringComparison.Ordinal);
         Assert.DoesNotContain("topSecretSessionToken99", logText, StringComparison.Ordinal);
 
-        var retainedLogs = Directory.GetFiles(logsDir, "kandoo-app-*.log");
-        Assert.Equal(CrashReportStore.MaxRetainedLogFiles, retainedLogs.Length);
+        var retainedLogs = Directory.GetFiles(logsDir, "kandoo-ui-diagnostics-*.log");
+        Assert.Equal(StorePageDiagnostics.MaxRetainedLogFiles, retainedLogs.Length);
         Assert.Contains(todayLogPath, retainedLogs);
 
-        var bundleWithoutCrash = store.LoadDiagnosticBundle(
-            appVersion: "0.9.5 (52)",
+        var bundleWithoutCrash = diagnostics.BuildSummaryBundle(
+            lastUnhandledCrash: null,
             hubBaseUrl: "http://192.168.1.50:5199",
-            storeId: storeId);
+            storeId: storeId,
+            appVersion: "0.9.5 (59)");
         Assert.Contains("LastUnhandledCrash: none", bundleWithoutCrash, StringComparison.Ordinal);
-        Assert.Contains("Recent Diagnostic Log Tail", bundleWithoutCrash, StringComparison.Ordinal);
+        Assert.Contains("Recent UI Diagnostic Log Tail", bundleWithoutCrash, StringComparison.Ordinal);
         Assert.Contains("Source: ProductsPage", bundleWithoutCrash, StringComparison.Ordinal);
 
-        store.Record("WinUI", new InvalidOperationException("Fatal failure Bearer crashSecret777"));
-        var bundleWithCrash = store.LoadDiagnosticBundle(
-            appVersion: "0.9.5 (52)",
+        var bundleWithCrash = diagnostics.BuildSummaryBundle(
+            lastUnhandledCrash: "Fatal failure Bearer crashSecret777",
             hubBaseUrl: "http://192.168.1.50:5199",
-            storeId: storeId);
+            storeId: storeId,
+            appVersion: "0.9.5 (59)");
         Assert.Contains("Last Unhandled Crash", bundleWithCrash, StringComparison.Ordinal);
         Assert.DoesNotContain("crashSecret777", bundleWithCrash, StringComparison.Ordinal);
         Assert.Contains("Bearer [REDACTED]", bundleWithCrash, StringComparison.Ordinal);
@@ -205,19 +202,14 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         var afterOverride = settingsStore.Load();
         Assert.Equal("فروشگاه کندوی ویرایش‌شده", afterOverride.StoreName);
         Assert.Equal("مریم رضایی", afterOverride.ManagerName);
+        Assert.Equal("09123456789", afterOverride.ManagerPhone);
     }
 
     [Fact]
-    public void AllCWinBPagesAndCrashViewer_WireRedactedDiagnosticsAndCleanPersianCopy()
+    public void AllCWinBPages_WireStorePageDiagnosticsAndSettingsLogFolder()
     {
         var repoRoot = FindRepoRoot();
         var appDir = Path.Combine(repoRoot, "src", "Kandoo.App");
-
-        var crashXaml = File.ReadAllText(Path.Combine(appDir, "CrashReportPage.xaml"), Encoding.UTF8);
-        Assert.DoesNotContain("Germain", crashXaml, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("حفظه", crashXaml, StringComparison.Ordinal);
-        Assert.Contains("گزارش تشخیصی و خطاهای برنامه", crashXaml, StringComparison.Ordinal);
-        Assert.Contains("LogsDirectoryLabel", crashXaml, StringComparison.Ordinal);
 
         var settingsXaml = File.ReadAllText(Path.Combine(appDir, "SettingsPage.xaml"), Encoding.UTF8);
         Assert.Contains("پوشهٔ گزارش‌های خطا و تشخیصی", settingsXaml, StringComparison.Ordinal);
@@ -239,7 +231,7 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         foreach (var pageFile in hubPages)
         {
             var code = File.ReadAllText(Path.Combine(appDir, pageFile), Encoding.UTF8);
-            Assert.Contains("AppCrashReports.RecordHandledError(", code, StringComparison.Ordinal);
+            Assert.Contains("StorePageDiagnostics.RecordPageError(", code, StringComparison.Ordinal);
             Assert.DoesNotContain("_lastError = exception.Message;", code, StringComparison.Ordinal);
         }
     }

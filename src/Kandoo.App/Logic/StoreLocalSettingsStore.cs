@@ -147,11 +147,17 @@ public sealed class StoreLocalSettingsStore
             return defaults;
         }
 
+        var displayPhone = setup.ManagerPhone is not null &&
+                           setup.ManagerPhone.Length == 13 &&
+                           setup.ManagerPhone.StartsWith("+989", StringComparison.Ordinal)
+            ? "0" + setup.ManagerPhone[3..]
+            : HubConnectionResolver.NormalizeAsciiDigits(setup.ManagerPhone);
+
         return defaults with
         {
             StoreName = setup.StoreName,
             ManagerName = setup.ManagerName,
-            ManagerPhone = setup.ManagerPhone,
+            ManagerPhone = displayPhone,
             BackupDirectory = string.IsNullOrWhiteSpace(setup.BackupDirectory)
                 ? defaults.BackupDirectory
                 : setup.BackupDirectory,

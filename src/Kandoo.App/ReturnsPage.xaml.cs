@@ -96,7 +96,7 @@ public sealed partial class ReturnsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = AppCrashReports.RecordHandledError(nameof(ReturnsPage), exception, _settings);
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ReturnsPage), exception, _settings);
             ShowStatus($"خطا در بررسی فاکتور: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
@@ -244,7 +244,7 @@ public sealed partial class ReturnsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = AppCrashReports.RecordHandledError(nameof(ReturnsPage), exception, _settings);
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ReturnsPage), exception, _settings);
             ShowStatus($"ثبت برگشت ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
