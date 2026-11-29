@@ -153,6 +153,30 @@ public sealed class P31VectorReplayTests
         Assert.Equal("{\"code\":\"100001\"}", verify);
     }
 
+    // Test-hardening r6: the guard above serializes through a COPY of the options, so it would
+    // stay green if CustomerApiClient.JsonOptions lost its encoder. This pins the PRODUCTION
+    // options and the RAW wire body (the P-31 vectors validate the wire form, where '+' must be
+    // literal — a \u002B escape survives JSON parsing but breaks raw-body validation).
+    [Fact]
+    public async Task P31_Production_JsonOptions_And_Wire_Body_Keep_Plus_Literal()
+    {
+        var field = typeof(CustomerApiClient).GetField(
+            "JsonOptions", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.NotNull(field);
+        var productionOptions = (JsonSerializerOptions)field!.GetValue(null)!;
+        var viaProduction = JsonSerializer.Serialize(new OtpIssueRequest { Phone = "+989120000001" }, productionOptions);
+        Assert.Equal("{\"phone\":\"+989120000001\"}", viaProduction);
+
+        var vectors = LoadVectors();
+        var setup = vectors.GetProperty("setup");
+        var server = new P31ContractServer(setup.GetProperty("clock_unix").GetInt64());
+        using var client = new CustomerApiClient("http://p31.synthetic.test", setup.GetProperty("device").GetString()!, server);
+        await client.RequestOtpAsync("+989120000001", "TEST-plus-pin");
+        var sent = server.Requests[^1].Body;
+        Assert.Contains("\"phone\":\"+989120000001\"", sent);
+        Assert.DoesNotContain("\\u002B", sent);
+    }
+
     [Fact]
     public async Task P31_WireFormat_Detail()
     {
