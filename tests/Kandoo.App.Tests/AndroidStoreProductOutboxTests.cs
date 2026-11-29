@@ -67,7 +67,7 @@ public sealed class AndroidStoreProductOutboxTests : IDisposable
 
         using var rejected = JsonDocument.Parse(await File.ReadAllTextAsync(QueuePath() + ".rejected.json"));
         Assert.Equal(1, rejected.RootElement.GetArrayLength());
-        Assert.Equal("bad-operation", rejected.RootElement[0].GetProperty("operationId").GetString());
+        Assert.Equal("bad-operation", rejected.RootElement[0].GetProperty("OperationId").GetString());
         Assert.Equal(0, await outbox.CountAsync());
     }
 
