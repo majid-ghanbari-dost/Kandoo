@@ -136,10 +136,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Same assertion as the installer rehearsal (Q-C-PLAT-03): a zero exit is not enough,
+          # the OK line has to be there, otherwise a broken publish path looks green on a branch.
           $apk = 'artifacts/kandoo-app-c59-android-release.apk'
           if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw "MISSING $apk" }
-          scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $apk -AssetName 'kandoo-app-android-release.apk' -Rehearse
-          if ($LASTEXITCODE -ne 0) { throw "REHEARSAL_EXIT $LASTEXITCODE" }
+          $output = & scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $apk -AssetName 'kandoo-app-android-release.apk' -Rehearse 2>&1
+          $output | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::PUBLISH_REHEARSAL_EXIT $LASTEXITCODE"
+            throw "REHEARSAL_EXIT $LASTEXITCODE"
+          }
+          if (-not ($output -match 'PUBLISH_REHEARSAL_OK')) {
+            Write-Host '::error::PUBLISH_REHEARSAL_NO_OK the rehearsal exited 0 without confirming the publish path'
+            throw 'REHEARSAL_NO_OK'
+          }
 
       - name: Upload Android Release APK and certificate (C-59)
         uses: actions/upload-artifact@v4

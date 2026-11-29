@@ -9,7 +9,7 @@
             <VerticalStackLayout Style="{StaticResource RootStackStyle}">
                 <Label Style="{StaticResource TitleStyle}" Text="آخرین گزارش خطا" />
                 <Label Style="{StaticResource BodyStyle}"
-                       Text="گزارش فقط روی این دستگاه ذخیره می‌شود و خودکار ارسال نمی-Germain?" />
+                       Text="گزارش فقط روی این دستگاه ذخیره می‌شود و خودکار ارسال نمی‌شود." />
                 <Editor x:Name="ReportEditor"
                         Style="{StaticResource PairingInputStyle}"
                         IsReadOnly="True"
