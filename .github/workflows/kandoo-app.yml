@@ -40,7 +40,7 @@ concurrency:
   group: kandoo-app-${{ github.ref }}
   # Never cancel on main, for the same reason as ci.yml: the docs refresh push would otherwise
   # cancel the run that validates the merge, leaving main permanently "cancelled" instead of green.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read

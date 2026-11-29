@@ -18,7 +18,7 @@ concurrency:
   # Cancel a superseded run on a BRANCH (a new push makes the old one pointless), but never on
   # main: the Status page workflow pushes a docs commit right after CI finishes, and cancelling
   # would kill the very run that proves the merge was green. That made main's signal a race.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
