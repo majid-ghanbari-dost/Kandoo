@@ -331,8 +331,8 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
             ProductBaseVersion: 3,
             OperationId: "op-return-501"));
 
-        Assert.False(outcome.Record.SyncedToHubReturnEndpoint);
-        Assert.True(outcome.Record.StockAdjustedInHub);
+        Assert.False(outcome.Event.SyncedToHubReturnEndpoint);
+        Assert.True(outcome.Event.StockAdjustedInHub);
         Assert.Equal(1, patchCallCount);
         Assert.NotNull(capturedPatchBody);
 
@@ -359,7 +359,7 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
             ProductBaseVersion: 2,
             OperationId: "op-return-502"));
 
-        Assert.False(negativeOutcome.Record.StockAdjustedInHub);
+        Assert.False(negativeOutcome.Event.StockAdjustedInHub);
         Assert.Equal(1, patchCallCount);
         Assert.Equal(2, source.ReadLocalRecords().Count);
     }
@@ -520,6 +520,36 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         Assert.Equal(20_000_000_000_000L, groups[0].TotalValueRials);
         Assert.Equal("بدون گروه", groups[1].GroupName);
         Assert.Equal(60_000L, groups[1].TotalValueRials);
+    }
+
+    [Fact]
+    public void CustomerAndProductFilters_MatchE164PhonesLocalZeroNineQueriesZwnjCompoundsAndGroupNames()
+    {
+        var customers = new[]
+        {
+            new CustomerRow("c-1", "محمد\u200cرضا کریمی", "+989123456789", 2_500_000, 0),
+            new CustomerRow("c-2", "سارا حسینی", "+989351112233", 1_000_000, 200_000)
+        };
+
+        // Local 09..., Persian spaced digits, and ZWNJ/space customer name queries all match E.164 Hub rows.
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "09123456789"));
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "۰۹۱۲ ۳۴۵"));
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "0912-345-6789"));
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "محمد رضا"));
+
+        var groups = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["grp-hand-tools"] = "ابزار دستی"
+        };
+        var products = new[]
+        {
+            new ProductRow("p-1", "پیچ\u200cگوشتی چهارسو", "grp-hand-tools", 180_000, true, ProductTagNumber: 42),
+            new ProductRow("p-2", "شیرآلات اهرمی", null, 950_000, true, ProductTagNumber: 43)
+        };
+
+        Assert.Single(ProductCatalogFilter.Apply(products, ProductListFilter.All, "پیچ گوشتی", groups));
+        Assert.Single(ProductCatalogFilter.Apply(products, ProductListFilter.All, "شیر آلات", groups));
+        Assert.Single(ProductCatalogFilter.Apply(products, ProductListFilter.All, "ابزار دستی", groups));
     }
 
     private static string BuildProductPageJson(int startIndex, int count, string? nextCursor)

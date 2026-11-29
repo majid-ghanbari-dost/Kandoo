@@ -151,7 +151,7 @@ public partial class ProductsPage : ContentPage
 
     private void RenderFilteredRows()
     {
-        var visible = ProductCatalogFilter.Apply(_allRows, _activeFilter, SearchEntry.Text);
+        var visible = ProductCatalogFilter.Apply(_allRows, _activeFilter, SearchEntry.Text, _groupNamesById);
         ProductItems.Children.Clear();
 
         foreach (var row in visible)
