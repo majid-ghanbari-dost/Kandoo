@@ -35,6 +35,13 @@ internal static class StoreSidebarHelper
 
     public static Func<HubConnectionSettings?, Page>? AccountingPageFactory { get; set; }
 
+    public static readonly TimeSpan DefaultLanHttpTimeout = TimeSpan.FromSeconds(8);
+
+    public static HttpClient CreateHubHttpClient() => new()
+    {
+        Timeout = DefaultLanHttpTimeout
+    };
+
     public static void ApplyRoundedCorners(Border border, double cornerRadius = 16)
     {
         ArgumentNullException.ThrowIfNull(border);
@@ -135,7 +142,7 @@ internal static class StoreSidebarHelper
             StoreSidebarSection.Review => new ReviewQueuePage(
                 new ReviewQueueCoordinator(
                     new FakeReviewQueueDataSource(),
-                    s => new HubReviewQueueDataSource(new HttpClient(), s)),
+                    s => new HubReviewQueueDataSource(CreateHubHttpClient(), s)),
                 settings),
             StoreSidebarSection.Invoices => new InvoicesListPage(settings),
             StoreSidebarSection.Products => new ProductsPage(settings),

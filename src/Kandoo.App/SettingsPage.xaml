@@ -110,6 +110,50 @@
                             <Label Grid.Column="0" Text="پیامک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
                             <Label x:Name="HubSmsStateValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
                         </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="صف همگام‌سازی ابر" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                                <Label x:Name="SyncDetailValueLabel" Text="پس از اتصال به هاب بررسی می‌شود." FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                            </VerticalStackLayout>
+                            <Border x:Name="SyncChipBadge"
+                                    Grid.Column="1"
+                                    BackgroundColor="#5A4630"
+                                    StrokeThickness="0"
+                                    Padding="10,4"
+                                    VerticalOptions="Center">
+                                <Label x:Name="SyncChipLabel"
+                                       Text="بررسی‌نشده"
+                                       FontFamily="{StaticResource FontFamilyBold}"
+                                       FontSize="13"
+                                       TextColor="#FFFFFF" />
+                            </Border>
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="دریافت نسخهٔ جدید (بدون ردیابی)" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                                <Label x:Name="UpdateDownloadStatusLabel"
+                                       Text="کندو هیچ بررسی خودکار یا ردیابی پس‌زمینه ندارد؛ فقط با کلیک شما باز می‌شود."
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="12.5"
+                                       TextColor="#5A4630" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1"
+                                    x:Name="OpenLatestReleaseButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    MinimumHeightRequest="40"
+                                    Padding="14,6"
+                                    VerticalOptions="Center"
+                                    Text="صفحهٔ دانلود آخرین نسخه"
+                                    Clicked="OnOpenLatestReleaseClicked"
+                                    SemanticProperties.Description="باز کردن صفحه دانلود دستی آخرین نسخه بدون ردیابی" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
 

@@ -5,7 +5,7 @@ namespace Kandoo.App;
 
 public partial class CustomersPage : ContentPage
 {
-    private readonly HttpClient _httpClient = new();
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<CustomerRow> _allCustomers = Array.Empty<CustomerRow>();
     private CustomerRow? _selectedCustomer;

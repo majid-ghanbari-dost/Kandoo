@@ -5,7 +5,7 @@ namespace Kandoo.App;
 
 public sealed partial class ReturnsPage : ContentPage
 {
-    private readonly HttpClient _httpClient = new();
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private readonly List<(CheckBox Box, InvoiceReturnLineCandidate Line)> _lineCheckboxes = new();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<ProductRow> _catalogProducts = Array.Empty<ProductRow>();

@@ -5,7 +5,7 @@ namespace Kandoo.App;
 
 public sealed partial class DevicesPage : ContentPage
 {
-    private readonly HttpClient _httpClient = new();
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<DeviceRow> _devices = Array.Empty<DeviceRow>();
     private IssuedPairingGrant? _latestGrant;
