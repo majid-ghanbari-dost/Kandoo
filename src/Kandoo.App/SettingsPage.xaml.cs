@@ -40,6 +40,7 @@ public partial class SettingsPage : ContentPage
             ? _settings.StoreId.ToString("D")
             : "ثبت نشده";
         RefreshCaptureManifestSummary();
+        AppVersionStatusLabel.Text = $"نسخه فعلی: {CurrentAppVersion()}";
 
         if (HasValidSettings(_settings))
         {
@@ -438,6 +439,55 @@ public partial class SettingsPage : ContentPage
 #else
         return null;
 #endif
+    }
+
+    // --- C-PLAT item 4: the version CHECK (the download link already exists, Decision 75) ---
+    // Anonymous GET of the public releases list, only when the button is pressed. No store id,
+    // token, device id or usage data is sent, and nothing is uploaded.
+
+    private static string UpdateAssetExtension() =>
+        DeviceInfo.Platform == DevicePlatform.Android ? ".apk" : ".exe";
+
+    private string CurrentAppVersion() =>
+        string.IsNullOrWhiteSpace(AppInfo.Current.VersionString)
+            ? "1.0.0"
+            : AppInfo.Current.VersionString;
+
+    private async void OnCheckVersionClicked(object? sender, EventArgs e)
+    {
+        CheckVersionButton.IsEnabled = false;
+        var current = CurrentAppVersion();
+        AppVersionStatusLabel.Text = $"نسخه فعلی: {current} — در حال بررسی…";
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(AppUpdateChecker.ReleasesApiUrl));
+            // GitHub's API requires a User-Agent; this names the app, not the user.
+            request.Headers.TryAddWithoutValidation("User-Agent", "Kandoo-App");
+            request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+
+            using var response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                // 403 here is almost always the unauthenticated rate limit, not a Kandoo bug.
+                AppVersionStatusLabel.Text =
+                    $"بررسی ناموفق بود (کد {(int)response.StatusCode}). از دکمهٔ دانلود استفاده کنید.";
+                return;
+            }
+
+            var json = await response.Content.ReadAsStringAsync();
+            var info = AppUpdateChecker.Evaluate(current, json, UpdateAssetExtension());
+            AppVersionStatusLabel.Text = $"نسخه فعلی: {info.CurrentVersion} — {info.StatusMessage}";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
+            or JsonException or UriFormatException or InvalidOperationException)
+        {
+            AppVersionStatusLabel.Text = $"نسخه فعلی: {current} — بررسی ممکن نشد: {exception.Message}";
+        }
+        finally
+        {
+            CheckVersionButton.IsEnabled = true;
+        }
     }
 
     private async void OnOpenLatestReleaseClicked(object? sender, EventArgs e)

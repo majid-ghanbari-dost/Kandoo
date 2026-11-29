@@ -120,6 +120,8 @@ try {
         else {
             "https://uploads.github.com/repos/$Repository/releases/NEW/assets?name=" + [uri]::EscapeDataString($AssetName)
         }
+        # The if-expression already becomes the value of $probe; assigning inside the
+        # else branch as well was harmless but confusing (Q-C-PLAT-03 pair review).
         $probe = if ($null -eq $release) {
             "would create release '$Tag'"
         }
