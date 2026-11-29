@@ -92,7 +92,7 @@
                         <Label x:Name="CompletionLabel" Style="{StaticResource BodyStyle}" IsVisible="False"
                                Text="تنظیمات ذخیره شد؛ پشتیبان‌گیری خودکار هنوز فعال نیست." />
                         <Button x:Name="EnterAppButton" Style="{StaticResource PrimaryButtonStyle}"
-                                Text="ورود به برنامه" IsVisible="False" Clicked="OnEnterAppClicked" />
+                                Text="ذخیره و ورود به برنامه" IsVisible="False" Clicked="OnEnterAppClicked" />
                     </VerticalStackLayout>
                 </Border>
 
