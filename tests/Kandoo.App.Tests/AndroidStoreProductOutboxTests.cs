@@ -92,6 +92,29 @@ public sealed class AndroidStoreProductOutboxTests : IDisposable
     }
 
     [Fact]
+    public async Task LostResponseReplayKeepsOperationIdAndCreatesOnlyOneProductEffect()
+    {
+        // Synthetic Hub commits the first operation, drops its response, then deduplicates the retry.
+        var hub = new IdempotentHubStub();
+        var outbox = CreateOutbox(() => new HttpClient(new IdempotentHubHandler(hub)));
+        const string operationId = "lost-response-operation";
+        await outbox.EnqueueAsync(CreateRequest(operationId));
+
+        var firstAttempt = await outbox.SyncAsync(Settings());
+
+        Assert.Equal(1, firstAttempt.Remaining);
+        Assert.Equal(0, firstAttempt.Synced);
+        Assert.Equal(1, await outbox.CountAsync());
+
+        var retry = await outbox.SyncAsync(Settings());
+
+        Assert.Equal(0, retry.Remaining);
+        Assert.Equal(1, retry.Synced);
+        Assert.Equal(1, hub.CreatedProductCount);
+        Assert.Equal(new[] { operationId, operationId }, hub.OperationIds);
+    }
+
+    [Fact]
     public async Task FileGateIsNotHeldDuringHubRequestAndTimeoutIsShort()
     {
         var handler = new BlockingHandler(new HttpResponseMessage(HttpStatusCode.Created)
@@ -128,6 +151,41 @@ public sealed class AndroidStoreProductOutboxTests : IDisposable
         Assert.Equal(1, result.Remaining);
         Assert.Equal(0, handler.RequestCount);
         Assert.Contains("شناسهٔ فروشگاه", result.Error ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task ProductMetadataSurvivesOfflineQueueAndIsSentOnReplay()
+    {
+        string? requestBody = null;
+        var handler = new QueueHandler(request =>
+        {
+            requestBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = new StringContent("{\"product\":{\"product_id\":\"metadata-product\"}}", Encoding.UTF8, "application/json")
+            };
+        });
+        var outbox = CreateOutbox(() => new HttpClient(handler));
+        var request = CreateRequest("metadata-operation") with
+        {
+            Type = "کرومی",
+            Color = "سبز",
+            PurchasePriceRials = 900,
+            GroupId = "group-balloons"
+        };
+        await outbox.EnqueueAsync(request);
+
+        var result = await outbox.SyncAsync(Settings());
+
+        Assert.Equal(1, result.Synced);
+        Assert.Equal(0, result.Remaining);
+        Assert.NotNull(requestBody);
+        using var body = JsonDocument.Parse(requestBody!);
+        Assert.Equal("metadata-operation", body.RootElement.GetProperty("operation_id").GetString());
+        Assert.Equal("کرومی", body.RootElement.GetProperty("type").GetString());
+        Assert.Equal("سبز", body.RootElement.GetProperty("color").GetString());
+        Assert.Equal(900, body.RootElement.GetProperty("purchase_price_rials").GetInt64());
+        Assert.Equal("group-balloons", body.RootElement.GetProperty("group_id").GetString());
     }
 
     private AndroidStoreProductOutbox CreateOutbox(Func<HttpClient>? clientFactory = null) =>
@@ -173,6 +231,45 @@ public sealed class AndroidStoreProductOutboxTests : IDisposable
             }
             return Task.FromResult(_responses[index](request));
         }
+    }
+
+    private sealed class IdempotentHubStub
+    {
+        private readonly HashSet<string> _createdOperationIds = new(StringComparer.Ordinal);
+
+        public List<string> OperationIds { get; } = new();
+        public int CreatedProductCount => _createdOperationIds.Count;
+
+        public async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            using var body = JsonDocument.Parse(
+                await request.Content!.ReadAsStringAsync(cancellationToken));
+            var operationId = body.RootElement.GetProperty("operation_id").GetString()!;
+            OperationIds.Add(operationId);
+            _createdOperationIds.Add(operationId);
+
+            if (OperationIds.Count == 1)
+            {
+                throw new HttpRequestException("Synthetic response loss after Hub commit.");
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = new StringContent(
+                    "{\"product\":{\"product_id\":\"idempotent-product\"}}",
+                    Encoding.UTF8,
+                    "application/json")
+            };
+        }
+    }
+
+    private sealed class IdempotentHubHandler(IdempotentHubStub hub) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) => hub.SendAsync(request, cancellationToken);
     }
 
     private sealed class BlockingHandler(HttpResponseMessage response) : HttpMessageHandler
