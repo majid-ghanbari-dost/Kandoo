@@ -478,17 +478,21 @@ public class HolooC93FollowUpTests
 
         var run2 = await sync.SyncAsync(source, durable, t0.AddDays(1));
         Assert.Equal(HolooSyncMode.Delta, run2.SyncMode);
-        Assert.Equal(0, run2.ProductsImported);
+        // Delta invoice F-002 refreshes LastSoldInvoiceCode on existing product 0101001.
+        Assert.Equal(1, run2.ProductsImported);
+        Assert.Equal("F-002", durable.GetProduct("0101001")!.LastSoldInvoiceCode);
         Assert.Equal(0, run2.CustomersImported);
         Assert.Equal(1, run2.InvoicesImported);
         Assert.Equal("1405/08/11", sync.LastSyncMarker);
         var jalaliInvoice = durable.ListInvoices().Single(static inv => inv.InvoiceCode == "F-002");
         Assert.Single(jalaliInvoice.Items);
 
-        // Re-running with an earlier timestamped invoice still present in FACTURE must keep watermark monotonic
+        // Re-running when no newer rows exist must preserve the monotonic watermark instead of rewinding or stamping syncedAt
+        sync.RecordSyncMarker("1405/08/20");
         var run3 = await sync.SyncAsync(source, durable, t0.AddDays(2));
         Assert.Equal(HolooSyncMode.Delta, run3.SyncMode);
-        Assert.Equal("1405/08/11", sync.LastSyncMarker);
+        Assert.Equal(0, run3.InvoicesImported);
+        Assert.Equal("1405/08/20", sync.LastSyncMarker);
     }
 
     [Fact]
