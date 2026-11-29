@@ -96,7 +96,7 @@ public sealed partial class ReturnsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ReturnsPage), exception, _settings);
             ShowStatus($"خطا در بررسی فاکتور: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
@@ -244,7 +244,7 @@ public sealed partial class ReturnsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ReturnsPage), exception, _settings);
             ShowStatus($"ثبت برگشت ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
@@ -255,8 +255,9 @@ public sealed partial class ReturnsPage : ContentPage
 
     private void RefreshLocalHistory()
     {
-        var folder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var records = HubReturnsDataSource.ReadLocalRecords(folder, _settings?.StoreId);
+        var folder = StoreLocalSettingsStore.ResolveInstalledDataRoot();
+        var legacyFolder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var records = HubReturnsDataSource.ReadLocalRecords(folder, _settings?.StoreId, legacyFolder);
         RecentEventsStack.Children.Clear();
         RecentEventsCard.IsVisible = records.Count > 0;
 

@@ -80,7 +80,7 @@ public sealed partial class DevicesPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             _devices = Array.Empty<DeviceRow>();
             DeviceItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
@@ -140,7 +140,7 @@ public sealed partial class DevicesPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = $"صدور کد جفت‌سازی ناموفق بود: {exception.Message}";
         }
@@ -333,7 +333,7 @@ public sealed partial class DevicesPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = $"تغییر سطح دسترسی ناموفق بود: {exception.Message}";
         }
@@ -361,7 +361,7 @@ public sealed partial class DevicesPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = $"قطع دسترسی ناموفق بود: {exception.Message}";
         }
