@@ -40,6 +40,40 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
     }
 
     [Fact]
+    public void StorePageDiagnostics_RedactsGroupedDashedParenthesizedAndBareNationalPhonesWithoutTouchingGuidsOrRials()
+    {
+        const string raw =
+            "spaced=0912 345 6789 dashed=0912-345-6789 intl=+98 912 345 6789 parens=(0912) 345-6789 " +
+            "intlParens=+98 (935) 111-2233 persianDashed=۰۹۱۲-۳۴۵-۶۷۸۹ bare=9123456789 bareSpaced=912 345 6789 " +
+            "storeGuid=01234567-89ab-cdef-0912-345678901234 hexGuid=aaaaaaaa-bbbb-cccc-0912-3456789abcde " +
+            "amountRial=9123456789 ریال amountToman=۹۱۲۳۴۵۶۷۸۹ تومان pair=9500 123456";
+
+        var sanitized = StorePageDiagnostics.RedactSecrets(raw);
+
+        Assert.DoesNotContain("0912 345 6789", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("0912-345-6789", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("+98 912 345 6789", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("(0912) 345-6789", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("111-2233", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("۰۹۱۲-۳۴۵-۶۷۸۹", sanitized, StringComparison.Ordinal);
+        Assert.Contains("spaced=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("dashed=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("intl=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("parens=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("intlParens=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("persianDashed=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("bare=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("bareSpaced=[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
+
+        // Non-PII identifiers and currency amounts must remain intact for correlation and accounting diagnostics.
+        Assert.Contains("storeGuid=01234567-89ab-cdef-0912-345678901234", sanitized, StringComparison.Ordinal);
+        Assert.Contains("hexGuid=aaaaaaaa-bbbb-cccc-0912-3456789abcde", sanitized, StringComparison.Ordinal);
+        Assert.Contains("amountRial=9123456789 ریال", sanitized, StringComparison.Ordinal);
+        Assert.Contains("amountToman=۹۱۲۳۴۵۶۷۸۹ تومان", sanitized, StringComparison.Ordinal);
+        Assert.Contains("pair=9500 123456", sanitized, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StorePageDiagnostics_WritesDailyDiagnosticLogsWithRedactionBundleAndFourteenDayRetention()
     {
         var logsDir = Path.Combine(_tempRoot, "logs");
