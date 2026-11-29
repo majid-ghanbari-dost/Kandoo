@@ -190,7 +190,6 @@ public static class HolooInvoiceReviewImporter
         var storeIdStr = options.StoreId.ToString("D");
 
         var attentionMap = new Dictionary<string, (string RawValue, List<string> Reasons)>(StringComparer.Ordinal);
-        AddAttention(attentionMap, "header/invoice_number", inv.InvoiceCode, "HOLOO_IMPORT_REVIEW_REQUIRED");
 
         var (normalizedPhone, customerDisplayName, phoneProv, phoneAttention) = ResolveCustomerInfo(inv, customer);
         if (!string.IsNullOrWhiteSpace(phoneAttention))
@@ -253,7 +252,7 @@ public static class HolooInvoiceReviewImporter
 
             long lineTotal;
             string lineTotalProv;
-            if (item.Quantity is >= 0m && item.UnitPrice is >= 0m)
+            if (item.Quantity is > 0m && item.UnitPrice is >= 0m)
             {
                 var gross = item.Quantity.Value * item.UnitPrice.Value * options.CurrencyMultiplier;
                 var lineDiscount = (item.LineDiscountAmount ?? 0m) * options.CurrencyMultiplier;
