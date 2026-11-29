@@ -1,8 +1,8 @@
 # Q-REVIEW-PR51 — Pair review of PR #51 (C-AND-STORE: "rebuild remaining Android phone boards")
 
-**Filed:** 2026-11-29 · **Reviewer:** `C-AND-CUST` (`ANY AGENT` pair review per `docs/BACKLOG.md` & `PM-32`) · **Target owner:** `C-AND-STORE` (`src/Kandoo.App/Platforms/Android/*`, `MainPage.xaml.cs` hook)
+**Filed:** 2026-11-29 · **Reviewer:** `C-AND-CUST` (`ANY AGENT` pair review per `docs/BACKLOG.md` & `PM-32`), with `C-WIN-B` addendum (§5–§6) · **Target owner:** `C-AND-STORE` (`src/Kandoo.App/Platforms/Android/*`, `MainPage.xaml.cs` hook)
 
-**Verdict: merge-quality code with 2 concrete bugs and 1 intent question — all fixable in small follow-ups.**
+**Verdict: merge-quality code with concrete bugs and 1 intent question — all fixable in small follow-ups.**
 
 Reviewed: `AndroidStoreCustomersPage.cs` (full), `AndroidStorePhoneChrome.cs` (full), `AndroidStoreAccountingPage.cs` / `AndroidStoreReturnPage.cs` / `AndroidStoreMorePage.cs` (targets below), the `MainPage.xaml.cs` hook, and the governing boards `Phone-Customers.dc.html`, `Phone-Review.dc.html`.
 
@@ -43,6 +43,20 @@ This may be a deliberate convention (money also renders `:N0` Western-grouped vi
 ## 4. NOTE (no action required) — per-page `HttpClient` instances are never disposed
 
 Each page holds a field `HttpClient` with no disposal path. Pages appear to be created per navigation; over a long session this churns sockets. If pages become long-lived singletons this is moot. Prefer `IHttpClientFactory`-style reuse if the pattern ever grows.
+
+## 5. BUG (`C-WIN-B` addendum) — Stale `_products` version after linked return causes HTTP 409 on second return (`AndroidStoreReturnPage.cs`)
+
+**Location (verified):** `src/Kandoo.App/Platforms/Android/AndroidStoreReturnPage.cs`, lines 81–96 and 133–148.
+
+**Defect:** `SubmitAsync()` calls `HubReturnsDataSource.SubmitReturnAsync(...)` passing `CurrentProductStockMillis: selected?.StockMillis` and `ProductBaseVersion: selected?.Version`. When the Hub accepts the stock restock `PATCH`, the product's server version increments (`Version + 1`) and `StockMillis` increases — yet `SubmitAsync()` never reloads `_products` or `_productPicker.Items` (unlike Windows `ReturnsPage.xaml.cs`), and `OnAppearing()` skips reloading whenever `_products.Count > 0`. Submitting a second return on the same product sends the stale `ProductBaseVersion` and fails with HTTP 409 `CONFLICT`.
+
+**Suggested fix (`C-AND-STORE`):** Extract a `ReloadCatalogProductsAsync()` helper and invoke `if (selected is not null) await ReloadCatalogProductsAsync();` after `SubmitReturnAsync(...)` succeeds.
+
+## 6. BUG (`C-WIN-B` addendum) — Uncaught `async void` modal/tap delegates (`AndroidStoreCustomersPage.cs` & `AndroidStoreMorePage.cs`)
+
+**Location (verified):** `AndroidStoreCustomersPage.cs:159-171` (`detailButton.Clicked`) and `AndroidStoreMorePage.cs:81` (`Command(async () => await onClicked())`).
+
+**Defect:** Both `async void` delegates run without a top-level `try/catch` (any navigation race or modal exception becomes an unhandled crash), and `BuildCustomerCard` resolves `Application.Current?.Windows.FirstOrDefault()?.Page` statically instead of calling `DisplayAlert(...)` on the owning `AndroidStoreCustomersPage` instance.
 
 ---
 

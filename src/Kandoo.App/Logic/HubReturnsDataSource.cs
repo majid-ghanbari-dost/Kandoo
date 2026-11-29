@@ -79,6 +79,7 @@ public sealed class HubReturnsDataSource
     private readonly HubConnectionSettings _settings;
     private readonly string _baseUrl;
     private readonly string _ledgerFolder;
+    private readonly string? _legacyFallbackFolder;
 
     public HubReturnsDataSource(
         HttpClient client,
@@ -93,9 +94,16 @@ public sealed class HubReturnsDataSource
             throw new ArgumentException("A Hub session token is required.", nameof(settings));
         }
 
-        _ledgerFolder = string.IsNullOrWhiteSpace(localAppDataFolder)
-            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
-            : localAppDataFolder;
+        if (string.IsNullOrWhiteSpace(localAppDataFolder))
+        {
+            _ledgerFolder = StoreLocalSettingsStore.ResolveInstalledDataRoot();
+            _legacyFallbackFolder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        }
+        else
+        {
+            _ledgerFolder = localAppDataFolder;
+            _legacyFallbackFolder = null;
+        }
     }
 
     public static bool TryValidateReturnForm(
@@ -285,42 +293,68 @@ public sealed class HubReturnsDataSource
 
     public IReadOnlyList<ReturnEventRecord> ReadLocalRecords()
     {
-        return ReadLocalRecords(_ledgerFolder, _settings.StoreId);
+        return ReadLocalRecords(_ledgerFolder, _settings.StoreId, _legacyFallbackFolder);
     }
 
-    public static IReadOnlyList<ReturnEventRecord> ReadLocalRecords(string folderPath, Guid? storeId = null)
+    public static IReadOnlyList<ReturnEventRecord> ReadLocalRecords(
+        string folderPath,
+        Guid? storeId = null,
+        string? legacyFallbackFolder = null)
     {
         if (string.IsNullOrWhiteSpace(folderPath))
         {
             return Array.Empty<ReturnEventRecord>();
         }
 
-        var path = Path.Combine(folderPath, LedgerFileName);
-        if (!File.Exists(path))
+        var candidateFolders = new List<string> { folderPath };
+        if (!string.IsNullOrWhiteSpace(legacyFallbackFolder) &&
+            !string.Equals(
+                Path.GetFullPath(folderPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                Path.GetFullPath(legacyFallbackFolder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase))
         {
-            return Array.Empty<ReturnEventRecord>();
+            candidateFolders.Add(legacyFallbackFolder);
         }
 
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
         var results = new List<ReturnEventRecord>();
-        foreach (var line in File.ReadLines(path, Encoding.UTF8))
+        foreach (var candidateFolder in candidateFolders)
         {
-            if (string.IsNullOrWhiteSpace(line))
+            var path = Path.Combine(candidateFolder, LedgerFileName);
+            if (!File.Exists(path))
+            {
                 continue;
+            }
+
             try
             {
-                var item = JsonSerializer.Deserialize<ReturnEventRecord>(line, JsonOptions);
-                if (item is not null && (storeId is null || item.StoreId == storeId.Value))
+                foreach (var line in File.ReadLines(path, Encoding.UTF8))
                 {
-                    results.Add(item);
+                    if (string.IsNullOrWhiteSpace(line))
+                        continue;
+                    try
+                    {
+                        var item = JsonSerializer.Deserialize<ReturnEventRecord>(line, JsonOptions);
+                        if (item is not null &&
+                            (storeId is null || item.StoreId == storeId.Value) &&
+                            seenIds.Add(item.EventId))
+                        {
+                            results.Add(item);
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        // Skip malformed trailing line without losing valid append-only entries.
+                    }
                 }
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Skip malformed trailing line without losing valid append-only entries.
+                // Ignore unreadable candidate file and continue with remaining folders.
             }
         }
 
-        results.Reverse();
+        results.Sort((a, b) => b.RecordedAtUtc.CompareTo(a.RecordedAtUtc));
         return results;
     }
 

@@ -139,7 +139,7 @@ public partial class CustomersPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(CustomersPage), exception, _settings);
             _allCustomers = Array.Empty<CustomerRow>();
             CustomerItems.Children.Clear();
             RenderDetailCard(null);
