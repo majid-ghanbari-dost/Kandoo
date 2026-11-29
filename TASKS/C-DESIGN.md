@@ -18,48 +18,27 @@
 
 ## Task Order (from M-015 §1)
 
-### 1. TODAY: Title bar colors + window sizes per spec section 1
+### 1. TODAY: Title bar colors + window sizes per spec section 1 — DONE (PR #86, merged 8da34aa)
 **Priority:** URGENT - Fix invisible Setup title bug (white on cream)
-- [ ] Fix title bar colors in Setup window
-  - Set explicit colors in code (`AppWindow.TitleBar`)
-  - Allowed pairs: ink `#2B1D0E` background with cream `#FFF8E7` text, OR cream background with ink text
-  - **White text on cream is FORBIDDEN**
-  - Title text: app name + page name
-- [ ] Set window sizes:
-  - Setup wizard: fixed 760 x 820 px client area, not resizable, not maximizable, centered
-  - Main app window: default 1280 x 800, minimum 1100 x 720, remembers size and position
-- [ ] Window icon: `assets/brand/kandoo.ico` (poll for existence)
-- [ ] RTL: page content only; caption buttons stay on RIGHT edge
-- [ ] Screenshot artifact: before/after comparison
-- [ ] Small PR with screenshot
-- [ ] Self-merge when CI is green (PM-31)
+- [x] Fix title bar colors in Setup window — ink #2B1D0E bar, cream text (15.44:1), Windows-only `Platforms/Windows/WindowChrome.cs` via lifecycle hook
+- [x] Set window sizes: Setup fixed 760 x 820 (not resizable/maximizable, centered); Main 1280 x 800 default, 1100 x 720 min
+- [ ] Window icon: `assets/brand/kandoo.ico` (poll — `assets/brand/` still absent on main as of 8da34aa)
+- [x] RTL: page content only; caption buttons stay on RIGHT edge
+- [x] Screenshot artifact via CI `windows-app` lane (hash-gated capture; layout comparison still limited by stepper/grid)
+- [x] Small PR (#86); two compile fixes (ColorHelper → Windows.UI.Color.FromArgb; CS0104 fully-qualified WinUI types; MAUI 10-only Window.IsMaximizable dropped)
+- [x] Self-merged when CI green (PM-31) — 17:39:54Z
 
-### 2. Setup wizard per spec section 2 and Setup.dc.html
-- [ ] Centered 560 px card
-- [ ] Logo (transparent PNG, 72 px)
-- [ ] Real stepper with numbered circles (28 px), joined by lines
-  - Done = green with check
-  - Active = honey fill with ink number
-  - Upcoming = outline
-  - Labels 13 px under circles
-- [ ] Styled fields:
-  - Label above (13 px, ink)
-  - Input 48 px high, radius 10, border 1 px `#D9C9A0`, focus border 2 px honey
-  - Placeholder muted
-  - Spacing 16 px between fields
-- [ ] Helper and error text 12 px under field; errors in `#9A3B0A`
-- [ ] Buttons:
-  - Primary 48 px high, radius 10, honey `#F2A900` background with ink text
-  - Full card width on wizard
-  - Secondary = 1 px outline
-  - Disabled state visibly lighter
-  - Button row spacing 12 px
-- [ ] Spacing follows 8 px grid
-- [ ] No control touches window edge
-- [ ] No default, unstyled platform controls
-- [ ] Font: Vazirmatn (already embedded)
-- [ ] Minimum text size 13 px
-- [ ] Fixed 760 x 820 window
+### 2. Setup wizard per spec section 2 and Setup.dc.html — DONE in PR (pending merge)
+- [x] Centered 560 px card (white, 1 px #E8D9AE border, radius 16, padding 32)
+- [x] Logo 72 px — board inline-SVG hexagon rasterized exactly (`Resources/Images/kandoohex.png`); NOT the PO asset — swap on `assets/brand/kandoo-logo-1024.png` landing; window icon still pending
+- [x] Real stepper (28 px circles, joined lines; done = green check, active = honey/ink, upcoming = wax muted; labels 13 px under)
+- [x] Styled fields: label above 13 px ink; 48 px white input, 1 px #D9C9A0 border, radius 10, focus border 2 px honey (code-behind stroke swap); placeholder muted; spacing 16 px
+- [x] Helper/error text 12 px; errors #9A3B0A (Review token); demo code shown on screen in marked chip + fill button + outbox log (spec §3)
+- [x] Buttons: primary 48 px honey/ink full width radius 10; secondary 1 px outline; disabled = wax fill muted text
+- [x] 8 px grid; nothing touches window edge; Vazirmatn; min text 12–13 px
+- [x] Fixed 760 x 820 window (from task 1); window switches to main chrome (1280 x 800 resizable) when wizard finishes
+- [x] Behaviour: inline validation with field errors; progress caption + indicator while Hub starts; wrong code = inline error, stays on step; resend updates chip and tells user; fill button; "به کندو خوش آمدید" header
+- [x] Board-fidelity gate extended: 4 of 5 Q-C96-02 Setup texts now verbatim + gated (phone-label parenthetical deliberately omitted — honest demo wording, Q-C96-02 addendum)
 
 ### 3. Shared control styles
 - [ ] Input (Entry)

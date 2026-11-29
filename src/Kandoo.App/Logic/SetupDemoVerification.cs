@@ -25,6 +25,9 @@ public sealed class SetupDemoVerification
         _time = timeProvider ?? TimeProvider.System;
     }
 
+    /// <summary>Exposes the outstanding demo code so the UI can show it on screen (UI-QUALITY-SPEC §3).</summary>
+    public string? CurrentDemoCode => _code;
+
     /// <summary>Creates a fresh code and appends it to demo-sms.log, or throws if the outbox is unavailable.</summary>
     public void Send(string phone)
     {
