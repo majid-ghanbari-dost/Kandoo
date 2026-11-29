@@ -189,10 +189,19 @@ public static class AppUpdateChecker
                 continue;
             }
 
+            // Prefer the explicit stamp the publish step writes.
             var stamped = Regex.Match(text, @"\bversion\s*=\s*(\d+(?:\.\d+)+)", RegexOptions.IgnoreCase);
             if (stamped.Success)
             {
                 return stamped.Groups[1].Value;
+            }
+
+            // Then any bare dotted version, so a release published (or renamed) before the stamp
+            // existed still answers instead of falling back to "cannot compare".
+            var bare = Regex.Match(text, @"\b(\d+\.\d+(?:\.\d+)+)\b");
+            if (bare.Success)
+            {
+                return bare.Groups[1].Value;
             }
         }
 
