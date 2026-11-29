@@ -77,12 +77,11 @@ internal static class HolooSqlDatasetBuilder
     public static async Task<HolooDataset> ReadFromConnectionAsync(
         DbConnection connection,
         IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
-        IReadOnlyList<HolooSchemaColumn> schemaColumns,
+        IReadOnlyDictionary<(string Table, string Column), string>? columnTypes,
         bool isSqlServer,
         string? sinceMarker,
         CancellationToken cancellationToken)
     {
-        var columnTypes = BuildColumnTypeLookup(schemaColumns);
 
         var articleRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "ARTICLE", ArticleColumns, isSqlServer,
             sinceColumn: HasColumn(columnsByTable, "ARTICLE", "Endeditdate") ? "Endeditdate" : null,
@@ -197,7 +196,7 @@ internal static class HolooSqlDatasetBuilder
     private static async Task<IReadOnlyList<Dictionary<string, string>>> QueryFactArtAsync(
         DbConnection connection,
         IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
-        IReadOnlyDictionary<(string Table, string Column), string> columnTypes,
+        IReadOnlyDictionary<(string Table, string Column), string>? columnTypes,
         bool isSqlServer,
         string? sinceMarker,
         CancellationToken cancellationToken)
@@ -239,7 +238,7 @@ internal static class HolooSqlDatasetBuilder
     private static async Task<IReadOnlyList<Dictionary<string, string>>> QueryTableAsync(
         DbConnection connection,
         IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
-        IReadOnlyDictionary<(string Table, string Column), string> columnTypes,
+        IReadOnlyDictionary<(string Table, string Column), string>? columnTypes,
         string tableName,
         string[] candidateColumns,
         bool isSqlServer,
@@ -317,8 +316,8 @@ internal static class HolooSqlDatasetBuilder
         return rows;
     }
 
-    private static Dictionary<(string Table, string Column), string> BuildColumnTypeLookup(
-        IReadOnlyList<HolooSchemaColumn> schemaColumns)
+    internal static Dictionary<(string Table, string Column), string> BuildColumnTypeLookup(
+        IEnumerable<HolooSchemaColumn> schemaColumns)
     {
         var map = new Dictionary<(string Table, string Column), string>(ColumnKeyComparer.Instance);
         foreach (var col in schemaColumns)
@@ -332,14 +331,14 @@ internal static class HolooSqlDatasetBuilder
 
     private static bool TryGetNativeSqlServerSinceCutoff(
         bool isSqlServer,
-        IReadOnlyDictionary<(string Table, string Column), string> columnTypes,
+        IReadOnlyDictionary<(string Table, string Column), string>? columnTypes,
         string tableName,
         string columnName,
         string? sinceMarker,
         out DateTime bufferedUtcCutoff)
     {
         bufferedUtcCutoff = default;
-        if (!isSqlServer || string.IsNullOrWhiteSpace(sinceMarker))
+        if (!isSqlServer || columnTypes is null || string.IsNullOrWhiteSpace(sinceMarker))
             return false;
 
         if (!columnTypes.TryGetValue((tableName, columnName), out var dataType) || !IsSqlServerTemporalType(dataType))
@@ -434,6 +433,7 @@ public sealed class SqlServerHolooSource : IHolooDataSource
 {
     private readonly string _readOnlyConnectionString;
     private Dictionary<string, HashSet<string>>? _cachedColumnsByTable;
+    private Dictionary<(string Table, string Column), string>? _cachedColumnTypes;
 
     public string SourceKind => "sql_server";
 
@@ -489,6 +489,7 @@ public sealed class SqlServerHolooSource : IHolooDataSource
         }
 
         _cachedColumnsByTable = map;
+        _cachedColumnTypes = HolooSqlDatasetBuilder.BuildColumnTypeLookup(columns);
         var explicitVersion = await HolooSqlDatasetBuilder.ProbeExplicitSqlSchemaVersionAsync(connection, map, isSqlServer: true, cancellationToken).ConfigureAwait(false);
         return HolooSchemaVersion.DetectFromColumns(columns, explicitVersion);
     }
@@ -511,7 +512,7 @@ public sealed class SqlServerHolooSource : IHolooDataSource
         return await HolooSqlDatasetBuilder.ReadFromConnectionAsync(
             connection,
             _cachedColumnsByTable!,
-            schema.Columns,
+            _cachedColumnTypes,
             isSqlServer: true,
             sinceMarker: sinceMarker,
             cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -590,7 +591,7 @@ public sealed class SqliteSyntheticHolooSource : IHolooDataSource
         return await HolooSqlDatasetBuilder.ReadFromConnectionAsync(
             _connection,
             _cachedColumnsByTable!,
-            schema.Columns,
+            columnTypes: null,
             isSqlServer: false,
             sinceMarker: sinceMarker,
             cancellationToken: cancellationToken).ConfigureAwait(false);
