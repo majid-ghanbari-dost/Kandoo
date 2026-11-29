@@ -133,7 +133,9 @@ public sealed class OperationLogWriter
             return "-";
         }
 
-        var collapsed = text.Replace("\r", " ").Replace("\n", " ").Trim();
+        // Collapse every whitespace run to a single space: replacing CR and LF one by one would
+        // turn a Windows "\r\n" into two spaces and leave ragged gaps in the log.
+        var collapsed = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
         return collapsed.Length == 0 ? "-" : collapsed;
     }
 
