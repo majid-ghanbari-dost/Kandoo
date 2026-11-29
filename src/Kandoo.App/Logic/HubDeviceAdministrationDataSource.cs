@@ -174,7 +174,9 @@ public sealed class HubDeviceAdministrationDataSource
             rawQr);
     }
 
-    public static string SuggestCompanionHttpsEndpoint(string? currentBaseUrl)
+    public static string SuggestCompanionHttpsEndpoint(
+        string? currentBaseUrl,
+        IEnumerable<LanAdapterCandidate>? candidatesOverride = null)
     {
         int port = 8443;
         if (!string.IsNullOrWhiteSpace(currentBaseUrl) &&
@@ -191,31 +193,149 @@ public sealed class HubDeviceAdministrationDataSource
             }
         }
 
-        var lanIp = TryDetectLanIpv4Address() ?? "192.168.1.10";
+        var lanIp = (candidatesOverride is not null
+                        ? SelectPreferredLanIpv4Address(candidatesOverride)
+                        : TryDetectLanIpv4Address())
+                    ?? "192.168.1.10";
         return $"https://{lanIp}:{port}";
+    }
+
+    public static string? SelectPreferredLanIpv4Address(IEnumerable<LanAdapterCandidate> candidates)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+
+        string? bestIp = null;
+        var bestScore = int.MinValue;
+
+        foreach (var candidate in candidates)
+        {
+            if (candidate.InterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+            {
+                continue;
+            }
+
+            if (!IPAddress.TryParse(candidate.IpAddress?.Trim(), out var ip) ||
+                ip.AddressFamily != AddressFamily.InterNetwork ||
+                IPAddress.IsLoopback(ip) ||
+                ip.Equals(IPAddress.Any) ||
+                ip.Equals(IPAddress.Broadcast))
+            {
+                continue;
+            }
+
+            var octets = ip.GetAddressBytes();
+            // Exclude APIPA link-local (169.254.0.0/16) and multicast/reserved (224.0.0.0/4+).
+            if ((octets[0] == 169 && octets[1] == 254) || octets[0] >= 224 || octets[0] == 0)
+            {
+                continue;
+            }
+
+            var score = 0;
+            if (candidate.HasIpv4Gateway)
+            {
+                score += 100;
+            }
+
+            if (IsPrivateRfc1918(octets))
+            {
+                score += 40;
+                if (octets[0] == 192 && octets[1] == 168)
+                {
+                    score += 10;
+                }
+            }
+
+            if (candidate.InterfaceType is NetworkInterfaceType.Wireless80211 or
+                NetworkInterfaceType.Ethernet or
+                NetworkInterfaceType.GigabitEthernet or
+                NetworkInterfaceType.FastEthernetT)
+            {
+                score += 25;
+            }
+
+            if (LooksLikeVirtualOrVpnAdapter(candidate.Name, candidate.Description))
+            {
+                score -= 80;
+            }
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestIp = ip.ToString();
+            }
+        }
+
+        return bestIp;
+    }
+
+    private static bool IsPrivateRfc1918(byte[] octets) =>
+        octets[0] == 10 ||
+        (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) ||
+        (octets[0] == 192 && octets[1] == 168);
+
+    private static bool LooksLikeVirtualOrVpnAdapter(string? name, string? description)
+    {
+        var combined = $"{name} {description}";
+        string[] markers =
+        {
+            "vEthernet",
+            "WSL",
+            "Hyper-V",
+            "Docker",
+            "VMware",
+            "VirtualBox",
+            "Tailscale",
+            "ZeroTier",
+            "WireGuard",
+            "TAP-Windows",
+            "Loopback"
+        };
+
+        foreach (var marker in markers)
+        {
+            if (combined.Contains(marker, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string? TryDetectLanIpv4Address()
     {
         try
         {
+            var candidates = new List<LanAdapterCandidate>();
             foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (nic.OperationalStatus != OperationalStatus.Up ||
-                    nic.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
                 {
                     continue;
                 }
 
-                foreach (var unicast in nic.GetIPProperties().UnicastAddresses)
+                var ipProps = nic.GetIPProperties();
+                var hasIpv4Gateway = ipProps.GatewayAddresses.Any(gw =>
+                    gw.Address.AddressFamily == AddressFamily.InterNetwork &&
+                    !gw.Address.Equals(IPAddress.Any));
+
+                foreach (var unicast in ipProps.UnicastAddresses)
                 {
                     if (unicast.Address.AddressFamily == AddressFamily.InterNetwork &&
                         !IPAddress.IsLoopback(unicast.Address))
                     {
-                        return unicast.Address.ToString();
+                        candidates.Add(new LanAdapterCandidate(
+                            unicast.Address.ToString(),
+                            nic.NetworkInterfaceType,
+                            hasIpv4Gateway,
+                            nic.Name ?? string.Empty,
+                            nic.Description ?? string.Empty));
                     }
                 }
             }
+
+            return SelectPreferredLanIpv4Address(candidates);
         }
         catch (Exception)
         {
@@ -249,3 +369,11 @@ public sealed class HubDeviceAdministrationDataSource
             (string.IsNullOrWhiteSpace(code) ? "." : $" ({code})."));
     }
 }
+
+public sealed record LanAdapterCandidate(
+    string IpAddress,
+    NetworkInterfaceType InterfaceType,
+    bool HasIpv4Gateway,
+    string Name = "",
+    string Description = "");
+
