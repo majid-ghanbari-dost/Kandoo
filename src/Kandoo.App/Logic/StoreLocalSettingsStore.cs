@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Kandoo.Core;
 
 namespace Kandoo.App;
 
@@ -50,19 +51,27 @@ public sealed class StoreLocalSettingsStore
     };
 
     private readonly string _appDataDirectory;
+    private readonly string _defaultDataRoot;
 
-    public StoreLocalSettingsStore(string? appDataDirectory = null)
+    public StoreLocalSettingsStore(string? appDataDirectory = null, string? defaultDataRoot = null)
     {
-        _appDataDirectory = string.IsNullOrWhiteSpace(appDataDirectory)
-            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
-            : appDataDirectory;
+        var hasExplicitAppData = !string.IsNullOrWhiteSpace(appDataDirectory);
+        _appDataDirectory = hasExplicitAppData
+            ? appDataDirectory!
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        _defaultDataRoot = !string.IsNullOrWhiteSpace(defaultDataRoot)
+            ? defaultDataRoot!.Trim()
+            : hasExplicitAppData
+                ? _appDataDirectory
+                : ResolveInstalledDataRoot(configuredDataDirectory: null, localApplicationData: _appDataDirectory);
     }
 
     public string FilePath => Path.Combine(_appDataDirectory, FileName);
+    public string DefaultDataRoot => _defaultDataRoot;
 
     public StoreLocalSettingsRecord Load()
     {
-        var defaults = StoreLocalSettingsRecord.CreateDefault(_appDataDirectory);
+        var defaults = StoreLocalSettingsRecord.CreateDefault(_defaultDataRoot);
         if (!File.Exists(FilePath))
         {
             return defaults;
@@ -104,7 +113,7 @@ public sealed class StoreLocalSettingsStore
         ArgumentNullException.ThrowIfNull(record);
         Directory.CreateDirectory(_appDataDirectory);
 
-        var defaults = StoreLocalSettingsRecord.CreateDefault(_appDataDirectory);
+        var defaults = StoreLocalSettingsRecord.CreateDefault(_defaultDataRoot);
         var normalized = new StoreLocalSettingsRecord(
             StoreName: record.StoreName?.Trim() ?? string.Empty,
             ManagerName: record.ManagerName?.Trim() ?? string.Empty,
@@ -167,5 +176,79 @@ public sealed class StoreLocalSettingsStore
         {
             return 0;
         }
+    }
+
+    /// <summary>
+    /// Resolves the active Kandoo installation data root per <see cref="KandooDataPaths"/> (Decision 64),
+    /// refusing any folder inside <paramref name="installDirectory"/> when supplied.
+    /// </summary>
+    public static string ResolveInstalledDataRoot(
+        string? configuredDataDirectory = null,
+        string? localApplicationData = null,
+        string? installDirectory = null)
+    {
+        var fallback = KandooDataPaths.DefaultRoot(localApplicationData);
+        var candidate = string.IsNullOrWhiteSpace(configuredDataDirectory)
+            ? fallback
+            : configuredDataDirectory.Trim();
+
+        try
+        {
+            var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate));
+            if (!string.IsNullOrWhiteSpace(installDirectory) &&
+                KandooDataPaths.IsSameOrInside(normalized, installDirectory))
+            {
+                return Path.TrimEndingDirectorySeparator(Path.GetFullPath(fallback));
+            }
+
+            return normalized;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return fallback;
+        }
+    }
+
+    /// <summary>
+    /// Locates the local Hub SQLite database across both the <see cref="KandooDataPaths"/> layout
+    /// (<c>hub.db</c> inside the configured/default Kandoo data root) and legacy dev paths (<c>kandoo-hub.db</c>).
+    /// </summary>
+    public static string? FindHubDatabasePath(
+        string? configuredDataDirectory = null,
+        string? localApplicationData = null,
+        string? appBaseDirectory = null)
+    {
+        var effectiveLocal = string.IsNullOrWhiteSpace(localApplicationData)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            : localApplicationData;
+        var effectiveBase = string.IsNullOrWhiteSpace(appBaseDirectory)
+            ? AppContext.BaseDirectory
+            : appBaseDirectory;
+
+        var candidates = new List<string>(8);
+        if (!string.IsNullOrWhiteSpace(configuredDataDirectory))
+        {
+            var trimmed = configuredDataDirectory.Trim();
+            candidates.Add(Path.Combine(trimmed, "hub.db"));
+            candidates.Add(Path.Combine(trimmed, "kandoo-hub.db"));
+        }
+
+        var defaultDataRoot = KandooDataPaths.DefaultRoot(effectiveLocal);
+        candidates.Add(Path.Combine(defaultDataRoot, "hub.db"));
+        candidates.Add(Path.Combine(defaultDataRoot, "kandoo-hub.db"));
+
+        if (!string.IsNullOrWhiteSpace(effectiveLocal))
+        {
+            candidates.Add(Path.Combine(effectiveLocal, "kandoo-hub.db"));
+            candidates.Add(Path.Combine(effectiveLocal, "KandooHub", "kandoo-hub.db"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(effectiveBase))
+        {
+            candidates.Add(Path.Combine(effectiveBase, "hub.db"));
+            candidates.Add(Path.Combine(effectiveBase, "kandoo-hub.db"));
+        }
+
+        return candidates.FirstOrDefault(File.Exists);
     }
 }

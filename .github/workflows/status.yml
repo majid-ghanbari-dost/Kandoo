@@ -68,36 +68,82 @@ jobs:
       # changed, so a quiet hour produces no commits and no notification noise.
       - name: Commit when the page actually changed
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Hard guard: STATUS.md must only ever be written on main. A manual dispatch from a
-          # feature branch still checks out main, but this makes it impossible for a future
-          # edit to turn the workflow into a way to push a branch's tree onto main.
-          $branch = (git rev-parse --abbrev-ref HEAD).Trim()
-          if ($branch -ne 'main') {
-            Write-Host "::error::STATUS_WRONG_BRANCH checked out '$branch', refusing to publish"
-            exit 1
-          }
-          git config user.name 'kandoo-ci'
-          git config user.email 'ci@kandoo.invalid'
-          $changed = @(git status --porcelain -- docs/STATUS.md)
-          if ($changed.Count -eq 0) {
-            Write-Host '::notice::STATUS_UNCHANGED nothing to commit'
-            if ($env:GITHUB_STEP_SUMMARY) {
-              'docs/STATUS.md is unchanged; no commit made.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          try {
+            # Hard guard: STATUS.md must only ever be written on main. A manual dispatch from a
+            # feature branch still checks out main, but this makes it impossible for a future
+            # edit to turn the workflow into a way to push a branch's tree onto main.
+            $branch = (git rev-parse --abbrev-ref HEAD).Trim()
+            if ($branch -ne 'main') {
+              Write-Host "::error::STATUS_WRONG_BRANCH checked out '$branch', refusing to publish"
+              exit 1
             }
-            exit 0
+            git config user.name 'kandoo-ci'
+            git config user.email 'ci@kandoo.invalid'
+            $changed = @(git status --porcelain -- docs/STATUS.md)
+            if ($changed.Count -eq 0) {
+              Write-Host '::notice::STATUS_UNCHANGED nothing to commit'
+              if ($env:GITHUB_STEP_SUMMARY) {
+                'docs/STATUS.md is unchanged; no commit made.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+              }
+              exit 0
+            }
+
+            # Re-read the run that triggered us so the commit message names the lane honestly.
+            $summary = @(Get-Content -LiteralPath docs/STATUS.md |
+              Where-Object { $_ -match '^\| ' } |
+              Select-Object -First 4)
+            $summary | ForEach-Object { Write-Host $_ }
+
+            # Concurrent PR merges can advance main between checkout and push (run 46235802865).
+            # Refresh origin/main and regenerate docs/STATUS.md cleanly rather than failing red.
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+              if ($attempt -gt 1) {
+                Write-Host "STATUS_PUSH_RACE attempt=$attempt refreshing origin/main and regenerating"
+                git reset --hard HEAD~1 | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "git reset failed (exit $LASTEXITCODE)" }
+                git fetch origin main
+                if ($LASTEXITCODE -ne 0) { throw "git fetch origin main failed (exit $LASTEXITCODE)" }
+                git reset --hard origin/main | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "git reset origin/main failed (exit $LASTEXITCODE)" }
+                $script = Join-Path (Get-Location) 'scripts/New-StatusPage.ps1'
+                & $script -Ref main -OutputPath docs/STATUS.md
+                $generatorExit = $LASTEXITCODE
+                if ($null -ne $generatorExit -and $generatorExit -ne 0) {
+                  throw "generator exited $generatorExit on push retry $attempt"
+                }
+                $changed = @(git status --porcelain -- docs/STATUS.md)
+                if ($changed.Count -eq 0) {
+                  Write-Host '::notice::STATUS_UNCHANGED nothing to commit after refresh'
+                  exit 0
+                }
+              }
+
+              git add docs/STATUS.md
+              if ($LASTEXITCODE -ne 0) { throw "git add failed (exit $LASTEXITCODE)" }
+              $sha = (git rev-parse --short HEAD).Trim()
+              git commit -m "docs: refresh STATUS.md from CI (head $sha) [skip ci]"
+              if ($LASTEXITCODE -ne 0) { throw "git commit failed (exit $LASTEXITCODE)" }
+              git push origin HEAD:main
+              if ($LASTEXITCODE -eq 0) {
+                Write-Host "::notice::STATUS_PUBLISHED head=$sha attempt=$attempt"
+                exit 0
+              }
+              Write-Host "STATUS_PUSH_REJECTED attempt=$attempt exit=$LASTEXITCODE"
+            }
+
+            throw 'STATUS_PUSH_FAILED exceeded 3 attempts pushing docs/STATUS.md to main'
           }
-
-          # Re-read the run that triggered us so the commit message names the lane honestly.
-          $summary = @(Get-Content -LiteralPath docs/STATUS.md |
-            Where-Object { $_ -match '^\| ' } |
-            Select-Object -First 4)
-          $summary | ForEach-Object { Write-Host $_ }
-
-          git add docs/STATUS.md
-          $sha = (git rev-parse --short HEAD)
-          git commit -m "docs: refresh STATUS.md from CI (head $sha) [skip ci]"
-          git push origin HEAD:main
+          catch {
+            $line = $_.InvocationInfo.ScriptLineNumber
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::STATUS_COMMIT_FAILED line=$line $message"
+            throw
+          }
 
       - name: Summarise
         if: always()

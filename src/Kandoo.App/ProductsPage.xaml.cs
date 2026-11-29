@@ -5,9 +5,10 @@ namespace Kandoo.App;
 
 public partial class ProductsPage : ContentPage
 {
-    private readonly HttpClient _httpClient = new();
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<ProductRow> _allRows = Array.Empty<ProductRow>();
+    private IReadOnlyDictionary<string, string> _groupNamesById = new Dictionary<string, string>(StringComparer.Ordinal);
     private ProductListFilter _activeFilter = ProductListFilter.All;
     private string? _lastError;
 
@@ -68,7 +69,7 @@ public partial class ProductsPage : ContentPage
     {
         await DisplayAlert(
             "ورود از هلو",
-            "اتصال به هلو فقط‌خواندنی است و هیچ تغییری در پایگاه دادهٔ هلو ثبت نمی‌کند. همگام‌سازی زندهٔ هلو خارج از دامنهٔ MVP-1 است.",
+            "ورود کالا از هلو کاملاً فقط‌خواندنی است (بدون هیچ تغییری در پایگاه هلو) و کالاهای واردشده با علامت «موجودی تأییدنشده» ثبت می‌شوند تا پس از شمارش فیزیکی انبار تأیید شوند. جایگاه صفحهٔ رضایت اتصال زنده ([؟] Q-C93-01) در انتظار تأیید مالک محصول است و فعلاً کشف کپی بکاپ از طریق Kandoo.HolooDiscovery انجام می‌شود.",
             "متوجه شدم");
     }
 
@@ -111,6 +112,26 @@ public partial class ProductsPage : ContentPage
         {
             var source = new HubProductDataSource(_httpClient, _settings!);
             _allRows = await source.LoadProductsAsync(groupId: null, query: null, limit: 200);
+            try
+            {
+                var editorSource = new HubProductEditorDataSource(_httpClient, _settings!);
+                var groups = await editorSource.LoadGroupOptionsAsync();
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var group in groups)
+                {
+                    if (!string.IsNullOrWhiteSpace(group.GroupId) && !string.IsNullOrWhiteSpace(group.Name))
+                    {
+                        map[group.GroupId] = group.Name;
+                    }
+                }
+
+                _groupNamesById = map;
+            }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                _groupNamesById = new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+
             RenderFilteredRows();
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -190,11 +211,12 @@ public partial class ProductsPage : ContentPage
             FontSize = 15,
             TextColor = StoreSidebarHelper.Ink
         });
-        if (row.HasVariantSubtitle)
+        var subtitle = row.FormatVariantSubtitle(_groupNamesById);
+        if (!string.IsNullOrWhiteSpace(subtitle))
         {
             nameStack.Add(new Label
             {
-                Text = row.VariantSubtitle,
+                Text = subtitle,
                 FontFamily = "Vazirmatn",
                 FontSize = 12,
                 TextColor = StoreSidebarHelper.MutedInk

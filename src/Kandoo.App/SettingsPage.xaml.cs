@@ -6,8 +6,9 @@ namespace Kandoo.App;
 
 public partial class SettingsPage : ContentPage
 {
-    private readonly HttpClient _httpClient = new();
-    private readonly StoreLocalSettingsStore _localSettingsStore = new();
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
+    private readonly StoreLocalSettingsStore _localSettingsStore =
+        new(appDataDirectory: null, defaultDataRoot: TryReadRegistryDataDirectory());
     private HubConnectionSettings? _settings;
     private string? _lastError;
 
@@ -67,6 +68,8 @@ public partial class SettingsPage : ContentPage
         {
             StoreSidebarHelper.ApplyRoundedCorners(border, 8);
         }
+
+        StoreSidebarHelper.ApplyRoundedCorners(SyncChipBadge, 6);
     }
 
     private void LoadLocalSettings()
@@ -131,6 +134,15 @@ public partial class SettingsPage : ContentPage
             var statusSource = new HubStatusDataSource(_httpClient, _settings!);
             var status = await statusSource.GetStatusAsync();
             var stats = await statusSource.GetStatsAsync();
+            HubReplicationStatusRow? replication = null;
+            try
+            {
+                replication = await statusSource.TryGetReplicationAsync();
+            }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                replication = null;
+            }
 
             HubVersionValueLabel.Text = status.VersionDisplay;
             HubLastSyncValueLabel.Text = status.LastSyncDisplay;
@@ -140,6 +152,19 @@ public partial class SettingsPage : ContentPage
             if (status.SmsEnabled is bool smsEn)
             {
                 SmsEnabledCheckBox.IsChecked = smsEn;
+            }
+
+            if (replication is not null)
+            {
+                SyncChipLabel.Text = replication.ChipBadgeText;
+                SyncChipBadge.BackgroundColor = Color.FromArgb(replication.ChipBadgeHex);
+                SyncDetailValueLabel.Text = replication.QueueDetailDisplay;
+            }
+            else
+            {
+                SyncChipLabel.Text = "در دسترس نیست";
+                SyncChipBadge.BackgroundColor = StoreSidebarHelper.MutedInk;
+                SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از هاب فعال نیست.";
             }
 
             StatusLabel.TextColor = StoreSidebarHelper.Green;
@@ -266,7 +291,7 @@ public partial class SettingsPage : ContentPage
             {
                 BackupValueLabel.TextColor = StoreSidebarHelper.Review;
                 BackupValueLabel.Text =
-                    "فایل پایگاه دادهٔ محلی هاب (kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر هاب روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه هاب اجرا شود.";
+                    "فایل پایگاه دادهٔ محلی هاب (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر هاب روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه هاب اجرا شود.";
                 return;
             }
 
@@ -389,21 +414,57 @@ public partial class SettingsPage : ContentPage
     {
         var configured = BackupPathEntry.Text?.Trim();
         return string.IsNullOrWhiteSpace(configured)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "backups")
+            ? Path.Combine(_localSettingsStore.DefaultDataRoot, "backups")
             : configured;
     }
 
-    private static string? FindLocalHubDatabasePath()
-    {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var candidates = new[]
-        {
-            Path.Combine(localAppData, "kandoo-hub.db"),
-            Path.Combine(localAppData, "KandooHub", "kandoo-hub.db"),
-            Path.Combine(AppContext.BaseDirectory, "kandoo-hub.db"),
-        };
+    private string? FindLocalHubDatabasePath() =>
+        StoreLocalSettingsStore.FindHubDatabasePath(
+            configuredDataDirectory: _localSettingsStore.DefaultDataRoot);
 
-        return candidates.FirstOrDefault(File.Exists);
+    private static string? TryReadRegistryDataDirectory()
+    {
+#if WINDOWS
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Kandoo");
+            var value = key?.GetValue("DataDirectory") as string;
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+        catch
+        {
+            return null;
+        }
+#else
+        return null;
+#endif
+    }
+
+    private async void OnOpenLatestReleaseClicked(object? sender, EventArgs e)
+    {
+        var releaseUri = new Uri(HubStatusDataSource.ManualDownloadReleaseUrl);
+        try
+        {
+            var opened = await Launcher.Default.OpenAsync(releaseUri);
+            UpdateDownloadStatusLabel.TextColor = opened ? StoreSidebarHelper.Green : StoreSidebarHelper.MutedInk;
+            UpdateDownloadStatusLabel.Text = opened
+                ? $"صفحهٔ دانلود در مرورگر باز شد: {HubStatusDataSource.ManualDownloadReleaseUrl}"
+                : $"نشانی دانلود: {HubStatusDataSource.ManualDownloadReleaseUrl}";
+        }
+        catch (Exception)
+        {
+            try
+            {
+                await Clipboard.Default.SetTextAsync(HubStatusDataSource.ManualDownloadReleaseUrl);
+                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.Green;
+                UpdateDownloadStatusLabel.Text = $"نشانی دانلود در حافظه موقت کپی شد: {HubStatusDataSource.ManualDownloadReleaseUrl}";
+            }
+            catch
+            {
+                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.MutedInk;
+                UpdateDownloadStatusLabel.Text = HubStatusDataSource.ManualDownloadReleaseUrl;
+            }
+        }
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)

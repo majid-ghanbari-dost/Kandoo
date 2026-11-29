@@ -52,31 +52,44 @@ public sealed record ProductRow(
 
     public string StockDisplay => HubConnectionResolver.FormatQuantityMillis(StockMillis);
 
-    public string VariantSubtitle
-    {
-        get
-        {
-            var parts = new List<string>(3);
-            if (!string.IsNullOrWhiteSpace(Type))
-            {
-                parts.Add(Type!);
-            }
-
-            if (!string.IsNullOrWhiteSpace(Color))
-            {
-                parts.Add(Color!);
-            }
-
-            if (!string.IsNullOrWhiteSpace(GroupId))
-            {
-                parts.Add(GroupId!);
-            }
-
-            return string.Join(" · ", parts);
-        }
-    }
+    public string VariantSubtitle => FormatVariantSubtitle(null);
 
     public bool HasVariantSubtitle => !string.IsNullOrWhiteSpace(VariantSubtitle);
+
+    public string FormatVariantSubtitle(IReadOnlyDictionary<string, string>? groupNamesById)
+    {
+        var parts = new List<string>(3);
+        if (!string.IsNullOrWhiteSpace(Type))
+        {
+            parts.Add(Type!);
+        }
+
+        if (!string.IsNullOrWhiteSpace(Color))
+        {
+            parts.Add(Color!);
+        }
+
+        if (!string.IsNullOrWhiteSpace(GroupId))
+        {
+            var groupText = GroupId!.Trim();
+            if (groupNamesById is not null &&
+                groupNamesById.TryGetValue(groupText, out var resolvedGroupName) &&
+                !string.IsNullOrWhiteSpace(resolvedGroupName))
+            {
+                parts.Add(resolvedGroupName.Trim());
+            }
+            else if (!IsTechnicalGroupId(groupText))
+            {
+                parts.Add(groupText);
+            }
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private static bool IsTechnicalGroupId(string value) =>
+        Guid.TryParse(value, out _) ||
+        value.StartsWith("grp-", StringComparison.OrdinalIgnoreCase);
 
     public bool IsIncompletePrice => UnitPriceRials <= 0;
 

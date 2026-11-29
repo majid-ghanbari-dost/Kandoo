@@ -422,6 +422,85 @@ public sealed class HubProductEditorDataSource
         return (match.GroupId, null);
     }
 
+    public const string UnconfirmedStockStatusKey = "stock_status";
+    public const string UnconfirmedStockStatusValue = "unconfirmed";
+
+    /// <summary>
+    /// Returns only the store operator's custom fields, filtering out the internal
+    /// <c>stock_status=unconfirmed</c> marker used for Holoo-imported uncounted items.
+    /// </summary>
+    public static IReadOnlyList<ProductOperatorField> FilterEditableOperatorFields(
+        IReadOnlyList<ProductOperatorField>? fields) =>
+        StripUnconfirmedStockMarker(fields);
+
+    /// <summary>
+    /// Removes the internal <c>stock_status=unconfirmed</c> marker when a physical stock count
+    /// confirms inventory on <c>Product-Edit</c>, preserving all custom store fields in exact order.
+    /// </summary>
+    public static IReadOnlyList<ProductOperatorField> StripUnconfirmedStockMarker(
+        IReadOnlyList<ProductOperatorField>? fields)
+    {
+        if (fields is null || fields.Count == 0)
+        {
+            return Array.Empty<ProductOperatorField>();
+        }
+
+        var result = new List<ProductOperatorField>(fields.Count);
+        foreach (var field in fields)
+        {
+            if (IsUnconfirmedStockField(field))
+            {
+                continue;
+            }
+
+            result.Add(field);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Combines edited store-private custom fields with <c>stock_status=unconfirmed</c> when a
+    /// product's metadata was edited without performing a physical warehouse count yet.
+    /// </summary>
+    public static IReadOnlyList<ProductOperatorField> MergeSavedOperatorFields(
+        IReadOnlyList<ProductOperatorField>? editedCustomFields,
+        bool preserveUnconfirmedStockMarker)
+    {
+        var cleaned = StripUnconfirmedStockMarker(editedCustomFields);
+        if (!preserveUnconfirmedStockMarker)
+        {
+            return cleaned;
+        }
+
+        var merged = new List<ProductOperatorField>(cleaned.Count + 1);
+        merged.AddRange(cleaned);
+        merged.Add(new ProductOperatorField(UnconfirmedStockStatusKey, UnconfirmedStockStatusValue));
+        return merged;
+    }
+
+    public static bool HasUnconfirmedStockMarker(IReadOnlyList<ProductOperatorField>? fields)
+    {
+        if (fields is null)
+        {
+            return false;
+        }
+
+        foreach (var field in fields)
+        {
+            if (IsUnconfirmedStockField(field))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsUnconfirmedStockField(ProductOperatorField field) =>
+        string.Equals(field.Key?.Trim(), UnconfirmedStockStatusKey, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(field.Value?.Trim(), UnconfirmedStockStatusValue, StringComparison.OrdinalIgnoreCase);
+
     public static ProductEditorCreateResult ParseCreateResponse(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object)
