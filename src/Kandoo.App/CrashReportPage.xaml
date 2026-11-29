@@ -9,7 +9,7 @@
             <VerticalStackLayout Style="{StaticResource RootStackStyle}">
                 <Label Style="{StaticResource TitleStyle}" Text="آخرین گزارش خطا" />
                 <Label Style="{StaticResource BodyStyle}"
-                       Text="گزارش فقط روی این دستگاه ذخیره می‌شود و خودکار ارسال نمی-Germain?" />
+                       Text="گزارش فقط روی این دستگاه ذخیره می‌شود و خودکار ارسال نمی‌شود." />
                 <Editor x:Name="ReportEditor"
                         Style="{StaticResource PairingInputStyle}"
                         IsReadOnly="True"
@@ -23,6 +23,21 @@
                         Clicked="OnCopyClicked"
                         SemanticProperties.Description="کپی آخرین گزارش خطا در حفظه موقت" />
                 <Label x:Name="CopyStatusLabel" Style="{StaticResource BodyStyle}" />
+
+                <BoxView HeightRequest="1" Color="#F0E4C2" />
+                <Label Style="{StaticResource BodyStyle}"
+                       Text="پوشه گزارش‌ها" />
+                <Label x:Name="LogFolderLabel"
+                       Style="{StaticResource BodyStyle}"
+                       FlowDirection="LeftToRight"
+                       Text="—"
+                       SemanticProperties.Description="مسیر پوشه گزارش‌ها" />
+                <Button x:Name="OpenLogFolderButton"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Text="باز کردن پوشه گزارش‌ها"
+                        Clicked="OnOpenLogFolderClicked"
+                        SemanticProperties.Description="باز کردن پوشه گزارش‌ها روی این دستگاه" />
+                <Label x:Name="LogFolderStatusLabel" Style="{StaticResource BodyStyle}" />
                 <Button Style="{StaticResource SecondaryButtonStyle}"
                         Text="بازگشت"
                         Clicked="OnBackClicked"

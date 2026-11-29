@@ -116,7 +116,29 @@ builder.Services.AddSingleton(provider => new ModeBReviewService(
     provider.GetRequiredService<HubOperationService>(),
     provider.GetRequiredService<IClock>()));
 builder.Services.AddSingleton<HubPairingGrantDisplay>();
-var operationalLog = new HubOperationalLog(builder.Configuration["Hub:LogDirectory"]);
+// C-PLAT item 5: FIRST-RUN.txt tells the owner that logs live in <dataRoot>\logs, so the Hub
+// must actually write there by default. Previously Hub:LogDirectory was unset unless someone
+// configured it, which meant the advertised folder stayed empty and a support call had nothing
+// to read. An explicit setting still wins; this only fills the gap.
+var configuredLogDirectory = builder.Configuration["Hub:LogDirectory"];
+if (string.IsNullOrWhiteSpace(configuredLogDirectory))
+{
+    try
+    {
+        var dataPaths = KandooDataPaths.Resolve(
+            KandooDataPaths.DefaultRoot(),
+            AppContext.BaseDirectory);
+        configuredLogDirectory = dataPaths.LogsDirectory;
+    }
+    catch (Exception)
+    {
+        // No resolvable data folder (service with no profile): keep the Hub silent on disk
+        // rather than failing startup over a log path.
+        configuredLogDirectory = null;
+    }
+}
+
+var operationalLog = new HubOperationalLog(configuredLogDirectory);
 builder.Services.AddSingleton(operationalLog);
 var backupOptions = new HubBackupOptions();
 builder.Configuration.GetSection("Hub:Backup").Bind(backupOptions);
