@@ -611,6 +611,11 @@ jobs:
     # always on main, so the release kit keeps continuous evidence without taxing every PR.
     if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
+    # Q-C-PLAT-02 root cause: the main-latest release publish below creates/updates a GitHub
+    # Release, which needs contents: WRITE. The workflow default is contents: read, so every
+    # main-only publish died 403 and left main red since PR #41. Scoped to this job only.
+    permissions:
+      contents: write
     steps:
 
       - name: Check out repository

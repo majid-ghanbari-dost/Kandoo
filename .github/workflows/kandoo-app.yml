@@ -49,6 +49,11 @@ jobs:
   test-and-build:
     name: App tests + Windows + Android
     runs-on: windows-latest
+    # Q-C-PLAT-02 root cause: the main-only main-latest release publish inside this job
+    # creates/updates a GitHub Release, which needs contents: WRITE. The workflow default
+    # is contents: read, so the publish died 403 on every main push. Scoped to this job only.
+    permissions:
+      contents: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
