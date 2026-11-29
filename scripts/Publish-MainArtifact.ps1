@@ -25,7 +25,12 @@ param(
     [string]$Notes = '',
     [string]$Repository = $env:GITHUB_REPOSITORY,
     [string]$Token = $env:GITHUB_TOKEN,
-    [string]$CommitSha = $env:GITHUB_SHA
+    [string]$CommitSha = $env:GITHUB_SHA,
+    # Rehearsal for branch runs: performs every read, validation and the upload URL construction
+    # the real publish does, then stops before the first write. This exists because the publish
+    # steps only run on main, so a broken script or a missing permission was discovered only after
+    # every lane had merged on green branch checks - which is exactly how main went red.
+    [switch]$Rehearse
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,13 +58,33 @@ function Invoke-Api {
         return Invoke-RestMethod @arguments
     }
     catch {
-        if ($AllowNotFound -and $_.Exception.Response.StatusCode.value__ -eq 404) { return $null }
+        # Read the status defensively: on a transport failure there is no Response object at all,
+        # so the naive `.Response.StatusCode.value__` chain threw inside the catch and replaced the
+        # real error with a null-reference message.
+        $status = $null
+        try { $status = [int]$_.Exception.Response.StatusCode } catch { $status = $null }
+        if ($AllowNotFound -and $status -eq 404) { return $null }
+        Write-Host "PUBLISH_API_ERROR $Method $Path status=$status"
         throw
     }
 }
 
 # 1. Find or create the release for the moving tag.
 $release = Invoke-Api -Method Get -Path "/releases/tags/$Tag" -AllowNotFound
+if ($Rehearse) {
+    # Everything up to here is read-only. The upload URL is only assembled (not called) so a wrong
+    # shape is caught too.
+    $probe = if ($null -eq $release) {
+        "would create release '$Tag'"
+    }
+    else {
+        $probe = "would update release '$Tag' (id $($release.id), $(@($release.assets).Count) asset(s))"
+    }
+    $size = (Get-Item -LiteralPath $AssetPath).Length
+    Write-Host "PUBLISH_REHEARSAL_OK $probe; would upload $AssetName ($size bytes)"
+    Write-Host "PUBLISH_REHEARSAL_ASSET https://github.com/$Repository/releases/download/$Tag/$AssetName"
+    exit 0
+}
 if ($null -eq $release) {
     Write-Host "PUBLISH_RELEASE_CREATE $Tag"
     $release = Invoke-Api -Method Post -Path '/releases' -Body @{
