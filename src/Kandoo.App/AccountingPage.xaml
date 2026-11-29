@@ -188,7 +188,7 @@
 
                         <Border x:Name="ProfitKpiCard" Grid.Column="1" Grid.Row="0" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="6">
-                                <Label Text="سود کالاهای دارای قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
+                                <Label x:Name="ProfitKpiTitleLabel" Text="سود امروز" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
                                 <Label x:Name="ProfitKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{StaticResource Green}" />
                                 <Label Text="فروش منهای قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
                             </VerticalStackLayout>

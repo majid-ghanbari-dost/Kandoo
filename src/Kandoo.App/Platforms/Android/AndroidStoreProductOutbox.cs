@@ -124,8 +124,9 @@ internal sealed class AndroidStoreProductOutbox
 
                 try
                 {
-                    // A stable operation ID makes replay safe if the response was
-                    // lost after the Hub had already committed the registration.
+                    // Keep this OperationId stable across retries: HubProductCatalogService
+                    // deduplicates it (OperationIdConflict on reuse), so a lost response
+                    // cannot create a second product; at-least-once replay has exactly-once effect.
                     await source.CreateProductDetailedAsync(
                         pending.Request with { OperationId = pending.OperationId });
                     await RemoveAsync(pending.OperationId);

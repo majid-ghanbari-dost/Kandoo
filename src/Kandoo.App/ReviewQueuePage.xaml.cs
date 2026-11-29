@@ -42,14 +42,21 @@ public partial class ReviewQueuePage : ContentPage
     {
         _coordinator.UseFake();
         UpdateModePresentation();
+        UpdateRealSettingsVisibility();
         await LoadQueueAsync();
     }
 
-    private async void OnRealModeClicked(object? sender, EventArgs e)
+    private void OnRealModeClicked(object? sender, EventArgs e)
     {
         _coordinator.UseReal();
+        ClearReviewDetail();
+        QueueItems.Clear();
+        EmptyState.IsVisible = false;
         UpdateModePresentation();
-        StatusLabel.Text = "تنظیمات Hub را وارد و صف را بارگذاری کنید.";
+        UpdateRealSettingsVisibility();
+        StatusLabel.Text = _settings is null
+            ? "اتصال هاب موجود نیست؛ ابتدا از تنظیمات اتصال استفاده کنید."
+            : "برای مشاهده صف واقعی، بارگذاری را انتخاب کنید.";
     }
 
     private async void OnLoadClicked(object? sender, EventArgs e)
@@ -63,6 +70,8 @@ public partial class ReviewQueuePage : ContentPage
         _lastError = null;
         ListCopyReportButton.IsVisible = false;
         ClearReviewDetail();
+        QueueItems.Clear();
+        EmptyState.IsVisible = false;
 
         try
         {
@@ -89,7 +98,7 @@ public partial class ReviewQueuePage : ContentPage
         }
         finally
         {
-            LoadButton.IsEnabled = true;
+            LoadButton.IsEnabled = _coordinator.IsDemo || _settings is not null;
         }
     }
 
@@ -152,7 +161,17 @@ public partial class ReviewQueuePage : ContentPage
 
     private void OnReviewSelected(ReviewQueueRow row)
     {
+        ClearReviewDetail();
         _selectedReview = row;
+        var canMutate = ReviewActionPolicy.CanMutate(_coordinator.IsDemo, _settings, row);
+        CorrectButton.IsEnabled = canMutate;
+        SetPhoneButton.IsEnabled = canMutate;
+        IssueButton.IsEnabled = canMutate;
+        PrintCheckBox.IsEnabled = canMutate;
+        if (_coordinator.IsDemo)
+            IssueStatusLabel.Text = "داده نمایشی است؛ اصلاح و صدور واقعی غیرفعال است.";
+        else if (!canMutate)
+            IssueStatusLabel.Text = "این مورد قابل اصلاح یا صدور نیست.";
         ReviewDetailBorder.IsVisible = true;
         ReviewIdLabel.Text = $"شناسه: {row.ReviewId}";
         ReviewStatusLabel.Text = $"وضعیت: {row.QueueStatus}";
@@ -194,7 +213,8 @@ public partial class ReviewQueuePage : ContentPage
             using var response = await _httpClient.SendAsync(request);
             if (!response.IsSuccessStatusCode)
             {
-                IssueStatusLabel.Text = $"بارگذاری لیست اصلاح ناموفق: HTTP {(int)response.StatusCode}.";
+                if (!_coordinator.IsDemo && _selectedReview?.ReviewId == reviewId)
+                    IssueStatusLabel.Text = $"بارگذاری لیست اصلاح ناموفق: HTTP {(int)response.StatusCode}.";
                 return;
             }
 
@@ -202,6 +222,7 @@ public partial class ReviewQueuePage : ContentPage
             using var document = await JsonDocument.ParseAsync(stream);
             var items = document.RootElement.GetProperty("items").EnumerateArray();
 
+            if (_coordinator.IsDemo || _selectedReview?.ReviewId != reviewId) return;
             AttentionCells.Clear();
             foreach (var cell in items)
             {
@@ -218,14 +239,16 @@ public partial class ReviewQueuePage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            IssueStatusLabel.Text = exception.Message;
+            if (!_coordinator.IsDemo && _selectedReview?.ReviewId == reviewId)
+                IssueStatusLabel.Text = exception.Message;
         }
     }
 
     private async void OnCorrectClicked(object? sender, EventArgs e)
     {
-        if (_selectedReview is null || string.IsNullOrWhiteSpace(CorrectionFieldEntry.Text) ||
-            string.IsNullOrWhiteSpace(CorrectionValueEntry.Text) || _settings is null)
+        if (!ReviewActionPolicy.CanMutate(_coordinator.IsDemo, _settings, _selectedReview) ||
+            string.IsNullOrWhiteSpace(CorrectionFieldEntry.Text) ||
+            string.IsNullOrWhiteSpace(CorrectionValueEntry.Text) || _settings is null || _selectedReview is null)
         {
             IssueStatusLabel.Text = "شناسه مورد، مسیر فیلد و مقدار جدید الزامی است.";
             return;
@@ -262,7 +285,8 @@ public partial class ReviewQueuePage : ContentPage
 
     private async void OnSetPhoneClicked(object? sender, EventArgs e)
     {
-        if (_selectedReview is null || string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text) || _settings is null)
+        if (!ReviewActionPolicy.CanMutate(_coordinator.IsDemo, _settings, _selectedReview) ||
+            string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text) || _settings is null || _selectedReview is null)
         {
             IssueStatusLabel.Text = "شناسه مورد و تلفن مشتری الزامی است.";
             return;
@@ -296,9 +320,10 @@ public partial class ReviewQueuePage : ContentPage
 
     private async void OnIssueClicked(object? sender, EventArgs e)
     {
-        if (_selectedReview is null || _settings is null)
+        if (!ReviewActionPolicy.CanMutate(_coordinator.IsDemo, _settings, _selectedReview) ||
+            _selectedReview is null || _settings is null)
         {
-            IssueStatusLabel.Text = "شناسه مورد و تنظیمات Hub الزامی است.";
+            IssueStatusLabel.Text = "صدور فقط برای مورد واقعی و در انتظار بازبینی مجاز است.";
             return;
         }
 
@@ -361,6 +386,14 @@ public partial class ReviewQueuePage : ContentPage
 
             // Refresh detail to show issued status
             ReviewStatusLabel.Text = $"وضعیت: {status}";
+            if (string.Equals(status, "ISSUED", StringComparison.Ordinal))
+            {
+                _selectedReview = _selectedReview with { QueueStatus = "ISSUED" };
+                CorrectButton.IsEnabled = false;
+                SetPhoneButton.IsEnabled = false;
+                IssueButton.IsEnabled = false;
+                PrintCheckBox.IsEnabled = false;
+            }
         }
         catch (Exception exception) when (IsExpected(exception))
         {

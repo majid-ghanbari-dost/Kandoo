@@ -78,6 +78,72 @@ public sealed class C92PhoneChromeBoardTextTests
         }
     }
 
+    /// <summary>
+    /// Board-sourced structural texts of the remaining PR #51 phone screens (Q-REVIEW-PR51's
+    /// companion gap report: docs/questions/Q-C96-02.md). Only texts that exist on both sides
+    /// are gated — the documented gaps are NOT frozen here.
+    /// </summary>
+    [Theory]
+    [InlineData("docs/design/Phone-More.dc.html",
+        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreMorePage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
+        new[] { "بیشتر", "مشتری‌ها", "حسابداری", "دستگاه‌ها و دسترسی", "تنظیمات", "راهنما", "بازبینی", "فاکتور", "کالاها" })]
+    [InlineData("docs/design/Phone-Return.dc.html",
+        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreReturnPage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
+        new[] { "برگشت فاکتور", "تعداد برگشتی", "دلیل (الزامی)", "ثبت برگشت", "بازبینی", "فاکتور", "کالاها", "بیشتر" })]
+    [InlineData("docs/design/Phone-Accounting.dc.html",
+        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreAccountingPage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
+        new[] { "حسابداری", "امروز", "این هفته", "این ماه", "طلب از مشتری‌ها", "ارزش موجودی انبار", "کارت‌خوان", "کارت‌به‌کارت", "نقدی", "نمای حرفه‌ای (برای حسابدار)" })]
+    public void C92_Phone_Board_Texts_Are_Verbatim_In_Screens(string board, string[] files, string[] required)
+    {
+        var boardText = Normalize(File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(board)));
+        var haystack = Normalize(string.Join(
+            "\n",
+            files.Select(f => File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(f)))));
+
+        foreach (var text in required)
+        {
+            Assert.True(
+                haystack.Contains(Normalize(text), StringComparison.Ordinal),
+                $"Phone screen: board text «{text}» not found in [{string.Join(", ", files)}] (board {board})");
+            Assert.True(
+                boardText.Contains(Normalize(text), StringComparison.Ordinal),
+                $"Phone screen: required text «{text}» is not in its own board file — fix this test table.");
+        }
+    }
+
+    /// <summary>
+    /// Remaining board-sourced texts of the C-AND-STORE phone surfaces (Q-C96-02 gap map).
+    /// Phone-Product-v2 governs over Phone-Product (v2 = current spec). Un-boarded and
+    /// unimplemented copy is documented in Q-C96-02.md and deliberately NOT gated.
+    /// </summary>
+    [Theory]
+    [InlineData("docs/design/Phone-Products.dc.html",
+        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductsPage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
+        new[] { "کالاها", "همه", "قیمت ناقص", "کالای جدید", "بازبینی", "فاکتور", "بیشتر" })]
+    [InlineData("docs/design/Phone-Product-v2.dc.html",
+        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs", "src/Kandoo.App/ProductEditorPage.xaml.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
+        new[] { "ثبت کالا", "کالای جدید", "نام کالا", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "بازبینی", "فاکتور" })]
+    [InlineData("docs/design/Phone-Pair.dc.html",
+        new[] { "src/Kandoo.App/SettingsPage.xaml", "src/Kandoo.App/DevicesPage.xaml.cs" },
+        new[] { "کد جفت‌سازی", "اتصال" })]
+    public void C92_Remaining_Phone_Board_Texts_Are_Verbatim_In_Screens(string board, string[] files, string[] required)
+    {
+        var boardText = Normalize(File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(board)));
+        var haystack = Normalize(string.Join(
+            "\n",
+            files.Select(f => File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(f)))));
+
+        foreach (var text in required)
+        {
+            Assert.True(
+                haystack.Contains(Normalize(text), StringComparison.Ordinal),
+                $"Phone screen: board text «{text}» not found in [{string.Join(", ", files)}] (board {board})");
+            Assert.True(
+                boardText.Contains(Normalize(text), StringComparison.Ordinal),
+                $"Phone screen: required text «{text}» is not in its own board file — fix this test table.");
+        }
+    }
+
     /// <summary>ZWNJ + letter-variant + whitespace normalization for the comparison.</summary>
     private static string Normalize(string text)
     {

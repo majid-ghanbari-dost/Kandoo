@@ -12,11 +12,12 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         "kandoo-cwinb-diag-" + Guid.NewGuid().ToString("N"));
 
     [Fact]
-    public void StorePageDiagnostics_RedactsSecretsAcrossBearerJsonQueryAndUrlCredentials()
+    public void StorePageDiagnostics_RedactsSecretsAndPhonePiiAcrossBearerJsonQueryUrlAndPersianDigits()
     {
         const string raw =
             "Failed GET https://admin:superSecretPass@192.168.1.10:5199/v1/stores?token=tok_abc123&api_key=faraz_999 " +
             "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.secret.sig " +
+            "customer=09123456789 manager=+989351112233 persian=۰۹۱۲۹۹۹۸۸۷۷ " +
             "{\"session_token\":\"sess_secret_42\",\"device_token\":\"dev_secret_77\",\"api_key\":\"key_88\"}";
 
         var sanitized = StorePageDiagnostics.RedactSecrets(raw);
@@ -25,10 +26,14 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         Assert.DoesNotContain("tok_abc123", sanitized, StringComparison.Ordinal);
         Assert.DoesNotContain("faraz_999", sanitized, StringComparison.Ordinal);
         Assert.DoesNotContain("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("09123456789", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("9351112233", sanitized, StringComparison.Ordinal);
+        Assert.DoesNotContain("۰۹۱۲۹۹۹۸۸۷۷", sanitized, StringComparison.Ordinal);
         Assert.DoesNotContain("sess_secret_42", sanitized, StringComparison.Ordinal);
         Assert.DoesNotContain("dev_secret_77", sanitized, StringComparison.Ordinal);
         Assert.DoesNotContain("key_88", sanitized, StringComparison.Ordinal);
         Assert.Contains("Bearer [REDACTED]", sanitized, StringComparison.Ordinal);
+        Assert.Contains("[REDACTED_PHONE]", sanitized, StringComparison.Ordinal);
         Assert.Contains("\"session_token\":\"[REDACTED]\"", sanitized, StringComparison.Ordinal);
         Assert.Contains("token=[REDACTED]", sanitized, StringComparison.Ordinal);
         Assert.Contains("https://[REDACTED]@192.168.1.10:5199", sanitized, StringComparison.Ordinal);

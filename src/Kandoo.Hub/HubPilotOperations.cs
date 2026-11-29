@@ -26,9 +26,17 @@ public sealed class HubBackupOptions
     }
 }
 
-/// <summary>Explicit operational events only; request payloads and pairing capabilities are never written.</summary>
+/// <summary>
+/// Explicit operational events only; request payloads and pairing capabilities are never written.
+/// The file stays <c>hub-YYYYMMDD.log</c> (C-22 and the pilot smoke tests pin that name), but the
+/// handling is now bounded and redacted the same way as the rest of the folder: a Hub that runs for
+/// a year cannot fill the disk, and a token that reaches an event name does not reach the file.
+/// </summary>
 public sealed class HubOperationalLog
 {
+    /// <summary>Days of Hub log files kept. Matches the app-side diagnostics retention.</summary>
+    public const int RetainedDays = 14;
+
     private readonly object _gate = new();
     private readonly string? _directoryPath;
 
@@ -58,14 +66,52 @@ public sealed class HubOperationalLog
             {
                 Directory.CreateDirectory(directory);
                 var now = DateTimeOffset.UtcNow;
-                var path = Path.Combine(directory, "hub-" + now.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".log");
-                File.AppendAllText(path, now.ToString("O", CultureInfo.InvariantCulture) + " " + eventName + Environment.NewLine);
+                var path = Path.Combine(
+                    directory,
+                    "hub-" + now.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".log");
+                var safeEvent = OperationLogWriter.Redact(eventName);
+                File.AppendAllText(
+                    path,
+                    now.ToString("O", CultureInfo.InvariantCulture) + " " + safeEvent + Environment.NewLine);
+                PruneOldFiles(directory, now);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // Logging must not mask the original host/backup result.
             Console.Error.WriteLine("Kandoo operational file logging is unavailable: " + exception.GetType().Name);
+        }
+    }
+
+    /// <summary>
+    /// Drops Hub log files older than <see cref="RetainedDays"/>. Only files this type creates
+    /// (<c>hub-YYYYMMDD.log</c>) are considered; anything else in the folder is left alone.
+    /// </summary>
+    private static void PruneOldFiles(string directory, DateTimeOffset now)
+    {
+        var cutoff = now.UtcDateTime.Date.AddDays(-(RetainedDays - 1));
+        foreach (var path in Directory.EnumerateFiles(directory, "hub-*.log"))
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            var stamp = name.Length > 4 ? name[4..] : null;
+            if (stamp is null ||
+                !DateTime.TryParseExact(stamp, "yyyyMMdd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var fileDate))
+            {
+                continue;
+            }
+
+            if (fileDate.Date < cutoff)
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+                {
+                    // A locked old file is not worth failing today's event over.
+                }
+            }
         }
     }
 }
