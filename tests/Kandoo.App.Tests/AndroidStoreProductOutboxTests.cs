@@ -130,6 +130,41 @@ public sealed class AndroidStoreProductOutboxTests : IDisposable
         Assert.Contains("شناسهٔ فروشگاه", result.Error ?? string.Empty);
     }
 
+    [Fact]
+    public async Task ProductMetadataSurvivesOfflineQueueAndIsSentOnReplay()
+    {
+        string? requestBody = null;
+        var handler = new QueueHandler(request =>
+        {
+            requestBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = new StringContent("{\"product\":{\"product_id\":\"metadata-product\"}}", Encoding.UTF8, "application/json")
+            };
+        });
+        var outbox = CreateOutbox(() => new HttpClient(handler));
+        var request = CreateRequest("metadata-operation") with
+        {
+            Type = "کرومی",
+            Color = "سبز",
+            PurchasePriceRials = 900,
+            GroupId = "group-balloons"
+        };
+        await outbox.EnqueueAsync(request);
+
+        var result = await outbox.SyncAsync(Settings());
+
+        Assert.Equal(1, result.Synced);
+        Assert.Equal(0, result.Remaining);
+        Assert.NotNull(requestBody);
+        using var body = JsonDocument.Parse(requestBody!);
+        Assert.Equal("metadata-operation", body.RootElement.GetProperty("operation_id").GetString());
+        Assert.Equal("کرومی", body.RootElement.GetProperty("type").GetString());
+        Assert.Equal("سبز", body.RootElement.GetProperty("color").GetString());
+        Assert.Equal(900, body.RootElement.GetProperty("purchase_price_rials").GetInt64());
+        Assert.Equal("group-balloons", body.RootElement.GetProperty("group_id").GetString());
+    }
+
     private AndroidStoreProductOutbox CreateOutbox(Func<HttpClient>? clientFactory = null) =>
         new(_storeId, _directory, clientFactory);
 

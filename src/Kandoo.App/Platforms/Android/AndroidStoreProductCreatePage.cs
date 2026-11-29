@@ -7,11 +7,21 @@ namespace Kandoo.App;
 internal sealed class AndroidStoreProductCreatePage : ContentPage
 {
     private readonly AndroidStoreProductOutbox _outbox;
+    private readonly HttpClient _httpClient = new();
     private HubConnectionSettings? _settings;
     private readonly Entry _nameEntry;
+    private readonly Entry _typeEntry;
+    private readonly Entry _colorEntry;
     private readonly Entry _priceEntry;
+    private readonly Entry _purchasePriceEntry;
     private readonly Entry _stockEntry;
+    private readonly Picker _groupPicker;
+    private readonly Picker _subGroupPicker;
     private readonly Label _statusLabel;
+    private IReadOnlyList<GroupOption> _allGroups = Array.Empty<GroupOption>();
+    private IReadOnlyList<GroupOption> _rootGroups = Array.Empty<GroupOption>();
+    private IReadOnlyList<GroupOption> _subGroups = Array.Empty<GroupOption>();
+    private bool _groupsLoaded;
     private readonly Button _saveButton;
 
     public AndroidStoreProductCreatePage(
@@ -19,14 +29,26 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         AndroidStoreProductOutbox outbox)
     {
         _settings = HubConnectionResolver.Resolve(settings) ?? settings;
+        _httpClient.Timeout = TimeSpan.FromSeconds(8);
         _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
         Title = "کالای جدید";
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = StoreSidebarHelper.Cream;
 
         _nameEntry = CreateEntry("مثلاً بادکنک", Keyboard.Default);
-        _priceEntry = CreateEntry("قیمت فروش (ریال)", Keyboard.Numeric);
-        _stockEntry = CreateEntry("تعداد در انبار", Keyboard.Numeric);
+        _typeEntry = CreateEntry("کرومی", Keyboard.Default);
+        _colorEntry = CreateEntry("سبز", Keyboard.Default);
+        _priceEntry = CreateEntry("۰", Keyboard.Numeric);
+        _purchasePriceEntry = CreateEntry("اختیاری", Keyboard.Numeric);
+        _stockEntry = CreateEntry("۰", Keyboard.Numeric);
+        _groupPicker = CreatePicker("انتخاب گروه");
+        _subGroupPicker = CreatePicker("انتخاب زیرگروه");
+        _groupPicker.Items.Add("بدون گروه");
+        _groupPicker.SelectedIndex = 0;
+        _subGroupPicker.Items.Add("بدون زیرگروه");
+        _subGroupPicker.SelectedIndex = 0;
+        _subGroupPicker.IsEnabled = false;
+        _groupPicker.SelectedIndexChanged += (_, _) => PopulateSubGroups();
         _statusLabel = new Label
         {
             FontFamily = "Vazirmatn",
@@ -45,21 +67,73 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         };
         _saveButton.Clicked += OnSaveClicked;
 
+        var typeAndColor = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 8,
+            Children =
+            {
+                CreateField("نوع", _typeEntry),
+                CreateField("رنگ", _colorEntry)
+            }
+        };
+        Grid.SetColumn(typeAndColor.Children[1], 1);
+
+        var saleAndPurchase = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 8,
+            Children =
+            {
+                CreateField("قیمت فروش", _priceEntry),
+                CreateField("قیمت خرید", _purchasePriceEntry)
+            }
+        };
+        Grid.SetColumn(saleAndPurchase.Children[1], 1);
+
+        var stockAndTag = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 8,
+            Children =
+            {
+                CreateField("تعداد در انبار", _stockEntry),
+                CreateField("تگ رقمی", new Label
+                {
+                    Text = "خودکار",
+                    FontFamily = "Vazirmatn",
+                    FontSize = 16,
+                    TextColor = StoreSidebarHelper.Ink,
+                    VerticalTextAlignment = TextAlignment.Center,
+                    HeightRequest = 48
+                })
+            }
+        };
+        Grid.SetColumn(stockAndTag.Children[1], 1);
+
         var cardContent = new VerticalStackLayout
         {
             Spacing = 12,
             Children =
             {
                 CreateField("نام کالا", _nameEntry),
-                CreateField("قیمت فروش", _priceEntry),
-                CreateField("موجودی اولیه", _stockEntry),
-                new Label
-                {
-                    Text = "اگر Hub قطع باشد، ثبت کالا در صف محلی این فروشگاه ذخیره و پس از اتصال با همان شناسهٔ عملیات همگام می‌شود.",
-                    FontFamily = "Vazirmatn",
-                    FontSize = 13,
-                    TextColor = StoreSidebarHelper.MutedInk
-                }
+                CreateField("گروه / زیرگروه (اختیاری)", _groupPicker),
+                CreateField("زیرگروه", _subGroupPicker),
+                typeAndColor,
+                saleAndPurchase,
+                stockAndTag
             }
         };
         var card = new Border
@@ -78,12 +152,26 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             Spacing = 14,
             Children =
             {
-                new Label
+                new VerticalStackLayout
                 {
-                    Text = "کالای جدید",
-                    FontFamily = "Vazirmatn-Bold",
-                    FontSize = 24,
-                    TextColor = StoreSidebarHelper.Ink
+                    Spacing = 2,
+                    Children =
+                    {
+                        new Label
+                        {
+                            Text = "کالای جدید",
+                            FontFamily = "Vazirmatn-Bold",
+                            FontSize = 24,
+                            TextColor = StoreSidebarHelper.Ink
+                        },
+                        new Label
+                        {
+                            Text = "کالا را ریز کنید",
+                            FontFamily = "Vazirmatn",
+                            FontSize = 13,
+                            TextColor = StoreSidebarHelper.MutedInk
+                        }
+                    }
                 },
                 card,
                 _saveButton,
@@ -94,13 +182,18 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         AndroidStoreOfflineBanner.Attach(this);
     }
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         _saveButton.Text = AndroidStoreOfflineBanner.IsOffline()
             ? "ذخیره برای همگام‌سازی"
             : "ثبت کالا";
+
+        if (!_groupsLoaded && !AndroidStoreOfflineBanner.IsOffline() && HasValidSettings(_settings))
+        {
+            await LoadGroupsAsync();
+        }
     }
 
     private async void OnSaveClicked(object? sender, EventArgs e)
@@ -109,12 +202,12 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                 _nameEntry.Text,
                 _priceEntry.Text,
                 _stockEntry.Text,
-                purchasePriceText: null,
+                _purchasePriceEntry.Text,
                 tagText: null,
                 out var unitPrice,
                 out var stockMillis,
-                out _,
-                out _,
+                out var purchasePrice,
+                out var productTagNumber,
                 out var validationError))
         {
             _statusLabel.Text = validationError;
@@ -139,6 +232,11 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             Name: _nameEntry.Text!.Trim(),
             UnitPriceRials: unitPrice,
             InitialStockMillis: stockMillis,
+            Type: NullIfWhiteSpace(_typeEntry.Text),
+            Color: NullIfWhiteSpace(_colorEntry.Text),
+            PurchasePriceRials: purchasePrice,
+            ProductTagNumber: productTagNumber,
+            GroupId: SelectedGroupId(),
             OperationId: operationId);
 
         _saveButton.IsEnabled = false;
@@ -151,8 +249,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                 return;
             }
 
-            using var client = new HttpClient();
-            var source = new HubProductEditorDataSource(client, _settings!);
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
             await source.CreateProductDetailedAsync(request);
             _statusLabel.Text = "کالا ثبت شد.";
             await Navigation.PopAsync();
@@ -193,6 +290,72 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             _statusLabel.Text = $"ذخیرهٔ آفلاین ناموفق بود؛ دادهٔ واردشده هنوز در صف قرار نگرفته است. {exception.Message}";
         }
     }
+
+    private async Task LoadGroupsAsync()
+    {
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            _allGroups = await source.LoadGroupOptionsAsync();
+            _rootGroups = HubProductEditorDataSource.FilterRootGroups(_allGroups);
+            _groupsLoaded = true;
+            _groupPicker.Items.Clear();
+            _groupPicker.Items.Add("بدون گروه");
+            foreach (var group in _rootGroups)
+            {
+                _groupPicker.Items.Add(group.LeafName);
+            }
+            _groupPicker.SelectedIndex = 0;
+            PopulateSubGroups();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            // Group selection is optional; the product form remains usable without it.
+        }
+    }
+
+    private void PopulateSubGroups()
+    {
+        var root = _groupPicker.SelectedIndex > 0 && _groupPicker.SelectedIndex <= _rootGroups.Count
+            ? _rootGroups[_groupPicker.SelectedIndex - 1]
+            : null;
+        _subGroups = HubProductEditorDataSource.FilterSubGroups(_allGroups, root?.GroupId);
+
+        _subGroupPicker.Items.Clear();
+        _subGroupPicker.Items.Add("بدون زیرگروه");
+        foreach (var group in _subGroups)
+        {
+            _subGroupPicker.Items.Add(group.LeafName);
+        }
+        _subGroupPicker.SelectedIndex = 0;
+        _subGroupPicker.IsEnabled = _subGroups.Count > 0;
+    }
+
+    private string? SelectedGroupId()
+    {
+        if (_groupPicker.SelectedIndex <= 0 || _groupPicker.SelectedIndex > _rootGroups.Count)
+        {
+            return null;
+        }
+
+        var root = _rootGroups[_groupPicker.SelectedIndex - 1];
+        return _subGroupPicker.SelectedIndex > 0 && _subGroupPicker.SelectedIndex <= _subGroups.Count
+            ? _subGroups[_subGroupPicker.SelectedIndex - 1].GroupId
+            : root.GroupId;
+    }
+
+    private static string? NullIfWhiteSpace(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static Picker CreatePicker(string title) => new()
+    {
+        Title = title,
+        BackgroundColor = Colors.White,
+        TextColor = StoreSidebarHelper.Ink,
+        FontFamily = "Vazirmatn",
+        FontSize = 16,
+        MinimumHeightRequest = 48
+    };
 
     private static Entry CreateEntry(string placeholder, Keyboard keyboard) => new()
     {
