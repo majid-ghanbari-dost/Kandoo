@@ -136,7 +136,7 @@ public partial class ProductsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = AppCrashReports.RecordHandledError(nameof(ProductsPage), exception, _settings);
             _allRows = Array.Empty<ProductRow>();
             ProductItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;

@@ -249,7 +249,7 @@ public sealed partial class AccountingPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = AppCrashReports.RecordHandledError(nameof(AccountingPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : $"خطا در دریافت داده‌های حسابداری: {exception.Message}";

@@ -85,7 +85,7 @@ public sealed partial class ReceivablesPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = AppCrashReports.RecordHandledError(nameof(ReceivablesPage), exception, _settings);
             ReceivableItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;

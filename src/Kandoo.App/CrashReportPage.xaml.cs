@@ -2,11 +2,14 @@ namespace Kandoo.App;
 
 public partial class CrashReportPage : ContentPage
 {
+    private readonly HubConnectionSettings? _settings;
     private string _report = string.Empty;
 
-    public CrashReportPage()
+    public CrashReportPage(HubConnectionSettings? settings = null)
     {
+        _settings = HubConnectionResolver.Resolve(settings) ?? settings;
         InitializeComponent();
+        StoreSidebarHelper.ApplyRoundedCorners(ReportCard, 12);
         LoadReport();
     }
 
@@ -14,7 +17,8 @@ public partial class CrashReportPage : ContentPage
     {
         try
         {
-            _report = AppCrashReports.Store.LoadLastReport();
+            LogsDirectoryLabel.Text = $"Logs: {AppCrashReports.Store.LogsDirectory}";
+            _report = AppCrashReports.LoadSummaryBundle(_settings);
         }
         catch (Exception exception)
         {
@@ -28,8 +32,19 @@ public partial class CrashReportPage : ContentPage
         CopyButton.IsEnabled = !string.IsNullOrWhiteSpace(_report);
     }
 
-    private async void OnBackClicked(object? sender, EventArgs e) =>
-        await Navigation.PopModalAsync();
+    private async void OnBackClicked(object? sender, EventArgs e)
+    {
+        if (Navigation.ModalStack.Count > 0)
+        {
+            await Navigation.PopModalAsync();
+            return;
+        }
+
+        if (Navigation.NavigationStack.Count > 1)
+        {
+            await Navigation.PopAsync();
+        }
+    }
 
     private async void OnCopyClicked(object? sender, EventArgs e)
     {
@@ -41,7 +56,7 @@ public partial class CrashReportPage : ContentPage
         try
         {
             await Clipboard.Default.SetTextAsync(_report);
-            CopyStatusLabel.Text = "گزارش کپی شد.";
+            CopyStatusLabel.Text = "گزارش تشخیصی در حافظه موقت کپی شد.";
         }
         catch (Exception exception)
         {

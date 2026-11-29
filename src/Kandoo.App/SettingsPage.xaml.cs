@@ -81,6 +81,7 @@ public partial class SettingsPage : ContentPage
         StoreIdValueEntry.Text = _settings is not null && _settings.StoreId != Guid.Empty
             ? _settings.StoreId.ToString("D")
             : "ثبت نشده";
+        LogsDirectoryValueLabel.Text = AppCrashReports.Store.LogsDirectory;
 
         SmsEnabledCheckBox.IsChecked = record.SmsEnabled;
         SmsSenderLineEntry.Text = record.SmsSenderLine;
@@ -173,7 +174,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = AppCrashReports.RecordHandledError(nameof(SettingsPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در بررسی وضعیت هاب.";
@@ -465,6 +466,12 @@ public partial class SettingsPage : ContentPage
                 UpdateDownloadStatusLabel.Text = HubStatusDataSource.ManualDownloadReleaseUrl;
             }
         }
+    }
+
+    private async void OnOpenCrashReportClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        await Navigation.PushModalAsync(new CrashReportPage(_settings));
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)

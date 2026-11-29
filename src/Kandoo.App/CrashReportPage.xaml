@@ -5,23 +5,27 @@
              Title="گزارش خطا"
              Style="{StaticResource PageStyle}">
     <ScrollView>
-        <Border Style="{StaticResource CardStyle}">
+        <Border x:Name="ReportCard" Style="{StaticResource CardStyle}">
             <VerticalStackLayout Style="{StaticResource RootStackStyle}">
-                <Label Style="{StaticResource TitleStyle}" Text="آخرین گزارش خطا" />
+                <Label Style="{StaticResource TitleStyle}" Text="گزارش تشخیصی و خطاهای برنامه" />
                 <Label Style="{StaticResource BodyStyle}"
-                       Text="گزارش فقط روی این دستگاه ذخیره می‌شود و خودکار ارسال نمی-Germain?" />
+                       Text="گزارش‌ها فقط روی این دستگاه ذخیره می‌شوند، توکن‌های امنیتی در آن‌ها سانسور می‌شوند و هیچ اطلاعاتی خودکار ارسال نمی‌شود." />
+                <Label x:Name="LogsDirectoryLabel"
+                       Style="{StaticResource DeviceIdStyle}"
+                       TextColor="#5A4630"
+                       SemanticProperties.Description="مسیر پوشه گزارش‌های خطا روی دستگاه" />
                 <Editor x:Name="ReportEditor"
                         Style="{StaticResource PairingInputStyle}"
                         IsReadOnly="True"
                         AutoSize="TextChanges"
                         MinimumHeightRequest="240"
                         FlowDirection="LeftToRight"
-                        SemanticProperties.Description="متن آخرین گزارش خطای برنامه" />
+                        SemanticProperties.Description="متن گزارش تشخیصی و آخرین خطای برنامه" />
                 <Button x:Name="CopyButton"
                         Style="{StaticResource PrimaryButtonStyle}"
                         Text="کپی گزارش خطا"
                         Clicked="OnCopyClicked"
-                        SemanticProperties.Description="کپی آخرین گزارش خطا در حفظه موقت" />
+                        SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
                 <Label x:Name="CopyStatusLabel" Style="{StaticResource BodyStyle}" />
                 <Button Style="{StaticResource SecondaryButtonStyle}"
                         Text="بازگشت"
