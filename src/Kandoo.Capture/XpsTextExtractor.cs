@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace Kandoo.Capture;
@@ -29,7 +30,11 @@ public sealed class XpsTextExtractor
                      .OrderBy(entry => entry.FullName, StringComparer.Ordinal))
         {
             using var stream = page.Open();
-            var document = XDocument.Load(stream);
+            using var xmlReader = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+            });
+            var document = XDocument.Load(xmlReader);
             XNamespace ns = "http://schemas.openxps.org/oxps/v1.0";
             foreach (var glyph in document.Descendants(ns + "Glyphs"))
             {
