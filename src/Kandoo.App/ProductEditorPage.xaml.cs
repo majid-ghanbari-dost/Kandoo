@@ -280,7 +280,7 @@ public partial class ProductEditorPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
             ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
     }
@@ -737,7 +737,7 @@ public partial class ProductEditorPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
             ShowStatus($"ثبت کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
@@ -851,7 +851,7 @@ public partial class ProductEditorPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
             ShowStatus($"ذخیرهٔ کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
@@ -921,7 +921,7 @@ public partial class ProductEditorPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
             ShowStatus($"ثبت تغییر موجودی ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
         }
         finally
