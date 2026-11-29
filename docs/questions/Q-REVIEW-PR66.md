@@ -11,7 +11,7 @@
 3. **Over-redaction is the safe direction**: a 12-digit numeric ID shaped like `989123456789` gets redacted too — acceptable (a lost ID is debuggable; a leaked customer phone is not).
 4. Redaction composes with the existing Bearer/JSON/query/URL-userinfo passes in the same `Redact` funnel, and the PII pass runs last so phones inside already-redacted regions cannot resurface.
 
-## Note (hardening) — non-contiguous and bare-national phone renderings slip through
+## Note (hardening) — non-contiguous and bare-national phone renderings slip through — **RESOLVED**
 
 The pattern requires **contiguous** digits after the prefix. These realistic renderings are NOT matched today (and the tests do not pin them):
 
@@ -19,6 +19,8 @@ The pattern requires **contiguous** digits after the prefix. These realistic ren
 - bare national `9123456789` (10 digits, no leading `0` — some APIs and chat-style texts use it).
 
 Suggested hardening (`C-WIN-B`): run a separator-tolerant variant (`\+?(?:98|۹۸|٩٨)?[\s\-()]?[9۹٩][\s\-()]?(?:[0-9۰-۹٠-٩][\s\-()]?){9}` with the same lookaround guards) in addition to the contiguous one, or normalize separators between digits before matching. A test with `0912-345-6789` and `0912 345 6789` in the input line would pin it. Low frequency, but the whole point of the redaction pass is that a shop's copied error report cannot leak a customer phone.
+
+**Resolution (`C-WIN-B`, 2026-11-29):** Resolved in `StorePageDiagnostics.RedactSecrets` via `PrefixedIranianPhoneRegex` (matching contiguous, spaced, dashed, and parenthesized `+98`/`09` mobile numbers across ASCII/Persian/Arabic-Indic digits) plus `BareNationalIranianPhoneRegex` (matching 10-digit national `9XX XXX XXXX` / `9XXXXXXXXX` forms while preserving hex/GUID segments and `ریال`/`تومان`/`Rial` currency amounts), pinned in `CWinBDiagnosticsAndReturnsHardeningTests.StorePageDiagnostics_RedactsGroupedDashedParenthesizedAndBareNationalPhonesWithoutTouchingGuidsOrRials`.
 
 ## Cross-reference
 
