@@ -13,6 +13,8 @@ namespace Kandoo.App.WinUI;
 
 internal static class WindowChrome
 {
+    private static WinUIWindow? _current;
+
     // Ink background #2B1D0E, cream text #FFF8E7 — the one allowed dark pair from the spec.
     private static readonly WinUIColor InkBackground = WinUIColor.FromArgb(255, 0x2B, 0x1D, 0x0E);
     private static readonly WinUIColor CreamForeground = WinUIColor.FromArgb(255, 0xFF, 0xF8, 0xE7);
@@ -53,6 +55,24 @@ internal static class WindowChrome
             titleBar.ButtonInactiveForegroundColor = CreamForeground;
         }
 
+        _current = window;
+
+        // C-DESIGN: the brand logo is the window icon (spec §1). kandoo.ico is copied next to
+        // the exe by the csproj (None item); guard with File.Exists so a missing file never
+        // breaks window creation.
+        string iconPath = System.IO.Path.Combine(System.AppContext.BaseDirectory, "kandoo.ico");
+        if (System.IO.File.Exists(iconPath))
+        {
+            try
+            {
+                appWindow.SetIcon(iconPath);
+            }
+            catch
+            {
+                // Best effort: the exe icon (ApplicationIcon) still applies.
+            }
+        }
+
         int width = isSetup ? 760 : 1280;
         int height = isSetup ? 820 : 800;
 
@@ -65,6 +85,34 @@ internal static class WindowChrome
 
         appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
         Center(appWindow, windowId, width, height);
+    }
+
+    /// <summary>Switches the window from the fixed Setup chrome to the main-app chrome
+    /// (1280 x 800 default, resizable). Called when the wizard finishes. No-op if the
+    /// lifecycle hook never ran.</summary>
+    public static void ApplyMainChrome()
+    {
+        WinUIWindow? window = _current;
+        if (window is null)
+        {
+            return;
+        }
+
+        System.IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        Microsoft.UI.WindowId windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+        Microsoft.UI.Windowing.AppWindow appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
+        if (appWindow is null)
+        {
+            return;
+        }
+
+        if (appWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        {
+            presenter.IsResizable = true;
+            presenter.IsMaximizable = true;
+        }
+
+        appWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
     }
 
     private static void Center(

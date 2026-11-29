@@ -8,6 +8,8 @@
     <Color x:Key="Wax">#F5E9C8</Color>
     <Color x:Key="Green">#256B43</Color>
     <Color x:Key="Review">#9A3B0A</Color>
+    <Color x:Key="Muted">#6B5A3E</Color>
+    <Color x:Key="Border">#D9C9A0</Color>
 
     <x:String x:Key="FontFamilyRegular">Vazirmatn</x:String>
     <x:String x:Key="FontFamilyBold">Vazirmatn-Bold</x:String>

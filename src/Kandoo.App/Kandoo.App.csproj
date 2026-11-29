@@ -25,12 +25,22 @@
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and '$(RuntimeIdentifierOverride)' != ''">
     <RuntimeIdentifier>$(RuntimeIdentifierOverride)</RuntimeIdentifier>
   </PropertyGroup>
-  <!-- HOTFIX-1: Program.cs owns Main so the self-check switch can run before any UI.
+        <!-- HOTFIX-1: Program.cs owns Main so the self-check switch can run before any UI.
        The WinUI SDK otherwise generates its own Main in App.g.i.cs, giving CS0017 (duplicate
        entry point). Only the Windows head sets this; Android needs the generated entry point. -->
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
+  <!-- C-DESIGN: the exe icon (taskbar, shortcuts) is the brand mark. Windows only — Android uses
+       adaptive icons wired in C-AND-STORE. -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <ApplicationIcon>..\..\assets\brand\kandoo.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- C-DESIGN: ship kandoo.ico loose next to the exe so WindowChrome can set it on the WinUI
+       AppWindow (title bar + taskbar) at runtime. None item on purpose — not an Android resource. -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <None Include="..\..\assets\brand\kandoo.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Kandoo.Core/Kandoo.Core.csproj" />
   </ItemGroup>

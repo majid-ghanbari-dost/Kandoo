@@ -38,9 +38,10 @@ public sealed class SetupAndRoleSelectBoardTextTests
     }
 
     /// <summary>
-    /// Setup wizard: gate the board copy that the screen already implements verbatim. The five
-    /// documented gaps (welcome line, three-step heading, step-2 title, manager-phone label, and
-    /// the first-user explanation) are listed in Q-C96-02.md and deliberately not gated.
+    /// Setup wizard: gate the board copy that the screen now implements verbatim. The phone-label
+    /// parenthetical «شماره‌ی موبایل مدیر (کد تأیید پیامک می‌شود)» is deliberately NOT gated — the
+    /// demo build never sends an SMS (the code is shown on screen), so the screen carries the
+    /// honest wording instead (UI-QUALITY-SPEC §3). See Q-C96-02.md.
     /// </summary>
     [Fact]
     public void Setup_Board_Texts_Are_Verbatim_In_Screen()
@@ -53,6 +54,10 @@ public sealed class SetupAndRoleSelectBoardTextTests
             "نام فروشگاه",
             "نام مدیر",
             "ارسال کد تأیید",
+            "به کندو خوش آمدید",
+            "راه‌اندازی فروشگاه در سه قدم",
+            "تأیید شماره‌ی مدیر",
+            "اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند.",
         };
         AssertBoardTexts(
             "docs/design/Setup.dc.html",
