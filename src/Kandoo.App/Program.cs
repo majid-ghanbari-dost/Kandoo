@@ -47,6 +47,7 @@ public static class Program
 
     private static int RunSelfCheck(string? resultFile)
     {
+        string? scratchDirectory = null;
         try
         {
             // Resolve Hub path using HubLocator.
@@ -69,6 +70,12 @@ public static class Program
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
+            // Never let the diagnostic write to the installed Hub directory or the owner's DB.
+            scratchDirectory = Path.Combine(Path.GetTempPath(), "kandoo-selfcheck-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(scratchDirectory);
+            startInfo.EnvironmentVariables["ConnectionStrings__HubSqlite"] =
+                SetupHubDataPath.ConnectionString(Path.Combine(scratchDirectory, "hub.db"));
+            startInfo.EnvironmentVariables["Hub__Backup__Enabled"] = "false";
             startInfo.EnvironmentVariables["Hub__OwnerBootstrapProof"] = bootstrapProof;
             startInfo.EnvironmentVariables["ASPNETCORE_URLS"] = hubBaseUrl;
 
@@ -167,6 +174,15 @@ public static class Program
             WriteResult(resultFile, fail);
             Console.WriteLine(fail);
             return 1;
+        }
+        finally
+        {
+            if (scratchDirectory is not null)
+            {
+                try { Directory.Delete(scratchDirectory, recursive: true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
     }
 

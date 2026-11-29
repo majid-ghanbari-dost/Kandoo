@@ -43,5 +43,25 @@ public sealed class SetupHubDataPathTests : IDisposable
         Assert.Throws<ArgumentException>(() => SetupHubDataPath.ConnectionString("relative"));
     }
 
+    [Fact]
+    public void RefusesDataFolderInsideInstallDirectory()
+    {
+        var install = Path.Combine(_root, "install");
+        var hub = Path.Combine(install, "hub");
+        Assert.Throws<ArgumentException>(() => SetupHubDataPath.Resolve(Path.Combine(install, "data"), hub));
+    }
+
+    [Fact]
+    public void SelfCheckUsesAnIsolatedDatabaseAndCleansItAfterStoppingHub()
+    {
+        var source = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/Program.cs"));
+        Assert.Contains("kandoo-selfcheck-", source);
+        Assert.Contains("ConnectionStrings__HubSqlite", source);
+        Assert.Contains("Hub__Backup__Enabled", source);
+        Assert.Contains("Directory.Delete(scratchDirectory, recursive: true)", source);
+        Assert.True(source.IndexOf("StopHub(hubProcess)", StringComparison.Ordinal) <
+                    source.IndexOf("Directory.Delete(scratchDirectory", StringComparison.Ordinal));
+    }
+
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
 }

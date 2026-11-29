@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Kandoo.Core;
 
 namespace Kandoo.App;
 
@@ -12,7 +13,10 @@ public static class SetupHubDataPath
         if (string.IsNullOrWhiteSpace(hubDirectory) || !Path.IsPathFullyQualified(hubDirectory))
             throw new ArgumentException("مسیر نصب هاب باید کامل و مطلق باشد.", nameof(hubDirectory));
 
-        var path = Path.GetFullPath(Path.Combine(dataDirectory, "hub.db"));
+        var installDirectory = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(hubDirectory)))
+            ?? throw new ArgumentException("مسیر نصب هاب معتبر نیست.", nameof(hubDirectory));
+        var safePaths = KandooDataPaths.Resolve(dataDirectory, installDirectory);
+        var path = safePaths.DatabasePath;
         var legacy = Path.GetFullPath(Path.Combine(hubDirectory, "kandoo-hub.db"));
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (!string.Equals(path, legacy, comparison) && File.Exists(legacy))
