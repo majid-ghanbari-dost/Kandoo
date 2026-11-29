@@ -121,8 +121,8 @@ public sealed class C92PhoneChromeBoardTextTests
         new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductsPage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
         new[] { "کالاها", "همه", "قیمت ناقص", "کالای جدید", "بازبینی", "فاکتور", "بیشتر" })]
     [InlineData("docs/design/Phone-Product-v2.dc.html",
-        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs", "src/Kandoo.App/ProductEditorPage.xaml.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
-        new[] { "ثبت کالا", "کالای جدید", "نام کالا", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "بازبینی", "فاکتور" })]
+        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
+        new[] { "ثبت کالا", "کالای جدید", "کالا را ریز کنید", "نام کالا", "گروه / زیرگروه (اختیاری)", "نوع", "رنگ", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "خودکار", "بازبینی", "فاکتور" })]
     [InlineData("docs/design/Phone-Pair.dc.html",
         new[] { "src/Kandoo.App/SettingsPage.xaml", "src/Kandoo.App/DevicesPage.xaml.cs" },
         new[] { "کد جفت‌سازی", "اتصال" })]
