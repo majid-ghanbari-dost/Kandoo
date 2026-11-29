@@ -48,6 +48,9 @@ public sealed class SpoolFileTracker
         foreach (var path in SpoolFiles())
         {
             var info = new FileInfo(path);
+            if (!info.Exists || CaptureIntakeValidator.IsSymlinkOrReparsePoint(info))
+                continue;
+
             _seen[path] = new SeenFile(info.Length, info.LastWriteTimeUtc.Ticks, _options.StableScans, true);
         }
     }
@@ -65,7 +68,10 @@ public sealed class SpoolFileTracker
                 try
                 {
                     info = new FileInfo(path);
-                    if (!info.Exists || info.Length == 0 || info.Length > _options.MaxCaptureBytes)
+                    if (!info.Exists ||
+                        CaptureIntakeValidator.IsSymlinkOrReparsePoint(info) ||
+                        info.Length == 0 ||
+                        info.Length > _options.MaxCaptureBytes)
                     {
                         continue;
                     }
@@ -138,6 +144,18 @@ public sealed class SpoolFileTracker
 
     private async Task<CapturedSpoolArtifact> CaptureAsync(string sourcePath, CancellationToken cancellationToken)
     {
+        var sourceInfo = new FileInfo(sourcePath);
+        if (sourceInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(sourceInfo))
+        {
+            throw new InvalidDataException("Spool source file cannot be a symbolic link or reparse point.");
+        }
+
+        var captureDirInfo = new DirectoryInfo(_options.CaptureDirectory);
+        if (captureDirInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(captureDirInfo))
+        {
+            throw new InvalidDataException("Capture directory cannot be a symbolic link or junction.");
+        }
+
         Directory.CreateDirectory(_options.CaptureDirectory);
         using var memory = new MemoryStream();
         using (var source = new FileStream(
@@ -155,6 +173,11 @@ public sealed class SpoolFileTracker
         var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         var extension = Path.GetExtension(sourcePath).ToLowerInvariant();
         var destination = Path.Combine(_options.CaptureDirectory, hash + extension);
+        var destinationInfo = new FileInfo(destination);
+        if (destinationInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(destinationInfo))
+        {
+            throw new InvalidDataException("Destination capture file cannot be a symbolic link or reparse point.");
+        }
         if (!File.Exists(destination))
         {
             var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -178,12 +201,20 @@ public sealed class SpoolFileTracker
 
     private IEnumerable<string> SpoolFiles()
     {
-        if (!Directory.Exists(_options.SpoolDirectory))
+        var spoolDirInfo = new DirectoryInfo(_options.SpoolDirectory);
+        if (!spoolDirInfo.Exists)
         {
             throw new DirectoryNotFoundException($"Spooler folder not found: {_options.SpoolDirectory}");
         }
 
-        return Directory.EnumerateFiles(_options.SpoolDirectory)
+        if (CaptureIntakeValidator.IsSymlinkOrReparsePoint(spoolDirInfo))
+        {
+            throw new InvalidDataException($"Spooler folder cannot be a symbolic link or junction: {_options.SpoolDirectory}");
+        }
+
+        return spoolDirInfo.EnumerateFiles()
+            .Where(static info => !CaptureIntakeValidator.IsSymlinkOrReparsePoint(info))
+            .Select(static info => info.FullName)
             .Where(path => Path.GetExtension(path).Equals(".SPL", StringComparison.OrdinalIgnoreCase) ||
                            Path.GetExtension(path).Equals(".SHD", StringComparison.OrdinalIgnoreCase));
     }

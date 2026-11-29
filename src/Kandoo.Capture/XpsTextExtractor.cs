@@ -16,6 +16,12 @@ public sealed class XpsTextExtractor
             throw new FileNotFoundException("SPL file not found.", splFilePath);
         }
 
+        var splInfo = new FileInfo(splFilePath);
+        if (CaptureIntakeValidator.IsSymlinkOrReparsePoint(splInfo))
+        {
+            throw new InvalidDataException("SPL file cannot be a symbolic link or reparse point.");
+        }
+
         using var stream = new FileStream(splFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return ExtractText(stream);
     }
@@ -33,6 +39,8 @@ public sealed class XpsTextExtractor
             using var xmlReader = XmlReader.Create(stream, new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Prohibit,
+                MaxCharactersInDocument = 16_000_000,
+                MaxCharactersFromEntities = 1024,
             });
             var document = XDocument.Load(xmlReader);
             XNamespace ns = "http://schemas.openxps.org/oxps/v1.0";

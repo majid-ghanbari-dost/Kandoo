@@ -142,21 +142,22 @@ http://192.168.1.20:5000/health
 
 ### الف) ایمپورت فقط-خواندنی هلو
 
-روی کپی خودتان (`HolooCopy`) و فقط با رضایت صریح مدیر اجرا می‌شود. هاب و `Kandoo.HolooConnector` / `Kandoo.HolooDiscovery` هیچ نوشتنی در پایگاه هلو انجام نمی‌دهند (`ApplicationIntent=ReadOnly` و `HolooQueryGuard`):
+روی کپی خودتان (`HolooCopy`) و فقط با رضایت صریح مدیر اجرا می‌شود. هاب و `Kandoo.HolooConnector` / `Kandoo.HolooDiscovery` هیچ نوشتنی در پایگاه هلو انجام نمی‌دهند (`ApplicationIntent=ReadOnly` و `HolooQueryGuard`) و از ریشهٔ مخزن اجرا می‌شوند:
 
 ```powershell
 # کشف و بازبینی بکاپ بدون شبکه و فقط-خواندنی (نیازمند رضایت صریح مدیر):
-.\Kandoo.HolooDiscovery.exe discover --live --manager-consent-granted
+dotnet run --project src/Kandoo.HolooDiscovery/Kandoo.HolooDiscovery.csproj --configuration Release -- discover --live --manager-consent-granted
 # یا بررسی یک فایل بکاپ مشخص:
-.\Kandoo.HolooDiscovery.exe inspect --file "C:\path\to\HolooCopy.bak" --live --manager-consent-granted
+dotnet run --project src/Kandoo.HolooDiscovery/Kandoo.HolooDiscovery.csproj --configuration Release -- inspect --file "C:\path\to\HolooCopy.bak" --live --manager-consent-granted
 ```
 
 ### ب) پوشهٔ کپچر → آیتم بازبینی
 
-نیاز به نمونه‌های پوشهٔ کپچر و مخزن استخراج پایتون (`Kandoo-Digital-Invoice`) دارد. پس از دریافت پوشهٔ کپچر، پل استخراج و تبدیل به `canonical_invoice_v0` را می‌توان با اسکریپت زیر آزمایش کرد:
+نیاز به نمونه‌های پوشهٔ کپچر و مخزن استخراج پایتون (`Kandoo-Digital-Invoice`) دارد. پس از دریافت پوشهٔ کپچر، پل استخراج و تبدیل به `canonical_invoice_v0` را می‌توان با دو دستور زیر آزمایش کرد (`Invoke-C21ExtractionBridge.ps1` با `--no-build` اجرا می‌شود و هر دو پارامتر `-PythonRepository` و `-ArtifactPath` اجباری هستند):
 
 ```powershell
-.\scripts\Invoke-C21ExtractionBridge.ps1 -PythonRepository <مسیر ریپوی پایتون>
+dotnet build tools/Kandoo.ExtractionBridgeProbe/Kandoo.ExtractionBridgeProbe.csproj --configuration Release
+.\scripts\Invoke-C21ExtractionBridge.ps1 -PythonRepository <مسیر ریپوی پایتون> -ArtifactPath artifacts\c21-extraction-bridge.json
 ```
 
 ---
@@ -195,7 +196,7 @@ Hub__Capture__CaptureDirectory = <در نصب‌ساز: %LOCALAPPDATA%\Kandoo\ca
 
 (مقادیر `Hub__Demo__Mode` و `Hub__Demo__BaseUrl` دیگر در کد خوانده نمی‌شوند و از این جدول حذف شدند.)
 
-`Hub__OwnerBootstrapProof` را خالی نگذارید: بدون آن، نقطهٔ `owner-sessions` کد ۵۰۳ برمی‌گرداند. (ضمناً یادداشت قدیمی خطوط ۲۹۴–۲۹۶ در `scripts/demo-check.ps1` هنوز می‌گوید `DemoSmsProvider` در هاب ساخته نمی‌شود؛ این مورد برای اصلاح توضیحی به لِین `C-PLAT` ارجاع شده است.)
+`Hub__OwnerBootstrapProof` را خالی نگذارید: بدون آن، نقطهٔ `owner-sessions` کد ۵۰۳ برمی‌گرداند. (ضمناً یادداشت قدیمی خطوط ۲۷۳–۲۷۷ در `scripts/demo-check.ps1` هنوز می‌گوید `DemoSmsProvider` در هاب ساخته نمی‌شود؛ این مورد برای اصلاح توضیحی به لِین `C-PLAT` ارجاع شده است.)
 
 ## حالت مشتری و ابر کندوی محلی (نمایشی)
 

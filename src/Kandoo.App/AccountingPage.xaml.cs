@@ -20,6 +20,7 @@ public sealed partial class AccountingPage : ContentPage
     private AccountingSummaryView? _summary;
     private AccountingStatsView? _stats;
     private IReadOnlyList<ProductRow> _products = Array.Empty<ProductRow>();
+    private IReadOnlyDictionary<string, string> _groupNamesById = new Dictionary<string, string>(StringComparer.Ordinal);
     private IReadOnlyList<CustomerRow> _customers = Array.Empty<CustomerRow>();
     private IReadOnlyList<TopSellingProductRow> _topProducts = Array.Empty<TopSellingProductRow>();
     private string? _lastError;
@@ -216,11 +217,31 @@ public sealed partial class AccountingPage : ContentPage
             try
             {
                 var productSource = new HubProductDataSource(_httpClient, _settings!);
-                _products = await productSource.LoadProductsAsync(groupId: null, query: null, limit: 200);
+                _products = await productSource.LoadAllProductsAsync();
             }
             catch (Exception ex) when (IsExpected(ex))
             {
                 _products = Array.Empty<ProductRow>();
+            }
+
+            try
+            {
+                var editorSource = new HubProductEditorDataSource(_httpClient, _settings!);
+                var groups = await editorSource.LoadGroupOptionsAsync();
+                var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var group in groups)
+                {
+                    if (!string.IsNullOrWhiteSpace(group.GroupId) && !string.IsNullOrWhiteSpace(group.Name))
+                    {
+                        map[group.GroupId] = group.Name;
+                    }
+                }
+
+                _groupNamesById = map;
+            }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                _groupNamesById = new Dictionary<string, string>(StringComparer.Ordinal);
             }
 
             try
@@ -533,7 +554,7 @@ public sealed partial class AccountingPage : ContentPage
         InvUnpricedCountLabel.Text = FormattableString.Invariant($"{summary.UnpricedProductsCount:N0}");
 
         InvGroupRowsStack.Children.Clear();
-        var byGroup = HubAccountingDataSource.SummarizeStockByGroup(_products);
+        var byGroup = HubAccountingDataSource.SummarizeStockByGroup(_products, _groupNamesById);
         if (byGroup.Count == 0)
         {
             InvGroupRowsStack.Add(BuildEmptyTableMessage("کالای دارای قیمت خرید و موجودی تأییدشده یافت نشد."));

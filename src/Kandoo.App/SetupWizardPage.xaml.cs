@@ -182,6 +182,13 @@ public partial class SetupWizardPage : ContentPage
         // folder. Deriving it from the resolved exe keeps both layouts correct.
         var hubDir = Path.GetDirectoryName(hubExe) ?? appDir;
 
+        // Installer provisioning records the owner's chosen data folder in HKLM.
+        // Without an installed configuration, use the same per-user default as the kit.
+        // Refuse to silently abandon the pre-provisioning database if one exists.
+        var dataDirectory = GetHubDataDirectory();
+        var databasePath = SetupHubDataPath.Resolve(dataDirectory, hubDir);
+        Directory.CreateDirectory(dataDirectory);
+
         // C-95: Generate OwnerBootstrapProof so the First-Run Setup can configure
         // owner bootstrap without editing JSON or using PowerShell.
         var bootstrapProof = Guid.NewGuid().ToString("D");
@@ -205,6 +212,7 @@ public partial class SetupWizardPage : ContentPage
             RedirectStandardOutput = false,
             RedirectStandardError = false,
         };
+        startInfo.EnvironmentVariables["ConnectionStrings__HubSqlite"] = SetupHubDataPath.ConnectionString(databasePath);
         startInfo.EnvironmentVariables["Hub__OwnerBootstrapProof"] = bootstrapProof;
         startInfo.EnvironmentVariables["ASPNETCORE_URLS"] = _hubBaseUrl;
 
@@ -351,6 +359,24 @@ public partial class SetupWizardPage : ContentPage
         _hubProcess = null;
     }
 
+    private static string GetHubDataDirectory()
+    {
+#if WINDOWS
+        // The installer is 64-bit and stores this path in the 64-bit registry view.
+        using var root = Microsoft.Win32.RegistryKey.OpenBaseKey(
+            Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
+        using var key = root.OpenSubKey(@"SOFTWARE\Kandoo", writable: false);
+        if (key is not null)
+        {
+            var configured = key.GetValue("DataDirectory") as string;
+            if (string.IsNullOrWhiteSpace(configured))
+                throw new InvalidOperationException("مسیر داده نصب‌شده معتبر نیست؛ برای جلوگیری از ایجاد فروشگاه خالی، نصب را بررسی کنید.");
+            return configured;
+        }
+#endif
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo");
+    }
+
     /// <summary>Returns a free TCP port on localhost.</summary>
     private static int GetFreePort()
     {
@@ -372,5 +398,6 @@ public partial class SetupWizardPage : ContentPage
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or
         FormatException or InvalidOperationException or IOException or HttpRequestException or
-        TaskCanceledException or Win32Exception or SocketException or JsonException or NotSupportedException;
+        TaskCanceledException or Win32Exception or SocketException or JsonException or NotSupportedException or
+        System.Security.SecurityException;
 }

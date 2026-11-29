@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Xml;
 using Xunit;
 
 namespace Kandoo.Capture.Tests;
@@ -26,6 +27,82 @@ public sealed class CaptureExtractionTests
         stream.Position = 0;
         var text = new XpsTextExtractor().ExtractText(stream);
         Assert.Equal("دی" + Environment.NewLine + "ABC", text);
+    }
+
+    [Fact]
+    public void C19_XpsTextExtractor_RejectsDtdAndExternalEntityExpansion()
+    {
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = archive.CreateEntry("Documents/1/Pages/1.fpage");
+            using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
+            writer.Write("""
+                <?xml version="1.0" encoding="utf-8"?>
+                <!DOCTYPE FixedPage [<!ENTITY secret "expanded">]>
+                <FixedPage xmlns="http://schemas.openxps.org/oxps/v1.0">
+                  <Glyphs OriginX="10" OriginY="10" UnicodeString="&secret;" />
+                </FixedPage>
+                """);
+        }
+
+        stream.Position = 0;
+        Assert.Throws<XmlException>(() => new XpsTextExtractor().ExtractText(stream));
+    }
+
+    [Fact]
+    public async Task C19_SpoolFileTracker_SkipsSymlinkedSpoolFiles()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "kandoo-c19-symlink", Guid.NewGuid().ToString("N"));
+        var spool = Path.Combine(directory, "spool");
+        var captures = Path.Combine(directory, "captures");
+        var outside = Path.Combine(directory, "outside.spl");
+        Directory.CreateDirectory(spool);
+        try
+        {
+            var outsideBytes = new byte[] { 0x1B, 0x40, 0x01 };
+            var realBytes = new byte[] { 0x1B, 0x40, 0x02 };
+            await File.WriteAllBytesAsync(outside, outsideBytes);
+            await File.WriteAllBytesAsync(Path.Combine(spool, "real.SPL"), realBytes);
+
+            var linkPath = Path.Combine(spool, "linked.SPL");
+            var created = TryCreateFileSymbolicLink(linkPath, outside);
+            if (!OperatingSystem.IsWindows())
+                Assert.True(created);
+
+            var sink = new RecordingSink();
+            var tracker = new SpoolFileTracker(new PrintCaptureOptions
+            {
+                SpoolDirectory = spool,
+                CaptureDirectory = captures,
+                StableScans = 2,
+            }, sink);
+
+            await tracker.ScanOnceAsync();
+            await tracker.ScanOnceAsync();
+
+            var realHash = Convert.ToHexString(SHA256.HashData(realBytes)).ToLowerInvariant();
+            var captured = Assert.Single(sink.Artifacts);
+            Assert.Equal(realHash, captured.Sha256);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static bool TryCreateFileSymbolicLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            File.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && (ex is UnauthorizedAccessException or IOException))
+        {
+            return false;
+        }
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Kandoo.Core;
 
@@ -81,6 +82,161 @@ public sealed class HubStatusDataSource
         string.Create(
             CultureInfo.InvariantCulture,
             $"kandoo-hub-{utcNow.ToUniversalTime():yyyyMMddTHHmmssZ}-{(backupId ?? Guid.NewGuid()):N}.db");
+}
+
+/// <summary>
+/// Safe local SQLite file snapshot and offline restore helpers for <c>SettingsPage</c>:
+/// verifies the 16-byte SQLite 3 magic header before accepting a backup or restore source,
+/// copies with <see cref="FileShare.ReadWrite"/> via atomic temporary files, snapshots non-empty
+/// <c>-wal</c> journals alongside backups, checks exclusive destination access before restore,
+/// and removes stale <c>-wal</c>/<c>-shm</c> sidecars so old WAL frames cannot corrupt a restored DB.
+/// </summary>
+public static class HubLocalBackupOperations
+{
+    public const int MinimumSqliteFileBytes = 100;
+    private static readonly byte[] Sqlite3HeaderBytes = Encoding.ASCII.GetBytes("SQLite format 3\0");
+
+    public static void ValidateSqliteBackupFile(string backupFilePath)
+    {
+        if (string.IsNullOrWhiteSpace(backupFilePath) || !File.Exists(backupFilePath))
+        {
+            throw new FileNotFoundException("فایل پایگاه دادهٔ پشتیبان یافت نشد.", backupFilePath);
+        }
+
+        using var stream = new FileStream(
+            backupFilePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+
+        if (stream.Length < MinimumSqliteFileBytes)
+        {
+            throw new InvalidDataException("فایل پشتیبان معتبر نیست (اندازهٔ فایل کمتر از سرآیند استاندارد SQLite است).");
+        }
+
+        Span<byte> header = stackalloc byte[Sqlite3HeaderBytes.Length];
+        var read = stream.ReadAtLeast(header, Sqlite3HeaderBytes.Length, throwOnEndOfStream: false);
+        if (read < Sqlite3HeaderBytes.Length || !header.SequenceEqual(Sqlite3HeaderBytes))
+        {
+            throw new InvalidDataException("فایل انتخاب‌شده یک پایگاه دادهٔ معتبر SQLite 3 نیست.");
+        }
+    }
+
+    public static string CreateSharedSnapshotCopy(string sourceDbPath, string destinationBackupPath)
+    {
+        ValidateSqliteBackupFile(sourceDbPath);
+        var destinationDir = Path.GetDirectoryName(Path.GetFullPath(destinationBackupPath));
+        if (!string.IsNullOrWhiteSpace(destinationDir))
+        {
+            Directory.CreateDirectory(destinationDir);
+        }
+
+        CopySharedFileAtomically(sourceDbPath, destinationBackupPath);
+        ValidateSqliteBackupFile(destinationBackupPath);
+
+        var sourceWalPath = sourceDbPath + "-wal";
+        var destWalPath = destinationBackupPath + "-wal";
+        if (File.Exists(sourceWalPath) && new FileInfo(sourceWalPath).Length > 0)
+        {
+            CopySharedFileAtomically(sourceWalPath, destWalPath);
+        }
+        else if (File.Exists(destWalPath))
+        {
+            File.Delete(destWalPath);
+        }
+
+        return destinationBackupPath;
+    }
+
+    public static void EnsureDestinationDatabaseNotInUse(string destinationDbPath)
+    {
+        if (!File.Exists(destinationDbPath))
+        {
+            return;
+        }
+
+        try
+        {
+            using var dbLockProbe = new FileStream(
+                destinationDbPath,
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.None);
+
+            var walPath = destinationDbPath + "-wal";
+            if (File.Exists(walPath))
+            {
+                using var walLockProbe = new FileStream(
+                    walPath,
+                    FileMode.Open,
+                    FileAccess.ReadWrite,
+                    FileShare.None);
+            }
+        }
+        catch (IOException exception)
+        {
+            throw new IOException(
+                "پایگاه دادهٔ هاب در حال استفاده توسط سرویس فعال هاب است؛ لطفاً ابتدا سرویس Kandoo Hub را متوقف کنید و دوباره بازیابی را بزنید.",
+                exception);
+        }
+    }
+
+    public static void RestoreValidatedBackupToDatabase(string validatedBackupPath, string destinationDbPath)
+    {
+        ValidateSqliteBackupFile(validatedBackupPath);
+        EnsureDestinationDatabaseNotInUse(destinationDbPath);
+
+        CopySharedFileAtomically(validatedBackupPath, destinationDbPath);
+
+        var backupWalPath = validatedBackupPath + "-wal";
+        var destWalPath = destinationDbPath + "-wal";
+        var destShmPath = destinationDbPath + "-shm";
+
+        if (File.Exists(destShmPath))
+        {
+            File.Delete(destShmPath);
+        }
+
+        if (File.Exists(backupWalPath) && new FileInfo(backupWalPath).Length > 0)
+        {
+            CopySharedFileAtomically(backupWalPath, destWalPath);
+        }
+        else if (File.Exists(destWalPath))
+        {
+            File.Delete(destWalPath);
+        }
+    }
+
+    private static void CopySharedFileAtomically(string sourcePath, string destinationPath)
+    {
+        var tempPath = $"{destinationPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var source = new FileStream(
+                       sourcePath,
+                       FileMode.Open,
+                       FileAccess.Read,
+                       FileShare.ReadWrite | FileShare.Delete))
+            using (var destination = new FileStream(
+                       tempPath,
+                       FileMode.CreateNew,
+                       FileAccess.Write,
+                       FileShare.None))
+            {
+                source.CopyTo(destination);
+                destination.Flush(flushToDisk: true);
+            }
+
+            File.Move(tempPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
 }
 
 /// <summary>Hub status snapshot mapped from <c>GET /v1/stores/{id}/status/v0</c>.</summary>

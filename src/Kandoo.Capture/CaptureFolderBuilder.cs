@@ -56,7 +56,15 @@ public static class CaptureFolderBuilder
             throw new ArgumentException("SplBytes must be non-empty.", nameof(request));
 
         var batchRoot = Path.GetFullPath(request.BatchRootDirectory);
+        var batchRootInfo = new DirectoryInfo(batchRoot);
+        if (batchRootInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(batchRootInfo))
+            throw new InvalidDataException("Batch root directory cannot be a symbolic link or junction.");
+
         var folderPath = Path.Combine(batchRoot, request.JobFolderName.Trim());
+        var folderInfo = new DirectoryInfo(folderPath);
+        if (folderInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(folderInfo))
+            throw new InvalidDataException("Job capture folder cannot be a symbolic link or junction.");
+
         Directory.CreateDirectory(folderPath);
 
         var safeSplFileName = Path.GetFileName(string.IsNullOrWhiteSpace(request.SplFileName) ? "capture-job.spl" : request.SplFileName.Trim());
@@ -64,6 +72,7 @@ public static class CaptureFolderBuilder
             safeSplFileName += ".spl";
 
         var splPath = Path.Combine(folderPath, safeSplFileName);
+        EnsureNotSymlinkFile(splPath);
         File.WriteAllBytes(splPath, request.SplBytes);
         var splSha256 = Convert.ToHexString(SHA256.HashData(request.SplBytes)).ToLowerInvariant();
 
@@ -76,6 +85,7 @@ public static class CaptureFolderBuilder
                 if (pngBytes is null || pngBytes.Length == 0)
                     continue;
                 var pngPath = Path.Combine(folderPath, $"page_{i + 1:D3}.png");
+                EnsureNotSymlinkFile(pngPath);
                 File.WriteAllBytes(pngPath, pngBytes);
                 pngPaths.Add(pngPath);
             }
@@ -85,6 +95,7 @@ public static class CaptureFolderBuilder
             try
             {
                 var pngPath = Path.Combine(folderPath, "page_001.png");
+                EnsureNotSymlinkFile(pngPath);
                 new EscPosRasterExtractor().ExtractToPng(splPath, pngPath);
                 pngPaths.Add(pngPath);
             }
@@ -106,6 +117,7 @@ public static class CaptureFolderBuilder
                 {
                     xpsText = extracted;
                     xpsTextPath = Path.Combine(folderPath, "xps_text.txt");
+                    EnsureNotSymlinkFile(xpsTextPath);
                     File.WriteAllText(xpsTextPath, xpsText + "\n", Utf8NoBom);
                 }
             }
@@ -129,6 +141,7 @@ public static class CaptureFolderBuilder
             reportLines.Add($"Document: {request.DocumentName.Trim()}");
 
         var reportPath = Path.Combine(folderPath, "Report.txt");
+        EnsureNotSymlinkFile(reportPath);
         File.WriteAllText(reportPath, string.Join("\n", reportLines) + "\n", Utf8NoBom);
 
         var inspection = CaptureIntakeValidator.InspectFolder(folderPath);
@@ -152,6 +165,7 @@ public static class CaptureFolderBuilder
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(artifact);
+        EnsureNotSymlinkFile(artifact.CapturedPath);
         var splBytes = await File.ReadAllBytesAsync(artifact.CapturedPath, cancellationToken).ConfigureAwait(false);
         var effectiveFolder = string.IsNullOrWhiteSpace(jobFolderName)
             ? $"job_{artifact.Sha256[..Math.Min(16, artifact.Sha256.Length)]}"
@@ -168,6 +182,13 @@ public static class CaptureFolderBuilder
             Path.GetFileName(artifact.CapturedPath),
             artifact.CapturedAt,
             renderedPagePngs));
+    }
+
+    private static void EnsureNotSymlinkFile(string path)
+    {
+        var info = new FileInfo(path);
+        if (info.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(info))
+            throw new InvalidDataException($"Capture artifact path cannot be a symbolic link: {path}");
     }
 
     private static bool LooksLikeZipArchive(ReadOnlySpan<byte> bytes) =>

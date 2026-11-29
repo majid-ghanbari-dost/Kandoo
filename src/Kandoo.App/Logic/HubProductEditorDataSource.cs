@@ -424,6 +424,7 @@ public sealed class HubProductEditorDataSource
 
     public const string UnconfirmedStockStatusKey = "stock_status";
     public const string UnconfirmedStockStatusValue = "unconfirmed";
+    public const string UnconfirmedStockSpecificationToken = "UNCONFIRMED_STOCK";
 
     /// <summary>
     /// Returns only the store operator's custom fields, filtering out the internal
@@ -500,6 +501,38 @@ public sealed class HubProductEditorDataSource
     private static bool IsUnconfirmedStockField(ProductOperatorField field) =>
         string.Equals(field.Key?.Trim(), UnconfirmedStockStatusKey, StringComparison.OrdinalIgnoreCase) &&
         string.Equals(field.Value?.Trim(), UnconfirmedStockStatusValue, StringComparison.OrdinalIgnoreCase);
+
+    public static bool HasUnconfirmedStockSpecificationMarker(string? specification) =>
+        !string.IsNullOrWhiteSpace(specification) &&
+        specification.Contains(UnconfirmedStockSpecificationToken, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Removes the <c>UNCONFIRMED_STOCK</c> token exported by <c>HolooProductCatalogExporter</c>
+    /// when a physical warehouse count confirms inventory, while preserving all remaining
+    /// pipe-delimited catalog specification segments (model, origin, unit) verbatim.
+    /// </summary>
+    public static string? StripUnconfirmedStockSpecificationMarker(string? specification)
+    {
+        if (string.IsNullOrWhiteSpace(specification))
+        {
+            return null;
+        }
+
+        var keptSegments = new List<string>();
+        foreach (var rawSegment in specification.Split('|'))
+        {
+            var trimmed = rawSegment.Trim();
+            if (string.IsNullOrEmpty(trimmed) ||
+                string.Equals(trimmed, UnconfirmedStockSpecificationToken, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            keptSegments.Add(trimmed);
+        }
+
+        return keptSegments.Count == 0 ? null : string.Join(" | ", keptSegments);
+    }
 
     public static ProductEditorCreateResult ParseCreateResponse(JsonElement root)
     {
