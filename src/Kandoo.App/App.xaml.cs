@@ -39,7 +39,9 @@ public partial class App : Application
             window.MinimumHeight = 820;
             window.MaximumWidth = 760;
             window.MaximumHeight = 820;
-            window.IsMaximizable = false;
+            // NOTE: Window.IsMaximizable only exists in newer MAUI than net8 (MAUI 10), so the
+            // non-maximizable constraint for the Setup window is enforced in the Windows-only
+            // lifecycle hook via OverlappedPresenter.IsMaximizable (Platforms/Windows/WindowChrome.cs).
             window.Title = "راه‌اندازی اولیه - فاکتور دیجیتال کندو";
         }
         else

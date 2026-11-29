@@ -2,6 +2,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
+using Windows.UI;
 
 namespace Kandoo.App.WinUI;
 
@@ -15,10 +16,10 @@ namespace Kandoo.App.WinUI;
 internal static class WindowChrome
 {
     // Ink background #2B1D0E, cream text #FFF8E7 — the one allowed dark pair from the spec.
-    private static readonly Color InkBackground = ColorHelper.FromArgb(255, 0x2B, 0x1D, 0x0E);
-    private static readonly Color CreamForeground = ColorHelper.FromArgb(255, 0xFF, 0xF8, 0xE7);
-    private static readonly Color HoneyHover = ColorHelper.FromArgb(255, 0xF2, 0xA9, 0x00);
-    private static readonly Color WaxPressed = ColorHelper.FromArgb(255, 0xF5, 0xE9, 0xC8);
+    private static readonly Color InkBackground = Color.FromArgb(255, 0x2B, 0x1D, 0x0E);
+    private static readonly Color CreamForeground = Color.FromArgb(255, 0xFF, 0xF8, 0xE7);
+    private static readonly Color HoneyHover = Color.FromArgb(255, 0xF2, 0xA9, 0x00);
+    private static readonly Color WaxPressed = Color.FromArgb(255, 0xF5, 0xE9, 0xC8);
 
     public static void Configure(Window window, bool isSetup)
     {
