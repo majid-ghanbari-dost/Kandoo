@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -331,6 +332,114 @@ public sealed class CaptureToReviewTests
         finally
         {
             DeleteIfExists(tempDir);
+        }
+    }
+
+    [Fact]
+    public async Task CaptureIntakeValidator_And_Pipeline_FailClosed_OnSymlinksAndJunctions()
+    {
+        var tempDir = CreateTempDir();
+        var linkedSubDir = Path.Combine(tempDir, "job-symlink-test", "nested-link");
+        var linkedBatchRoot = Path.Combine(tempDir, "batch-link");
+        try
+        {
+            var outsideDir = Path.Combine(tempDir, "outside");
+            var jobDir = Path.Combine(tempDir, "job-symlink-test");
+            Directory.CreateDirectory(outsideDir);
+            Directory.CreateDirectory(jobDir);
+
+            var outsideXps = Path.Combine(outsideDir, "secret-xps.txt");
+            File.WriteAllText(outsideXps, "فاکتور ۹۹۹\nجمع کل ۵۰۰,۰۰۰\n", Encoding.UTF8);
+
+            var outsideCan = Path.Combine(outsideDir, "canary.json");
+            File.WriteAllText(outsideCan, "UNCHANGED_TARGET", Encoding.UTF8);
+
+            var splBytes = new byte[] { 0x1D, 0x76, 0x30, 0, 1, 0, 1, 0, 0xFF };
+            var splHash = Convert.ToHexString(SHA256.HashData(splBytes)).ToLowerInvariant();
+            File.WriteAllBytes(Path.Combine(jobDir, "print.spl"), splBytes);
+            File.WriteAllBytes(Path.Combine(jobDir, "page_1.png"), MakeValidPngBytes());
+            File.WriteAllText(Path.Combine(jobDir, "Report.txt"),
+                $"Spool job ID: JOB-SYM-1\nTimestamp: 2026-11-27T10:00:00Z\nPage count: 1\nSPL SHA-256: {splHash}\n",
+                Encoding.UTF8);
+
+            // 1. Symlinked or junctioned subdirectory inside job folder -> JOB_IN_WRONG_FOLDER
+            Assert.True(TryCreateDirectoryLinkOrJunction(linkedSubDir, outsideDir));
+
+            // 2. Symlinked batch root -> JOB_IN_WRONG_FOLDER
+            Assert.True(TryCreateDirectoryLinkOrJunction(linkedBatchRoot, outsideDir));
+
+            var batchTriage = CaptureIntakeValidator.InspectBatch(linkedBatchRoot);
+            Assert.False(batchTriage.AllValid);
+            Assert.Empty(batchTriage.ReadyJobs);
+            Assert.Contains(batchTriage.BatchProblems, static p => p.Code == "JOB_IN_WRONG_FOLDER");
+
+            // 3. Optional file symlinks (enforced strictly on Unix & elevated Windows)
+            var fileSymlinksCreated =
+                TryCreateFileSymbolicLink(Path.Combine(jobDir, "xps_text.txt"), outsideXps) &&
+                TryCreateFileSymbolicLink(Path.Combine(jobDir, "canonical_invoice_v0.json"), outsideCan);
+
+            if (!OperatingSystem.IsWindows())
+                Assert.True(fileSymlinksCreated);
+
+            var inspection = CaptureIntakeValidator.InspectFolder(jobDir);
+            Assert.False(inspection.IsValid);
+            Assert.Contains(inspection.Problems, static p => p.Code == "JOB_IN_WRONG_FOLDER");
+
+            var pipeline = new CaptureToReviewPipeline();
+            var pkg = await pipeline.ProcessCaptureFolderAsync(
+                jobDir,
+                new CaptureProducerContext(TestStoreId, TestDeviceId, "op-sym-1"));
+            Assert.Equal("FALLBACK", pkg.ConsumedReview.SourceState);
+
+            if (fileSymlinksCreated)
+            {
+                // EnrichXpsTextIfPresent must not read symlinked xps_text.txt
+                Assert.Empty(pkg.Evidence.XpsTextLines);
+                // PersistAndNotifyAsync must not overwrite symlink target
+                Assert.Equal("UNCHANGED_TARGET", File.ReadAllText(outsideCan, Encoding.UTF8));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(linkedSubDir))
+                Directory.Delete(linkedSubDir);
+            if (Directory.Exists(linkedBatchRoot))
+                Directory.Delete(linkedBatchRoot);
+            DeleteIfExists(tempDir);
+        }
+    }
+
+    private static bool TryCreateDirectoryLinkOrJunction(string linkPath, string targetPath)
+    {
+        try
+        {
+            Directory.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && (ex is UnauthorizedAccessException or IOException))
+        {
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/c mklink /J \"{linkPath}\" \"{targetPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            proc?.WaitForExit();
+            return proc?.ExitCode == 0 && Directory.Exists(linkPath);
+        }
+    }
+
+    private static bool TryCreateFileSymbolicLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            File.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && (ex is UnauthorizedAccessException or IOException))
+        {
+            return false;
         }
     }
 

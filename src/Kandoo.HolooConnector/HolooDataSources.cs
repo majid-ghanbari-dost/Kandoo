@@ -77,42 +77,45 @@ internal static class HolooSqlDatasetBuilder
     public static async Task<HolooDataset> ReadFromConnectionAsync(
         DbConnection connection,
         IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
+        IReadOnlyList<HolooSchemaColumn> schemaColumns,
         bool isSqlServer,
         string? sinceMarker,
         CancellationToken cancellationToken)
     {
-        var articleRows = await QueryTableAsync(connection, columnsByTable, "ARTICLE", ArticleColumns, isSqlServer,
+        var columnTypes = BuildColumnTypeLookup(schemaColumns);
+
+        var articleRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "ARTICLE", ArticleColumns, isSqlServer,
             sinceColumn: HasColumn(columnsByTable, "ARTICLE", "Endeditdate") ? "Endeditdate" : null,
-            sinceValue: sinceMarker, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+            sinceValue: sinceMarker, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var priceRows = await QueryTableAsync(connection, columnsByTable, "ArticlePrice", ArticlePriceColumns, isSqlServer,
+        var priceRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "ArticlePrice", ArticlePriceColumns, isSqlServer,
             sinceColumn: HasColumn(columnsByTable, "ArticlePrice", "ModifyDate") ? "ModifyDate" : null,
-            sinceValue: sinceMarker, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+            sinceValue: sinceMarker, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var customerRows = await QueryTableAsync(connection, columnsByTable, "CUSTOMER", CustomerColumns, isSqlServer,
+        var customerRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "CUSTOMER", CustomerColumns, isSqlServer,
             sinceColumn: HasColumn(columnsByTable, "CUSTOMER", "Endeditdate") ? "Endeditdate" : null,
-            sinceValue: sinceMarker, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+            sinceValue: sinceMarker, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var custTellRows = await QueryTableAsync(connection, columnsByTable, "Cust_Tell", CustTellColumns, isSqlServer,
-            sinceColumn: null, sinceValue: null, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var custTellRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "Cust_Tell", CustTellColumns, isSqlServer,
+            sinceColumn: null, sinceValue: null, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var factureRows = await QueryTableAsync(connection, columnsByTable, "FACTURE", FactureColumns, isSqlServer,
+        var factureRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "FACTURE", FactureColumns, isSqlServer,
             sinceColumn: HasColumn(columnsByTable, "FACTURE", "Fac_Date") ? "Fac_Date" : null,
-            sinceValue: sinceMarker, strictGreater: false, cancellationToken: cancellationToken).ConfigureAwait(false);
+            sinceValue: sinceMarker, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var factArtRows = await QueryFactArtAsync(connection, columnsByTable, isSqlServer, sinceMarker, cancellationToken).ConfigureAwait(false);
+        var factArtRows = await QueryFactArtAsync(connection, columnsByTable, columnTypes, isSqlServer, sinceMarker, cancellationToken).ConfigureAwait(false);
 
-        var mainGroupRows = await QueryTableAsync(connection, columnsByTable, "M_GROUP", MainGroupColumns, isSqlServer,
-            sinceColumn: null, sinceValue: null, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var mainGroupRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "M_GROUP", MainGroupColumns, isSqlServer,
+            sinceColumn: null, sinceValue: null, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var subGroupRows = await QueryTableAsync(connection, columnsByTable, "S_GROUP", SubGroupColumns, isSqlServer,
-            sinceColumn: null, sinceValue: null, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var subGroupRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "S_GROUP", SubGroupColumns, isSqlServer,
+            sinceColumn: null, sinceValue: null, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var typeAnbRows = await QueryTableAsync(connection, columnsByTable, "TYPE_ANB", TypeAnbColumns, isSqlServer,
-            sinceColumn: null, sinceValue: null, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var typeAnbRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "TYPE_ANB", TypeAnbColumns, isSqlServer,
+            sinceColumn: null, sinceValue: null, cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var unitRows = await QueryTableAsync(connection, columnsByTable, "UNIT", UnitColumns, isSqlServer,
-            sinceColumn: null, sinceValue: null, strictGreater: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var unitRows = await QueryTableAsync(connection, columnsByTable, columnTypes, "UNIT", UnitColumns, isSqlServer,
+            sinceColumn: null, sinceValue: null, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var custTellByCode = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in custTellRows)
@@ -128,9 +131,13 @@ internal static class HolooSqlDatasetBuilder
             list.AddRange(HolooMapper.ExtractCustTellPhones(row));
         }
 
+        var hasSince = !string.IsNullOrWhiteSpace(sinceMarker);
+
         var customers = customerRows
             .Select(HolooMapper.MapCustomerFull)
             .Where(static c => !string.IsNullOrWhiteSpace(c.CustomerCode))
+            .Where(c => !hasSince ||
+                        (!string.IsNullOrWhiteSpace(c.UpdatedAt) && HolooDateUtil.CompareTimestamps(c.UpdatedAt, sinceMarker!) > 0))
             .Select(c =>
             {
                 if (!custTellByCode.TryGetValue(c.CustomerCode, out var extra))
@@ -147,21 +154,32 @@ internal static class HolooSqlDatasetBuilder
         var products = articleRows
             .Select(HolooMapper.MapArticleFull)
             .Where(static p => !string.IsNullOrWhiteSpace(p.ProductCode))
+            .Where(p => !hasSince ||
+                        (!string.IsNullOrWhiteSpace(p.UpdatedAt) && HolooDateUtil.CompareTimestamps(p.UpdatedAt, sinceMarker!) > 0))
             .ToList();
 
         var prices = priceRows
             .Select(HolooMapper.MapArticlePrice)
             .Where(static ap => !string.IsNullOrWhiteSpace(ap.ProductCode))
+            .Where(ap => !hasSince ||
+                         (!string.IsNullOrWhiteSpace(ap.ModifyDate) && HolooDateUtil.CompareTimestamps(ap.ModifyDate, sinceMarker!) > 0))
             .ToList();
 
         var invoices = factureRows
             .Select(HolooMapper.MapFactureFull)
             .Where(static inv => !string.IsNullOrWhiteSpace(inv.InvoiceCode))
+            .Where(inv => !hasSince ||
+                          (!string.IsNullOrWhiteSpace(inv.InvoiceDate) && HolooDateUtil.CompareTimestamps(inv.InvoiceDate, sinceMarker!) >= 0))
             .ToList();
+
+        HashSet<string>? filteredInvoiceCodes = hasSince
+            ? invoices.Select(static inv => inv.InvoiceCode).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
 
         var items = factArtRows
             .Select(HolooMapper.MapFactArtFull)
             .Where(static it => !string.IsNullOrWhiteSpace(it.ProductCode))
+            .Where(it => filteredInvoiceCodes is null || filteredInvoiceCodes.Contains(it.InvoiceCode))
             .ToList();
 
         return new HolooDataset(
@@ -179,6 +197,7 @@ internal static class HolooSqlDatasetBuilder
     private static async Task<IReadOnlyList<Dictionary<string, string>>> QueryFactArtAsync(
         DbConnection connection,
         IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
+        IReadOnlyDictionary<(string Table, string Column), string> columnTypes,
         bool isSqlServer,
         string? sinceMarker,
         CancellationToken cancellationToken)
@@ -193,12 +212,16 @@ internal static class HolooSqlDatasetBuilder
         var colsSql = string.Join(", ", selected.Select(c => QuoteIdent(c, isSqlServer)));
         var factArtTable = QuoteIdent("FACTART", isSqlServer);
 
-        string sql;
-        var hasSince = !string.IsNullOrWhiteSpace(sinceMarker) &&
-                       HasColumn(columnsByTable, "FACTURE", "Fac_Date") &&
-                       present.Contains("Fac_Code");
+        DateTime? bufferedUtcSince = null;
+        if (present.Contains("Fac_Code") &&
+            HasColumn(columnsByTable, "FACTURE", "Fac_Date") &&
+            TryGetNativeSqlServerSinceCutoff(isSqlServer, columnTypes, "FACTURE", "Fac_Date", sinceMarker, out var parsedCutoff))
+        {
+            bufferedUtcSince = parsedCutoff;
+        }
 
-        if (hasSince)
+        string sql;
+        if (bufferedUtcSince.HasValue)
         {
             var factureTable = QuoteIdent("FACTURE", isSqlServer);
             var facCodeCol = QuoteIdent("Fac_Code", isSqlServer);
@@ -210,18 +233,18 @@ internal static class HolooSqlDatasetBuilder
             sql = $"SELECT {colsSql} FROM {factArtTable};";
         }
 
-        return await ExecuteSelectAsync(connection, sql, hasSince ? sinceMarker : null, cancellationToken).ConfigureAwait(false);
+        return await ExecuteSelectAsync(connection, sql, bufferedUtcSince, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<IReadOnlyList<Dictionary<string, string>>> QueryTableAsync(
         DbConnection connection,
         IReadOnlyDictionary<string, HashSet<string>> columnsByTable,
+        IReadOnlyDictionary<(string Table, string Column), string> columnTypes,
         string tableName,
         string[] candidateColumns,
         bool isSqlServer,
         string? sinceColumn,
         string? sinceValue,
-        bool strictGreater,
         CancellationToken cancellationToken)
     {
         if (!columnsByTable.TryGetValue(tableName, out var present))
@@ -234,18 +257,24 @@ internal static class HolooSqlDatasetBuilder
         var colsSql = string.Join(", ", selected.Select(c => QuoteIdent(c, isSqlServer)));
         var tableSql = QuoteIdent(tableName, isSqlServer);
 
-        var applySince = !string.IsNullOrWhiteSpace(sinceColumn) && !string.IsNullOrWhiteSpace(sinceValue);
-        var sql = applySince
-            ? $"SELECT {colsSql} FROM {tableSql} WHERE {QuoteIdent(sinceColumn!, isSqlServer)} {(strictGreater ? ">" : ">=")} @since;"
+        DateTime? bufferedUtcSince = null;
+        if (!string.IsNullOrWhiteSpace(sinceColumn) &&
+            TryGetNativeSqlServerSinceCutoff(isSqlServer, columnTypes, tableName, sinceColumn!, sinceValue, out var parsedCutoff))
+        {
+            bufferedUtcSince = parsedCutoff;
+        }
+
+        var sql = bufferedUtcSince.HasValue
+            ? $"SELECT {colsSql} FROM {tableSql} WHERE {QuoteIdent(sinceColumn!, isSqlServer)} >= @since;"
             : $"SELECT {colsSql} FROM {tableSql};";
 
-        return await ExecuteSelectAsync(connection, sql, applySince ? sinceValue : null, cancellationToken).ConfigureAwait(false);
+        return await ExecuteSelectAsync(connection, sql, bufferedUtcSince, cancellationToken).ConfigureAwait(false);
     }
 
     internal static async Task<IReadOnlyList<Dictionary<string, string>>> ExecuteSelectAsync(
         DbConnection connection,
         string sql,
-        string? sinceValue,
+        object? sinceValue,
         CancellationToken cancellationToken)
     {
         HolooQueryGuard.EnsureReadOnlySelect(sql);
@@ -286,6 +315,63 @@ internal static class HolooSqlDatasetBuilder
         }
 
         return rows;
+    }
+
+    private static Dictionary<(string Table, string Column), string> BuildColumnTypeLookup(
+        IReadOnlyList<HolooSchemaColumn> schemaColumns)
+    {
+        var map = new Dictionary<(string Table, string Column), string>(ColumnKeyComparer.Instance);
+        foreach (var col in schemaColumns)
+        {
+            if (!string.IsNullOrWhiteSpace(col.TableName) && !string.IsNullOrWhiteSpace(col.ColumnName))
+                map[(col.TableName, col.ColumnName)] = col.DataType ?? string.Empty;
+        }
+
+        return map;
+    }
+
+    private static bool TryGetNativeSqlServerSinceCutoff(
+        bool isSqlServer,
+        IReadOnlyDictionary<(string Table, string Column), string> columnTypes,
+        string tableName,
+        string columnName,
+        string? sinceMarker,
+        out DateTime bufferedUtcCutoff)
+    {
+        bufferedUtcCutoff = default;
+        if (!isSqlServer || string.IsNullOrWhiteSpace(sinceMarker))
+            return false;
+
+        if (!columnTypes.TryGetValue((tableName, columnName), out var dataType) || !IsSqlServerTemporalType(dataType))
+            return false;
+
+        if (!HolooDateUtil.TryParseTimestamp(sinceMarker, out var parsed))
+            return false;
+
+        // Subtract 1 day in SQL prefilter to accommodate Unspecified/local SQL datetime columns before exact C# chronological filtering.
+        bufferedUtcCutoff = parsed.UtcDateTime.AddDays(-1);
+        return true;
+    }
+
+    private static bool IsSqlServerTemporalType(string dataType) =>
+        dataType.Equals("date", StringComparison.OrdinalIgnoreCase) ||
+        dataType.Equals("datetime", StringComparison.OrdinalIgnoreCase) ||
+        dataType.Equals("datetime2", StringComparison.OrdinalIgnoreCase) ||
+        dataType.Equals("smalldatetime", StringComparison.OrdinalIgnoreCase) ||
+        dataType.Equals("datetimeoffset", StringComparison.OrdinalIgnoreCase);
+
+    private sealed class ColumnKeyComparer : IEqualityComparer<(string Table, string Column)>
+    {
+        public static readonly ColumnKeyComparer Instance = new();
+
+        public bool Equals((string Table, string Column) x, (string Table, string Column) y) =>
+            string.Equals(x.Table, y.Table, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(x.Column, y.Column, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Table, string Column) obj) =>
+            HashCode.Combine(
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Table),
+                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Column));
     }
 
     internal static async Task<string?> ProbeExplicitSqlSchemaVersionAsync(
@@ -425,6 +511,7 @@ public sealed class SqlServerHolooSource : IHolooDataSource
         return await HolooSqlDatasetBuilder.ReadFromConnectionAsync(
             connection,
             _cachedColumnsByTable!,
+            schema.Columns,
             isSqlServer: true,
             sinceMarker: sinceMarker,
             cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -503,6 +590,7 @@ public sealed class SqliteSyntheticHolooSource : IHolooDataSource
         return await HolooSqlDatasetBuilder.ReadFromConnectionAsync(
             _connection,
             _cachedColumnsByTable!,
+            schema.Columns,
             isSqlServer: false,
             sinceMarker: sinceMarker,
             cancellationToken: cancellationToken).ConfigureAwait(false);

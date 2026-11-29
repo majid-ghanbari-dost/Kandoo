@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace KandooPrintProbe
@@ -17,6 +18,10 @@ namespace KandooPrintProbe
                 throw new FileNotFoundException(
                     "SPL file not found.",
                     splFilePath);
+
+            var splInfo = new FileInfo(splFilePath);
+            if ((splInfo.Attributes & FileAttributes.ReparsePoint) != 0 || splInfo.LinkTarget is not null)
+                throw new InvalidDataException("SPL file cannot be a symbolic link or reparse point.");
 
             var glyphs = new List<GlyphInfo>();
 
@@ -33,8 +38,14 @@ namespace KandooPrintProbe
                 foreach (var page in pageFiles)
                 {
                     using var stream = page.Open();
+                    using var xmlReader = XmlReader.Create(stream, new XmlReaderSettings
+                    {
+                        DtdProcessing = DtdProcessing.Prohibit,
+                        MaxCharactersInDocument = 16_000_000,
+                        MaxCharactersFromEntities = 1024,
+                    });
 
-                    var document = XDocument.Load(stream);
+                    var document = XDocument.Load(xmlReader);
 
                     XNamespace ns =
                         "http://schemas.openxps.org/oxps/v1.0";

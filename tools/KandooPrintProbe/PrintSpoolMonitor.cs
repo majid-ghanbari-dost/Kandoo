@@ -358,7 +358,9 @@ namespace KandooPrintProbe
             {
                 info = new FileInfo(filePath);
 
-                if (!info.Exists)
+                if (!info.Exists ||
+                    (info.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                    info.LinkTarget is not null)
                     return;
             }
             catch

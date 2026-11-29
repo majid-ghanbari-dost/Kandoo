@@ -23,6 +23,13 @@ namespace KandooPrintProbe
                     splFilePath);
             }
 
+            var splInfo = new FileInfo(splFilePath);
+            if ((splInfo.Attributes & FileAttributes.ReparsePoint) != 0 || splInfo.LinkTarget is not null)
+            {
+                throw new InvalidDataException(
+                    "SPL file cannot be a symbolic link or reparse point.");
+            }
+
             byte[] data = File.ReadAllBytes(splFilePath);
 
             List<RasterBlock> blocks =
@@ -54,6 +61,13 @@ namespace KandooPrintProbe
 
             string fullOutputPath =
                 Path.GetFullPath(outputPngPath);
+
+            var outputInfo = new FileInfo(fullOutputPath);
+            if (outputInfo.Exists && ((outputInfo.Attributes & FileAttributes.ReparsePoint) != 0 || outputInfo.LinkTarget is not null))
+            {
+                throw new InvalidDataException(
+                    "Output PNG path cannot be a symbolic link or reparse point.");
+            }
 
             string? directory =
                 Path.GetDirectoryName(fullOutputPath);

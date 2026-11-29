@@ -60,17 +60,7 @@ public sealed class CaptureToReviewPipeline
         var effectiveContext = EnrichXpsTextIfPresent(inspection, context);
         var package = CaptureReviewItemAssembler.Assemble(effectiveContext, inspection, extractionRun, now);
 
-        if (_persistSidecars && Directory.Exists(inspection.CaptureFolderPath))
-        {
-            var canonicalPath = Path.Combine(inspection.CaptureFolderPath, "canonical_invoice_v0.json");
-            var evidencePath = Path.Combine(inspection.CaptureFolderPath, "review_evidence.json");
-            await File.WriteAllTextAsync(canonicalPath, package.CanonicalInvoiceJson + "\n", Utf8NoBom, cancellationToken).ConfigureAwait(false);
-            var evidenceJson = JsonSerializer.Serialize(package.Evidence, PrettyJson);
-            await File.WriteAllTextAsync(evidencePath, evidenceJson + "\n", Utf8NoBom, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (_onReviewReadyAsync is not null)
-            await _onReviewReadyAsync(package, cancellationToken).ConfigureAwait(false);
+        await PersistAndNotifyAsync(inspection.CaptureFolderPath, package, cancellationToken).ConfigureAwait(false);
 
         return package;
     }
@@ -122,13 +112,23 @@ public sealed class CaptureToReviewPipeline
         CaptureReviewPackage package,
         CancellationToken cancellationToken)
     {
-        if (_persistSidecars && Directory.Exists(folderPath))
+        if (_persistSidecars && !string.IsNullOrEmpty(folderPath) && Directory.Exists(folderPath))
         {
-            var canonicalPath = Path.Combine(folderPath, "canonical_invoice_v0.json");
-            var evidencePath = Path.Combine(folderPath, "review_evidence.json");
-            await File.WriteAllTextAsync(canonicalPath, package.CanonicalInvoiceJson + "\n", Utf8NoBom, cancellationToken).ConfigureAwait(false);
-            var evidenceJson = JsonSerializer.Serialize(package.Evidence, PrettyJson);
-            await File.WriteAllTextAsync(evidencePath, evidenceJson + "\n", Utf8NoBom, cancellationToken).ConfigureAwait(false);
+            var folderInfo = new DirectoryInfo(folderPath);
+            if (!CaptureIntakeValidator.IsSymlinkOrReparsePoint(folderInfo))
+            {
+                var canonicalPath = Path.Combine(folderPath, "canonical_invoice_v0.json");
+                var evidencePath = Path.Combine(folderPath, "review_evidence.json");
+                var canonicalInfo = new FileInfo(canonicalPath);
+                var evidenceInfo = new FileInfo(evidencePath);
+                if ((!canonicalInfo.Exists || !CaptureIntakeValidator.IsSymlinkOrReparsePoint(canonicalInfo)) &&
+                    (!evidenceInfo.Exists || !CaptureIntakeValidator.IsSymlinkOrReparsePoint(evidenceInfo)))
+                {
+                    await File.WriteAllTextAsync(canonicalPath, package.CanonicalInvoiceJson + "\n", Utf8NoBom, cancellationToken).ConfigureAwait(false);
+                    var evidenceJson = JsonSerializer.Serialize(package.Evidence, PrettyJson);
+                    await File.WriteAllTextAsync(evidencePath, evidenceJson + "\n", Utf8NoBom, cancellationToken).ConfigureAwait(false);
+                }
+            }
         }
 
         if (_onReviewReadyAsync is not null)
@@ -142,8 +142,13 @@ public sealed class CaptureToReviewPipeline
         if (!string.IsNullOrWhiteSpace(context.XpsText) || string.IsNullOrEmpty(inspection.CaptureFolderPath))
             return context;
 
+        var folderInfo = new DirectoryInfo(inspection.CaptureFolderPath);
+        if (!folderInfo.Exists || CaptureIntakeValidator.IsSymlinkOrReparsePoint(folderInfo))
+            return context;
+
         var xpsPath = Path.Combine(inspection.CaptureFolderPath, "xps_text.txt");
-        if (!File.Exists(xpsPath))
+        var xpsInfo = new FileInfo(xpsPath);
+        if (!xpsInfo.Exists || CaptureIntakeValidator.IsSymlinkOrReparsePoint(xpsInfo))
             return context;
 
         try
@@ -205,7 +210,18 @@ public sealed class CaptureFolderSpoolSink : ICapturedSpoolSink
     {
         ArgumentNullException.ThrowIfNull(artifact);
 
+        var rootDir = new DirectoryInfo(_captureRootDirectory);
+        if (rootDir.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(rootDir))
+            throw new InvalidDataException("Capture root directory cannot be a symbolic link or junction.");
+
+        var capturedInfo = new FileInfo(artifact.CapturedPath);
+        if (capturedInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(capturedInfo))
+            throw new InvalidDataException("Captured spool artifact cannot be a symbolic link or reparse point.");
+
         var manifestPath = artifact.CapturedPath + ".review.json";
+        var manifestInfo = new FileInfo(manifestPath);
+        if (manifestInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(manifestInfo))
+            throw new InvalidDataException("Review manifest path cannot be a symbolic link or reparse point.");
         if (artifact.Extension.Equals(".shd", StringComparison.OrdinalIgnoreCase))
         {
             var shdManifest = JsonSerializer.Serialize(new
