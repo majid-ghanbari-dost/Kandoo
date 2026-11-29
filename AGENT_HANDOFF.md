@@ -899,3 +899,32 @@ All PRs #12–#16 are green and conflict-free vs `main`. Ready for PM merge on `
 ### PR #18 / #19 Flags
 
 - **#18** (C-93-fix-2) and **#19** (C-93-fix-3): both GREEN on ubuntu + windows. Flagged as targeting `arena/4bb6cd51-kandoo` for merge consideration. Previous C-93-fix branches (c93fix1/2/3) superseded by PR #16 directive. Agent does NOT merge — PM is merger.
+
+### 2026-11-29 (second session) — review findings cleared: PR #80, #84
+
+Both review documents against PR #60 are now fully addressed. Merged and verified on `main`
+with `git show origin/main:<path>`, not just "pushed":
+
+| PR | Merge commit | Findings closed |
+|----|--------------|-----------------|
+| #80 | `2c65777` | Q-REVIEW-PR60-2 findings 1/2/3 + Q-REVIEW-PR60 finding 2 |
+| #84 | `58eb87f` | Q-REVIEW-PR60 finding 1 |
+
+**The bug that mattered:** `Redact`'s token regex `[A-Za-z0-9_-]{32,}` was destroying every GUID
+and every SHA-256 hash — `StoreId`, `DeviceId`, `OperationId`, `EntryHash` were all becoming
+`<redacted>`, which is exactly the data a support agent greps a log for. Identifiers are now
+lifted out before the token pass and restored after, and the token shape requires something a
+hex digest cannot have (case+digits together at 20+, or a `g-z` letter in a 40+ run).
+
+**Proof the version check now works end-to-end** — the live release at `main-latest` reads:
+`version=1.1.0.927`, and the checker parses that instead of returning "cannot compare".
+
+**Trap:** a docs-only commit makes CI's code jobs `skipped`, not green. Check `conclusion` on the
+jobs before reading "CI success" as evidence about code; the real code run was `7851292`.
+
+**Trap:** `name` was already in scope in `FindLatestRelease`'s asset loop, so a second `var name`
+is CS0136 — a compile error that failed both workflows. There is no .NET SDK in this sandbox, so
+CI is the first compiler; budget one CI round-trip for any C# change.
+
+**Still open in the lane:** nothing from the reviews. Items 1–6 are complete; item 2's remaining
+Setup-wizard backup wiring is C-WIN-B's surface (PR #46 / Decision 76).
