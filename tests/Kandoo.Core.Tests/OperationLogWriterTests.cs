@@ -280,12 +280,27 @@ public sealed class OperationLogWriterTests : IDisposable
     [InlineData("phone 09123456789 called")]
     [InlineData("phone ۰۹۱۲۳۴۵۶۷۸۹ called")]
     [InlineData("phone ۰۹۱۲-۳۴۵-۶۷۸۹ called")]
+    [InlineData("phone (0912) 345 6789 called")]
+    [InlineData("phone (0912)3456789 called")]
+    [InlineData("phone (+98) 912 345 6789 called")]
+    [InlineData("phone 989123456789 called")]
     public void Redact_removes_phone_numbers_however_they_are_written(string text)
     {
         var redacted = OperationLogWriter.Redact(text);
 
         Assert.Contains("<phone>", redacted);
         Assert.DoesNotContain("912", redacted);
+    }
+
+    [Theory]
+    // A digit run next to a currency word is a price. Redacting it would make a shop's
+    // diagnostic report useless while hiding nothing about a person.
+    [InlineData("مبلغ ۹۱۲ ۳۴۵ ۶۷۸۹ ریال")]
+    [InlineData("amount 912 345 6789 Rials")]
+    [InlineData("total 912 345 6789 Tomans")]
+    public void Redact_does_not_touch_an_amount(string text)
+    {
+        Assert.Equal(text, OperationLogWriter.Redact(text));
     }
 
     [Fact]

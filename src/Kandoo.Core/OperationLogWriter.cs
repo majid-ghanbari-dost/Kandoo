@@ -195,15 +195,21 @@ public sealed class OperationLogWriter
     /// (<c>{0,2}</c> of up to three separator characters) so the pattern stays linear.
     /// </remarks>
     public static readonly Regex PhonePattern = new(
-        @"(?<![0-9A-Za-z۰-۹٠-٩])"
-        // Country code with a + or the 00 international prefix, bare country code, national trunk
-        // 0, or no prefix at all — every form a shop actually writes down.
-        + @"(?:(?:\+|00)[9۹٩][8۸٨]|[9۹٩][8۸٨]|[0۰٠])?"
-        + @"[ \-\u00A0\u200C]{0,2}"
-        + @"[9۹٩]"
-        + @"(?:[ \-\u00A0\u200C]{0,2}[0-9۰-۹٠-٩]){9}"
-        + @"(?![0-9A-Za-z۰-۹٠-٩])",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        // Guards first: not inside a hex run (a GUID segment), not inside a GUID's hyphenated shape.
+        @"(?<![0-9A-Fa-f۰-۹٠-٩])(?<![0-9A-Fa-f]{4}-)"
+        // Two shapes, because the parentheses move between them:
+        //   (0912) 345 6789  -- 0 + 912 sit inside the parens, the remaining seven follow
+        //   (+98) 912 345 6789 / 0098 912... / 0912 345 6789 / 9123456789 -- nine follow the 9
+        + @"(?:\((?:0|۰|٠)?[9۹٩](?:[ \-\u00A0\u200C]?[0-9۰-۹٠-٩]){2}\)[ \-\u00A0\u200C]{0,2}"
+        + @"(?:[ \-\u00A0\u200C]?[0-9۰-۹٠-٩]){7}"
+        + @"|(?:(?:\(\+?|00|\+)?(?:98|۹۸|٩٨)\)?[ \-\u00A0\u200C]{0,2})?"
+        + @"(?:\(0\)|0|۰|٠)?[ \-\u00A0\u200C]{0,2}"
+        + @"[9۹٩](?:[ \-\u00A0\u200C]{0,2}[0-9۰-۹٠-٩]){9})"
+        + @"(?![0-9A-Za-z۰-۹٠-٩])(?!-[0-9A-Fa-f]{4})"
+        // A run of digits followed by a currency word is an AMOUNT, not a phone number. Redacting
+        // a price makes the diagnostics useless and hides nothing about a person.
+        + @"(?!\s*(?:ریال|تومان|Rials?|Tomans?))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>
     /// Replaces values that must never sit in a plain text file on a shop PC — session/device
