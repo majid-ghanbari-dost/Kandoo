@@ -17,9 +17,11 @@
 3. **Old first-match behavior is gone**: the previous `TryDetectLanIpv4Address` returned the first non-loopback IPv4 (nondeterministic on multi-homed/VPN machines — precisely when the wrong endpoint gets QR-coded to a phone). The shared selector is used by both paths, so detection and override cannot drift.
 4. **The RUN-LOCAL CI gate** (`RunLocalMarkdown_EveryReferencedScriptFlagAndUiStepMatchesCodebase`) machine-enforces ANY AGENT item 3 — every referenced script/flag/UI step must exist in the codebase. This is the strongest form of "documentation correctness by following it in CI".
 
-## Note (determinism, low priority — `C-WIN-B`)
+## Note (determinism, low priority — `C-WIN-B`) — **RESOLVED**
 
 `SelectPreferredLanIpv4Address` keeps the **first** candidate on score ties (`score > bestScore`). With two equally-scored adapters (e.g. two 192.168/24 Wi-Fi/ethernet adapters both with gateways), the winner depends on `NetworkInterface.GetAllNetworkInterfaces()` enumeration order, which is OS-defined and can differ run-to-run. The suggested endpoint shown to the owner (QR/pairing URL) could then flap between boots on an otherwise unchanged machine. Suggested: a stable tie-break (e.g. prefer the numerically lowest IP string, or prefer `Wireless80211` over `Ethernet` when scores tie — phones join over Wi-Fi). Cosmetic; no correctness bug.
+
+**Resolution (`C-WIN-B`, 2026-11-29):** Resolved in `HubDeviceAdministrationDataSource.SelectPreferredLanIpv4Address` (`IsBetterLanCandidate`): equal-score candidates now break ties deterministically by preferring `NetworkInterfaceType.Wireless80211` over wired Ethernet and then numerically lowest IPv4 address octets, pinned across permuted adapter orders in `CWinBDeviceLanSelectionAndRunLocalTests.SelectPreferredLanIpv4Address_BreaksScoreTiesDeterministicallyPreferringWifiThenLowestIpv4Octets`.
 
 ## Notes on the companion review in the same PR
 
