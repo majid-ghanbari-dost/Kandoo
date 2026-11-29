@@ -419,6 +419,132 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
         Assert.False(File.Exists(liveShmPath));
     }
 
+    [Fact]
+    public async Task HubProductDataSource_CapsPerRequestLimitAt100AndFollowsNextCursorAcrossPages()
+    {
+        var storeId = Guid.Parse("77777777-8888-9999-aaaa-bbbbbbbbbbbb");
+        var settings = new HubConnectionSettings("http://127.0.0.1:5199", storeId, "tok_products_page_1234567890123456");
+        var seenUrls = new List<string>();
+
+        using var handler = new StubHttpMessageHandler((request, _) =>
+        {
+            var uri = request.RequestUri!;
+            seenUrls.Add(uri.PathAndQuery);
+            var query = uri.Query;
+
+            // Mirror HubProductCatalogService.List: any limit > 100 is rejected with HTTP 400.
+            var limitMatch = System.Text.RegularExpressions.Regex.Match(query, @"(?:[?&])limit=(\d+)");
+            if (limitMatch.Success)
+            {
+                var parsedLimit = int.Parse(limitMatch.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                if (parsedLimit is < 1 or > 100)
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    {
+                        Content = new StringContent("{\"code\":\"VALIDATION_ERROR\"}", Encoding.UTF8, "application/json")
+                    });
+                }
+            }
+
+            string payload;
+            if (!query.Contains("cursor=", StringComparison.Ordinal))
+            {
+                payload = BuildProductPageJson(startIndex: 1, count: 100, nextCursor: "cur-page-2");
+            }
+            else if (query.Contains("cursor=cur-page-2", StringComparison.Ordinal))
+            {
+                payload = BuildProductPageJson(startIndex: 101, count: 100, nextCursor: "cur-page-3");
+            }
+            else
+            {
+                payload = BuildProductPageJson(startIndex: 201, count: 30, nextCursor: null);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            });
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var source = new HubProductDataSource(httpClient, settings);
+
+        // 1. Existing callers passing limit: 200 (e.g. AndroidStoreProductsPage) succeed via two 100-item pages.
+        var twoHundred = await source.LoadProductsAsync(groupId: null, query: null, limit: 200);
+        Assert.Equal(200, twoHundred.Count);
+        Assert.Equal("p-1", twoHundred[0].ProductId);
+        Assert.Equal("p-200", twoHundred[199].ProductId);
+        Assert.Equal(2, seenUrls.Count);
+        Assert.All(seenUrls, u => Assert.Contains("limit=100", u, StringComparison.Ordinal));
+
+        // 2. LoadAllProductsAsync traverses all cursor pages and returns all 230 catalog items.
+        seenUrls.Clear();
+        var all = await source.LoadAllProductsAsync();
+        Assert.Equal(230, all.Count);
+        Assert.Equal("p-230", all[229].ProductId);
+        Assert.Equal(3, seenUrls.Count);
+    }
+
+    [Fact]
+    public void HubAccountingDataSource_SummarizeStockByGroup_ResolvesGroupNamesAndHandlesLargeValuesWithoutInt64Overflow()
+    {
+        var groupMap = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["grp-power-tools"] = "ابزار برقی"
+        };
+
+        var products = new[]
+        {
+            new ProductRow(
+                ProductId: "p-1",
+                Name: "کابل صنعتی سنگین",
+                GroupId: "grp-power-tools",
+                UnitPriceRials: 1_200_000_000L,
+                IsActive: true,
+                StockMillis: 20_000_000L, // 20,000 units * 1,000,000,000 Rials -> 20,000,000,000,000 Rials (intermediate product > Int64.MaxValue!)
+                PurchasePriceRials: 1_000_000_000L),
+            new ProductRow(
+                ProductId: "p-2",
+                Name: "پیچ متفرقه",
+                GroupId: "grp-orphan-technical-id",
+                UnitPriceRials: 50_000L,
+                IsActive: true,
+                StockMillis: 2_000L,
+                PurchasePriceRials: 30_000L)
+        };
+
+        var groups = HubAccountingDataSource.SummarizeStockByGroup(products, groupMap);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal("ابزار برقی", groups[0].GroupName);
+        Assert.Equal(20_000_000_000_000L, groups[0].TotalValueRials);
+        Assert.Equal("بدون گروه", groups[1].GroupName);
+        Assert.Equal(60_000L, groups[1].TotalValueRials);
+    }
+
+    private static string BuildProductPageJson(int startIndex, int count, string? nextCursor)
+    {
+        var items = Enumerable.Range(startIndex, count)
+            .Select(i => new
+            {
+                product_id = $"p-{i}",
+                name = $"کالا {i}",
+                unit_price_rials = 100_000L,
+                is_active = true,
+                version = 1L,
+                stock_millis = 1_000L
+            })
+            .ToArray();
+
+        return JsonSerializer.Serialize(new
+        {
+            status = "OK",
+            items,
+            total_count = 230,
+            next_cursor = nextCursor
+        });
+    }
+
     private static byte[] BuildValidSqlitePayload(string marker)
     {
         var payload = new byte[256];

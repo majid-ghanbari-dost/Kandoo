@@ -309,7 +309,10 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
-            CopyErrorButton.IsVisible = true;
+            ErrorTitleLabel.Text = "خطا در پشتیبان‌گیری";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyStatusLabel.Text = string.Empty;
+            ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود: {exception.Message}";
         }
@@ -351,7 +354,10 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
-            CopyErrorButton.IsVisible = true;
+            ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyStatusLabel.Text = string.Empty;
+            ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
             return;
@@ -393,7 +399,10 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
-            CopyErrorButton.IsVisible = true;
+            ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyStatusLabel.Text = string.Empty;
+            ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
         }
