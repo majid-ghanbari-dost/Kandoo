@@ -296,6 +296,9 @@ public sealed partial class AccountingPage : ContentPage
             : $"جمع همه‌ی فاکتورهای {periodName}";
         SalesKpiValueLabel.Text = periodStats?.SalesDisplay
             ?? FormattableString.Invariant($"{Math.Max(_summary.ProfitSalesRials, cumulativeSalesRials):N0} ریال");
+        ProfitKpiTitleLabel.Text = _activePeriod == AccountingPeriodKind.Today
+            ? "سود امروز"
+            : "سود کالاهای دارای قیمت خرید";
         ProfitKpiValueLabel.Text = _summary.ProfitDisplay;
         ReceivablesKpiValueLabel.Text = _summary.ReceivablesDisplay;
         ReceivablesKpiSubLabel.Text = _summary.ReceivableInvoiceCount > 0
