@@ -188,4 +188,157 @@ public sealed class OperationLogWriterTests : IDisposable
 
         Assert.Equal(text, OperationLogWriter.Redact(text));
     }
+
+    // ---- Q-REVIEW-PR60-2 finding 1: identifiers must survive redaction -------------------------
+
+    [Theory]
+    // GUID "D" — what StoreId/DeviceId/OperationId are logged as (Guid.ToString("D")).
+    [InlineData("store 44444444-4444-4444-4444-444444444444 rejected the operation")]
+    // GUID "N" — Guid.ToString("N"), used for temporary file names in this codebase.
+    [InlineData("device 44444444444444444444444444444444 went offline")]
+    // SHA-256 entry hash: 64 hex characters, the value a support agent correlates a queue with.
+    [InlineData("entry_hash deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef mismatch")]
+    public void Redact_keeps_identifiers_a_support_agent_needs(string text)
+    {
+        var redacted = OperationLogWriter.Redact(text);
+
+        Assert.Equal(text, redacted);
+        Assert.DoesNotContain("<redacted>", redacted);
+    }
+
+    [Fact]
+    public void Redact_keeps_every_identifier_when_several_appear()
+    {
+        var text = "store 44444444-4444-4444-4444-444444444444 device 55555555-5555-5555-5555-555555555555 "
+            + "hash deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+
+        var redacted = OperationLogWriter.Redact(text);
+
+        Assert.Contains("44444444-4444-4444-4444-444444444444", redacted);
+        Assert.Contains("55555555-5555-5555-5555-555555555555", redacted);
+        Assert.Contains("deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef", redacted);
+    }
+
+    [Fact]
+    public void Redact_still_removes_a_base64url_token_of_40_characters()
+    {
+        // 40 chars, base64url alphabet, contains letters outside a-f on purpose.
+        const string token = "aB3dE9gH2jK5mN8pQ1rS4tU7vW0xY3zA6cD9fG2h";
+        var redacted = OperationLogWriter.Redact($"token={token}");
+
+        Assert.DoesNotContain(token, redacted);
+        Assert.Contains("<redacted>", redacted);
+    }
+
+    [Fact]
+    public void Redact_removes_a_jwt_and_its_identifier_shaped_payload_is_not_the_reason()
+    {
+        const string jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0";
+        var redacted = OperationLogWriter.Redact($"Authorization: Bearer {jwt}");
+
+        Assert.DoesNotContain("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", redacted);
+        Assert.Contains("<redacted>", redacted);
+    }
+
+    [Theory]
+    // Long identifiers and constants are not secrets and must not be silently destroyed.
+    [InlineData("configuration_management_interface")]
+    [InlineData("OrderCreatedSuccessfullyProcessing")]
+    [InlineData("MAXIMUM_OPERATION_QUEUE_DEPTH_EXCEEDED")]
+    public void Redact_does_not_swallow_prose_or_identifier_names(string text)
+    {
+        Assert.Equal(text, OperationLogWriter.Redact(text));
+    }
+
+    [Fact]
+    public void Redact_keeps_a_guid_whose_digits_look_like_a_phone_number()
+    {
+        // The phone rule must not bite inside a GUID: this one has a 9-leading run of digits.
+        const string guid = "00000000-0000-4000-8000-912345678901";
+
+        Assert.Equal(guid, OperationLogWriter.Redact(guid));
+    }
+
+    [Fact]
+    public void Redact_is_idempotent_so_FormatLine_can_run_it_again()
+    {
+        var once = OperationLogWriter.Redact(
+            "phone 09123456789 token aB3dE9gH2jK5mN8pQ1rS4tU7vW0xY3zA6cD9fG2h "
+            + "store 44444444-4444-4444-4444-444444444444");
+
+        Assert.Equal(once, OperationLogWriter.Redact(once));
+        Assert.Contains("44444444-4444-4444-4444-444444444444", once);
+    }
+
+    // ---- Q-REVIEW-PR60-2 note 2: the comment promised separators, the pattern did not --------
+
+    [Theory]
+    [InlineData("phone 0912-345-6789 called")]
+    [InlineData("phone 0912 345 6789 called")]
+    [InlineData("phone +98 912 345 6789 called")]
+    [InlineData("phone 00989123456789 called")]
+    [InlineData("phone 09123456789 called")]
+    [InlineData("phone ۰۹۱۲۳۴۵۶۷۸۹ called")]
+    [InlineData("phone ۰۹۱۲-۳۴۵-۶۷۸۹ called")]
+    public void Redact_removes_phone_numbers_however_they_are_written(string text)
+    {
+        var redacted = OperationLogWriter.Redact(text);
+
+        Assert.Contains("<phone>", redacted);
+        Assert.DoesNotContain("912", redacted);
+    }
+
+    [Fact]
+    public void A_phone_does_not_eat_an_adjacent_identifier()
+    {
+        // The lookbehind/lookahead guards must stop the phone rule from matching inside a hex run.
+        const string text = "a09123456789b";
+
+        Assert.Equal(text, OperationLogWriter.Redact(text));
+    }
+
+    // ---- Q-REVIEW-PR60-2 note 3: FormatLine redacts, so no caller can leak by forgetting -------
+
+    [Fact]
+    public void FormatLine_redacts_a_message_that_reaches_it_unredacted()
+    {
+        var line = OperationLogWriter.FormatLine(
+            FixedNow, "ERROR", "Sync", "token=aB3dE9gH2jK5mN8pQ1rS4tU7vW0xY3zA6cD9fG2h", null);
+
+        Assert.DoesNotContain("aB3dE9gH2jK5mN8pQ1rS4tU7vW0xY3zA6cD9fG2h", line);
+        Assert.Contains("<redacted>", line);
+    }
+
+    [Fact]
+    public void FormatLine_redacts_an_exception_message_that_embeds_a_phone_number()
+    {
+        var line = OperationLogWriter.FormatLine(
+            FixedNow, "ERROR", "Sms", "delivery failed",
+            new InvalidOperationException("no route to 0912-345-6789"));
+
+        Assert.Contains("<phone>", line);
+        Assert.DoesNotContain("0912-345-6789", line);
+    }
+
+    [Fact]
+    public void FormatLine_keeps_an_identifier_in_the_message()
+    {
+        var line = OperationLogWriter.FormatLine(
+            FixedNow, "INFO", "Hub", "store 44444444-4444-4444-4444-444444444444 started", null);
+
+        Assert.Contains("44444444-4444-4444-4444-444444444444", line);
+    }
+
+    [Fact]
+    public void Write_stores_the_redacted_form_even_when_the_caller_forgets()
+    {
+        var writer = NewWriter();
+
+        writer.Write("ERROR", "Sync", "token=aB3dE9gH2jK5mN8pQ1rS4tU7vW0xY3zA6cD9fG2h "
+            + "store 44444444-4444-4444-4444-444444444444");
+
+        var content = File.ReadAllText(writer.CurrentFilePath);
+        Assert.DoesNotContain("aB3dE9gH2jK5mN8pQ1rS4tU7vW0xY3zA6cD9fG2h", content);
+        Assert.Contains("44444444-4444-4444-4444-444444444444", content);
+    }
 }
