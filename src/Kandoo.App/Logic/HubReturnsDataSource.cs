@@ -253,18 +253,20 @@ public sealed class HubReturnsDataSource
                  input.ProductBaseVersion is long baseVersion &&
                  baseVersion > 0)
         {
-            var editor = new HubProductEditorDataSource(_client, _settings);
             var nextStock = checked(currentStock + input.ReturnQuantityMillis);
-            await editor.UpdateProductDetailedAsync(
-                new ProductEditorUpdateRequest(
-                    ProductId: input.ProductId!,
-                    BaseVersion: baseVersion,
-                    StockMillis: nextStock,
-                    Specification: $"برگشت فاکتور {input.InvoiceNumber.Trim()}: {input.Reason.Trim()}",
-                    IncludeSpecification: true,
-                    OperationId: $"{operationId}-stock"),
-                cancellationToken);
-            stockAdjustedInHub = true;
+            if (nextStock >= 0)
+            {
+                var editor = new HubProductEditorDataSource(_client, _settings);
+                await editor.UpdateProductDetailedAsync(
+                    new ProductEditorUpdateRequest(
+                        ProductId: input.ProductId!,
+                        BaseVersion: baseVersion,
+                        StockMillis: nextStock,
+                        IncludeSpecification: false,
+                        OperationId: $"{operationId}-stock"),
+                    cancellationToken);
+                stockAdjustedInHub = true;
+            }
         }
 
         var record = new ReturnEventRecord(

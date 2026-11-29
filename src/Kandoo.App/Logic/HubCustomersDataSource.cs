@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Kandoo.Core;
 
@@ -183,17 +184,98 @@ public static class CustomerDirectoryFilter
         string? searchQuery)
     {
         ArgumentNullException.ThrowIfNull(customers);
-        var normalized = HubConnectionResolver.NormalizeSearchDigits(searchQuery);
+        var normalized = NormalizeTextSearchKey(searchQuery);
         if (string.IsNullOrEmpty(normalized))
         {
             return customers;
         }
 
+        var phoneKey = NormalizePhoneSearchKey(searchQuery);
         return customers
             .Where(row =>
-                HubConnectionResolver.NormalizeSearchDigits(row.Name).Contains(normalized, StringComparison.Ordinal) ||
-                HubConnectionResolver.NormalizeSearchDigits(row.Phone).Contains(normalized, StringComparison.Ordinal))
+                NormalizeTextSearchKey(row.Name).Contains(normalized, StringComparison.Ordinal) ||
+                NormalizeTextSearchKey(row.Phone).Contains(normalized, StringComparison.Ordinal) ||
+                (!string.IsNullOrEmpty(phoneKey) &&
+                 NormalizePhoneSearchKey(row.Phone).Contains(phoneKey, StringComparison.Ordinal)))
             .ToArray();
+    }
+
+    internal static string NormalizeTextSearchKey(string? value)
+    {
+        var raw = HubConnectionResolver.NormalizeSearchDigits(value);
+        if (string.IsNullOrEmpty(raw))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(raw.Length);
+        var previousWasSpace = false;
+        foreach (var ch in raw)
+        {
+            if (ch is '\u200C' or '\u200E' or '\u200F' || char.IsWhiteSpace(ch))
+            {
+                if (builder.Length > 0 && !previousWasSpace)
+                {
+                    builder.Append(' ');
+                    previousWasSpace = true;
+                }
+
+                continue;
+            }
+
+            previousWasSpace = false;
+            builder.Append(ch);
+        }
+
+        if (builder.Length > 0 && builder[^1] == ' ')
+        {
+            builder.Length--;
+        }
+
+        return builder.ToString();
+    }
+
+    internal static string NormalizePhoneSearchKey(string? value)
+    {
+        var raw = HubConnectionResolver.NormalizeSearchDigits(value);
+        if (string.IsNullOrEmpty(raw))
+        {
+            return string.Empty;
+        }
+
+        var digits = new StringBuilder(raw.Length);
+        foreach (var ch in raw)
+        {
+            if (ch is >= '0' and <= '9')
+            {
+                digits.Append(ch);
+            }
+            else if (ch is '+' or ' ' or '-' or '–' or '(' or ')' or '\u00A0' or '\u2009' or '\u200C' or '\u200E' or '\u200F')
+            {
+                continue;
+            }
+            else
+            {
+                // Contains non-phone letters/symbols; do not treat as a pure phone query.
+                return string.Empty;
+            }
+        }
+
+        var s = digits.ToString();
+        if (s.StartsWith("0098", StringComparison.Ordinal) && s.Length > 4)
+        {
+            s = s[4..];
+        }
+        else if (s.StartsWith("989", StringComparison.Ordinal))
+        {
+            s = s[2..];
+        }
+        else if (s.StartsWith("09", StringComparison.Ordinal))
+        {
+            s = s[1..];
+        }
+
+        return s;
     }
 }
 

@@ -17,6 +17,7 @@ public partial class ProductEditorPage : ContentPage
     private IReadOnlyList<GroupOption> _createSubGroups = Array.Empty<GroupOption>();
     private IReadOnlyList<GroupOption> _editSubGroups = Array.Empty<GroupOption>();
     private IReadOnlyList<ProductOperatorField> _currentOperatorFields = Array.Empty<ProductOperatorField>();
+    private string? _currentSpecification;
     private bool _stockUnconfirmed;
     private ProductRow? _editingProduct;
     private long _currentVersion = 1;
@@ -84,8 +85,10 @@ public partial class ProductEditorPage : ContentPage
         _currentVersion = Math.Max(1, product.Version);
         _currentStockMillis = product.StockMillis ?? 0;
         _currentOperatorFields = product.OperatorFields ?? Array.Empty<ProductOperatorField>();
+        _currentSpecification = product.Specification;
         _stockUnconfirmed = product.StockUnconfirmed ||
-                            HubProductEditorDataSource.HasUnconfirmedStockMarker(_currentOperatorFields);
+                            HubProductEditorDataSource.HasUnconfirmedStockMarker(_currentOperatorFields) ||
+                            HubProductEditorDataSource.HasUnconfirmedStockSpecificationMarker(_currentSpecification);
 
         EditNameEntry.Text = product.Name;
         EditPriceEntry.Text = product.UnitPriceRials.ToString(CultureInfo.InvariantCulture);
@@ -888,11 +891,15 @@ public partial class ProductEditorPage : ContentPage
         try
         {
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
-            var reasonNote = $"آخرین تعدیل موجودی ({HubConnectionResolver.FormatSignedStockDelta(deltaMillis)}): {StockReasonEntry.Text!.Trim()}";
-            var hadUnconfirmedMarker = _stockUnconfirmed ||
-                                       HubProductEditorDataSource.HasUnconfirmedStockMarker(_currentOperatorFields);
-            var confirmedFields = hadUnconfirmedMarker
+            var hadUnconfirmedFieldMarker = _stockUnconfirmed ||
+                                            HubProductEditorDataSource.HasUnconfirmedStockMarker(_currentOperatorFields);
+            var confirmedFields = hadUnconfirmedFieldMarker
                 ? HubProductEditorDataSource.StripUnconfirmedStockMarker(_currentOperatorFields)
+                : null;
+            var hadUnconfirmedSpecMarker =
+                HubProductEditorDataSource.HasUnconfirmedStockSpecificationMarker(_currentSpecification);
+            var cleanedSpecification = hadUnconfirmedSpecMarker
+                ? HubProductEditorDataSource.StripUnconfirmedStockSpecificationMarker(_currentSpecification)
                 : null;
 
             var updated = await source.UpdateProductDetailedAsync(new ProductEditorUpdateRequest(
@@ -900,14 +907,19 @@ public partial class ProductEditorPage : ContentPage
                 BaseVersion: _currentVersion,
                 StockMillis: nextStockMillis,
                 OperatorFields: confirmedFields,
-                Specification: reasonNote,
-                IncludeSpecification: true));
+                Specification: cleanedSpecification,
+                IncludeSpecification: hadUnconfirmedSpecMarker));
 
             _currentVersion = updated.Version;
             _currentStockMillis = updated.StockMillis ?? nextStockMillis;
             if (confirmedFields is not null)
             {
                 _currentOperatorFields = confirmedFields;
+            }
+
+            if (hadUnconfirmedSpecMarker)
+            {
+                _currentSpecification = cleanedSpecification;
             }
 
             _stockUnconfirmed = false;

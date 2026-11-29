@@ -111,7 +111,7 @@ public partial class ProductsPage : ContentPage
         try
         {
             var source = new HubProductDataSource(_httpClient, _settings!);
-            _allRows = await source.LoadProductsAsync(groupId: null, query: null, limit: 200);
+            _allRows = await source.LoadAllProductsAsync();
             try
             {
                 var editorSource = new HubProductEditorDataSource(_httpClient, _settings!);
@@ -151,7 +151,7 @@ public partial class ProductsPage : ContentPage
 
     private void RenderFilteredRows()
     {
-        var visible = ProductCatalogFilter.Apply(_allRows, _activeFilter, SearchEntry.Text);
+        var visible = ProductCatalogFilter.Apply(_allRows, _activeFilter, SearchEntry.Text, _groupNamesById);
         ProductItems.Children.Clear();
 
         foreach (var row in visible)
