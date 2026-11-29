@@ -79,7 +79,7 @@ public partial class SetupWizardPage : ContentPage
         StatusLabel.Text = "مرحله ۳: مسیر و برنامه پشتیبان را انتخاب کنید.";
     }
 
-    private void OnStartShopClicked(object? sender, EventArgs e)
+    private async void OnStartShopClicked(object? sender, EventArgs e)
     {
         StoreNameError.Text = string.IsNullOrWhiteSpace(StoreNameEntry.Text) ? "نام فروشگاه را وارد کنید." : string.Empty;
         ManagerNameError.Text = string.IsNullOrWhiteSpace(ManagerNameEntry.Text) ? "نام مدیر را وارد کنید." : string.Empty;
@@ -93,25 +93,40 @@ public partial class SetupWizardPage : ContentPage
             return;
         }
 
+        StartShopButton.IsEnabled = false;
+        Step1Progress.IsVisible = true;
+        Step1Progress.IsRunning = true;
+        Step1ProgressText.IsVisible = true;
+        StatusLabel.Text = "در حال آماده‌سازی فروشگاه…";
         try
         {
+            // Yield so the progress indicator is painted before the local outbox and process work.
+            await Task.Yield();
             _demoCode = _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
             DemoCodeLabel.Text = "کد نمایشی: " + _demoCode;
             DemoCodeFeedback.Text = string.Empty;
             DemoCodeEntry.Text = string.Empty;
             _lastError = null;
             CopyReportButton.IsVisible = false;
-            AdvanceToStep2();
-            // Start now, without blocking the code entry step.
+            // Async Hub startup keeps the UI responsive while step 1 shows progress.
             SetupActivityIndicator.IsRunning = true;
             SetupActivityIndicator.IsVisible = true;
             _setupTask = InitializeInBackgroundAsync(StoreNameEntry.Text.Trim());
+            await _setupTask;
+            AdvanceToStep2();
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            StatusLabel.Text = "کد نمایشی در صندوق خروجی نوشته نشد: " + exception.Message;
+            StatusLabel.Text = "آماده‌سازی فروشگاه ناموفق بود: " + exception.Message;
             CopyReportButton.IsVisible = true;
+        }
+        finally
+        {
+            Step1Progress.IsRunning = false;
+            Step1Progress.IsVisible = false;
+            Step1ProgressText.IsVisible = false;
+            StartShopButton.IsEnabled = true;
         }
     }
 

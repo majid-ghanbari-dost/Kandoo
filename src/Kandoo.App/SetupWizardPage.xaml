@@ -39,6 +39,10 @@
                         <Entry x:Name="ManagerPhoneEntry" Style="{StaticResource InputStyle}" Keyboard="Telephone" Placeholder="۰۹…" />
                         <Label x:Name="ManagerPhoneError" TextColor="#9A3B0A" FontSize="13" IsVisible="False" />
                         <Label Style="{StaticResource BodyStyle}" Text="اولین کاربر مدیر فروشگاه می‌شود." />
+                        <ActivityIndicator x:Name="Step1Progress" IsVisible="False" IsRunning="False"
+                                           HorizontalOptions="Center" />
+                        <Label x:Name="Step1ProgressText" Style="{StaticResource BodyStyle}" IsVisible="False"
+                               Text="در حال راه‌اندازی هاب و آماده‌سازی فروشگاه…" />
                         <Button x:Name="StartShopButton"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Text="ارسال کد تأیید نمایشی"
