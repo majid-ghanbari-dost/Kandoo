@@ -739,7 +739,11 @@ jobs:
           $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
           if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
           $sha = "${{ github.sha }}".Substring(0, 7)
-          $notes = "Kandoo installer built from main at $sha. This is a moving build, not a signed release."
+          # The tag is the fixed bare 'main-latest' so the link in docs/STATUS.md never moves, which
+          # means the tag cannot say which build it holds. The app's version check reads this stamp
+          # (Q-REVIEW-PR60 finding 1); without it, 'check for a new version' could never compare.
+          $version = "1.1.0.${{ github.run_number }}"
+          $notes = "version=$version`n`nKandoo installer built from main at $sha (run ${{ github.run_number }}). This is a moving build, not a signed release."
           # The helper replaces its own asset by name, so the link never 404s after a rebuild.
           # Annotated on failure: publishing needs contents:write, and a missing permission failed
           # this main-only step with nothing but 'exit code 1' on every single main run.

@@ -118,7 +118,10 @@ jobs:
           $apk = 'artifacts/kandoo-app-c59-android-release.apk'
           if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw "MISSING $apk" }
           $sha = "${{ github.sha }}".Substring(0, 7)
-          $notes = "Kandoo Android build from main at $sha. Debug-signed store candidate for the pilot, not a Play upload."
+          # Same version stamp as the installer (Q-REVIEW-PR60 finding 1): both assets share one
+          # release, and the app's version check reads this rather than the fixed tag name.
+          $version = "1.1.0.${{ github.run_number }}"
+          $notes = "version=$version`n`nKandoo Android build from main at $sha (run ${{ github.run_number }}). Debug-signed store candidate for the pilot, not a Play upload."
           # The installer job may publish first; the helper updates the same release and only its
           # own asset, so the two never fight over the tag.
           try {
