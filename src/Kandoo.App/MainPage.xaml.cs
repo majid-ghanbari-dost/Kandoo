@@ -19,6 +19,8 @@ public partial class MainPage : ContentPage
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         InitializeComponent();
 #if ANDROID
+        AndroidAppVersionLabel.Text = $"نسخهٔ {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})";
+        AndroidAppVersionLabel.IsVisible = true;
         AndroidStoreOfflineBanner.Attach(this);
 #endif
         _coordinator = new ReviewQueueCoordinator(
