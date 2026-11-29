@@ -33,6 +33,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     private bool _isLoading;
     private bool _connectivitySubscribed;
     private bool _outboxUnavailable;
+    private string? _outboxSyncMessage;
     private int _pendingProductCount;
     private DateTimeOffset? _cachedAt;
     private EventHandler<ConnectivityChangedEventArgs>? _connectivityHandler;
@@ -345,6 +346,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     private async Task RefreshOutboxStateAsync()
     {
         _outboxUnavailable = false;
+        _outboxSyncMessage = null;
         if (_outbox is null)
         {
             _pendingProductCount = 0;
@@ -359,11 +361,13 @@ internal sealed class AndroidStoreProductsPage : ContentPage
                 var result = await _outbox.SyncAsync(_settings);
                 _pendingProductCount = result.Remaining;
                 _outboxUnavailable = result.Error is not null;
+                _outboxSyncMessage = result.Error;
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
             _outboxUnavailable = true;
+            _outboxSyncMessage = $"صف همگام‌سازی قابل‌خواندن یا ارسال نبود؛ اطلاعات محلی حفظ شده است. {exception.Message}";
         }
     }
 
@@ -371,7 +375,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     {
         if (_outboxUnavailable)
         {
-            return $"{message} صف همگام‌سازی قابل‌خواندن یا ارسال نبود؛ اطلاعات محلی حفظ شده است.";
+            return $"{message} {_outboxSyncMessage ?? "صف همگام‌سازی قابل‌خواندن یا ارسال نبود؛ اطلاعات محلی حفظ شده است."}";
         }
         return _pendingProductCount > 0
             ? $"{message} {_pendingProductCount} کالای جدید در صف همگام‌سازی است."
