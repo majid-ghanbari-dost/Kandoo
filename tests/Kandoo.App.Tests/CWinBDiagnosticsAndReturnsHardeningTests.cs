@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Kandoo.App;
@@ -273,6 +274,330 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
             Assert.Contains("StorePageDiagnostics.RecordPageError(", code, StringComparison.Ordinal);
             Assert.DoesNotContain("_lastError = exception.Message;", code, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task HubReturnsDataSource_WhenHubReturns404_PatchesStockWithoutOverwritingSpecificationAndHandlesNegativeLedger()
+    {
+        var ledgerDir = Path.Combine(_tempRoot, "return-ledger");
+        Directory.CreateDirectory(ledgerDir);
+
+        var storeId = Guid.Parse("22222222-3333-4444-5555-666666666666");
+        var settings = new HubConnectionSettings("http://127.0.0.1:5199", storeId, "tok_test_session_12345678901234567890");
+        string? capturedPatchBody = null;
+        var patchCallCount = 0;
+
+        using var handler = new StubHttpMessageHandler(async (request, cancellationToken) =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (request.Method == HttpMethod.Post && path.EndsWith("/returns", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound)
+                {
+                    Content = new StringContent("{\"code\":\"NOT_FOUND\"}", Encoding.UTF8, "application/json")
+                };
+            }
+
+            if (request.Method == HttpMethod.Patch && path.Contains("/products/", StringComparison.Ordinal))
+            {
+                patchCallCount++;
+                capturedPatchBody = request.Content is null
+                    ? null
+                    : await request.Content.ReadAsStringAsync(cancellationToken);
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"status\":\"SUCCEEDED\",\"response\":{\"version\":4,\"stock_millis\":7000}}",
+                        Encoding.UTF8,
+                        "application/json")
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var source = new HubReturnsDataSource(httpClient, settings, ledgerDir);
+
+        var outcome = await source.SubmitReturnAsync(new ReturnSubmissionInput(
+            InvoiceNumber: "INV-501",
+            ProductId: "holoo-1001",
+            ProductName: "پیچ گوشتی صنعتی",
+            ReturnQuantityMillis: 2_000,
+            Reason: "بسته‌بندی مخدوش",
+            RefundMethod: ReturnRefundMethod.Cash,
+            CurrentProductStockMillis: 5_000,
+            ProductBaseVersion: 3,
+            OperationId: "op-return-501"));
+
+        Assert.False(outcome.Event.SyncedToHubReturnEndpoint);
+        Assert.True(outcome.Event.StockAdjustedInHub);
+        Assert.Equal(1, patchCallCount);
+        Assert.NotNull(capturedPatchBody);
+
+        using (var patchDoc = JsonDocument.Parse(capturedPatchBody!))
+        {
+            Assert.Equal("op-return-501-stock", patchDoc.RootElement.GetProperty("operation_id").GetString());
+            Assert.Equal(3L, patchDoc.RootElement.GetProperty("base_version").GetInt64());
+            var payload = patchDoc.RootElement.GetProperty("payload");
+            Assert.Equal(7_000L, payload.GetProperty("stock_millis").GetInt64());
+            // Regression guard (Q-REVIEW-PR59-PR63): return stock adjustment must NEVER overwrite catalog specification.
+            Assert.False(payload.TryGetProperty("specification", out _));
+        }
+
+        // Negative-stock guard: if currentStock + returnQuantity is still negative, do not crash with Hub HTTP 400;
+        // record the return event durably in JSONL with StockAdjustedInHub = false.
+        var negativeOutcome = await source.SubmitReturnAsync(new ReturnSubmissionInput(
+            InvoiceNumber: "INV-502",
+            ProductId: "holoo-1002",
+            ProductName: "آچار فرانسه",
+            ReturnQuantityMillis: 1_000,
+            Reason: "تعویض سایز",
+            RefundMethod: ReturnRefundMethod.CreditDeduction,
+            CurrentProductStockMillis: -4_000,
+            ProductBaseVersion: 2,
+            OperationId: "op-return-502"));
+
+        Assert.False(negativeOutcome.Event.StockAdjustedInHub);
+        Assert.Equal(1, patchCallCount);
+        Assert.Equal(2, source.ReadLocalRecords().Count);
+    }
+
+    [Fact]
+    public void HubProductEditorDataSource_StripUnconfirmedStockSpecificationMarker_RemovesTokenWhilePreservingCatalogSpecs()
+    {
+        const string holooSpec = "UNCONFIRMED_STOCK | مدل GSB-13 | آلمان | واحد: عدد";
+        Assert.True(HubProductEditorDataSource.HasUnconfirmedStockSpecificationMarker(holooSpec));
+        Assert.Equal(
+            "مدل GSB-13 | آلمان | واحد: عدد",
+            HubProductEditorDataSource.StripUnconfirmedStockSpecificationMarker(holooSpec));
+
+        Assert.True(HubProductEditorDataSource.HasUnconfirmedStockSpecificationMarker("UNCONFIRMED_STOCK"));
+        Assert.Null(HubProductEditorDataSource.StripUnconfirmedStockSpecificationMarker("UNCONFIRMED_STOCK"));
+
+        const string normalSpec = "ابعاد ۴۰×۶۰ سانتی‌متر";
+        Assert.False(HubProductEditorDataSource.HasUnconfirmedStockSpecificationMarker(normalSpec));
+        Assert.Equal(normalSpec, HubProductEditorDataSource.StripUnconfirmedStockSpecificationMarker(normalSpec));
+    }
+
+    [Fact]
+    public void HubLocalBackupOperations_ValidatesSqliteHeaderCopiesAtomicallyAndCleansStaleWalOnRestore()
+    {
+        var dbDir = Path.Combine(_tempRoot, "hub-data");
+        var backupDir = Path.Combine(_tempRoot, "backups");
+        Directory.CreateDirectory(dbDir);
+        Directory.CreateDirectory(backupDir);
+
+        var liveDbPath = Path.Combine(dbDir, "hub.db");
+        var liveWalPath = liveDbPath + "-wal";
+        var liveShmPath = liveDbPath + "-shm";
+
+        File.WriteAllBytes(liveDbPath, BuildValidSqlitePayload("live-db-v1"));
+        File.WriteAllBytes(liveWalPath, Encoding.UTF8.GetBytes("active-wal-frames-v1"));
+        File.WriteAllBytes(liveShmPath, Encoding.UTF8.GetBytes("shm-index"));
+
+        var snapshotPath = Path.Combine(backupDir, "kandoo-hub-20261129T120000Z-aaaa.db");
+        HubLocalBackupOperations.CreateSharedSnapshotCopy(liveDbPath, snapshotPath);
+        Assert.True(File.Exists(snapshotPath));
+        Assert.True(File.Exists(snapshotPath + "-wal"));
+
+        // Corrupt/non-SQLite files must be rejected before touching live hub.db.
+        var corruptBackupPath = Path.Combine(backupDir, "corrupt.db");
+        File.WriteAllBytes(corruptBackupPath, Encoding.UTF8.GetBytes("not a sqlite file at all, even if padded past 100 bytes -----------------------------------------------------------------------"));
+        Assert.Throws<InvalidDataException>(() =>
+            HubLocalBackupOperations.RestoreValidatedBackupToDatabase(corruptBackupPath, liveDbPath));
+
+        // Clean checkpointed backup (without -wal) must remove stale live -wal and -shm sidecars on restore.
+        var cleanBackupPath = Path.Combine(backupDir, "kandoo-hub-20261128T230000Z-bbbb.db");
+        var cleanPayload = BuildValidSqlitePayload("restored-clean-checkpointed-db");
+        File.WriteAllBytes(cleanBackupPath, cleanPayload);
+
+        HubLocalBackupOperations.RestoreValidatedBackupToDatabase(cleanBackupPath, liveDbPath);
+        Assert.Equal(cleanPayload, File.ReadAllBytes(liveDbPath));
+        Assert.False(File.Exists(liveWalPath));
+        Assert.False(File.Exists(liveShmPath));
+    }
+
+    [Fact]
+    public async Task HubProductDataSource_CapsPerRequestLimitAt100AndFollowsNextCursorAcrossPages()
+    {
+        var storeId = Guid.Parse("77777777-8888-9999-aaaa-bbbbbbbbbbbb");
+        var settings = new HubConnectionSettings("http://127.0.0.1:5199", storeId, "tok_products_page_1234567890123456");
+        var seenUrls = new List<string>();
+
+        using var handler = new StubHttpMessageHandler((request, _) =>
+        {
+            var uri = request.RequestUri!;
+            seenUrls.Add(uri.PathAndQuery);
+            var query = uri.Query;
+
+            // Mirror HubProductCatalogService.List: any limit > 100 is rejected with HTTP 400.
+            var limitMatch = System.Text.RegularExpressions.Regex.Match(query, @"(?:[?&])limit=(\d+)");
+            if (limitMatch.Success)
+            {
+                var parsedLimit = int.Parse(limitMatch.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                if (parsedLimit is < 1 or > 100)
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    {
+                        Content = new StringContent("{\"code\":\"VALIDATION_ERROR\"}", Encoding.UTF8, "application/json")
+                    });
+                }
+            }
+
+            string payload;
+            if (!query.Contains("cursor=", StringComparison.Ordinal))
+            {
+                payload = BuildProductPageJson(startIndex: 1, count: 100, nextCursor: "cur-page-2");
+            }
+            else if (query.Contains("cursor=cur-page-2", StringComparison.Ordinal))
+            {
+                payload = BuildProductPageJson(startIndex: 101, count: 100, nextCursor: "cur-page-3");
+            }
+            else
+            {
+                payload = BuildProductPageJson(startIndex: 201, count: 30, nextCursor: null);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            });
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var source = new HubProductDataSource(httpClient, settings);
+
+        // 1. Existing callers passing limit: 200 (e.g. AndroidStoreProductsPage) succeed via two 100-item pages.
+        var twoHundred = await source.LoadProductsAsync(groupId: null, query: null, limit: 200);
+        Assert.Equal(200, twoHundred.Count);
+        Assert.Equal("p-1", twoHundred[0].ProductId);
+        Assert.Equal("p-200", twoHundred[199].ProductId);
+        Assert.Equal(2, seenUrls.Count);
+        Assert.All(seenUrls, u => Assert.Contains("limit=100", u, StringComparison.Ordinal));
+
+        // 2. LoadAllProductsAsync traverses all cursor pages and returns all 230 catalog items.
+        seenUrls.Clear();
+        var all = await source.LoadAllProductsAsync();
+        Assert.Equal(230, all.Count);
+        Assert.Equal("p-230", all[229].ProductId);
+        Assert.Equal(3, seenUrls.Count);
+    }
+
+    [Fact]
+    public void HubAccountingDataSource_SummarizeStockByGroup_ResolvesGroupNamesAndHandlesLargeValuesWithoutInt64Overflow()
+    {
+        var groupMap = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["grp-power-tools"] = "ابزار برقی"
+        };
+
+        var products = new[]
+        {
+            new ProductRow(
+                ProductId: "p-1",
+                Name: "کابل صنعتی سنگین",
+                GroupId: "grp-power-tools",
+                UnitPriceRials: 1_200_000_000L,
+                IsActive: true,
+                StockMillis: 20_000_000L, // 20,000 units * 1,000,000,000 Rials -> 20,000,000,000,000 Rials (intermediate product > Int64.MaxValue!)
+                PurchasePriceRials: 1_000_000_000L),
+            new ProductRow(
+                ProductId: "p-2",
+                Name: "پیچ متفرقه",
+                GroupId: "grp-orphan-technical-id",
+                UnitPriceRials: 50_000L,
+                IsActive: true,
+                StockMillis: 2_000L,
+                PurchasePriceRials: 30_000L)
+        };
+
+        var groups = HubAccountingDataSource.SummarizeStockByGroup(products, groupMap);
+
+        Assert.Equal(2, groups.Count);
+        Assert.Equal("ابزار برقی", groups[0].GroupName);
+        Assert.Equal(20_000_000_000_000L, groups[0].TotalValueRials);
+        Assert.Equal("بدون گروه", groups[1].GroupName);
+        Assert.Equal(60_000L, groups[1].TotalValueRials);
+    }
+
+    [Fact]
+    public void CustomerAndProductFilters_MatchE164PhonesLocalZeroNineQueriesZwnjCompoundsAndGroupNames()
+    {
+        var customers = new[]
+        {
+            new CustomerRow("c-1", "محمد\u200cرضا کریمی", "+989123456789", 2_500_000, 0),
+            new CustomerRow("c-2", "سارا حسینی", "+989351112233", 1_000_000, 200_000)
+        };
+
+        // Local 09..., Persian spaced digits, and ZWNJ/space customer name queries all match E.164 Hub rows.
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "09123456789"));
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "۰۹۱۲ ۳۴۵"));
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "0912-345-6789"));
+        Assert.Single(CustomerDirectoryFilter.Apply(customers, "محمد رضا"));
+
+        var groups = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["grp-hand-tools"] = "ابزار دستی"
+        };
+        var products = new[]
+        {
+            new ProductRow("p-1", "پیچ\u200cگوشتی چهارسو", "grp-hand-tools", 180_000, true, ProductTagNumber: 42),
+            new ProductRow("p-2", "شیرآلات اهرمی", null, 950_000, true, ProductTagNumber: 43)
+        };
+
+        Assert.Single(ProductCatalogFilter.Apply(products, ProductListFilter.All, "پیچ گوشتی", groups));
+        Assert.Single(ProductCatalogFilter.Apply(products, ProductListFilter.All, "شیر آلات", groups));
+        Assert.Single(ProductCatalogFilter.Apply(products, ProductListFilter.All, "ابزار دستی", groups));
+    }
+
+    private static string BuildProductPageJson(int startIndex, int count, string? nextCursor)
+    {
+        var items = Enumerable.Range(startIndex, count)
+            .Select(i => new
+            {
+                product_id = $"p-{i}",
+                name = $"کالا {i}",
+                unit_price_rials = 100_000L,
+                is_active = true,
+                version = 1L,
+                stock_millis = 1_000L
+            })
+            .ToArray();
+
+        return JsonSerializer.Serialize(new
+        {
+            status = "OK",
+            items,
+            total_count = 230,
+            next_cursor = nextCursor
+        });
+    }
+
+    private static byte[] BuildValidSqlitePayload(string marker)
+    {
+        var payload = new byte[256];
+        var header = Encoding.ASCII.GetBytes("SQLite format 3\0");
+        Buffer.BlockCopy(header, 0, payload, 0, header.Length);
+        var markerBytes = Encoding.UTF8.GetBytes(marker);
+        Buffer.BlockCopy(markerBytes, 0, payload, 100, Math.Min(markerBytes.Length, payload.Length - 100));
+        return payload;
+    }
+
+    private sealed class StubHttpMessageHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _responder;
+
+        public StubHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
+        {
+            _responder = responder;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
+            _responder(request, cancellationToken);
     }
 
     private static string FindRepoRoot()

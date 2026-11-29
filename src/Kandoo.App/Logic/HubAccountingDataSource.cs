@@ -180,7 +180,7 @@ public sealed class HubAccountingDataSource
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices?limit=200");
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices?limit=100");
         HubApiUtilities.Authorize(request, _settings);
         using var response = await _client.SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound || !response.IsSuccessStatusCode)
@@ -361,12 +361,13 @@ public sealed class HubAccountingDataSource
     }
 
     public static IReadOnlyList<InventoryGroupValueRow> SummarizeStockByGroup(
-        IReadOnlyList<ProductRow> products)
+        IReadOnlyList<ProductRow> products,
+        IReadOnlyDictionary<string, string>? groupNamesById = null)
     {
         ArgumentNullException.ThrowIfNull(products);
         return products
             .Where(p => p.IsActive && !p.StockUnconfirmed && p.PurchasePriceRials is not null)
-            .GroupBy(p => p.GroupDisplay, StringComparer.Ordinal)
+            .GroupBy(p => ResolveGroupDisplayName(p.GroupId, groupNamesById), StringComparer.Ordinal)
             .Select(g =>
             {
                 long groupValue = 0;
@@ -376,14 +377,43 @@ public sealed class HubAccountingDataSource
                     var cost = p.PurchasePriceRials ?? 0;
                     if (millis > 0 && cost > 0)
                     {
-                        groupValue += checked(millis * cost) / 1000;
+                        var itemValue = checked((long)(((Int128)millis * cost) / 1000));
+                        groupValue = checked(groupValue + itemValue);
                     }
                 }
 
                 return new InventoryGroupValueRow(g.Key, g.Count(), groupValue);
             })
             .OrderByDescending(r => r.TotalValueRials)
+            .ThenBy(r => r.GroupName, StringComparer.Ordinal)
             .ToArray();
+    }
+
+    private static string ResolveGroupDisplayName(
+        string? groupId,
+        IReadOnlyDictionary<string, string>? groupNamesById)
+    {
+        if (string.IsNullOrWhiteSpace(groupId))
+        {
+            return "بدون گروه";
+        }
+
+        var trimmed = groupId.Trim();
+        if (groupNamesById is not null &&
+            groupNamesById.TryGetValue(trimmed, out var mappedName) &&
+            !string.IsNullOrWhiteSpace(mappedName))
+        {
+            return mappedName.Trim();
+        }
+
+        // Hide opaque technical IDs (grp-..., GUIDs) when group metadata is unavailable.
+        if (Guid.TryParse(trimmed, out _) ||
+            trimmed.StartsWith("grp-", StringComparison.OrdinalIgnoreCase))
+        {
+            return "بدون گروه";
+        }
+
+        return trimmed;
     }
 
     private static AccountingPeriodStats ParsePeriod(string key, JsonElement period)

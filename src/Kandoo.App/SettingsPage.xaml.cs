@@ -301,13 +301,18 @@ public partial class SettingsPage : ContentPage
             var targetPath = Path.Combine(
                 backupDir,
                 HubStatusDataSource.BuildBackupFileName(DateTimeOffset.UtcNow));
-            File.Copy(dbPath, targetPath, overwrite: true);
+            HubLocalBackupOperations.CreateSharedSnapshotCopy(dbPath, targetPath);
 
             BackupValueLabel.TextColor = StoreSidebarHelper.Green;
             BackupValueLabel.Text = $"پشتیبان تازه ساخته شد: {targetPath}";
         }
         catch (Exception exception) when (IsExpected(exception))
         {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            ErrorTitleLabel.Text = "خطا در پشتیبان‌گیری";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyStatusLabel.Text = string.Empty;
+            ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود: {exception.Message}";
         }
@@ -341,6 +346,23 @@ public partial class SettingsPage : ContentPage
             return;
         }
 
+        try
+        {
+            HubLocalBackupOperations.ValidateSqliteBackupFile(latestBackup);
+            HubLocalBackupOperations.EnsureDestinationDatabaseNotInUse(dbPath);
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyStatusLabel.Text = string.Empty;
+            ErrorStateCard.IsVisible = true;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
+            return;
+        }
+
         var firstConfirm = await DisplayAlert(
             "بازیابی از پشتیبان (تأیید اول)",
             $"آیا مطمئن هستید که اطلاعات فعلی با فایل پشتیبان زیر جایگزین شود؟\n{Path.GetFileName(latestBackup)}\nقبل از جایگزینی، یک پشتیبان ایمنی تازه ساخته می‌شود.",
@@ -356,7 +378,7 @@ public partial class SettingsPage : ContentPage
             var safetyBackupPath = Path.Combine(
                 backupDir,
                 HubStatusDataSource.BuildBackupFileName(DateTimeOffset.UtcNow));
-            File.Copy(dbPath, safetyBackupPath, overwrite: true);
+            HubLocalBackupOperations.CreateSharedSnapshotCopy(dbPath, safetyBackupPath);
 
             var secondConfirm = await DisplayAlert(
                 "تأیید نهایی بازیابی",
@@ -370,12 +392,17 @@ public partial class SettingsPage : ContentPage
                 return;
             }
 
-            File.Copy(latestBackup, dbPath, overwrite: true);
+            HubLocalBackupOperations.RestoreValidatedBackupToDatabase(latestBackup, dbPath);
             BackupValueLabel.TextColor = StoreSidebarHelper.Green;
             BackupValueLabel.Text = $"بازیابی از «{Path.GetFileName(latestBackup)}» انجام شد (پشتیبان قبلی: {Path.GetFileName(safetyBackupPath)}).";
         }
         catch (Exception exception) when (IsExpected(exception))
         {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
+            ErrorDetailLabel.Text = exception.Message;
+            CopyStatusLabel.Text = string.Empty;
+            ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
         }
@@ -549,5 +576,5 @@ public partial class SettingsPage : ContentPage
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or
         FormatException or HttpRequestException or JsonException or InvalidOperationException or
-        TaskCanceledException or IOException or UnauthorizedAccessException or CryptographicException;
+        TaskCanceledException or IOException or InvalidDataException or UnauthorizedAccessException or CryptographicException;
 }
