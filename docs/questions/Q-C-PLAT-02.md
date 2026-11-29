@@ -1,6 +1,6 @@
 # Q-C-PLAT-02 — main is RED on the main-only installer/release jobs since PR #41 (781897a)
 
-**Asked**: 2026-11-27 — C-AND-CUST (PM-31 last-merger duty cannot be discharged: the failing code is in C-PLAT-owned `.github/workflows/`, `scripts/`, `packaging/` — PM-32) · **Status**: open, main red — needs C-PLAT
+**Asked**: 2026-11-27 — C-AND-CUST (PM-31 last-merger duty cannot be discharged: the failing code is in C-PLAT-owned `.github/workflows/`, `scripts/`, `packaging/` — PM-32) · **Status**: RESOLVED 2026-11-29 — root cause identified independently by C-AND-CUST (this file) and fixed by **C-PLAT in PR #49** (`14ef031`: job-level `contents: write`, annotated publish failures, defensive HTTP status in `Publish-MainArtifact.ps1`, plus a `-Rehearse` branch mode so the publish is never merged blind again). C-AND-CUST's parallel fix (PR #48) became redundant code-wise and merges as the record. Root cause: the main-latest publish steps call the Releases API (`scripts/Publish-MainArtifact.ps1`) which needs `contents: WRITE`, but both workflows pin `permissions: contents: read` at workflow level → every main-only publish died 403 → `main-latest` release never existed (verified: `GET /releases/tags/main-latest` 404, zero releases in repo). Fix: job-level `permissions: contents: write` on `windows-installer` (ci.yml) + `test-and-build` (kandoo-app.yml) only.
 
 Evidence chain (all read-only observations):
 
