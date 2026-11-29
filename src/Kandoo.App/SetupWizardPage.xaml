@@ -20,7 +20,7 @@
                            Text="۲. تأیید شماره مدیر" />
                     <Label Style="{StaticResource CaptionStyle}" Text="—" />
                     <Label x:Name="Step3Label" Style="{StaticResource CaptionStyle}"
-                           Text="۳. پایان" />
+                           Text="۳. پشتیبان‌گیری" />
                 </HorizontalStackLayout>
 
                 <!-- Step 1: Store name -->
@@ -60,15 +60,25 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Step 3: Finish -->
+                <!-- Step 3: Backup preferences (not yet activated by the Hub) -->
                 <Border x:Name="Step3Panel" Style="{StaticResource RowStyle}" IsVisible="False">
                     <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                        <Label Style="{StaticResource SectionTitleStyle}" Text="فروشگاه آماده است" />
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="پشتیبان‌گیری" />
+                        <Label Style="{StaticResource BodyStyle}" Text="مسیر پوشه پشتیبان" />
+                        <Entry x:Name="BackupPathEntry" Style="{StaticResource InputStyle}"
+                               Placeholder="مسیر کامل پوشه پشتیبان" />
+                        <Label Style="{StaticResource BodyStyle}" Text="برنامه پشتیبان‌گیری" />
+                        <Picker x:Name="BackupSchedulePicker" Title="برنامه را انتخاب کنید">
+                            <Picker.Items>
+                                <x:String>روزانه</x:String>
+                                <x:String>هفتگی</x:String>
+                            </Picker.Items>
+                        </Picker>
                         <Label Style="{StaticResource BodyStyle}"
-                               Text="پشتیبان‌گیری و برنامه زمان‌بندی آن هنوز در این مرحله تنظیم نشده‌اند." />
+                               Text="مسیر و برنامه فقط ذخیره می‌شوند؛ پشتیبان‌گیری خودکار هنوز فعال نیست و فعلاً فایلی ساخته نمی‌شود." />
                         <Button x:Name="FinishButton"
                                 Style="{StaticResource PrimaryButtonStyle}"
-                                Text="ورود به برنامه"
+                                Text="ذخیره و ورود به برنامه"
                                 Clicked="OnFinishClicked" />
                     </VerticalStackLayout>
                 </Border>

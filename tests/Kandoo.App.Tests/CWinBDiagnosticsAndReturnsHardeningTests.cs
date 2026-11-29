@@ -178,6 +178,36 @@ public sealed class CWinBDiagnosticsAndReturnsHardeningTests : IDisposable
     }
 
     [Fact]
+    public void StoreLocalSettingsStore_HydratesFromSetupWizardConfigurationWithoutOverwritingSavedOverrides()
+    {
+        var appDir = Path.Combine(_tempRoot, "setup-hydration");
+        var customBackupDir = Path.Combine(_tempRoot, "wizard-backups");
+        Directory.CreateDirectory(appDir);
+
+        var setupStore = new SetupConfigurationStore(appDir);
+        setupStore.Save(SetupConfiguration.Create(
+            storeName: "فروشگاه کندوی مرکزی",
+            managerName: "مریم رضایی",
+            managerPhone: "۰۹۱۲۳۴۵۶۷۸۹",
+            backupDirectory: customBackupDir,
+            backupSchedule: "weekly"));
+
+        var settingsStore = new StoreLocalSettingsStore(appDataDirectory: appDir);
+        var hydrated = settingsStore.Load();
+
+        Assert.Equal("فروشگاه کندوی مرکزی", hydrated.StoreName);
+        Assert.Equal("مریم رضایی", hydrated.ManagerName);
+        Assert.Equal("09123456789", hydrated.ManagerPhone);
+        Assert.Equal(Path.GetFullPath(customBackupDir), hydrated.BackupDirectory);
+        Assert.Equal("هفتگی + پشتیبان دوره‌ای هاب", hydrated.BackupSchedule);
+
+        settingsStore.Save(hydrated with { StoreName = "فروشگاه کندوی ویرایش‌شده" });
+        var afterOverride = settingsStore.Load();
+        Assert.Equal("فروشگاه کندوی ویرایش‌شده", afterOverride.StoreName);
+        Assert.Equal("مریم رضایی", afterOverride.ManagerName);
+    }
+
+    [Fact]
     public void AllCWinBPagesAndCrashViewer_WireRedactedDiagnosticsAndCleanPersianCopy()
     {
         var repoRoot = FindRepoRoot();

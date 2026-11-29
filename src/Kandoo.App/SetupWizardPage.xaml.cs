@@ -13,6 +13,8 @@ public partial class SetupWizardPage : ContentPage
 {
     private readonly IUserProfileStore _profiles;
     private readonly SharedTokenFile _tokenFile = new();
+    private readonly SetupConfigurationStore _configurationStore = new(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
     private HttpClient _http = new();
     private string? _lastError;
     private Process? _hubProcess;
@@ -32,6 +34,9 @@ public partial class SetupWizardPage : ContentPage
         // _http.BaseAddress is set dynamically in ConfigureShopAsync after a
         // free port is chosen for this run.
         InitializeComponent();
+        BackupPathEntry.Text = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
+        BackupSchedulePicker.SelectedIndex = 0;
         UpdateStepVisibility();
         StatusLabel.Text = "مرحله ۱: نام فروشگاه را وارد کنید.";
     }
@@ -70,7 +75,7 @@ public partial class SetupWizardPage : ContentPage
         Step2Label.TextColor = Colors.Gray;
         Step3Label.TextColor = Colors.Black;
 
-        StatusLabel.Text = "مرحله پایانی: برای ورود ادامه دهید.";
+        StatusLabel.Text = "مرحله ۳: مسیر و برنامه پشتیبان را انتخاب کنید.";
     }
 
     private void OnStartShopClicked(object? sender, EventArgs e)
@@ -265,6 +270,15 @@ public partial class SetupWizardPage : ContentPage
         if (_pendingToken is null || _hubBaseUrl is null) return;
         try
         {
+            var schedule = BackupSchedulePicker.SelectedIndex switch
+            {
+                0 => "daily",
+                1 => "weekly",
+                _ => null
+            };
+            var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
+                ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
+            _configurationStore.Save(configuration);
             _tokenFile.Save(_pendingToken);
             SaveHubBaseUrl(_hubBaseUrl);
             _profiles.Save(_shopProfile!);
@@ -358,5 +372,5 @@ public partial class SetupWizardPage : ContentPage
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or
         FormatException or InvalidOperationException or IOException or HttpRequestException or
-        TaskCanceledException or Win32Exception or SocketException or JsonException;
+        TaskCanceledException or Win32Exception or SocketException or JsonException or NotSupportedException;
 }

@@ -71,7 +71,9 @@ public sealed class StoreLocalSettingsStore
 
     public StoreLocalSettingsRecord Load()
     {
-        var defaults = StoreLocalSettingsRecord.CreateDefault(_defaultDataRoot);
+        var defaults = ApplySetupWizardFallbacks(
+            StoreLocalSettingsRecord.CreateDefault(_defaultDataRoot),
+            TryLoadSetupConfiguration());
         if (!File.Exists(FilePath))
         {
             return defaults;
@@ -88,6 +90,15 @@ public sealed class StoreLocalSettingsStore
 
             return loaded with
             {
+                StoreName = string.IsNullOrWhiteSpace(loaded.StoreName)
+                    ? defaults.StoreName
+                    : loaded.StoreName.Trim(),
+                ManagerName = string.IsNullOrWhiteSpace(loaded.ManagerName)
+                    ? defaults.ManagerName
+                    : loaded.ManagerName.Trim(),
+                ManagerPhone = string.IsNullOrWhiteSpace(loaded.ManagerPhone)
+                    ? defaults.ManagerPhone
+                    : loaded.ManagerPhone.Trim(),
                 BackupDirectory = string.IsNullOrWhiteSpace(loaded.BackupDirectory)
                     ? defaults.BackupDirectory
                     : loaded.BackupDirectory.Trim(),
@@ -106,6 +117,46 @@ public sealed class StoreLocalSettingsStore
         {
             return defaults;
         }
+    }
+
+    public static string FormatSetupScheduleLabel(string? scheduleCode) => scheduleCode switch
+    {
+        "weekly" => "هفتگی + پشتیبان دوره‌ای هاب",
+        "daily" => "روزانه (هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب)",
+        _ => "هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب"
+    };
+
+    private SetupConfiguration? TryLoadSetupConfiguration()
+    {
+        try
+        {
+            return new SetupConfigurationStore(_appDataDirectory).Load();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static StoreLocalSettingsRecord ApplySetupWizardFallbacks(
+        StoreLocalSettingsRecord defaults,
+        SetupConfiguration? setup)
+    {
+        if (setup is null)
+        {
+            return defaults;
+        }
+
+        return defaults with
+        {
+            StoreName = setup.StoreName,
+            ManagerName = setup.ManagerName,
+            ManagerPhone = setup.ManagerPhone,
+            BackupDirectory = string.IsNullOrWhiteSpace(setup.BackupDirectory)
+                ? defaults.BackupDirectory
+                : setup.BackupDirectory,
+            BackupSchedule = FormatSetupScheduleLabel(setup.BackupSchedule)
+        };
     }
 
     public StoreLocalSettingsRecord Save(StoreLocalSettingsRecord record)
