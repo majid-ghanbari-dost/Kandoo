@@ -899,3 +899,45 @@ All PRs #12–#16 are green and conflict-free vs `main`. Ready for PM merge on `
 ### PR #18 / #19 Flags
 
 - **#18** (C-93-fix-2) and **#19** (C-93-fix-3): both GREEN on ubuntu + windows. Flagged as targeting `arena/4bb6cd51-kandoo` for merge consideration. Previous C-93-fix branches (c93fix1/2/3) superseded by PR #16 directive. Agent does NOT merge — PM is merger.
+
+### 2026-11-29 — C-PLAT session: PR #60 and #65 merged; section verified
+
+**Merged and verified on `main`:**
+
+| PR | Merge commit | What |
+|----|--------------|------|
+| #60 | `1e72c46` | Item 4 version check; Hub log bounding/redaction; rehearsal assertions; corrupted crash-page string |
+| #65 | `5d9bb2c` | `main` runs are no longer cancelled mid-flight (Decision 83) |
+
+Both were verified with `git show origin/main:<path>` — not just "pushed".
+
+**Decision 71 duty discharged first.** `Installer (windows-latest)` is green, the `main-latest`
+release exists with both assets, `docs/STATUS.md` carries both links, CI wall time 6.35 min.
+Items 1, 3, 6 and the Decision-71 red are done; 4 and 5 closed by PR #60.
+
+**What PR #60 actually changed, after syncing revealed overlap.** C-WIN-B's PR #59 had already
+shipped item 5's app half (`StorePageDiagnostics` → `<dataRoot>\logs`, 14-day retention) and
+C-WIN-B's PR #41 already had item 4's manual download link. So this lane kept only what was
+genuinely missing — the **Hub** log (it created the folder, printed it in FIRST-RUN.txt, and
+never wrote a byte because `Hub:LogDirectory` was never configured), the Hub's 14-day pruning
+and event-name redaction, the version *check* beside the existing download link, and one
+corrupted Persian string. I reverted my own app-side writer rather than give that folder two
+formats — the same duplication Decision 64 exists to prevent.
+
+**Two self-inflicted CI failures, both fixed:** a `\r\n` collapsing to two spaces in the log
+writer, and a guard test that asserted "no `?` in the URL" when the only parameter is
+`per_page=10`.
+
+**Trap worth remembering:** `cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`
+silently stopped both workflows from firing at all — two pushes produced zero runs. The
+`${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}` form works. If a
+workflow change yields "no runs", suspect the expression before suspects like path filters.
+
+**Rate limits:** REST (`gh api .../actions/...`) exhausted its 5400/h during this session;
+GraphQL (`gh api graphql`) kept working and is the better fallback than waiting.
+
+**Open / next:** item 2's installer mechanics are all in place (upgrade-over-existing via
+`UsePreviousAppDir`/`UsePreviousTasks`, `[UninstallDelete]` limited to `{app}`, per-user
+`KandooDataPaths`); the remaining piece — backup path/schedule wired from the Setup wizard —
+is C-WIN-B's surface (PR #46 / Decision 76), so no C-PLAT work is outstanding there.
+Section items 1–6 are complete and verified against `main`.
