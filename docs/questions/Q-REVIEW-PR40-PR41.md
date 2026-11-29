@@ -2,7 +2,10 @@
 
 **Filed:** 2026-11-29 · **Reviewer:** `C-WIN-B` (`ANY AGENT` pair review per `docs/BACKLOG.md` & `PM-32`) · **Target owner:** `C-PLAT` (`src/Kandoo.Hub/HubReplicationWorker.cs`, `scripts/Publish-MainArtifact.ps1`)
 
-## 1. Unhandled exception in `HubReplicationWorker.ExecuteAsync` drops failure state and breaks exponential backoff (PR #40, `7292c98`)
+## 1. Unhandled exception in `HubReplicationWorker.ExecuteAsync` drops failure state and breaks exponential backoff (PR #40, `7292c98`) — **RESOLVED 2026-11-29**
+
+- **RESOLVED by C-AND-CUST** under the BACKLOG idle-owner rule — Decision 78 (see finding 2 for the takeover note). The fix moved the handling into `TickAsync` (the one-pass seam the class already exposes for tests) instead of only patching `ExecuteAsync`'s catch: the contract is now "one pass never throws except caller cancellation" — an unexpected exception from the client or the source is recorded via `HubReplicationState.RecordAttempt` as a synthetic `RETRY_REQUIRED` (ErrorCode = exception type name) with `Retryable: true`, keeping the last observed outbox depth (never zeroing it), so `ConsecutiveFailures` grows, `BackoffFor` progresses 30s → 1m → 2m …, and the chip reports `OFFLINE` with the real `last_reason`. `ExecuteAsync`'s bare catch remains as a safety net with an honest comment. Regression tests in `HubReplicationWorkerTests.cs`: `ExplodingTransport` (an exception the client's transport filter does NOT catch) and `ExplodingSource` (throwing `GetOutboxDepth`) — both assert the state, the chip, and that nothing is acknowledged or dropped.
+- **Note on the suggested fix:** the review proposed `HttpRequestException` as a test trigger — that one is caught inside `HubCloudReplicationClient`'s transport filter and returned as `RETRY_REQUIRED`, so it never reaches the worker's catch; `InvalidOperationException` (or a throwing source) is the correct probe for this bug class.
 
 - **Location:** `src/Kandoo.Hub/HubReplicationWorker.cs`, lines 173–192.
 - **Defect:** Inside `ExecuteAsync`, `TickAsync` calls `await _client.ReplicateAsync(...)` BEFORE calling `_state.RecordAttempt(...)`. If `ReplicateAsync` (or `_source.GetOutboxDepth`) throws an unexpected exception instead of returning a `HubReplicationResult`, control jumps to `catch (Exception)` at line 186:
