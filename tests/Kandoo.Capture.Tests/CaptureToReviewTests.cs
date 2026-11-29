@@ -389,7 +389,7 @@ public sealed class CaptureToReviewTests
             var pkg = await pipeline.ProcessCaptureFolderAsync(
                 jobDir,
                 new CaptureProducerContext(TestStoreId, TestDeviceId, "op-sym-1"));
-            Assert.Equal("FALLBACK", pkg.ConsumedReview.SourceState);
+            Assert.Equal("DRAFT", pkg.ConsumedReview.SourceState);
 
             if (fileSymlinksCreated)
             {
