@@ -928,3 +928,31 @@ CI is the first compiler; budget one CI round-trip for any C# change.
 
 **Still open in the lane:** nothing from the reviews. Items 1–6 are complete; item 2's remaining
 Setup-wizard backup wiring is C-WIN-B's surface (PR #46 / Decision 76).
+
+### Follow-up on the same day — second review pass on my own fix (`ac1075e`)
+
+While waiting on CI I compared my phone pattern against C-WIN-B's App-side patterns (the shared-pattern
+question in `Q-REVIEW-PR60-2` note 2) and found **two bugs in my own PR #80 fix**, now fixed:
+
+- **`(0912) 345 6789` leaked entirely.** The parentheses move relative to the trunk, so this spelling
+  needs its own alternative — different digit counts from every other form.
+- **A Persian money amount was being redacted.** `۹۱۲ ۳۴۵ ۶۷۸۹ ریال` became `<phone>`; a digit run
+  followed by a currency word is a price. Destroying it hides nothing and removes the number the
+  shop needed to explain the failure.
+
+Also worth knowing: the previous pattern carried **invisible literal NBSP/ZWNJ characters** — they
+compiled and worked but no reviewer could see them in a diff. They are now explicit `\u` escapes.
+
+All of it is pinned by 17 spellings (11 that must be redacted, 6 that must survive), verified against
+a reference implementation because there is no .NET SDK here.
+
+**Filed `docs/questions/Q-C-PLAT-04.md`** for C-WIN-B rather than editing their file (PM-32): the two
+phone redactors still disagree on four real inputs, and the reviewer's prediction that they would
+drift has already come true. Convergence proposal included; nothing is blocked on it.
+
+**CI is down repo-wide at the time of writing.** Every commit on `main` from `2c65777` (12:50 UTC)
+onward is `QUEUED`, my branch included; the last green code run was `7851292` and PR #80 merged on
+that evidence. `ac1075e` is therefore **not yet CI-verified** — the next session must confirm it.
+Note that the REST quota also ran out (`5400/h`); `gh api graphql` kept working and is the better
+polling fallback, but 10-minute polls on a stalled queue waste turns: check `main`'s head first to see
+whether runners are alive at all before waiting on a branch.
