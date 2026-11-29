@@ -18,7 +18,8 @@ param(
     [string]$Repository = $env:GITHUB_REPOSITORY,
     [string]$Ref = 'main',
     [string]$OutputPath = 'docs/STATUS.md',
-    [int]$ArtifactWindowHours = 168
+    [int]$ArtifactWindowHours = 168,
+    [string]$ApiBaseUrl = 'https://api.github.com'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,11 +35,17 @@ $headers = @{
 $script:degraded = [System.Collections.Generic.List[string]]::new()
 
 function Invoke-GitHubSafe {
-    param([string]$Path, [string]$Label)
+    param([string]$Path, [string]$Label, [switch]$AllowNotFound)
     try {
         return Invoke-GitHub -Path $Path
     }
     catch {
+        if ($AllowNotFound -and $null -ne $_.Exception.Response) {
+            try {
+                if ([int]$_.Exception.Response.StatusCode -eq 404) { return $null }
+            }
+            catch { }
+        }
         $message = ($_.Exception.Message -replace "[`r`n]+", " ")
         Write-Host "::warning::STATUS_SECTION_UNAVAILABLE $Label : $message"
         $script:degraded.Add($Label)
@@ -48,7 +55,7 @@ function Invoke-GitHubSafe {
 
 function Invoke-GitHub {
     param([string]$Path, [string]$Method = 'Get', [object]$Body)
-    $uri = "https://api.github.com/repos/$Repository/$Path"
+    $uri = "$($ApiBaseUrl.TrimEnd('/'))/repos/$Repository/$Path"
     if ($PSBoundParameters.ContainsKey('Body')) {
         # Only the commit call passes a body; the rest are plain reads.
         return Invoke-RestMethod -Uri $uri -Method $Method -Headers $headers -TimeoutSec 30 `
@@ -155,7 +162,7 @@ $headCommit = Invoke-GitHubSafe -Path "commits/$shortRef" -Label 'head commit'
 # C-PLAT backlog item 6: the permanent channel. Artifacts expire after 7 days and need a signed-in
 # browser; a Release asset on the moving main-latest tag does not, so it is what the owner's
 # "test the latest build" link must point at.
-$latestRelease = Invoke-GitHubSafe -Path 'releases/tags/main-latest' -Label 'main-latest release'
+$latestRelease = Invoke-GitHubSafe -Path 'releases/tags/main-latest' -Label 'main-latest release' -AllowNotFound
 $latestAssets = @()
 if ($null -ne $latestRelease) { $latestAssets = @(@($latestRelease.assets) | Where-Object { $null -ne $_ }) }
 if ($null -eq $headCommit) {
@@ -180,7 +187,7 @@ Write-Line ('')
 # --- the two links the owner needs, first on the page
 if ($script:degraded.Count -gt 0) {
     Write-Line ('> [!WARNING]')
-    Write-Line ('> This page is incomplete: the GitHub API could not be read for ' + (($script:degraded | ForEach-Object { "**$_" } ) -join ', ') + '. The rest of the page is current.')
+    Write-Line ('> This page is incomplete: the GitHub API could not be read for ' + (($script:degraded | ForEach-Object { "**$_**" } ) -join ', ') + '. The rest of the page is current.')
     Write-Line ('')
 }
 
