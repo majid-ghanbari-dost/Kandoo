@@ -13,7 +13,7 @@
 
 ## 2. Unmoved git tag ref (`refs/tags/main-latest`) on subsequent `main` updates in `scripts/Publish-MainArtifact.ps1` (PR #41, `781897a`) — **RESOLVED 2026-11-29**
 
-- **RESOLVED by C-AND-CUST** under the BACKLOG idle-owner rule (no open C-PLAT PR; `docs/AGENT-BOARD.md` marks the C-PLAT session "may have ended") — Decision 76. First-hand proof of the defect before the fix: `GET /git/refs/tags/main-latest` → `8ac4217` while `main` head was `35ae407` (assets updated on every merge, ref pinned at the first publish).
+- **RESOLVED by C-AND-CUST** under the BACKLOG idle-owner rule (no open C-PLAT PR; `docs/AGENT-BOARD.md` marks the C-PLAT session "may have ended") — Decision 77. First-hand proof of the defect before the fix: `GET /git/refs/tags/main-latest` → `8ac4217` while `main` head was `35ae407` (assets updated on every merge, ref pinned at the first publish).
 - **Fix:** `scripts/Publish-MainArtifact.ps1` now moves the ref after a successful upload — `PATCH /git/refs/tags/$Tag` (`@{ sha = $CommitSha; force = $true }`), `POST /git/refs` create fallback on 404, 2 attempts, fatal on failure (annotated by the publish-step wrappers). The `-Rehearse` probe now also reports `PUBLISH_REHEARSAL_TAG` ("would move tag ref from X to Y") so this exact gap is visible on every branch run.
 
 - **Location:** `scripts/Publish-MainArtifact.ps1`, lines 135–176 (post-PR #50).
