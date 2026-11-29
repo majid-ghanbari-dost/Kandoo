@@ -263,4 +263,69 @@ public sealed class HubReplicationWorkerTests
         var stale = new HubReplicationSnapshot(0, now.AddHours(-2), now.AddHours(-2), null, "IDLE", null, 0, now);
         Assert.Equal("IDLE", stale.ChipState(now));
     }
+
+    /// <summary>
+    /// Throws an exception the client's transport filter does NOT catch: the Q-REVIEW-PR40-PR41
+    /// finding-1 class, where an unexpected exception escapes ReplicateAsync entirely.
+    /// </summary>
+    private sealed class ExplodingTransport : ICloudReplicationTransport
+    {
+        public Task<CloudTransportResponse> SendAsync(ReplicationBatch batch, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("malformed acknowledgement shape");
+    }
+
+    /// <summary>An outbox source whose depth read throws, as a corrupt SQLite read would.</summary>
+    private sealed class ExplodingSource : IHubReplicationSource
+    {
+        public int GetOutboxDepth(Guid storeId) => throw new InvalidOperationException("outbox read failed");
+        public bool IsWriterFenced(Guid storeId) => false;
+        public ReplicationBatch? ReadBatch(Guid storeId, int maxEntries, int maxBytes) => null;
+        public void Acknowledge(Guid storeId, long throughSequence, string headEntryHash, DateTimeOffset acknowledgedAt) { }
+        public string? GetDeviceSecret(Guid storeId, Guid deviceId) => "test-device-secret";
+        public void MarkWriterFenced(Guid storeId, HubWriterIdentity identity, string code) { }
+    }
+
+    [Fact]
+    public async Task AnUnexpectedClientException_IsRecordedAsRetryableFailure_SoTheBackoffProgresses()
+    {
+        var source = new InMemorySource(2);
+        var transport = new ExplodingTransport();
+        var (worker, state, clock) = BuildWorker(source, transport);
+
+        var result = await worker.TickAsync();
+
+        Assert.True(result.Retryable);
+        Assert.Equal("RETRY_REQUIRED", result.Status);
+        Assert.Equal("InvalidOperationException", result.ErrorCode);
+        Assert.Equal(1, state.Current.ConsecutiveFailures);
+        Assert.Equal("InvalidOperationException", state.Current.LastReason);
+        Assert.Equal("OFFLINE", state.Current.ChipState(clock.UtcNow));
+        // The queue is intact: an unexpected exception must not acknowledge or drop anything.
+        Assert.Equal(2, source.GetOutboxDepth(StoreId));
+        Assert.Empty(source.Acknowledged);
+
+        await worker.TickAsync();
+        Assert.Equal(2, state.Current.ConsecutiveFailures);
+
+        // The backoff ladder progresses from the recorded failures (30s -> 1m). Before the fix the
+        // bare catch never called RecordAttempt, so BackoffFor(1) = 30s was computed forever.
+        Assert.Equal(TimeSpan.FromSeconds(30), HubReplicationWorker.BackoffFor(1));
+        Assert.Equal(TimeSpan.FromMinutes(1), HubReplicationWorker.BackoffFor(state.Current.ConsecutiveFailures));
+    }
+
+    [Fact]
+    public async Task AnUnexpectedSourceException_IsRecordedAsRetryableFailure()
+    {
+        var source = new ExplodingSource();
+        var transport = new AcceptingTransport();
+        var (worker, state, clock) = BuildWorker(source, transport);
+
+        var result = await worker.TickAsync();
+
+        Assert.True(result.Retryable);
+        Assert.Equal("RETRY_REQUIRED", result.Status);
+        Assert.Equal("InvalidOperationException", result.ErrorCode);
+        Assert.Equal(1, state.Current.ConsecutiveFailures);
+        Assert.Equal("OFFLINE", state.Current.ChipState(clock.UtcNow));
+    }
 }

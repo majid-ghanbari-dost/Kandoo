@@ -164,14 +164,39 @@ public sealed class HubReplicationWorker : BackgroundService
     }
 
     /// <summary>One pass, exposed so a test does not have to run a timer.</summary>
+    /// <remarks>
+    /// Contract: one pass never throws except for caller cancellation. An unexpected exception
+    /// from the client or the source (a malformed acknowledgement, a throwing outbox read) is
+    /// recorded as a retryable failure in <see cref="HubReplicationState"/> and returned as a
+    /// retryable result — Q-REVIEW-PR40-PR41 finding 1: swallowing it without RecordAttempt left
+    /// ConsecutiveFailures at 0, so the backoff never left 30 s and the chip kept saying
+    /// NEVER_RUN/SYNCED while the link was broken.
+    /// </remarks>
     public async Task<HubReplicationResult> TickAsync(CancellationToken cancellationToken = default)
     {
-        var depthBefore = _source.GetOutboxDepth(_storeId);
-        _state.RecordDepth(depthBefore, _clock.UtcNow);
+        try
+        {
+            var depthBefore = _source.GetOutboxDepth(_storeId);
+            _state.RecordDepth(depthBefore, _clock.UtcNow);
 
-        var result = await _client.ReplicateAsync(_storeId, cancellationToken).ConfigureAwait(false);
-        _state.RecordAttempt(result, _source.GetOutboxDepth(_storeId), _clock.UtcNow);
-        return result;
+            var result = await _client.ReplicateAsync(_storeId, cancellationToken).ConfigureAwait(false);
+            _state.RecordAttempt(result, _source.GetOutboxDepth(_storeId), _clock.UtcNow);
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Keep the last observed depth: re-reading the outbox here could throw again (the
+            // source may be the thing that broke), and zeroing the depth would hide the backlog.
+            var depth = _state.Current.OutboxDepth;
+            var failure = new HubReplicationResult(
+                "RETRY_REQUIRED", 0, depth, 0, ex.GetType().Name, Retryable: true);
+            _state.RecordAttempt(failure, depth, _clock.UtcNow);
+            return failure;
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -193,8 +218,10 @@ public sealed class HubReplicationWorker : BackgroundService
             }
             catch (Exception)
             {
-                // A worker must never die from one bad push: the queue is durable and the next tick
-                // retries it. The reason is kept in the state for the chip and the log.
+                // Safety net beyond TickAsync's never-throw contract: a worker must never die from
+                // one bad push — the queue is durable and the next tick retries it. TickAsync now
+                // records unexpected exceptions in the state itself (Q-REVIEW-PR40-PR41 finding 1),
+                // so this path should be unreachable; the +1 assumes nothing was recorded here.
                 wait = BackoffFor(_state.Current.ConsecutiveFailures + 1);
             }
 
