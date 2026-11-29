@@ -120,11 +120,15 @@ public sealed class C92PhoneChromeBoardTextTests
     [InlineData("docs/design/Phone-Products.dc.html",
         new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductsPage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
         new[] { "کالاها", "همه", "قیمت ناقص", "کالای جدید", "بازبینی", "فاکتور", "بیشتر" })]
+    // Q-REVIEW-PR75 note 2: the desktop ProductEditorPage.xaml.cs was dropped from this haystack —
+    // it masked real gaps («قیمت خرید» and «تگ رقمی» are absent from the Android page; see Q-C96-02).
     [InlineData("docs/design/Phone-Product-v2.dc.html",
-        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs", "src/Kandoo.App/ProductEditorPage.xaml.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
-        new[] { "ثبت کالا", "کالای جدید", "نام کالا", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "بازبینی", "فاکتور" })]
+        new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
+        new[] { "ثبت کالا", "کالای جدید", "نام کالا", "قیمت فروش", "تعداد در انبار", "بازبینی", "فاکتور" })]
+    // Q-REVIEW-PR75 note 1: the phone pairing consumer is MainPage's PairingSection
+    // (HubPairingDataSource.PairAsync), not the desktop Settings/Devices admin pages.
     [InlineData("docs/design/Phone-Pair.dc.html",
-        new[] { "src/Kandoo.App/SettingsPage.xaml", "src/Kandoo.App/DevicesPage.xaml.cs" },
+        new[] { "src/Kandoo.App/MainPage.xaml", "src/Kandoo.App/MainPage.xaml.cs" },
         new[] { "کد جفت‌سازی", "اتصال" })]
     public void C92_Remaining_Phone_Board_Texts_Are_Verbatim_In_Screens(string board, string[] files, string[] required)
     {
