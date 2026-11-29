@@ -460,11 +460,15 @@ public sealed class HolooIncrementalSync
 
     private static string ComputeNextSyncMarker(HolooDataset dataset, DateTimeOffset syncedAt, string? previousMarker)
     {
-        var maxTs = HolooDateUtil.MaxTimestamp(
-            dataset.Products.Select(static p => p.UpdatedAt)
-                .Concat(dataset.Customers.Select(static c => c.UpdatedAt))
-                .Concat(dataset.ArticlePrices.Select(static ap => ap.ModifyDate))
-                .Concat(dataset.Invoices.Select(static inv => inv.InvoiceDate)));
+        var candidates = dataset.Products.Select(static p => p.UpdatedAt)
+            .Concat(dataset.Customers.Select(static c => c.UpdatedAt))
+            .Concat(dataset.ArticlePrices.Select(static ap => ap.ModifyDate))
+            .Concat(dataset.Invoices.Select(static inv => inv.InvoiceDate));
+
+        if (!string.IsNullOrWhiteSpace(previousMarker))
+            candidates = candidates.Append(previousMarker);
+
+        var maxTs = HolooDateUtil.MaxTimestamp(candidates);
 
         if (string.IsNullOrWhiteSpace(maxTs))
             return previousMarker ?? syncedAt.ToString("O", CultureInfo.InvariantCulture);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Xunit;
 
 namespace Kandoo.HolooDiscovery.Tests;
@@ -130,5 +131,78 @@ public sealed class DiscoveryAndConsoleTests
         Assert.Equal(2, result.CandidateDatabases.Count);
         Assert.DoesNotContain(result.CandidateDatabases, static d => d.Path.EndsWith(".txt", StringComparison.Ordinal));
         Assert.Equal(["HOLOO", "SQLEXPRESS"], result.SqlInstanceNames);
+    }
+
+    [Theory]
+    [InlineData("discover")]
+    [InlineData("discover --live")]
+    [InlineData("discover --manager-consent-granted")]
+    [InlineData("inspect --file dummy.bak --live")]
+    [InlineData("inspect --file dummy.bak --manager-consent-granted")]
+    public void LiveModesRejectMissingEitherConsentFlagBeforeTouchingMachine(string commandLine)
+    {
+        using var sandbox = new TestSandbox();
+        var report = Path.Combine(sandbox.Root, "blocked.txt");
+        var args = commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Concat(["--report", report])
+            .ToArray();
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var exit = ConsoleApp.Run(args, output, error);
+
+        Assert.Equal(2, exit);
+        Assert.False(File.Exists(report));
+        Assert.Contains("--live and --manager-consent-granted", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConsoleAppRejectsUnknownOptionAndMissingOptionValue()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.Equal(2, ConsoleApp.Run(["demo", "--sandbox"], output, error));
+        Assert.Contains("requires a value", error.ToString(), StringComparison.Ordinal);
+
+        error.GetStringBuilder().Clear();
+        Assert.Equal(2, ConsoleApp.Run(["demo", "--sandbox", ".", "--bogus", "1"], output, error));
+        Assert.Contains("not valid", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SyntheticProbeRejectsSymlinkOrJunctionSandbox()
+    {
+        using var sandbox = new TestSandbox();
+        var root = sandbox.CreateFixture();
+        var link = Path.Combine(sandbox.Root, "linked-sandbox");
+        try
+        {
+            Directory.CreateSymbolicLink(link, root);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && (ex is UnauthorizedAccessException or IOException))
+        {
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/c mklink /J \"{link}\" \"{root}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            proc?.WaitForExit();
+            Assert.True(proc?.ExitCode == 0 && Directory.Exists(link));
+        }
+
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => SyntheticProbe.Discover(link));
+            Assert.Throws<InvalidOperationException>(() => SyntheticProbe.BackupPath(link));
+        }
+        finally
+        {
+            if (Directory.Exists(link))
+                Directory.Delete(link);
+        }
     }
 }

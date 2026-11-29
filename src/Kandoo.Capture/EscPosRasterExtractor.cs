@@ -81,11 +81,29 @@ public sealed class EscPosRasterExtractor
             throw new FileNotFoundException("SPL file not found.", splFilePath);
         }
 
+        var splInfo = new FileInfo(splFilePath);
+        if (CaptureIntakeValidator.IsSymlinkOrReparsePoint(splInfo))
+        {
+            throw new InvalidDataException("SPL file cannot be a symbolic link or reparse point.");
+        }
+
         var image = Extract(File.ReadAllBytes(splFilePath));
         var fullPath = Path.GetFullPath(outputPngPath);
+        var outputInfo = new FileInfo(fullPath);
+        if (outputInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(outputInfo))
+        {
+            throw new InvalidDataException("Output PNG path cannot be a symbolic link or reparse point.");
+        }
+
         var directory = Path.GetDirectoryName(fullPath);
         if (!string.IsNullOrEmpty(directory))
         {
+            var dirInfo = new DirectoryInfo(directory);
+            if (dirInfo.Exists && CaptureIntakeValidator.IsSymlinkOrReparsePoint(dirInfo))
+            {
+                throw new InvalidDataException("Output PNG directory cannot be a symbolic link or junction.");
+            }
+
             Directory.CreateDirectory(directory);
         }
 

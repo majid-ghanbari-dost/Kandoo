@@ -187,7 +187,14 @@ public static partial class CaptureIntakeValidator
         {
             if (entry is DirectoryInfo subDir)
             {
-                if (ContainsNestedCaptureArtifacts(subDir))
+                if (IsSymlinkOrReparsePoint(subDir))
+                {
+                    problems.Add(new CaptureIntakeProblem(
+                        "JOB_IN_WRONG_FOLDER",
+                        $"Subdirectory '{subDir.Name}' cannot be a symbolic link or junction.",
+                        subDir.FullName));
+                }
+                else if (ContainsNestedCaptureArtifacts(subDir))
                 {
                     problems.Add(new CaptureIntakeProblem(
                         "JOB_IN_WRONG_FOLDER",
@@ -216,6 +223,14 @@ public static partial class CaptureIntakeValidator
             }
             else
             {
+                if (IsSymlinkOrReparsePoint(file))
+                {
+                    problems.Add(new CaptureIntakeProblem(
+                        "JOB_IN_WRONG_FOLDER",
+                        $"Extra file '{file.Name}' cannot be a symbolic link.",
+                        file.FullName));
+                }
+
                 extraFiles.Add(file.Name);
             }
         }
@@ -290,17 +305,28 @@ public static partial class CaptureIntakeValidator
 
         var fullRoot = Path.GetFullPath(batchRootDirectory);
         var rootInfo = new DirectoryInfo(fullRoot);
+        if (IsSymlinkOrReparsePoint(rootInfo))
+        {
+            batchProblems.Add(new CaptureIntakeProblem(
+                "JOB_IN_WRONG_FOLDER",
+                "Capture batch root folder cannot be a symbolic link or junction.",
+                fullRoot));
+            return new CaptureBatchTriage(false, fullRoot, Array.Empty<CaptureIntakeInspection>(), Array.Empty<CaptureIntakeInspection>(), batchProblems);
+        }
 
         // Artifacts placed directly in the batch root indicate a misplaced job
         foreach (var file in rootInfo.GetFiles().OrderBy(static f => f.Name, NaturalNameComparer.Instance))
         {
-            if (file.Extension.Equals(".spl", StringComparison.OrdinalIgnoreCase) ||
+            if (IsSymlinkOrReparsePoint(file) ||
+                file.Extension.Equals(".spl", StringComparison.OrdinalIgnoreCase) ||
                 file.Extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
                 file.Name.Equals("Report.txt", StringComparison.OrdinalIgnoreCase))
             {
                 batchProblems.Add(new CaptureIntakeProblem(
                     "JOB_IN_WRONG_FOLDER",
-                    $"Artifact '{file.Name}' sits at batch root instead of inside a job folder.",
+                    IsSymlinkOrReparsePoint(file)
+                        ? $"Symbolic link file '{file.Name}' is not allowed in batch root."
+                        : $"Artifact '{file.Name}' sits at batch root instead of inside a job folder.",
                     file.FullName));
             }
         }
@@ -642,7 +668,7 @@ public static partial class CaptureIntakeValidator
         return false;
     }
 
-    private static bool IsSymlinkOrReparsePoint(FileSystemInfo info) =>
+    internal static bool IsSymlinkOrReparsePoint(FileSystemInfo info) =>
         (info.Attributes & FileAttributes.ReparsePoint) != 0 || info.LinkTarget is not null;
 
     [GeneratedRegex(@"^(?<label>[^:\r\n]+):(?<value>.*)$", RegexOptions.CultureInvariant)]
