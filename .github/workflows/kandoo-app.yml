@@ -38,7 +38,9 @@ on:
 # Same reason as ci.yml: a superseded push should not keep a windows-latest runner busy.
 concurrency:
   group: kandoo-app-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # Never cancel on main, for the same reason as ci.yml: the docs refresh push would otherwise
+  # cancel the run that validates the merge, leaving main permanently "cancelled" instead of green.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
