@@ -72,50 +72,94 @@
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
     </Style>
     <Style x:Key="InputStyle" TargetType="Entry">
-        <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
+        <Setter Property="BackgroundColor" Value="#FFFFFF" />
         <Setter Property="TextColor" Value="{StaticResource Ink}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Ink}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource Muted}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="MinimumHeightRequest" Value="{StaticResource TouchTarget}" />
+        <Setter Property="VerticalTextAlignment" Value="Center" />
     </Style>
     <Style x:Key="PairingInputStyle" TargetType="Editor">
-        <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
+        <Setter Property="BackgroundColor" Value="#FFFFFF" />
         <Setter Property="TextColor" Value="{StaticResource Ink}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Ink}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource Muted}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="MinimumHeightRequest" Value="{StaticResource TouchTarget}" />
     </Style>
+    <!-- Picker: 48 px, white, ink text, muted title; replaces platform default look. -->
+    <Style x:Key="PickerStyle" TargetType="Picker">
+        <Setter Property="BackgroundColor" Value="#FFFFFF" />
+        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+        <Setter Property="TitleColor" Value="{StaticResource Muted}" />
+        <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+        <Setter Property="HeightRequest" Value="{StaticResource TouchTarget}" />
+        <Setter Property="VerticalTextAlignment" Value="Center" />
+    </Style>
+    <!-- Buttons (spec §2/§5): primary = honey fill, ink text, radius 10, 48 px;
+         secondary = 1 px ink outline; disabled renders visibly lighter via platform dim. -->
     <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-        <Setter Property="BackgroundColor" Value="{StaticResource Green}" />
-        <Setter Property="TextColor" Value="{StaticResource Cream}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
+        <Setter Property="TextColor" Value="{StaticResource Ink}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="MinimumHeightRequest" Value="{StaticResource TouchTarget}" />
         <Setter Property="MinimumWidthRequest" Value="{StaticResource TouchTarget}" />
-        <Setter Property="Padding" Value="{StaticResource PaddingSpace3}" />
+        <Setter Property="Padding" Value="16,0" />
+        <Setter Property="CornerRadius" Value="10" />
     </Style>
     <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-        <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="TextColor" Value="{StaticResource Ink}" />
+        <Setter Property="BorderColor" Value="{StaticResource Ink}" />
+        <Setter Property="BorderWidth" Value="1" />
     </Style>
     <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
         <Setter Property="BackgroundColor" Value="{StaticResource Review}" />
         <Setter Property="TextColor" Value="{StaticResource Cream}" />
     </Style>
-    <Style x:Key="RowStyle" TargetType="Border">
+    <!-- Chips (spec §2: clearly marked chips; e.g. the demo-code chip, status chips). -->
+    <Style x:Key="ChipStyle" TargetType="Label">
+        <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextColor" Value="{StaticResource Ink}" />
         <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
+        <Setter Property="Padding" Value="12,4" />
+    </Style>
+    <Style x:Key="ChipSuccessStyle" TargetType="Label" BasedOn="{StaticResource ChipStyle}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Green}" />
+        <Setter Property="TextColor" Value="{StaticResource Cream}" />
+    </Style>
+    <Style x:Key="ChipWarningStyle" TargetType="Label" BasedOn="{StaticResource ChipStyle}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
+        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+    </Style>
+    <Style x:Key="ChipDangerStyle" TargetType="Label" BasedOn="{StaticResource ChipStyle}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Review}" />
+        <Setter Property="TextColor" Value="{StaticResource Cream}" />
+    </Style>
+    <Style x:Key="RowStyle" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="#FFFFFF" />
+        <Setter Property="Stroke" Value="#E8D9AE" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
         <Setter Property="Padding" Value="{StaticResource PaddingSpace3}" />
+    </Style>
+    <Style x:Key="ListRowStyle" TargetType="Border" BasedOn="{StaticResource RowStyle}">
+        <Setter Property="MinimumHeightRequest" Value="56" />
     </Style>
 
     <Style x:Key="CheckBoxStyle" TargetType="CheckBox">
         <Setter Property="Color" Value="{StaticResource Ink}" />
     </Style>
 
-    <!-- Style v2 card: wax background, subtle padding. -->
+    <!-- Style v2 card: white background, #E8D9AE border, radius 12 (spec §2 look). -->
     <Style x:Key="CardStyle" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
+        <Setter Property="BackgroundColor" Value="#FFFFFF" />
+        <Setter Property="Stroke" Value="#E8D9AE" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
         <Setter Property="Padding" Value="{StaticResource PaddingSpace3}" />
     </Style>
 </ResourceDictionary>
