@@ -1,36 +1,34 @@
-using Microsoft.UI;
-using Microsoft.UI.Windowing;
-using Microsoft.UI.Xaml;
-using Windows.Graphics;
-using Windows.UI;
+// C-DESIGN: Applies UI-QUALITY-SPEC §1 chrome to the WinUI window created by MAUI.
+// Title bar allowed pairs: ink #2B1D0E background with cream #FFF8E7 text, or cream
+// background with ink text. White text on cream is forbidden. Contrast >= 4.5:1.
+// Setup window: fixed 760 x 820, not resizable/maximizable, centered.
+// Main window: default 1280 x 800, minimum 1100 x 720.
+// NOTE: everything is fully qualified — MAUI's implicit usings (Microsoft.Maui.Graphics.Color,
+// Microsoft.Maui.Controls.Window) collide with Windows.UI.Color / Microsoft.UI.Xaml.Window.
+
+using WinUIColor = Windows.UI.Color;
+using WinUIWindow = Microsoft.UI.Xaml.Window;
 
 namespace Kandoo.App.WinUI;
 
-/// <summary>
-/// C-DESIGN: Applies UI-QUALITY-SPEC §1 chrome to a WinUI window created by MAUI.
-/// Title bar allowed pairs: ink #2B1D0E background with cream #FFF8E7 text, or cream
-/// background with ink text. White text on cream is forbidden. Contrast >= 4.5:1.
-/// Setup window: fixed 760 x 820, not resizable/maximizable, centered.
-/// Main window: default 1280 x 800, minimum 1100 x 720.
-/// </summary>
 internal static class WindowChrome
 {
     // Ink background #2B1D0E, cream text #FFF8E7 — the one allowed dark pair from the spec.
-    private static readonly Color InkBackground = Color.FromArgb(255, 0x2B, 0x1D, 0x0E);
-    private static readonly Color CreamForeground = Color.FromArgb(255, 0xFF, 0xF8, 0xE7);
-    private static readonly Color HoneyHover = Color.FromArgb(255, 0xF2, 0xA9, 0x00);
-    private static readonly Color WaxPressed = Color.FromArgb(255, 0xF5, 0xE9, 0xC8);
+    private static readonly WinUIColor InkBackground = WinUIColor.FromArgb(255, 0x2B, 0x1D, 0x0E);
+    private static readonly WinUIColor CreamForeground = WinUIColor.FromArgb(255, 0xFF, 0xF8, 0xE7);
+    private static readonly WinUIColor HoneyHover = WinUIColor.FromArgb(255, 0xF2, 0xA9, 0x00);
+    private static readonly WinUIColor WaxPressed = WinUIColor.FromArgb(255, 0xF5, 0xE9, 0xC8);
 
-    public static void Configure(Window window, bool isSetup)
+    public static void Configure(WinUIWindow window, bool isSetup)
     {
         if (window is null)
         {
             return;
         }
 
-        IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
-        WindowId windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
-        AppWindow appWindow = AppWindow.GetFromWindowId(windowId);
+        System.IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        Microsoft.UI.WindowId windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+        Microsoft.UI.Windowing.AppWindow appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);
         if (appWindow is null)
         {
             return;
@@ -38,9 +36,9 @@ internal static class WindowChrome
 
         // Title bar colors. Guarded because color customization is only supported on
         // Windows 11 (and Windows 10 with Windows App SDK 1.2+). The system default otherwise.
-        if (AppWindowTitleBar.IsCustomizationSupported())
+        if (Microsoft.UI.Windowing.AppWindowTitleBar.IsCustomizationSupported())
         {
-            AppWindowTitleBar titleBar = appWindow.TitleBar;
+            Microsoft.UI.Windowing.AppWindowTitleBar titleBar = appWindow.TitleBar;
             titleBar.BackgroundColor = InkBackground;
             titleBar.ForegroundColor = CreamForeground;
             titleBar.InactiveBackgroundColor = InkBackground;
@@ -55,35 +53,36 @@ internal static class WindowChrome
             titleBar.ButtonInactiveForegroundColor = CreamForeground;
         }
 
-        if (isSetup)
-        {
-            // Fixed size, not resizable, not maximizable, centered on the work area.
-            if (appWindow.Presenter is OverlappedPresenter presenter)
-            {
-                presenter.IsResizable = false;
-                presenter.IsMaximizable = false;
-            }
+        int width = isSetup ? 760 : 1280;
+        int height = isSetup ? 820 : 800;
 
-            appWindow.Resize(new SizeInt32(760, 820));
-            Center(appWindow, windowId, 760, 820);
-        }
-        else
+        if (isSetup && appWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
         {
-            appWindow.Resize(new SizeInt32(1280, 800));
-            Center(appWindow, windowId, 1280, 800);
+            // Fixed, centered, not resizable, not maximizable (spec §1).
+            presenter.IsResizable = false;
+            presenter.IsMaximizable = false;
         }
+
+        appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+        Center(appWindow, windowId, width, height);
     }
 
-    private static void Center(AppWindow appWindow, WindowId windowId, int width, int height)
+    private static void Center(
+        Microsoft.UI.Windowing.AppWindow appWindow,
+        Microsoft.UI.WindowId windowId,
+        int width,
+        int height)
     {
-        DisplayArea? displayArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary);
+        Microsoft.UI.Windowing.DisplayArea? displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+            windowId,
+            Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
         if (displayArea is null)
         {
             return;
         }
 
-        RectInt32 workArea = displayArea.WorkArea;
-        appWindow.Move(new PointInt32(
+        Windows.Graphics.RectInt32 workArea = displayArea.WorkArea;
+        appWindow.Move(new Windows.Graphics.PointInt32(
             workArea.X + ((workArea.Width - width) / 2),
             workArea.Y + ((workArea.Height - height) / 2)));
     }
