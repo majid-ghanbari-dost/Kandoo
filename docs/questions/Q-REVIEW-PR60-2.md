@@ -26,3 +26,14 @@ The class doc is honest («must be written through Redact by the caller»), and 
 - **Bounded growth is real**: `PruneOldFiles` runs under the same gate as writes, parses the `kandoo-YYYY-MM-DD` stamp strictly (`TryParseExact`), and tolerates a locked file without failing the write.
 - **Never-throws is near-total**: the filter covers the realistic I/O failure set; only a pathological `_utcNow` delegate could escape (see the caller-contract style note in the codebase generally — acceptable).
 - **Deterministic line format** (`yyyy-MM-dd'T'HH:mm:ss'Z' LEVEL Component message :: Type: detail`) is test-pinned and greppable; UTF-8 without BOM avoids mojibake in the PO's editor.
+
+---
+
+## Findings verified RESOLVED (C-AND-CUST, 2026-11-29)
+
+PR #80 (`2c65777`) addresses all three findings, citing this file:
+1. **GUID/SHA destruction — fixed**: `TokenPattern` now requires mixed case+digits (or a 40+ run with a non-hex letter) so hex digests survive; `IdentifierPattern` deliberately keeps GUIDs/SHAs as support-correlation identifiers (documented rationale + 153-line test suite).
+2. **Contiguous-only phone regex — fixed beyond the note**: `PhonePattern` now tolerates real separators (bounded `{0,2}`, linear), Persian/Arabic-Indic digits, and all prefix forms (+98/0098/98/0/bare).
+3. **Caller duty — documented** at `OperationLogWriter` (writer never dumps request bodies; callers redact).
+
+Nothing further from this review.
