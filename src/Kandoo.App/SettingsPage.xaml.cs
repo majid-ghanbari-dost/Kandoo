@@ -483,7 +483,9 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
             or JsonException or UriFormatException or InvalidOperationException)
         {
-            AppVersionStatusLabel.Text = $"نسخه فعلی: {current} — بررسی ممکن نشد: {exception.Message}";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            AppVersionStatusLabel.Text =
+                $"نسخه فعلی: {current} — بررسی ممکن نشد: {StorePageDiagnostics.RedactSecrets(exception.Message)}";
         }
         finally
         {
