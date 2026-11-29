@@ -22,5 +22,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Kandoo.Capture/Kandoo.Capture.csproj" />
     <ProjectReference Include="../../src/Kandoo.Core/Kandoo.Core.csproj" />
+    <ProjectReference Include="../../src/Kandoo.Hub/Kandoo.Hub.csproj" />
   </ItemGroup>
 </Project>

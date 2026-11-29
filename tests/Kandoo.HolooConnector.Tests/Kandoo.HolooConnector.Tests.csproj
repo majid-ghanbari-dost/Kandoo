@@ -18,5 +18,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Kandoo.HolooConnector/Kandoo.HolooConnector.csproj" />
+    <ProjectReference Include="../../src/Kandoo.Hub/Kandoo.Hub.csproj" />
   </ItemGroup>
 </Project>
