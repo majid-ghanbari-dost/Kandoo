@@ -205,7 +205,9 @@ public sealed class HubDeviceAdministrationDataSource
         ArgumentNullException.ThrowIfNull(candidates);
 
         string? bestIp = null;
+        byte[]? bestOctets = null;
         var bestScore = int.MinValue;
+        var bestIsWireless = false;
 
         foreach (var candidate in candidates)
         {
@@ -258,14 +260,48 @@ public sealed class HubDeviceAdministrationDataSource
                 score -= 80;
             }
 
-            if (score > bestScore)
+            var isWireless = candidate.InterfaceType == NetworkInterfaceType.Wireless80211;
+            if (IsBetterLanCandidate(score, isWireless, octets, bestScore, bestIsWireless, bestOctets))
             {
                 bestScore = score;
+                bestIsWireless = isWireless;
+                bestOctets = octets;
                 bestIp = ip.ToString();
             }
         }
 
         return bestIp;
+    }
+
+    private static bool IsBetterLanCandidate(
+        int score,
+        bool isWireless,
+        byte[] octets,
+        int bestScore,
+        bool bestIsWireless,
+        byte[]? bestOctets)
+    {
+        if (bestOctets is null || score != bestScore)
+        {
+            return score > bestScore;
+        }
+
+        // Companion phones connect over Wi-Fi; prefer Wireless80211 when scores tie.
+        if (isWireless != bestIsWireless)
+        {
+            return isWireless;
+        }
+
+        // Break remaining ties deterministically by numerically lowest IPv4 octets.
+        for (var i = 0; i < octets.Length && i < bestOctets.Length; i++)
+        {
+            if (octets[i] != bestOctets[i])
+            {
+                return octets[i] < bestOctets[i];
+            }
+        }
+
+        return false;
     }
 
     private static bool IsPrivateRfc1918(byte[] octets) =>

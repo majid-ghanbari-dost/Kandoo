@@ -44,6 +44,61 @@ public sealed class CWinBDeviceLanSelectionAndRunLocalTests
     }
 
     [Fact]
+    public void SelectPreferredLanIpv4Address_BreaksScoreTiesDeterministicallyPreferringWifiThenLowestIpv4Octets()
+    {
+        var ethernetGateway = new LanAdapterCandidate(
+            "192.168.1.10",
+            NetworkInterfaceType.Ethernet,
+            HasIpv4Gateway: true,
+            Name: "Ethernet",
+            Description: "Realtek PCIe GbE Family Controller");
+
+        var wifiHigherOctet = new LanAdapterCandidate(
+            "192.168.1.90",
+            NetworkInterfaceType.Wireless80211,
+            HasIpv4Gateway: true,
+            Name: "Wi-Fi 2",
+            Description: "USB Wi-Fi Adapter");
+
+        var wifiLowerOctet = new LanAdapterCandidate(
+            "192.168.1.22",
+            NetworkInterfaceType.Wireless80211,
+            HasIpv4Gateway: true,
+            Name: "Wi-Fi",
+            Description: "Intel(R) Wi-Fi 6 AX201");
+
+        // Regardless of OS adapter enumeration order, Wireless80211 wins over Ethernet on equal score,
+        // and the numerically lowest IPv4 octets win among equally scored Wireless80211 adapters.
+        Assert.Equal(
+            "192.168.1.22",
+            HubDeviceAdministrationDataSource.SelectPreferredLanIpv4Address(
+                new[] { ethernetGateway, wifiHigherOctet, wifiLowerOctet }));
+
+        Assert.Equal(
+            "192.168.1.22",
+            HubDeviceAdministrationDataSource.SelectPreferredLanIpv4Address(
+                new[] { wifiLowerOctet, wifiHigherOctet, ethernetGateway }));
+
+        Assert.Equal(
+            "192.168.1.22",
+            HubDeviceAdministrationDataSource.SelectPreferredLanIpv4Address(
+                new[] { wifiHigherOctet, ethernetGateway, wifiLowerOctet }));
+
+        // Higher score still wins over interface-type tie-breaker (wired with gateway > Wi-Fi without gateway).
+        var wifiWithoutGateway = new LanAdapterCandidate(
+            "192.168.56.5",
+            NetworkInterfaceType.Wireless80211,
+            HasIpv4Gateway: false,
+            Name: "Direct Wi-Fi",
+            Description: "Wi-Fi Direct Adapter");
+
+        Assert.Equal(
+            "192.168.1.10",
+            HubDeviceAdministrationDataSource.SelectPreferredLanIpv4Address(
+                new[] { wifiWithoutGateway, ethernetGateway }));
+    }
+
+    [Fact]
     public void SuggestCompanionHttpsEndpoint_PreservesCustomPortAndFallsBackWhenOnlyApipaExists()
     {
         var wifiCandidate = new[]
