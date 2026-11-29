@@ -1,0 +1,239 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Kandoo.Core;
+
+/// <summary>Result of a version check. Carries no identifiers — only what the UI needs to show.</summary>
+public sealed record AppUpdateInfo(
+    bool IsUpdateAvailable,
+    string CurrentVersion,
+    string? LatestVersion,
+    string? DownloadUrl,
+    string? ReleaseNotesUrl,
+    string StatusMessage);
+
+/// <summary>
+/// C-PLAT backlog item 4 — the version-check half of "version check + manual download link in
+/// Settings (no tracking)". C-WIN-B already ships the manual link (Decision 75); this type answers
+/// the question the user actually has: <i>am I behind?</i>
+/// </summary>
+/// <remarks>
+/// The check is an anonymous GET of the public releases list. It sends no store id, session token,
+/// device id, or usage data, opens no socket on its own (the caller passes the JSON in), and only
+/// runs when the user presses the button. Everything here is pure so it can be unit tested.
+/// </remarks>
+public static class AppUpdateChecker
+{
+    public const string ReleasesApiUrl =
+        "https://api.github.com/repos/majid-ghanbari-dost/Kandoo/releases?per_page=10";
+
+    public const string ReleaseTagPrefix = "main-latest";
+    public const string ReleasesPageUrl = "https://github.com/majid-ghanbari-dost/Kandoo/releases/tag/main-latest";
+
+    /// <summary>
+    /// Compares two dotted versions numerically, ignoring a <c>-prerelease</c> or <c>+build</c>
+    /// suffix. Returns null when either side cannot be parsed, so the caller can say "unknown"
+    /// instead of claiming the user is up to date.
+    /// </summary>
+    public static int? CompareVersions(string? left, string? right)
+    {
+        var a = ParseComponents(left);
+        var b = ParseComponents(right);
+        if (a is null || b is null)
+        {
+            return null;
+        }
+
+        var length = Math.Max(a.Length, b.Length);
+        for (var i = 0; i < length; i++)
+        {
+            var x = i < a.Length ? a[i] : 0;
+            var y = i < b.Length ? b[i] : 0;
+            if (x != y)
+            {
+                return x < y ? -1 : 1;
+            }
+        }
+
+        return 0;
+    }
+
+    private static int[]? ParseComponents(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return null;
+        }
+
+        var head = version.Trim();
+        var cut = head.IndexOfAny(new[] { '-', '+' });
+        if (cut >= 0)
+        {
+            head = head[..cut];
+        }
+
+        var parts = head.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return null;
+        }
+
+        var result = new int[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out var value))
+            {
+                return null;
+            }
+
+            result[i] = value;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Finds the newest published <c>main-latest</c> release and the asset that matches this
+    /// platform (<c>.exe</c> on Windows, <c>.apk</c> on Android). Drafts and other tags are skipped.
+    /// </summary>
+    public static (string Tag, string? Version, string? DownloadUrl, string? NotesUrl)? FindLatestRelease(
+        string? releasesJson,
+        string preferredExtension = ".exe")
+    {
+        if (string.IsNullOrWhiteSpace(releasesJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(releasesJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            foreach (var release in document.RootElement.EnumerateArray())
+            {
+                if (release.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True)
+                {
+                    continue;
+                }
+
+                var tag = release.TryGetProperty("tag_name", out var tagElement) ? tagElement.GetString() : null;
+                if (string.IsNullOrWhiteSpace(tag) ||
+                    !tag.StartsWith(ReleaseTagPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var notes = release.TryGetProperty("html_url", out var html) ? html.GetString() : null;
+
+                string? preferred = null;
+                string? fallback = null;
+                if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        var name = asset.TryGetProperty("name", out var n) ? n.GetString() : null;
+                        var url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
+                        if (string.IsNullOrWhiteSpace(url))
+                        {
+                            continue;
+                        }
+
+                        fallback ??= url;
+                        if (!string.IsNullOrWhiteSpace(name) &&
+                            name.EndsWith(preferredExtension, StringComparison.OrdinalIgnoreCase) &&
+                            preferred is null)
+                        {
+                            preferred = url;
+                        }
+                    }
+                }
+
+                return (tag, ExtractVersionFromTag(tag), preferred ?? fallback, notes);
+            }
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Pulls the dotted version out of a tag such as <c>main-latest-1.0.0.4</c>.</summary>
+    public static string? ExtractVersionFromTag(string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+        {
+            return null;
+        }
+
+        var text = tag.Trim();
+        if (text.StartsWith(ReleaseTagPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            text = text[ReleaseTagPrefix.Length..].TrimStart('-', '_', 'v', 'V', ' ');
+        }
+
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    /// <summary>
+    /// Combines the running version with the newest published release. Never throws and never
+    /// claims "up to date" when it does not actually know.
+    /// </summary>
+    public static AppUpdateInfo Evaluate(
+        string? currentVersion,
+        string? releasesJson,
+        string preferredExtension = ".exe")
+    {
+        var current = string.IsNullOrWhiteSpace(currentVersion) ? "نامشخص" : currentVersion.Trim();
+        var latest = FindLatestRelease(releasesJson, preferredExtension);
+
+        if (latest is null)
+        {
+            return new AppUpdateInfo(
+                IsUpdateAvailable: false,
+                CurrentVersion: current,
+                LatestVersion: null,
+                DownloadUrl: null,
+                ReleaseNotesUrl: ReleasesPageUrl,
+                StatusMessage: "نسخه منتشرشده‌ای برای مقایسه پیدا نشد.");
+        }
+
+        var (tag, version, downloadUrl, notesUrl) = latest.Value;
+        var comparison = CompareVersions(version, currentVersion);
+
+        if (comparison is null)
+        {
+            return new AppUpdateInfo(
+                IsUpdateAvailable: false,
+                CurrentVersion: current,
+                LatestVersion: version ?? tag,
+                DownloadUrl: downloadUrl,
+                ReleaseNotesUrl: notesUrl ?? ReleasesPageUrl,
+                StatusMessage: "نسخه فعلی قابل مقایسه نیست؛ از دکمهٔ دانلود استفاده کنید.");
+        }
+
+        if (comparison > 0)
+        {
+            return new AppUpdateInfo(
+                IsUpdateAvailable: true,
+                CurrentVersion: current,
+                LatestVersion: version ?? tag,
+                DownloadUrl: downloadUrl,
+                ReleaseNotesUrl: notesUrl ?? ReleasesPageUrl,
+                StatusMessage: $"نسخه جدید {version ?? tag} موجود است.");
+        }
+
+        return new AppUpdateInfo(
+            IsUpdateAvailable: false,
+            CurrentVersion: current,
+            LatestVersion: version ?? tag,
+            DownloadUrl: downloadUrl,
+            ReleaseNotesUrl: notesUrl ?? ReleasesPageUrl,
+            StatusMessage: "این نسخه به‌روز است.");
+    }
+}

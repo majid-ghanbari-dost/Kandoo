@@ -178,6 +178,32 @@
                                     Clicked="OnOpenCrashReportClicked"
                                     SemanticProperties.Description="باز کردن صفحه گزارش تشخیصی و خطاها" />
                         </Grid>
+
+                        <!-- C-PLAT item 4: the version CHECK. C-WIN-B (Decision 75) already
+                             provided the manual download link above; this adds the missing
+                             half — what version is running and whether a newer one exists. -->
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="بررسی نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                                <Label x:Name="AppVersionStatusLabel"
+                                       Text="نسخه فعلی: —"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="12.5"
+                                       TextColor="#5A4630" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1"
+                                    x:Name="CheckVersionButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    MinimumHeightRequest="40"
+                                    Padding="14,6"
+                                    VerticalOptions="Center"
+                                    Text="بررسی نسخه جدید"
+                                    Clicked="OnCheckVersionClicked"
+                                    SemanticProperties.Description="بررسی نسخه جدید در صفحه انتشار عمومی، بدون ارسال اطلاعات فروشگاه" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
 

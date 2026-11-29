@@ -67,6 +67,57 @@ public sealed class PilotPackagingTests
     }
 
     [Fact]
+    public void HubOperationalLog_redacts_a_token_that_reaches_an_event_name()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "kandoo-hublog-redact", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var logs = Path.Combine(root, "logs");
+            new HubOperationalLog(logs).Write(
+                "PAIRING_TOKEN eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9abcdefghij");
+
+            var file = Assert.Single(Directory.GetFiles(logs, "hub-*.log"));
+            var content = File.ReadAllText(file);
+            Assert.DoesNotContain("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9abcdefghij", content, StringComparison.Ordinal);
+            Assert.Contains("<redacted>", content, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void HubOperationalLog_prunes_files_older_than_its_retention()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "kandoo-hublog-prune", Guid.NewGuid().ToString("N"));
+        var logs = Path.Combine(root, "logs");
+        try
+        {
+            Directory.CreateDirectory(logs);
+            var ancient = Path.Combine(logs, "hub-20200101.log");
+            File.WriteAllText(ancient, "old\n");
+            var foreign = Path.Combine(logs, "notes.txt");
+            File.WriteAllText(foreign, "not ours\n");
+
+            new HubOperationalLog(logs).Write("HOST_STARTED");
+
+            Assert.False(File.Exists(ancient));
+            Assert.True(File.Exists(foreign), "files this type did not create must never be deleted");
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void C22_OperationalLogWritesExternalEventsWithoutPairingPayloads()
     {
         var root = Path.Combine(Path.GetTempPath(), "kandoo-c22-log", Guid.NewGuid().ToString("N"));
