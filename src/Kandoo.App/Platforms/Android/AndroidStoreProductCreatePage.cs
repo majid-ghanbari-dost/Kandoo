@@ -128,6 +128,12 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             return;
         }
 
+        if (_outbox.StoreId != storeId)
+        {
+            _statusLabel.Text = "شناسهٔ فروشگاه با صف آفلاین یکسان نیست؛ ثبت کالا متوقف شد تا کالا به فروشگاه اشتباه ارسال نشود.";
+            return;
+        }
+
         var operationId = $"android-prod-create-{Guid.NewGuid():N}";
         var request = new ProductEditorCreateRequest(
             Name: _nameEntry.Text!.Trim(),
@@ -161,6 +167,12 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             {
                 _statusLabel.Text = $"ثبت کالا ناموفق بود: {exception.Message}";
             }
+        }
+        catch (Exception exception)
+        {
+            // Clicked handlers are async void; a last-resort UI error prevents an
+            // unexpected I/O or platform exception from terminating the app.
+            _statusLabel.Text = $"ثبت کالا ناموفق بود؛ برنامه باز می‌ماند. {exception.Message}";
         }
         finally
         {

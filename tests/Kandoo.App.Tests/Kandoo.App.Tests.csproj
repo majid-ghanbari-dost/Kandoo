@@ -19,5 +19,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Kandoo.Core/Kandoo.Core.csproj" />
     <Compile Include="../../src/Kandoo.App/Logic/**/*.cs" Link="AppLogic/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../src/Kandoo.App/Platforms/Android/AndroidStoreProductOutbox.cs" Link="Android/AndroidStoreProductOutbox.cs" />
   </ItemGroup>
 </Project>

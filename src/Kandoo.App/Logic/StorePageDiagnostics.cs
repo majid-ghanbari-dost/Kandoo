@@ -31,9 +31,13 @@ public sealed class StorePageDiagnostics
         @"(https?://)[^/\s:@]+:[^/\s@]+@",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    private static readonly Regex IranianPhoneRegex = new(
-        @"(?<![0-9A-Fa-f۰-۹٠-٩])(?:\+?(?:98|۹۸|٩٨)|[0۰٠])[9۹٩][0-9۰-۹٠-٩]{9}(?![0-9A-Fa-f۰-۹٠-٩])",
+    private static readonly Regex PrefixedIranianPhoneRegex = new(
+        @"(?<![0-9A-Fa-f۰-۹٠-٩])(?<![0-9A-Fa-f]{4}-)(?:(?:\(\+?(?:98|۹۸|٩٨)\)|\+?(?:98|۹۸|٩٨))[ \t\u00A0\u2009\-–]?(?:\([9۹٩][0-9۰-۹٠-٩]{2}\)|[9۹٩](?:[ \t\u00A0\u2009\-–]?[0-9۰-۹٠-٩]){2})|\([0۰٠][9۹٩][0-9۰-۹٠-٩]{2}\)|[0۰٠][ \t\u00A0\u2009\-–]?[9۹٩](?:[ \t\u00A0\u2009\-–]?[0-9۰-۹٠-٩]){2})(?:[ \t\u00A0\u2009\-–]?[0-9۰-۹٠-٩]){7}(?![0-9A-Fa-f۰-۹٠-٩])(?!-[0-9A-Fa-f]{4})",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly Regex BareNationalIranianPhoneRegex = new(
+        @"(?<![0-9A-Fa-f۰-۹٠-٩+])(?<![0-9A-Fa-f]{4}-)[9۹٩][0-9۰-۹٠-٩]{2}[ \t\u00A0\u2009\-–]?[0-9۰-۹٠-٩]{3}[ \t\u00A0\u2009\-–]?[0-9۰-۹٠-٩]{4}(?![0-9A-Fa-f۰-۹٠-٩])(?!-[0-9A-Fa-f]{4})(?!\s*(?:ریال|تومان|Rials?|Tomans?))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly Lazy<StorePageDiagnostics> LazyDefault =
         new(() => new StorePageDiagnostics(ResolveDefaultLogsDirectory()));
@@ -228,7 +232,8 @@ public sealed class StorePageDiagnostics
         redacted = JsonSecretRegex.Replace(redacted, "$1[REDACTED]$3");
         redacted = QuerySecretRegex.Replace(redacted, "$1[REDACTED]");
         redacted = UrlUserInfoRegex.Replace(redacted, "$1[REDACTED]@");
-        redacted = IranianPhoneRegex.Replace(redacted, "[REDACTED_PHONE]");
+        redacted = PrefixedIranianPhoneRegex.Replace(redacted, "[REDACTED_PHONE]");
+        redacted = BareNationalIranianPhoneRegex.Replace(redacted, "[REDACTED_PHONE]");
         return redacted;
     }
 

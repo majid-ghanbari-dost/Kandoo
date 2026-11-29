@@ -188,6 +188,39 @@ public sealed class CWinBDesktopBoardFidelityTests
         }
     }
 
+    [Fact]
+    public void CWinBDesktopWindowChrome_KeepsLtrWindowTitleBarButtonsOnRightWhilePagesStayRtl()
+    {
+        var repoRoot = FindRepoRoot();
+        var appDir = Path.Combine(repoRoot, "src", "Kandoo.App");
+
+        var appCs = File.ReadAllText(Path.Combine(appDir, "App.xaml.cs"), Encoding.UTF8);
+        Assert.Contains("window.FlowDirection = FlowDirection.LeftToRight;", appCs, StringComparison.Ordinal);
+
+        var designTokens = File.ReadAllText(Path.Combine(appDir, "Resources", "DesignTokens.xaml"), Encoding.UTF8);
+        Assert.Contains("<Style x:Key=\"PageStyle\" TargetType=\"ContentPage\">", designTokens, StringComparison.Ordinal);
+        Assert.Contains("<Setter Property=\"FlowDirection\" Value=\"RightToLeft\" />", designTokens, StringComparison.Ordinal);
+
+        string[] cWinBPageFiles =
+        {
+            "ProductsPage.xaml.cs",
+            "ProductEditorPage.xaml.cs",
+            "CustomersPage.xaml.cs",
+            "ReceivablesPage.xaml.cs",
+            "ReturnsPage.xaml.cs",
+            "SettingsPage.xaml.cs",
+            "DevicesPage.xaml.cs",
+            "AccountingPage.xaml.cs",
+            "StatesPage.xaml.cs"
+        };
+
+        foreach (var pageCs in cWinBPageFiles)
+        {
+            var code = File.ReadAllText(Path.Combine(appDir, pageCs), Encoding.UTF8);
+            Assert.DoesNotContain("Window.FlowDirection", code, StringComparison.Ordinal);
+        }
+    }
+
     private static IReadOnlyList<string> ExtractBoardPhrases(string htmlRaw)
     {
         var stripped = TitleTagRegex.Replace(htmlRaw, string.Empty);
