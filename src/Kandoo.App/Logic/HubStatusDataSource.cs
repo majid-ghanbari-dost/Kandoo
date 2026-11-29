@@ -1,12 +1,15 @@
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using Kandoo.Core;
 
 namespace Kandoo.App;
 
-/// <summary>Data source for Hub operational status (<c>/status/v0</c>) and period stats (<c>/stats/v0</c>).</summary>
+/// <summary>Data source for Hub operational status (<c>/status/v0</c>), replication chip (<c>/replication/v0</c>), and period stats (<c>/stats/v0</c>).</summary>
 public sealed class HubStatusDataSource
 {
+    public const string ManualDownloadReleaseUrl = "https://github.com/majid-ghanbari-dost/Kandoo/releases/tag/main-latest";
+
     private readonly HttpClient _client;
     private readonly HubConnectionSettings _settings;
     private readonly string _baseUrl;
@@ -50,6 +53,28 @@ public sealed class HubStatusDataSource
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
         return StatsMapper.Map(document.RootElement);
+    }
+
+    public async Task<HubReplicationStatusRow?> TryGetReplicationAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/replication/v0");
+        HubApiUtilities.Authorize(request, _settings);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"Hub replication status request failed with HTTP {(int)response.StatusCode}.");
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return ReplicationMapper.Map(document.RootElement);
     }
 
     public static string BuildBackupFileName(DateTimeOffset utcNow, Guid? backupId = null) =>
@@ -297,5 +322,168 @@ public static class StatsMapper
         }
 
         return result;
+    }
+}
+
+/// <summary>Replication outbox &amp; sync chip snapshot mapped from <c>GET /v1/stores/{id}/replication/v0</c>.</summary>
+public sealed record HubReplicationStatusRow(
+    string Status,
+    string Chip,
+    long OutboxDepth,
+    long ConsecutiveFailures = 0,
+    bool WriterFenced = false,
+    DateTimeOffset? LastAttemptAtUtc = null,
+    DateTimeOffset? LastSuccessAtUtc = null,
+    DateTimeOffset? NextAttemptAtUtc = null,
+    string? LastStatus = null,
+    string? LastReason = null)
+{
+    public string ChipBadgeText => WriterFenced
+        ? "قفل نوشتن فعال"
+        : Chip switch
+        {
+            "SYNCED" => "همگام با ابر",
+            "PENDING" => FormattableString.Invariant($"در صف ارسال ({OutboxDepth:N0})"),
+            "OFFLINE" => FormattableString.Invariant($"آفلاین · در صف ({OutboxDepth:N0})"),
+            "IDLE" => "آماده (صف خالی)",
+            "NEVER_RUN" => "محلی (اجرانشده)",
+            _ => "نامشخص"
+        };
+
+    public string ChipBadgeHex => WriterFenced || string.Equals(Chip, "OFFLINE", StringComparison.Ordinal)
+        ? "#9A3B0A"
+        : string.Equals(Chip, "SYNCED", StringComparison.Ordinal)
+            ? "#256B43"
+            : string.Equals(Chip, "PENDING", StringComparison.Ordinal)
+                ? "#6B5A3E"
+                : "#5A4630";
+
+    public string QueueDetailDisplay
+    {
+        get
+        {
+            if (WriterFenced)
+            {
+                return "حصار نویسنده (Writer Fence) فعال است؛ ارسال متوقف شده است.";
+            }
+
+            if (string.Equals(Chip, "OFFLINE", StringComparison.Ordinal))
+            {
+                var parts = new List<string>
+                {
+                    FormattableString.Invariant($"{OutboxDepth:N0} رویداد در صف"),
+                    FormattableString.Invariant($"{ConsecutiveFailures:N0} تلاش ناموفق")
+                };
+                if (!string.IsNullOrWhiteSpace(LastReason))
+                {
+                    parts.Add($"علت: {LastReason}");
+                }
+
+                if (NextAttemptAtUtc is DateTimeOffset nextAt)
+                {
+                    parts.Add($"تلاش بعدی: {HubStatusRow.FormatPersianTimestamp(nextAt)}");
+                }
+
+                return string.Join(" · ", parts);
+            }
+
+            if (OutboxDepth > 0)
+            {
+                return FormattableString.Invariant($"{OutboxDepth:N0} رویداد منتظر ارسال به ابر");
+            }
+
+            if (LastSuccessAtUtc is DateTimeOffset successAt)
+            {
+                return $"صف خالی · آخرین ارسال موفق: {HubStatusRow.FormatPersianTimestamp(successAt)}";
+            }
+
+            return "صف ارسال خالی است.";
+        }
+    }
+}
+
+public static class ReplicationMapper
+{
+    public static HubReplicationStatusRow Map(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("Hub replication response must be a JSON object.");
+        }
+
+        var status = RequiredString(root, "status");
+        var chip = RequiredString(root, "chip");
+        var outboxDepth = NonNegativeInt64(root, "outbox_depth", defaultValue: 0);
+        var consecutiveFailures = NonNegativeInt64(root, "consecutive_failures", defaultValue: 0);
+
+        var writerFenced = false;
+        if (root.TryGetProperty("writer_fenced", out var wfEl))
+        {
+            if (wfEl.ValueKind == JsonValueKind.True)
+            {
+                writerFenced = true;
+            }
+            else if (wfEl.ValueKind != JsonValueKind.False && wfEl.ValueKind != JsonValueKind.Null)
+            {
+                throw new JsonException("Replication field writer_fenced must be a boolean.");
+            }
+        }
+
+        return new HubReplicationStatusRow(
+            Status: status,
+            Chip: chip,
+            OutboxDepth: outboxDepth,
+            ConsecutiveFailures: consecutiveFailures,
+            WriterFenced: writerFenced,
+            LastAttemptAtUtc: OptionalTimestamp(root, "last_attempt_at_utc"),
+            LastSuccessAtUtc: OptionalTimestamp(root, "last_success_at_utc"),
+            NextAttemptAtUtc: OptionalTimestamp(root, "next_attempt_at_utc"),
+            LastStatus: OptionalString(root, "last_status"),
+            LastReason: OptionalString(root, "last_reason"));
+    }
+
+    private static string RequiredString(JsonElement parent, string name)
+    {
+        var value = OptionalString(parent, name);
+        return value ?? throw new JsonException($"Replication field {name} must be a non-empty string.");
+    }
+
+    private static string? OptionalString(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            throw new JsonException($"Replication field {name} must be a string.");
+        }
+
+        var text = value.GetString();
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    private static long NonNegativeInt64(JsonElement parent, string name, long defaultValue)
+    {
+        if (!parent.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return defaultValue;
+        }
+
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var parsed) || parsed < 0)
+        {
+            throw new JsonException($"Replication field {name} must be a non-negative integer.");
+        }
+
+        return parsed;
+    }
+
+    private static DateTimeOffset? OptionalTimestamp(JsonElement parent, string name)
+    {
+        var raw = OptionalString(parent, name);
+        return raw is not null && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dto)
+            ? dto
+            : null;
     }
 }

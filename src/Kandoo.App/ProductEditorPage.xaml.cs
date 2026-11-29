@@ -8,13 +8,16 @@ namespace Kandoo.App;
 public partial class ProductEditorPage : ContentPage
 {
     private const int MaxCustomFieldCount = 32;
-    private readonly HttpClient _httpClient = new();
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private readonly List<CustomFieldRowBinding> _customFieldRows = new();
+    private readonly List<CustomFieldRowBinding> _editCustomFieldRows = new();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<GroupOption> _groupOptions = Array.Empty<GroupOption>();
     private IReadOnlyList<GroupOption> _rootGroups = Array.Empty<GroupOption>();
     private IReadOnlyList<GroupOption> _createSubGroups = Array.Empty<GroupOption>();
     private IReadOnlyList<GroupOption> _editSubGroups = Array.Empty<GroupOption>();
+    private IReadOnlyList<ProductOperatorField> _currentOperatorFields = Array.Empty<ProductOperatorField>();
+    private bool _stockUnconfirmed;
     private ProductRow? _editingProduct;
     private long _currentVersion = 1;
     private long _currentStockMillis;
@@ -38,6 +41,7 @@ public partial class ProductEditorPage : ContentPage
             () => _settings);
 
         ApplyRoundedChrome();
+        WireKeyboardFocusChain();
 
         if (_editingProduct is null)
         {
@@ -79,6 +83,9 @@ public partial class ProductEditorPage : ContentPage
 
         _currentVersion = Math.Max(1, product.Version);
         _currentStockMillis = product.StockMillis ?? 0;
+        _currentOperatorFields = product.OperatorFields ?? Array.Empty<ProductOperatorField>();
+        _stockUnconfirmed = product.StockUnconfirmed ||
+                            HubProductEditorDataSource.HasUnconfirmedStockMarker(_currentOperatorFields);
 
         EditNameEntry.Text = product.Name;
         EditPriceEntry.Text = product.UnitPriceRials.ToString(CultureInfo.InvariantCulture);
@@ -86,6 +93,14 @@ public partial class ProductEditorPage : ContentPage
         EditTagEntry.Text = product.ProductTagNumber?.ToString(CultureInfo.InvariantCulture) ?? product.CodeDisplay;
         EditTypeEntry.Text = product.Type ?? string.Empty;
         EditColorEntry.Text = product.Color ?? string.Empty;
+
+        _editCustomFieldRows.Clear();
+        EditCustomFieldsStack.Children.Clear();
+        foreach (var field in HubProductEditorDataSource.FilterEditableOperatorFields(_currentOperatorFields))
+        {
+            InsertEditCustomFieldRow(field.Key, field.Value);
+        }
+
         UpdateCurrentStockLabel();
     }
 
@@ -108,6 +123,42 @@ public partial class ProductEditorPage : ContentPage
         foreach (var border in inputBorders)
         {
             StoreSidebarHelper.ApplyRoundedCorners(border, 8);
+        }
+    }
+
+    private void WireKeyboardFocusChain()
+    {
+        CreateNameEntry.Completed += (_, _) => FocusNextVisibleEntry(CreateTypeRow, CreateTypeEntry, CreateColorRow, CreateColorEntry, CreatePriceRow, CreatePriceEntry);
+        CreateTypeEntry.Completed += (_, _) => FocusNextVisibleEntry(CreateColorRow, CreateColorEntry, CreatePriceRow, CreatePriceEntry, CreateStockRow, CreateStockEntry);
+        CreateColorEntry.Completed += (_, _) => FocusNextVisibleEntry(CreatePriceRow, CreatePriceEntry, CreateStockRow, CreateStockEntry, CreateStockRow, CreateStockEntry);
+        CreatePriceEntry.Completed += (_, _) => FocusNextVisibleEntry(CreatePurchasePriceRow, CreatePurchasePriceEntry, CreateTagRow, CreateTagEntry, CreateStockRow, CreateStockEntry);
+        CreatePurchasePriceEntry.Completed += (_, _) => FocusNextVisibleEntry(CreateTagRow, CreateTagEntry, CreateStockRow, CreateStockEntry, CreateStockRow, CreateStockEntry);
+        CreateTagEntry.Completed += (_, _) => CreateStockEntry.Focus();
+        CreateStockEntry.Completed += (_, _) =>
+        {
+            if (CreateLegacyCodeRow.IsVisible)
+            {
+                CreateLegacyCodeEntry.Focus();
+            }
+        };
+    }
+
+    private static void FocusNextVisibleEntry(
+        VisualElement firstRow, Entry firstEntry,
+        VisualElement secondRow, Entry secondEntry,
+        VisualElement fallbackRow, Entry fallbackEntry)
+    {
+        if (firstRow.IsVisible)
+        {
+            firstEntry.Focus();
+        }
+        else if (secondRow.IsVisible)
+        {
+            secondEntry.Focus();
+        }
+        else if (fallbackRow.IsVisible)
+        {
+            fallbackEntry.Focus();
         }
     }
 
@@ -397,6 +448,100 @@ public partial class ProductEditorPage : ContentPage
         _customFieldRows.Add(binding);
     }
 
+    private void OnAddEditCustomFieldClicked(object? sender, EventArgs e)
+    {
+        if (_editCustomFieldRows.Count >= MaxCustomFieldCount)
+        {
+            ShowStatus($"حداکثر {MaxCustomFieldCount} فیلد سفارشی قابل افزودن است.", isError: true);
+            return;
+        }
+
+        InsertEditCustomFieldRow(string.Empty, string.Empty);
+    }
+
+    private void InsertEditCustomFieldRow(string initialKey, string initialValue)
+    {
+        var rowGrid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(new GridLength(170)),
+                new ColumnDefinition(new GridLength(1, GridUnitType.Star)),
+                new ColumnDefinition(new GridLength(44))
+            },
+            ColumnSpacing = 10
+        };
+
+        var keyEntry = new Entry
+        {
+            Text = initialKey,
+            Placeholder = "[نام فیلد شما]",
+            BackgroundColor = Colors.White,
+            TextColor = StoreSidebarHelper.Ink,
+            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 14,
+            MinimumHeightRequest = 42
+        };
+        var keyBorder = new Border
+        {
+            BackgroundColor = Colors.White,
+            Stroke = StoreSidebarHelper.BorderTan,
+            StrokeThickness = 1,
+            Padding = new Thickness(6, 0),
+            Content = keyEntry
+        };
+        StoreSidebarHelper.ApplyRoundedCorners(keyBorder, 8);
+
+        var valueEntry = new Entry
+        {
+            Text = initialValue,
+            Placeholder = "[مقدار]",
+            BackgroundColor = Colors.White,
+            TextColor = StoreSidebarHelper.Ink,
+            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            FontFamily = "Vazirmatn",
+            FontSize = 15,
+            MinimumHeightRequest = 42
+        };
+        var valueBorder = new Border
+        {
+            BackgroundColor = Colors.White,
+            Stroke = StoreSidebarHelper.BorderTan,
+            StrokeThickness = 1,
+            Padding = new Thickness(8, 0),
+            Content = valueEntry
+        };
+        StoreSidebarHelper.ApplyRoundedCorners(valueBorder, 8);
+
+        var minusButton = new Button
+        {
+            Text = "−",
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 18,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.Ink,
+            CornerRadius = 8,
+            MinimumWidthRequest = 44,
+            MinimumHeightRequest = 42,
+            Padding = 0
+        };
+
+        rowGrid.Add(keyBorder, 0, 0);
+        rowGrid.Add(valueBorder, 1, 0);
+        rowGrid.Add(minusButton, 2, 0);
+
+        var binding = new CustomFieldRowBinding(rowGrid, keyEntry, valueEntry);
+        minusButton.Clicked += (_, _) =>
+        {
+            _editCustomFieldRows.Remove(binding);
+            EditCustomFieldsStack.Children.Remove(rowGrid);
+        };
+
+        EditCustomFieldsStack.Add(rowGrid);
+        _editCustomFieldRows.Add(binding);
+    }
+
     private void OnRemoveMandatoryRowClicked(object? sender, EventArgs e)
     {
         ShowStatus("فیلدهای «نام کالا»، «قیمت» و «تعداد در انبار» الزامی هستند و بسته نمی‌شوند.", isError: true);
@@ -653,6 +798,30 @@ public partial class ProductEditorPage : ContentPage
         EditSaveButton.IsEnabled = false;
         try
         {
+            var editedCustomFields = new List<ProductOperatorField>();
+            foreach (var custom in _editCustomFieldRows
+                         .OrderBy(r => EditCustomFieldsStack.Children.IndexOf(r.RowGrid)))
+            {
+                var key = custom.KeyEntry.Text?.Trim();
+                var val = custom.ValueEntry.Text?.Trim();
+                if (string.IsNullOrEmpty(key) && string.IsNullOrEmpty(val))
+                {
+                    continue;
+                }
+
+                if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(val))
+                {
+                    ShowStatus("برای هر فیلد دلخواه فروشگاه، هم «نام فیلد» و هم «مقدار» باید پر شود یا هر دو خالی بماند.", isError: true);
+                    return;
+                }
+
+                editedCustomFields.Add(new ProductOperatorField(key, val));
+            }
+
+            var mergedFields = HubProductEditorDataSource.MergeSavedOperatorFields(
+                editedCustomFields,
+                preserveUnconfirmedStockMarker: _stockUnconfirmed);
+
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
             var selectedGroupId = GetEffectiveSelectedGroupId(EditGroupPicker, EditSubGroupPicker, isEdit: true);
             var updated = await source.UpdateProductDetailedAsync(new ProductEditorUpdateRequest(
@@ -666,10 +835,12 @@ public partial class ProductEditorPage : ContentPage
                 UnitPriceRials: unitPriceRials,
                 PurchasePriceRials: purchasePriceRials,
                 IncludePurchasePrice: true,
+                OperatorFields: mergedFields,
                 GroupId: selectedGroupId,
                 UnassignGroup: EditGroupPicker.SelectedIndex == 0 && _editingProduct.GroupId is not null));
 
             _currentVersion = updated.Version;
+            _currentOperatorFields = mergedFields;
             if (updated.StockMillis is long stockMillis)
             {
                 _currentStockMillis = stockMillis;
@@ -718,15 +889,28 @@ public partial class ProductEditorPage : ContentPage
         {
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
             var reasonNote = $"آخرین تعدیل موجودی ({HubConnectionResolver.FormatSignedStockDelta(deltaMillis)}): {StockReasonEntry.Text!.Trim()}";
+            var hadUnconfirmedMarker = _stockUnconfirmed ||
+                                       HubProductEditorDataSource.HasUnconfirmedStockMarker(_currentOperatorFields);
+            var confirmedFields = hadUnconfirmedMarker
+                ? HubProductEditorDataSource.StripUnconfirmedStockMarker(_currentOperatorFields)
+                : null;
+
             var updated = await source.UpdateProductDetailedAsync(new ProductEditorUpdateRequest(
                 ProductId: _editingProduct.ProductId,
                 BaseVersion: _currentVersion,
                 StockMillis: nextStockMillis,
+                OperatorFields: confirmedFields,
                 Specification: reasonNote,
                 IncludeSpecification: true));
 
             _currentVersion = updated.Version;
             _currentStockMillis = updated.StockMillis ?? nextStockMillis;
+            if (confirmedFields is not null)
+            {
+                _currentOperatorFields = confirmedFields;
+            }
+
+            _stockUnconfirmed = false;
             UpdateCurrentStockLabel();
             StockDeltaEntry.Text = string.Empty;
             StockReasonEntry.Text = string.Empty;
@@ -771,8 +955,11 @@ public partial class ProductEditorPage : ContentPage
 
     private void UpdateCurrentStockLabel()
     {
+        var unconfirmedNote = _stockUnconfirmed
+            ? " · وضعیت: موجودی تأییدنشده (با ثبت تغییر تأیید می‌شود)"
+            : string.Empty;
         CurrentStockBadgeLabel.Text =
-            $"موجودی فعلی: {HubConnectionResolver.FormatStockMillis(_currentStockMillis)}";
+            $"موجودی فعلی: {HubConnectionResolver.FormatStockMillis(_currentStockMillis)}{unconfirmedNote}";
     }
 
     private void ShowStatus(string message, bool isError, bool allowCopyError = false)

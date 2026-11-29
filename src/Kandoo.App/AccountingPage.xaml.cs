@@ -13,7 +13,7 @@ public sealed partial class AccountingPage : ContentPage
         InventoryValue
     }
 
-    private readonly HttpClient _httpClient = new();
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private AccountingTab _activeTab = AccountingTab.Overview;
     private AccountingPeriodKind _activePeriod = AccountingPeriodKind.Today;
