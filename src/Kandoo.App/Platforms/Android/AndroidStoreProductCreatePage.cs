@@ -67,61 +67,23 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         };
         _saveButton.Clicked += OnSaveClicked;
 
-        var typeAndColor = new Grid
-        {
-            ColumnDefinitions =
+        var typeAndColor = CreateTwoColumnRow(
+            CreateField("نوع", _typeEntry),
+            CreateField("رنگ", _colorEntry));
+        var saleAndPurchase = CreateTwoColumnRow(
+            CreateField("قیمت فروش", _priceEntry),
+            CreateField("قیمت خرید", _purchasePriceEntry));
+        var stockAndTag = CreateTwoColumnRow(
+            CreateField("تعداد در انبار", _stockEntry),
+            CreateField("تگ رقمی", new Label
             {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star)
-            },
-            ColumnSpacing = 8,
-            Children =
-            {
-                CreateField("نوع", _typeEntry),
-                CreateField("رنگ", _colorEntry)
-            }
-        };
-        Grid.SetColumn(typeAndColor.Children[1], 1);
-
-        var saleAndPurchase = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star)
-            },
-            ColumnSpacing = 8,
-            Children =
-            {
-                CreateField("قیمت فروش", _priceEntry),
-                CreateField("قیمت خرید", _purchasePriceEntry)
-            }
-        };
-        Grid.SetColumn(saleAndPurchase.Children[1], 1);
-
-        var stockAndTag = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Star)
-            },
-            ColumnSpacing = 8,
-            Children =
-            {
-                CreateField("تعداد در انبار", _stockEntry),
-                CreateField("تگ رقمی", new Label
-                {
-                    Text = "خودکار",
-                    FontFamily = "Vazirmatn",
-                    FontSize = 16,
-                    TextColor = StoreSidebarHelper.Ink,
-                    VerticalTextAlignment = TextAlignment.Center,
-                    HeightRequest = 48
-                })
-            }
-        };
-        Grid.SetColumn(stockAndTag.Children[1], 1);
+                Text = "خودکار",
+                FontFamily = "Vazirmatn",
+                FontSize = 16,
+                TextColor = StoreSidebarHelper.Ink,
+                VerticalTextAlignment = TextAlignment.Center,
+                HeightRequest = 48
+            }));
 
         var cardContent = new VerticalStackLayout
         {
@@ -347,6 +309,22 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    private static Grid CreateTwoColumnRow(View first, View second)
+    {
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 8
+        };
+        row.Add(first, 0, 0);
+        row.Add(second, 1, 0);
+        return row;
+    }
+
     private static Picker CreatePicker(string title) => new()
     {
         Title = title,
@@ -369,7 +347,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         MinimumHeightRequest = 48
     };
 
-    private static View CreateField(string title, Entry entry) => new VerticalStackLayout
+    private static View CreateField(string title, View input) => new VerticalStackLayout
     {
         Spacing = 4,
         Children =
@@ -381,7 +359,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                 FontSize = 14,
                 TextColor = StoreSidebarHelper.MutedInk
             },
-            entry
+            input
         }
     };
 
