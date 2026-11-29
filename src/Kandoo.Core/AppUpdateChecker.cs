@@ -153,9 +153,11 @@ public static class AppUpdateChecker
                     }
                 }
 
-                var name = release.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
+                // 'name' is already used for the asset loop above; a second declaration of it in
+                // this scope is a compile error, not a warning.
+                var releaseName = release.TryGetProperty("name", out var nameElement) ? nameElement.GetString() : null;
                 var body = release.TryGetProperty("body", out var bodyElement) ? bodyElement.GetString() : null;
-                var version = ExtractVersionFromTag(tag) ?? ExtractVersionFromNotes(name, body);
+                var version = ExtractVersionFromTag(tag) ?? ExtractVersionFromNotes(releaseName, body);
 
                 return (tag, version, preferred ?? fallback, notes);
             }
