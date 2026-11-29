@@ -1,0 +1,105 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Kandoo.App.Tests;
+
+/// <summary>
+/// ANY AGENT test hardening (follow-up of the PR #51 pair review, Q-REVIEW-PR51):
+/// board-text fidelity gate for the C-92 store phone chrome and the Android
+/// Customers phone screen. Only board-sourced texts are gated — the un-boarded
+/// copy flagged in Q-REVIEW-PR51.md must NOT be frozen by tests until its
+/// wording is approved. Sample data and [placeholders] are dynamic and excluded
+/// by construction. Comparison normalizes ZWNJ and the ی/ي, ک/ك letter variants
+/// plus whitespace (same as C97CustomerBoardTextTests).
+/// </summary>
+public sealed class C92PhoneChromeBoardTextTests
+{
+    /// <summary>
+    /// The Phone-* boards define one shared 4-tab bottom nav; the shared chrome
+    /// component must render exactly those labels.
+    /// </summary>
+    [Fact]
+    public void C92_Phone_Nav_Labels_Are_Verbatim_In_Board_And_Chrome()
+    {
+        var labels = new[] { "بازبینی", "فاکتور", "کالاها", "بیشتر" };
+        var board = Normalize(File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("docs/design/Phone-Review.dc.html")));
+        var chrome = Normalize(File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs")));
+
+        foreach (var label in labels)
+        {
+            Assert.True(
+                board.Contains(Normalize(label), StringComparison.Ordinal),
+                $"Phone-Review board is missing nav label «{label}» — fix the board or this test table.");
+            Assert.True(
+                chrome.Contains(Normalize(label), StringComparison.Ordinal),
+                $"AndroidStorePhoneChrome.cs is missing board nav label «{label}».");
+        }
+    }
+
+    /// <summary>
+    /// Structural board copy of the Customers phone screen must exist verbatim in
+    /// the screen sources. Excludes the Q-REVIEW-PR51 strings (no board source).
+    /// </summary>
+    [Fact]
+    public void C92_Phone_Customers_Board_Texts_Are_Verbatim_In_Screen()
+    {
+        var required = new[]
+        {
+            "مشتری‌ها",
+            "جست‌وجو: نام یا شماره",
+            "بازبینی",
+            "فاکتور",
+            "کالاها",
+            "بیشتر",
+        };
+        var boardPath = "docs/design/Phone-Customers.dc.html";
+        var files = new[]
+        {
+            "src/Kandoo.App/Platforms/Android/AndroidStoreCustomersPage.cs",
+            "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs",
+        };
+
+        var board = Normalize(File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(boardPath)));
+        var haystack = Normalize(string.Join(
+            "\n",
+            files.Select(f => File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(f)))));
+
+        foreach (var text in required)
+        {
+            Assert.True(
+                haystack.Contains(Normalize(text), StringComparison.Ordinal),
+                $"Customers phone screen: board text «{text}» not found in [{string.Join(", ", files)}]");
+            Assert.True(
+                board.Contains(Normalize(text), StringComparison.Ordinal),
+                $"Customers phone screen: required text «{text}» is not in its own board file — fix this test table.");
+        }
+    }
+
+    /// <summary>ZWNJ + letter-variant + whitespace normalization for the comparison.</summary>
+    private static string Normalize(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        foreach (var ch in text)
+        {
+            switch (ch)
+            {
+                case '\u200c': // ZWNJ
+                    continue;
+                case 'ي':
+                    builder.Append('ی');
+                    break;
+                case 'ك':
+                    builder.Append('ک');
+                    break;
+                default:
+                    builder.Append(ch);
+                    break;
+            }
+        }
+
+        return Regex.Replace(builder.ToString(), @"\s+", " ").Trim();
+    }
+}
