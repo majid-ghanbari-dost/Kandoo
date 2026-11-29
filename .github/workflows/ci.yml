@@ -607,15 +607,15 @@ jobs:
   windows-installer:
     name: Installer (windows-latest)
     needs: [changes, windows-hub, windows-app]
+    # Least privilege: creating a release asset needs write access to contents, and only this job
+    # does that. The workflow default stays read-only, so every other job keeps read access.
+    permissions:
+      contents: write
+      actions: read
     # M-013 §4: the installer lane runs when the app, the packaging or the scripts moved, and
     # always on main, so the release kit keeps continuous evidence without taxing every PR.
     if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    # Q-C-PLAT-02 root cause: the main-latest release publish below creates/updates a GitHub
-    # Release, which needs contents: WRITE. The workflow default is contents: read, so every
-    # main-only publish died 403 and left main red since PR #41. Scoped to this job only.
-    permissions:
-      contents: write
     steps:
 
       - name: Check out repository
@@ -731,11 +731,38 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
           if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
-          $version = (Get-Item -LiteralPath $setup).VersionInfo.FileVersion
           $sha = "${{ github.sha }}".Substring(0, 7)
           $notes = "Kandoo installer built from main at $sha. This is a moving build, not a signed release."
-          # The helper deletes and re-creates the tag/asset, so the link never 404s after a rebuild.
-          scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Notes $notes
+          # The helper replaces its own asset by name, so the link never 404s after a rebuild.
+          # Annotated on failure: publishing needs contents:write, and a missing permission failed
+          # this main-only step with nothing but 'exit code 1' on every single main run.
+          try {
+            scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Notes $notes
+          }
+          catch {
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::PUBLISH_INSTALLER_FAILED $message"
+            if (Test-Path -LiteralPath 'packaging/HubPilot/Output') {
+              Get-ChildItem -LiteralPath 'packaging/HubPilot/Output' -File -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "::error::OUTPUT_FILE $($_.Name) $($_.Length) bytes" }
+            }
+            throw
+          }
+
+      # Branch rehearsal of the publish step above. That step is main-only, so without this a broken
+      # helper or a missing permission passes every PR and fails only on main, after the merge.
+      # Non-fatal by design: the branch cannot write a release, and a rehearsal must never block a PR.
+      - name: Rehearse the release publish (branches only)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
+          scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Rehearse
+          if ($LASTEXITCODE -ne 0) { throw "REHEARSAL_EXIT $LASTEXITCODE" }
 
       - name: Upload C-87 setup.exe (C-87-fix-12)
         uses: actions/upload-artifact@v4

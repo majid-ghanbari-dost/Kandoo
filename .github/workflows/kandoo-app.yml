@@ -49,9 +49,7 @@ jobs:
   test-and-build:
     name: App tests + Windows + Android
     runs-on: windows-latest
-    # Q-C-PLAT-02 root cause: the main-only main-latest release publish inside this job
-    # creates/updates a GitHub Release, which needs contents: WRITE. The workflow default
-    # is contents: read, so the publish died 403 on every main push. Scoped to this job only.
+    # Only needed to publish the APK to the main-latest release; never used to touch code.
     permissions:
       contents: write
     steps:
@@ -119,7 +117,27 @@ jobs:
           $notes = "Kandoo Android build from main at $sha. Debug-signed store candidate for the pilot, not a Play upload."
           # The installer job may publish first; the helper updates the same release and only its
           # own asset, so the two never fight over the tag.
-          scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $apk -AssetName 'kandoo-app-android-release.apk' -Notes $notes
+          try {
+            scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $apk -AssetName 'kandoo-app-android-release.apk' -Notes $notes
+          }
+          catch {
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::PUBLISH_APK_FAILED $message"
+            throw
+          }
+
+      # Branch rehearsal of the APK publish; see ci.yml for why this exists.
+      - name: Rehearse the release publish (branches only)
+        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $apk = 'artifacts/kandoo-app-c59-android-release.apk'
+          if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw "MISSING $apk" }
+          scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $apk -AssetName 'kandoo-app-android-release.apk' -Rehearse
+          if ($LASTEXITCODE -ne 0) { throw "REHEARSAL_EXIT $LASTEXITCODE" }
 
       - name: Upload Android Release APK and certificate (C-59)
         uses: actions/upload-artifact@v4
