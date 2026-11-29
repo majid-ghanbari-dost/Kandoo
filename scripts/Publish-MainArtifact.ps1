@@ -10,10 +10,10 @@ Release asset has a permanent, stable, anonymous URL:
     https://github.com/<owner>/<repo>/releases/download/main-latest/Kandoo-Setup-x64.exe
 
 Two properties this must keep, because the owner depends on them:
-  - the link always works: a rebuild replaces the asset instead of accumulating names, and a
-    failed upload must not leave the tag pointing at nothing;
-  - the build is identifiable: the release body names the commit it came from and says plainly
-    that this is an unsigned moving build, not a release.
+  - the link always works: a rebuild replaces only the matching asset by name and preserves other
+    assets (e.g. Kandoo-Setup-x64.exe alongside kandoo-app-android-release.apk) and their notes;
+  - the build is identifiable: the release body names the commit each asset came from and says
+    plainly that this is an unsigned moving build, not a release.
 
 Nothing is deleted from history: the tag is *moved*, and the tag is deliberately a fixed name
 (main-latest) that is never used for a version.
@@ -26,7 +26,12 @@ param(
     [string]$Repository = $env:GITHUB_REPOSITORY,
     [string]$Token = $env:GITHUB_TOKEN,
     [string]$CommitSha = $env:GITHUB_SHA,
-    [string]$ApiBaseUrl = 'https://api.github.com'
+    [string]$ApiBaseUrl = 'https://api.github.com',
+    # Rehearsal for branch runs: performs every read, validation and the upload URL construction
+    # the real publish does, then stops before the first write. This exists because the publish
+    # steps only run on main, so a broken script or a missing permission was discovered only after
+    # every lane had merged on green branch checks - which is exactly how main went red.
+    [switch]$Rehearse
 )
 
 $ErrorActionPreference = 'Stop'
@@ -95,10 +100,37 @@ try {
             return Invoke-RestMethod @arguments
         }
         catch {
+            # Read the status defensively: on a transport failure there is no Response object at all,
+            # so a naive `.Response.StatusCode.value__` chain would hide the real transport error.
             $info = Get-HttpErrorInfo $_
             if ($AllowNotFound -and $info.StatusCode -eq 404) { return $null }
+            Write-Host "PUBLISH_API_ERROR $Method $Path status=$($info.StatusCode)"
             throw
         }
+    }
+
+    if ($Rehearse) {
+        $currentStep = 'rehearse-lookup-release'
+        $release = Invoke-Api -Method Get -Path "/releases/tags/$Tag" -AllowNotFound
+        $existingBody = if ($null -ne $release) { [string]$release.body } else { '' }
+        $mergedPreview = Merge-ReleaseBody -ExistingBody $existingBody -Asset $AssetName -NoteLine $Notes
+        $uploadPreview = if ($null -ne $release -and -not [string]::IsNullOrWhiteSpace([string]$release.upload_url)) {
+            ($release.upload_url -replace '\{.*\}', '') + '?name=' + [uri]::EscapeDataString($AssetName)
+        }
+        else {
+            "https://uploads.github.com/repos/$Repository/releases/NEW/assets?name=" + [uri]::EscapeDataString($AssetName)
+        }
+        $probe = if ($null -eq $release) {
+            "would create release '$Tag'"
+        }
+        else {
+            "would update release '$Tag' (id $($release.id), $(@($release.assets).Count) asset(s))"
+        }
+        $size = (Get-Item -LiteralPath $resolvedAssetPath).Length
+        Write-Host "PUBLISH_REHEARSAL_OK $probe; would upload $AssetName ($size bytes) to $uploadPreview"
+        Write-Host "PUBLISH_REHEARSAL_BODY_LINES $((@($mergedPreview -split "`r?`n" | Where-Object { $_ -match '^\-\s+\*\*' })).Count)"
+        Write-Host "PUBLISH_REHEARSAL_ASSET https://github.com/$Repository/releases/download/$Tag/$AssetName"
+        exit 0
     }
 
     # 1. Find or create the release for the moving tag. Concurrent main jobs (Windows installer

@@ -14,6 +14,10 @@
             <VerticalStackLayout Style="{StaticResource RootStackStyle}">
                 <Label Style="{StaticResource TitleStyle}"
                        Text="فاکتور دیجیتال کندو" />
+                <Label x:Name="AndroidAppVersionLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       IsVisible="False"
+                       SemanticProperties.Description="نسخهٔ برنامه" />
                 <Label x:Name="RoleLabel" Style="{StaticResource SectionTitleStyle}" />
                 <Button Style="{StaticResource SecondaryButtonStyle}"
                         Text="تنظیمات نقش"

@@ -291,6 +291,35 @@ try {
         throw "Test 4 missing main-latest note:`n$rendered"
     }
     Write-Host 'TEST4_PASS status-page-404-clean'
+
+    # ---------------------------------------------------------------- Test 5: -Rehearse performs read-only check without any write
+    $state5 = @{ WriteAttempted = $false }
+    $res5 = Invoke-PwshUnderMockServer `
+        -BuildArgumentList { param($u) @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-Notes', 'Kandoo installer built from branch.', '-ApiBaseUrl', $u, '-Rehearse') } `
+        -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = '1111111222222333333444444555555666666777' } `
+        -Handler {
+            param($ctx, $baseUrl)
+            $req = $ctx.Request
+            $res = $ctx.Response
+            if ($req.HttpMethod -eq 'GET' -and $req.Url.AbsolutePath -eq '/repos/majid-ghanbari-dost/Kandoo/releases/tags/main-latest') {
+                Send-JsonResponse -Response $res -StatusCode 200 -Body @{
+                    id         = 101
+                    upload_url = "$baseUrl/upload/101{?name,label}"
+                    body       = "Kandoo — latest main build`n`n- **kandoo-app-android-release.apk**: APK note."
+                    assets     = @(@{ id = 2; name = 'kandoo-app-android-release.apk' })
+                }
+            }
+            else {
+                $state5.WriteAttempted = $true
+                Send-JsonResponse -Response $res -StatusCode 500 -Body @{ error = "rehearse must not issue $($req.HttpMethod)" }
+            }
+        }
+
+    if ($res5.ExitCode -ne 0) { throw "Test 5 failed (exit $($res5.ExitCode)):`n$($res5.StdOut)`n$($res5.StdErr)" }
+    if ($state5.WriteAttempted) { throw 'Test 5 rehearsal issued a non-GET request' }
+    if (-not $res5.StdOut.Contains('PUBLISH_REHEARSAL_OK')) { throw "Test 5 missing PUBLISH_REHEARSAL_OK:`n$($res5.StdOut)" }
+    if (-not $res5.StdOut.Contains('PUBLISH_REHEARSAL_BODY_LINES 2')) { throw "Test 5 expected 2 merged body lines:`n$($res5.StdOut)" }
+    Write-Host 'TEST5_PASS rehearse-read-only'
 }
 catch {
     Write-Host "::error::TEST_PUBLISH_MAIN_ARTIFACT_FAILED $(($_.Exception.Message -replace "[`r`n]+", ' '))"
