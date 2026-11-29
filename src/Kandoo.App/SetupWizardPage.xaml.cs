@@ -366,8 +366,13 @@ public partial class SetupWizardPage : ContentPage
         using var root = Microsoft.Win32.RegistryKey.OpenBaseKey(
             Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64);
         using var key = root.OpenSubKey(@"SOFTWARE\Kandoo", writable: false);
-        var configured = key?.GetValue("DataDirectory") as string;
-        if (!string.IsNullOrWhiteSpace(configured)) return configured;
+        if (key is not null)
+        {
+            var configured = key.GetValue("DataDirectory") as string;
+            if (string.IsNullOrWhiteSpace(configured))
+                throw new InvalidOperationException("مسیر داده نصب‌شده معتبر نیست؛ برای جلوگیری از ایجاد فروشگاه خالی، نصب را بررسی کنید.");
+            return configured;
+        }
 #endif
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo");
     }
