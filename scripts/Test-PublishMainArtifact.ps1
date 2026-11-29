@@ -96,7 +96,7 @@ try {
     $setupFile = Join-Path $tempDir 'Kandoo-Setup-x64.exe'
     [System.IO.File]::WriteAllBytes($setupFile, [System.Text.Encoding]::ASCII.GetBytes('MZ-SYNTHETIC-INSTALLER'))
 
-    $state1 = @{ Created = $false; Uploaded = 0L }
+    $state1 = @{ Created = $false; Uploaded = 0L; TagMovedTo = '' }
     $res1 = Invoke-PwshUnderMockServer `
         -BuildArgumentList { param($u) @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $setupFile, '-AssetName', 'Kandoo-Setup-x64.exe', '-Notes', 'Kandoo installer built from main at 1111111.', '-ApiBaseUrl', $u) } `
         -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = '1111111222222333333444444555555666666777' } `
@@ -138,6 +138,12 @@ try {
                     browser_download_url = "$baseUrl/download/main-latest/Kandoo-Setup-x64.exe"
                 }
             }
+            elseif ($req.HttpMethod -eq 'PATCH' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/git/refs/tags/main-latest') {
+                $reader = [System.IO.StreamReader]::new($req.InputStream, [System.Text.Encoding]::UTF8)
+                $patchObj = $reader.ReadToEnd() | ConvertFrom-Json
+                $state1.TagMovedTo = [string]$patchObj.sha
+                Send-JsonResponse -Response $res -StatusCode 200 -Body @{ object = @{ sha = [string]$patchObj.sha; type = 'commit' } }
+            }
             else {
                 Send-JsonResponse -Response $res -StatusCode 500 -Body @{ error = "unexpected $($req.HttpMethod) $path" }
             }
@@ -148,13 +154,17 @@ try {
         throw "Test 1 missing PUBLISH_OK:`n$($res1.StdOut)"
     }
     if ($state1.Uploaded -ne 22) { throw "Test 1 uploaded byte mismatch: $($state1.Uploaded)" }
-    Write-Host 'TEST1_PASS create-and-upload'
+    if ($state1.TagMovedTo -ne '1111111222222333333444444555555666666777') {
+        throw "Test 1 tag ref not moved to GITHUB_SHA, got: '$($state1.TagMovedTo)'"
+    }
+    if (-not $res1.StdOut.Contains('PUBLISH_TAG_MOVED')) { throw "Test 1 missing PUBLISH_TAG_MOVED:`n$($res1.StdOut)" }
+    Write-Host 'TEST1_PASS create-and-upload-and-tag-move'
 
     # ---------------------------------------------------------------- Test 2: 422 create race + preserve other asset note + replace own asset
     $apkFile = Join-Path $tempDir 'kandoo-app-c59-android-release.apk'
     [System.IO.File]::WriteAllBytes($apkFile, [System.Text.Encoding]::ASCII.GetBytes('PK-SYNTHETIC-APK'))
 
-    $state2 = @{ GetCount = 0; DeletedIds = [System.Collections.Generic.List[int]]::new(); PatchedBody = ''; UploadedSize = 0L }
+    $state2 = @{ GetCount = 0; DeletedIds = [System.Collections.Generic.List[int]]::new(); PatchedBody = ''; UploadedSize = 0L; TagRefCreated = '' }
     $res2 = Invoke-PwshUnderMockServer `
         -BuildArgumentList { param($u) @('-NoProfile', '-NonInteractive', '-File', $publishScript, '-Tag', 'main-latest', '-AssetPath', $apkFile, '-AssetName', 'kandoo-app-android-release.apk', '-Notes', 'Kandoo Android build from main at abcdef1.', '-ApiBaseUrl', $u) } `
         -Environment @{ GITHUB_TOKEN = 'test-token'; GITHUB_REPOSITORY = 'majid-ghanbari-dost/Kandoo'; GITHUB_SHA = 'abcdef1234567890abcdef1234567890abcdef12' } `
@@ -212,6 +222,16 @@ try {
                     browser_download_url = "$baseUrl/download/main-latest/kandoo-app-android-release.apk"
                 }
             }
+            elseif ($req.HttpMethod -eq 'PATCH' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/git/refs/tags/main-latest') {
+                # Ref never existed or was cleaned up: the publisher must fall back to creating it.
+                Send-JsonResponse -Response $res -StatusCode 404 -Body @{ message = 'Not Found' }
+            }
+            elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/repos/majid-ghanbari-dost/Kandoo/git/refs') {
+                $reader = [System.IO.StreamReader]::new($req.InputStream, [System.Text.Encoding]::UTF8)
+                $createObj = $reader.ReadToEnd() | ConvertFrom-Json
+                $state2.TagRefCreated = [string]$createObj.sha
+                Send-JsonResponse -Response $res -StatusCode 201 -Body @{ object = @{ sha = [string]$createObj.sha; type = 'commit' } }
+            }
             else {
                 Send-JsonResponse -Response $res -StatusCode 500 -Body @{ error = "unexpected $($req.HttpMethod) $path" }
             }
@@ -225,7 +245,11 @@ try {
         throw "Test 2 release body did not preserve both asset lines: $($state2.PatchedBody)"
     }
     if ($state2.UploadedSize -ne 16) { throw "Test 2 uploaded byte mismatch: $($state2.UploadedSize)" }
-    Write-Host 'TEST2_PASS race-recovery-and-body-merge'
+    if ($state2.TagRefCreated -ne 'abcdef1234567890abcdef1234567890abcdef12') {
+        throw "Test 2 tag ref create-fallback did not POST GITHUB_SHA, got: '$($state2.TagRefCreated)'"
+    }
+    if (-not $res2.StdOut.Contains('PUBLISH_TAG_MOVED')) { throw "Test 2 missing PUBLISH_TAG_MOVED:`n$($res2.StdOut)" }
+    Write-Host 'TEST2_PASS race-recovery-and-body-merge-and-tag-create-fallback'
 
     # ---------------------------------------------------------------- Test 3: 403 emits ::error:: annotation
     $res3 = Invoke-PwshUnderMockServer `
@@ -309,6 +333,9 @@ try {
                     assets     = @(@{ id = 2; name = 'kandoo-app-android-release.apk' })
                 }
             }
+            elseif ($req.HttpMethod -eq 'GET' -and $req.Url.AbsolutePath -eq '/repos/majid-ghanbari-dost/Kandoo/git/refs/tags/main-latest') {
+                Send-JsonResponse -Response $res -StatusCode 200 -Body @{ object = @{ sha = '8ac4217000000000000000000000000000000000'; type = 'commit' } }
+            }
             else {
                 $state5.WriteAttempted = $true
                 Send-JsonResponse -Response $res -StatusCode 500 -Body @{ error = "rehearse must not issue $($req.HttpMethod)" }
@@ -319,6 +346,9 @@ try {
     if ($state5.WriteAttempted) { throw 'Test 5 rehearsal issued a non-GET request' }
     if (-not $res5.StdOut.Contains('PUBLISH_REHEARSAL_OK')) { throw "Test 5 missing PUBLISH_REHEARSAL_OK:`n$($res5.StdOut)" }
     if (-not $res5.StdOut.Contains('PUBLISH_REHEARSAL_BODY_LINES 2')) { throw "Test 5 expected 2 merged body lines:`n$($res5.StdOut)" }
+    if (-not $res5.StdOut.Contains("PUBLISH_REHEARSAL_TAG would move tag ref 'main-latest' from 8ac4217000000000000000000000000000000000 to 1111111222222333333444444555555666666777")) {
+        throw "Test 5 missing PUBLISH_REHEARSAL_TAG move probe:`n$($res5.StdOut)"
+    }
     Write-Host 'TEST5_PASS rehearse-read-only'
 }
 catch {
