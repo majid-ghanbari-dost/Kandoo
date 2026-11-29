@@ -44,4 +44,9 @@
   <ItemGroup>
     <ProjectReference Include="../Kandoo.Core/Kandoo.Core.csproj" />
   </ItemGroup>
+  <!-- M-015 §3/§4: the owner's brand logo, single source of truth in assets/brand/.
+       Link keeps a stable MauiImage id (kandoo_logo) without copying the file. -->
+  <ItemGroup>
+    <MauiImage Include="..\..\assets\brand\kandoo-logo-128.png" Link="Resources\Images\kandoo_logo.png" />
+  </ItemGroup>
 </Project>

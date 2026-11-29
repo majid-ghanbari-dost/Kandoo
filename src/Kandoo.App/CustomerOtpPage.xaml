@@ -60,7 +60,8 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="16,18,16,10" Spacing="12">
-            <!-- Board header: title + subtitle on the right (RTL), Kandoo hex mark on the left. -->
+            <!-- Board header: title + subtitle on the right (RTL), the Kandoo brand logo on the left
+                 (M-015 §3/§4 — the owner's golden hexagon PNG; never redrawn or recolored). -->
             <Grid ColumnDefinitions="*,Auto" Padding="2,8,2,0">
                 <VerticalStackLayout Grid.Column="0" Spacing="2">
                     <Label Text="ورود به کندو"
@@ -72,23 +73,13 @@
                            FontSize="13"
                            TextColor="#5A4630" />
                 </VerticalStackLayout>
-                <Polygon Grid.Column="1"
-                         Points="26,2 46,13 46,37 26,48 6,37 6,13"
-                         Fill="{StaticResource Honey}"
-                         Stroke="{StaticResource Honey}"
-                         StrokeThickness="3"
-                         StrokeLineJoin="Round"
-                         HeightRequest="50"
-                         WidthRequest="52" />
-                <Path Grid.Column="1"
-                      Data="M17,27 L23,33 L35,19"
-                      Stroke="{StaticResource Ink}"
-                      StrokeThickness="4.5"
-                      StrokeLineCap="Round"
-                      StrokeLineJoin="Round"
-                      Fill="Transparent"
-                      HeightRequest="50"
-                      WidthRequest="52" />
+                <!-- Board measures the mark at 34 x 34 (Customer-Login-v2 header). -->
+                <Image Grid.Column="1"
+                       Source="kandoo_logo.png"
+                       HeightRequest="34"
+                       WidthRequest="34"
+                       Aspect="AspectFit"
+                       SemanticProperties.Description="لوگوی کندو" />
             </Grid>
 
             <!-- Login card (Customer-Login-v2) -->
