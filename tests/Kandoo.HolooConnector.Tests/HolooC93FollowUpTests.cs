@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Kandoo.HolooConnector;
@@ -431,6 +433,139 @@ public class HolooC93FollowUpTests
         Assert.Equal(3, run3.ProductsImported);
         Assert.Equal(1, run3.InvoicesImported);
         Assert.True(durable.GetProduct("0102001")!.StockUnverified); // re-imported stock is marked unverified again
+    }
+
+    [Fact]
+    public async Task SyntheticSqliteHolooSource_DeltaSync_FindsMixedCalendarJalaliInvoice_And_KeepsWatermarkMonotonic()
+    {
+        await using var holooDb = new SqliteConnection("Data Source=:memory:");
+        await holooDb.OpenAsync();
+        SqliteSyntheticHolooSource.CreateRealH16Schema(holooDb);
+
+        await ExecuteNonQueryAsync(holooDb, """
+            INSERT INTO M_GROUP (M_groupcode, M_groupname, Type_Anbar_C) VALUES ('01', 'لوازم', '1');
+            INSERT INTO S_GROUP (M_groupcode, S_groupcode, S_groupname) VALUES ('01', '01', 'کیف');
+            INSERT INTO TYPE_ANB (Type_Anbar_C, Type_Anbar_N) VALUES ('1', 'فروشگاه');
+            INSERT INTO UNIT (Unit_Code, Unit_Name) VALUES ('1', 'عدد');
+            INSERT INTO ARTICLE (A_Code, A_Code_C, A_Name, Buy_Price, Sel_Price, Exist, Type_Anbar_C, VahedCode, Endeditdate)
+            VALUES ('0101001', 'BAG-1', 'کیف چرمی', 500000, 750000, 8, '1', '1', '2026-11-01T10:00:00Z');
+            INSERT INTO CUSTOMER (C_Code, C_Name, C_Mobile, Endeditdate)
+            VALUES ('201', 'سارا', '09121112233', '2026-11-01T10:00:00Z');
+            INSERT INTO FACTURE (Fac_Code, Fac_Type, Fac_Date, C_Code, Sum_Price, FNaghd)
+            VALUES ('F-001', '1', '2026-11-01T09:00:00Z', '201', 750000, 750000);
+            INSERT INTO FACTART (Fac_Code, Fac_Type, A_Index, A_Code, Few_Article, Price_BS, Sel_Price)
+            VALUES ('F-001', '1', 1, '0101001', 1, 750000, 750000);
+            """);
+
+        var source = new SqliteSyntheticHolooSource(holooDb);
+        var mem = new HolooShadowStore();
+        using var durable = SqliteHolooShadowStore.OpenInMemory();
+        var sync = new HolooIncrementalSync(mem);
+
+        var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        var run1 = await sync.SyncAsync(source, durable, t0);
+        Assert.Equal(HolooSyncMode.Full, run1.SyncMode);
+        Assert.Equal("2026-11-01T10:00:00Z", sync.LastSyncMarker);
+
+        // Insert a newer Jalali invoice ('1405/08/11' == 2026-11-02) whose text sorts lexically before '2026-11-01T10:00:00Z'
+        await ExecuteNonQueryAsync(holooDb, """
+            PRAGMA query_only = OFF;
+            INSERT INTO FACTURE (Fac_Code, Fac_Type, Fac_Date, C_Code, Sum_Price, FNaghd)
+            VALUES ('F-002', '1', '1405/08/11', '201', 1500000, 1500000);
+            INSERT INTO FACTART (Fac_Code, Fac_Type, A_Index, A_Code, Few_Article, Price_BS, Sel_Price)
+            VALUES ('F-002', '1', 1, '0101001', 2, 750000, 750000);
+            """);
+
+        var run2 = await sync.SyncAsync(source, durable, t0.AddDays(1));
+        Assert.Equal(HolooSyncMode.Delta, run2.SyncMode);
+        // Delta invoice F-002 refreshes LastSoldInvoiceCode on existing product 0101001.
+        Assert.Equal(1, run2.ProductsImported);
+        Assert.Equal("F-002", durable.GetProduct("0101001")!.LastSoldInvoiceCode);
+        Assert.Equal(0, run2.CustomersImported);
+        Assert.Equal(1, run2.InvoicesImported);
+        Assert.Equal("1405/08/11", sync.LastSyncMarker);
+        var jalaliInvoice = durable.ListInvoices().Single(static inv => inv.InvoiceCode == "F-002");
+        Assert.Single(jalaliInvoice.Items);
+
+        // Re-running when no newer rows exist must preserve the monotonic watermark instead of rewinding or stamping syncedAt
+        sync.RecordSyncMarker("1405/08/20");
+        var run3 = await sync.SyncAsync(source, durable, t0.AddDays(2));
+        Assert.Equal(HolooSyncMode.Delta, run3.SyncMode);
+        Assert.Equal(0, run3.InvoicesImported);
+        Assert.Equal("1405/08/20", sync.LastSyncMarker);
+    }
+
+    [Fact]
+    public void HolooBundleVerifier_Rejects_PathTraversal_And_Symlinks()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), "kandoo-bundle-verify-" + Guid.NewGuid().ToString("N"));
+        var bundleDir = Path.Combine(tempRoot, "bundle");
+        var outsideDir = Path.Combine(tempRoot, "outside");
+        Directory.CreateDirectory(bundleDir);
+        Directory.CreateDirectory(outsideDir);
+        try
+        {
+            var goodPath = Path.Combine(bundleDir, "ok.csv");
+            var goodBytes = Encoding.UTF8.GetBytes("col\n1\n");
+            File.WriteAllBytes(goodPath, goodBytes);
+            var goodHash = Convert.ToHexString(SHA256.HashData(goodBytes)).ToLowerInvariant();
+
+            var outsideFile = Path.Combine(outsideDir, "secret.csv");
+            var outsideBytes = Encoding.UTF8.GetBytes("secret\n");
+            File.WriteAllBytes(outsideFile, outsideBytes);
+            var outsideHash = Convert.ToHexString(SHA256.HashData(outsideBytes)).ToLowerInvariant();
+
+            var manifestTraversal = Path.Combine(tempRoot, "manifest-traversal.tsv");
+            var rootedTarget = OperatingSystem.IsWindows() ? @"C:\Windows\win.ini" : "/etc/passwd";
+            File.WriteAllText(manifestTraversal,
+                $"relative_path|size|sha256\n" +
+                $"ok.csv|{goodBytes.Length}|{goodHash}\n" +
+                $"../outside/secret.csv|{outsideBytes.Length}|{outsideHash}\n" +
+                $"{rootedTarget}|10|{goodHash}\n");
+
+            var traversalResult = HolooBundleVerifier.Verify(manifestTraversal, bundleDir);
+            Assert.False(traversalResult.AllPass);
+            Assert.Equal(2, traversalResult.Failures.Count);
+            Assert.All(traversalResult.Failures, static f => Assert.Equal("path_traversal", f.Reason));
+
+            var symlinkTarget = Path.Combine(bundleDir, "linked.csv");
+            var symlinkCreated = TryCreateFileSymbolicLink(symlinkTarget, outsideFile);
+            if (!OperatingSystem.IsWindows())
+                Assert.True(symlinkCreated);
+
+            if (symlinkCreated)
+            {
+                var manifestSymlink = Path.Combine(tempRoot, "manifest-symlink.tsv");
+                File.WriteAllText(manifestSymlink,
+                    $"relative_path|size|sha256\nlinked.csv|{outsideBytes.Length}|{outsideHash}\n");
+                var symlinkResult = HolooBundleVerifier.Verify(manifestSymlink, bundleDir);
+                Assert.False(symlinkResult.AllPass);
+                var failure = Assert.Single(symlinkResult.Failures);
+                Assert.Equal("symlink_or_reparse_point", failure.Reason);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    private static bool TryCreateFileSymbolicLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            File.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+        catch (IOException) when (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
     }
 
     private static async Task ExecuteNonQueryAsync(SqliteConnection conn, string sql)

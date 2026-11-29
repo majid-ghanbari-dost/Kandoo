@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Kandoo.Core;
 
 namespace Kandoo.App;
@@ -132,7 +133,8 @@ public static class ProductCatalogFilter
     public static IReadOnlyList<ProductRow> Apply(
         IReadOnlyList<ProductRow> source,
         ProductListFilter filter,
-        string? searchQuery = null)
+        string? searchQuery = null,
+        IReadOnlyDictionary<string, string>? groupNamesById = null)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -145,34 +147,90 @@ public static class ProductCatalogFilter
             _ => query
         };
 
-        var normalizedSearch = HubConnectionResolver.NormalizeSearchDigits(searchQuery);
+        var normalizedSearch = NormalizeSearchPhrase(searchQuery);
         if (!string.IsNullOrEmpty(normalizedSearch))
         {
-            query = query.Where(row => MatchesSearch(row, normalizedSearch));
+            var spacelessSearch = normalizedSearch.Replace(" ", string.Empty, StringComparison.Ordinal);
+            query = query.Where(row => MatchesSearch(row, normalizedSearch, spacelessSearch, groupNamesById));
         }
 
         return query.ToArray();
     }
 
-    private static bool MatchesSearch(ProductRow row, string normalizedQuery)
+    private static bool MatchesSearch(
+        ProductRow row,
+        string normalizedQuery,
+        string spacelessQuery,
+        IReadOnlyDictionary<string, string>? groupNamesById)
     {
-        return ContainsNormalized(row.Name, normalizedQuery) ||
-               ContainsNormalized(row.CodeDisplay, normalizedQuery) ||
-               ContainsNormalized(row.ProductId, normalizedQuery) ||
-               ContainsNormalized(row.Type, normalizedQuery) ||
-               ContainsNormalized(row.Color, normalizedQuery) ||
-               ContainsNormalized(row.Barcode, normalizedQuery);
+        string? resolvedGroupName = null;
+        if (!string.IsNullOrWhiteSpace(row.GroupId) &&
+            groupNamesById is not null &&
+            groupNamesById.TryGetValue(row.GroupId!.Trim(), out var mappedGroup))
+        {
+            resolvedGroupName = mappedGroup;
+        }
+
+        return ContainsNormalized(row.Name, normalizedQuery, spacelessQuery) ||
+               ContainsNormalized(row.CodeDisplay, normalizedQuery, spacelessQuery) ||
+               ContainsNormalized(row.ProductId, normalizedQuery, spacelessQuery) ||
+               ContainsNormalized(row.Type, normalizedQuery, spacelessQuery) ||
+               ContainsNormalized(row.Color, normalizedQuery, spacelessQuery) ||
+               ContainsNormalized(row.Barcode, normalizedQuery, spacelessQuery) ||
+               ContainsNormalized(resolvedGroupName, normalizedQuery, spacelessQuery);
     }
 
-    private static bool ContainsNormalized(string? candidate, string normalizedQuery)
+    private static bool ContainsNormalized(string? candidate, string normalizedQuery, string spacelessQuery)
     {
         if (string.IsNullOrWhiteSpace(candidate))
         {
             return false;
         }
 
-        return HubConnectionResolver.NormalizeSearchDigits(candidate)
-            .Contains(normalizedQuery, StringComparison.Ordinal);
+        var normalizedCandidate = NormalizeSearchPhrase(candidate);
+        if (normalizedCandidate.Contains(normalizedQuery, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return spacelessQuery.Length >= 2 &&
+               normalizedCandidate.Replace(" ", string.Empty, StringComparison.Ordinal)
+                   .Contains(spacelessQuery, StringComparison.Ordinal);
+    }
+
+    private static string NormalizeSearchPhrase(string? text)
+    {
+        var raw = HubConnectionResolver.NormalizeSearchDigits(text);
+        if (string.IsNullOrEmpty(raw))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(raw.Length);
+        var previousWasSpace = false;
+        foreach (var ch in raw)
+        {
+            if (ch is '\u200C' or '\u200E' or '\u200F' || char.IsWhiteSpace(ch))
+            {
+                if (builder.Length > 0 && !previousWasSpace)
+                {
+                    builder.Append(' ');
+                    previousWasSpace = true;
+                }
+
+                continue;
+            }
+
+            previousWasSpace = false;
+            builder.Append(ch);
+        }
+
+        if (builder.Length > 0 && builder[^1] == ' ')
+        {
+            builder.Length--;
+        }
+
+        return builder.ToString();
     }
 }
 
