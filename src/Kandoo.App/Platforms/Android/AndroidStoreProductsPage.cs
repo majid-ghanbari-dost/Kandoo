@@ -141,7 +141,8 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             RowDefinitions =
             {
                 new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Star)
+                new RowDefinition(GridLength.Star),
+                new RowDefinition(GridLength.Auto)
             }
         };
         root.Add(body, 0, 0);
@@ -149,6 +150,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         listHost.Add(_productsView);
         listHost.Add(_emptyLabel);
         root.Add(listHost, 0, 1);
+        root.Add(AndroidStorePhoneChrome.CreateBottomNavigation(this, () => _settings, AndroidStoreTab.Products), 0, 2);
         Content = root;
         UpdateFilterButtons();
         AndroidStoreOfflineBanner.Attach(this);

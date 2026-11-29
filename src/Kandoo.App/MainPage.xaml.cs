@@ -21,6 +21,10 @@ public partial class MainPage : ContentPage
 #if ANDROID
         AndroidAppVersionLabel.Text = $"نسخهٔ {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})";
         AndroidAppVersionLabel.IsVisible = true;
+        if (_profile.Role is AppUserRole.Store or AppUserRole.Both)
+        {
+            AndroidStorePhoneChrome.AttachBottomNavigation(this, ResolveStoreSettings, AndroidStoreTab.Review);
+        }
         AndroidStoreOfflineBanner.Attach(this);
 #endif
         _coordinator = new ReviewQueueCoordinator(
@@ -195,6 +199,12 @@ public partial class MainPage : ContentPage
         PairingStatusLabel.Text = "کد جفت‌سازی را وارد کنید.";
         BindableLayout.SetItemsSource(DeviceItems, Array.Empty<DeviceRow>());
         DevicesStatusLabel.Text = "نشست مالک لازم است.";
+    }
+
+    private HubConnectionSettings? ResolveStoreSettings()
+    {
+        var settings = ReadHubSettings();
+        return HubConnectionResolver.Resolve(settings) ?? settings;
     }
 
     private HubConnectionSettings? ReadHubSettings()
