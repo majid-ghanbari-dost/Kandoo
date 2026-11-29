@@ -10,6 +10,8 @@ How to use (all agents): when your current task is done and merged, take the NEX
 5. Crash/diagnostic report button on every error page (copy report) and a log folder.
 6. Windows installer artifact + signed APK published on every `main` merge; links in `docs/STATUS.md`.
 
+**C-PLAT section state (verified 2026-11-29, PR #60 `1e72c46`):** items 1, 3, 4, 5 and 6 are DONE and verified against `main`, not just claimed. Decision 71's red installer job is resolved: `Installer (windows-latest)` is green, the `main-latest` release exists with both assets, CI wall time is 6.35 min, and the publish path is now rehearsed on every branch push (asserting `PUBLISH_REHEARSAL_OK`, not just a zero exit). Item 5's app half is C-WIN-B's `StorePageDiagnostics` (Decision 76); this lane closed the Hub half (bounded, redacting `hub-YYYYMMDD.log` under `<dataRoot>\logs`). Item 2's installer mechanics are in place (upgrade-over-existing via `UsePreviousAppDir`/`UsePreviousTasks`, `[UninstallDelete]` limited to `{app}` so data and shortcuts are handled correctly, per-user `KandooDataPaths`); its Setup-wizard backup wiring is C-WIN-B's PR #46/Decision 76 surface.
+
 ## C-WIN-A (Windows screens: Setup, Role, Review, Invoice, Invoices)
 1. Setup wizard exactly per `Setup.dc.html` (3 steps, demo SMS code via outbox, backup step).
 2. Review queue with "what I read" beside the picture, keyboard flow, empty/error states.
