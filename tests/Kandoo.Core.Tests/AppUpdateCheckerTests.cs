@@ -159,10 +159,16 @@ public sealed class AppUpdateCheckerTests
     [Fact]
     public void The_lookup_url_carries_no_user_data()
     {
+        // "No tracking" means the request cannot describe this user. The URL may carry
+        // pagination only; any other parameter would be a channel for store/device data.
         Assert.StartsWith("https://api.github.com/repos/", AppUpdateChecker.ReleasesApiUrl);
-        Assert.DoesNotContain("?", AppUpdateChecker.ReleasesApiUrl);
-        Assert.DoesNotContain("token", AppUpdateChecker.ReleasesApiUrl, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("store", AppUpdateChecker.ReleasesApiUrl, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("device", AppUpdateChecker.ReleasesApiUrl, StringComparison.OrdinalIgnoreCase);
+
+        var query = new Uri(AppUpdateChecker.ReleasesApiUrl).Query.TrimStart('?');
+        Assert.Equal("per_page=10", query);
+
+        foreach (var forbidden in new[] { "token", "store", "device", "session", "phone", "machine", "user" })
+        {
+            Assert.DoesNotContain(forbidden, AppUpdateChecker.ReleasesApiUrl, StringComparison.OrdinalIgnoreCase);
+        }
     }
 }
