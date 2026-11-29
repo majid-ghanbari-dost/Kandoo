@@ -31,10 +31,13 @@
                                Style="{StaticResource InputStyle}"
                                Placeholder="نام فروشگاه را وارد کنید"
                                SemanticProperties.Description="نام فروشگاه برای داده‌های فروشگاه" />
+                        <Label x:Name="StoreNameError" TextColor="#9A3B0A" FontSize="13" IsVisible="False" />
                         <Label Style="{StaticResource SectionTitleStyle}" Text="نام مدیر" />
                         <Entry x:Name="ManagerNameEntry" Style="{StaticResource InputStyle}" Placeholder="نام مدیر" />
+                        <Label x:Name="ManagerNameError" TextColor="#9A3B0A" FontSize="13" IsVisible="False" />
                         <Label Style="{StaticResource SectionTitleStyle}" Text="شماره موبایل مدیر" />
                         <Entry x:Name="ManagerPhoneEntry" Style="{StaticResource InputStyle}" Keyboard="Telephone" Placeholder="۰۹…" />
+                        <Label x:Name="ManagerPhoneError" TextColor="#9A3B0A" FontSize="13" IsVisible="False" />
                         <Label Style="{StaticResource BodyStyle}" Text="اولین کاربر مدیر فروشگاه می‌شود." />
                         <Button x:Name="StartShopButton"
                                 Style="{StaticResource PrimaryButtonStyle}"
@@ -47,8 +50,14 @@
                 <Border x:Name="Step2Panel" Style="{StaticResource RowStyle}" IsVisible="False">
                     <VerticalStackLayout Style="{StaticResource RowStackStyle}">
                         <Label Style="{StaticResource SectionTitleStyle}" Text="تأیید شماره مدیر" />
-                        <Label Style="{StaticResource BodyStyle}" Text="این کد نمایشی است و پیامک واقعی ارسال نمی‌شود. کد را از فایل outbox/demo-sms.log بخوانید؛ این مرحله مالکیت شماره را تأیید نمی‌کند." />
+                        <Label Style="{StaticResource BodyStyle}" Text="این کد نمایشی است و پیامک واقعی ارسال نمی‌شود. کد روی صفحه و در فایل outbox/demo-sms.log است؛ این مرحله مالکیت شماره را تأیید نمی‌کند." />
+                        <Border BackgroundColor="#F5E9C8" Stroke="#D9C9A0" Padding="12">
+                            <Label x:Name="DemoCodeLabel" TextColor="#2B1D0E" FontSize="16"
+                                   SemanticProperties.Description="کد تأیید نمایشی، پیامک واقعی خاموش است" />
+                        </Border>
                         <Entry x:Name="DemoCodeEntry" Style="{StaticResource InputStyle}" Keyboard="Numeric" Placeholder="کد تأیید نمایشی" />
+                        <Label x:Name="DemoCodeFeedback" TextColor="#9A3B0A" FontSize="13" />
+                        <Button x:Name="FillCodeButton" Style="{StaticResource SecondaryButtonStyle}" Text="وارد کردن کد نمایشی" Clicked="OnFillCodeClicked" />
                         <Button x:Name="VerifyCodeButton" Style="{StaticResource PrimaryButtonStyle}" Text="تأیید کد" Clicked="OnVerifyCodeClicked" />
                         <Button x:Name="ResendCodeButton" Style="{StaticResource SecondaryButtonStyle}" Text="ارسال دوباره کد نمایشی" Clicked="OnResendCodeClicked" />
                         <Label Style="{StaticResource BodyStyle}"
@@ -78,8 +87,12 @@
                                Text="مسیر و برنامه فقط ذخیره می‌شوند؛ پشتیبان‌گیری خودکار هنوز فعال نیست و فعلاً فایلی ساخته نمی‌شود." />
                         <Button x:Name="FinishButton"
                                 Style="{StaticResource PrimaryButtonStyle}"
-                                Text="ذخیره و ورود به برنامه"
+                                Text="ذخیره تنظیمات"
                                 Clicked="OnFinishClicked" />
+                        <Label x:Name="CompletionLabel" Style="{StaticResource BodyStyle}" IsVisible="False"
+                               Text="تنظیمات ذخیره شد؛ پشتیبان‌گیری خودکار هنوز فعال نیست." />
+                        <Button x:Name="EnterAppButton" Style="{StaticResource PrimaryButtonStyle}"
+                                Text="ورود به برنامه" IsVisible="False" Clicked="OnEnterAppClicked" />
                     </VerticalStackLayout>
                 </Border>
 

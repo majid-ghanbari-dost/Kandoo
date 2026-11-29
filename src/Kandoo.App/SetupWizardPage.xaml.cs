@@ -22,6 +22,7 @@ public partial class SetupWizardPage : ContentPage
     private LocalUserProfile? _shopProfile;
     private DeviceTokenRecord? _pendingToken;
     private Task? _setupTask;
+    private string? _demoCode;
     private readonly SetupDemoVerification _verification = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox"));
 
@@ -80,15 +81,24 @@ public partial class SetupWizardPage : ContentPage
 
     private void OnStartShopClicked(object? sender, EventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(StoreNameEntry.Text) || string.IsNullOrWhiteSpace(ManagerNameEntry.Text))
+        StoreNameError.Text = string.IsNullOrWhiteSpace(StoreNameEntry.Text) ? "نام فروشگاه را وارد کنید." : string.Empty;
+        ManagerNameError.Text = string.IsNullOrWhiteSpace(ManagerNameEntry.Text) ? "نام مدیر را وارد کنید." : string.Empty;
+        ManagerPhoneError.Text = CustomerPhone.TryNormalize(ManagerPhoneEntry.Text, out _) ? string.Empty : "شماره موبایل معتبر وارد کنید.";
+        StoreNameError.IsVisible = StoreNameError.Text.Length > 0;
+        ManagerNameError.IsVisible = ManagerNameError.Text.Length > 0;
+        ManagerPhoneError.IsVisible = ManagerPhoneError.Text.Length > 0;
+        if (StoreNameError.IsVisible || ManagerNameError.IsVisible || ManagerPhoneError.IsVisible)
         {
-            StatusLabel.Text = "نام فروشگاه و نام مدیر را وارد کنید.";
+            StatusLabel.Text = "اطلاعات مشخص‌شده را اصلاح کنید.";
             return;
         }
 
         try
         {
-            _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
+            _demoCode = _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
+            DemoCodeLabel.Text = "کد نمایشی: " + _demoCode;
+            DemoCodeFeedback.Text = string.Empty;
+            DemoCodeEntry.Text = string.Empty;
             _lastError = null;
             CopyReportButton.IsVisible = false;
             AdvanceToStep2();
@@ -109,28 +119,51 @@ public partial class SetupWizardPage : ContentPage
     {
         try
         {
-            _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
+            _demoCode = null;
+            DemoCodeLabel.Text = "کد نمایشی در حال ایجاد است…";
+            _demoCode = _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
+            DemoCodeLabel.Text = "کد نمایشی: " + _demoCode;
             DemoCodeEntry.Text = string.Empty;
-            StatusLabel.Text = "کد نمایشی جدید در صندوق خروجی نوشته شد.";
+            DemoCodeFeedback.Text = "کد نمایشی جدید ایجاد و در صندوق خروجی ثبت شد.";
+            StatusLabel.Text = "کد نمایشی جدید آماده است.";
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
+            _demoCode = null;
+            DemoCodeLabel.Text = "کد نمایشی در دسترس نیست.";
+            DemoCodeFeedback.Text = "ایجاد کد ناموفق بود؛ دوباره تلاش کنید.";
             _lastError = exception.Message;
             StatusLabel.Text = "نوشتن کد نمایشی ناموفق بود: " + exception.Message;
             CopyReportButton.IsVisible = true;
         }
     }
 
+    private void OnFillCodeClicked(object? sender, EventArgs e)
+    {
+        if (_demoCode is null)
+        {
+            DemoCodeFeedback.Text = "ابتدا کد نمایشی جدید بگیرید.";
+            return;
+        }
+        DemoCodeEntry.Text = _demoCode;
+        DemoCodeFeedback.Text = "کد نمایشی وارد شد؛ دکمه تأیید را بزنید.";
+    }
+
     private async void OnVerifyCodeClicked(object? sender, EventArgs e)
     {
         if (!_verification.Verify(DemoCodeEntry.Text))
         {
-            StatusLabel.Text = "کد نمایشی نادرست یا منقضی است؛ در صورت نیاز کد جدید بگیرید.";
+            DemoCodeFeedback.Text = "کد نمایشی نادرست یا منقضی است؛ در صورت نیاز کد جدید بگیرید.";
+            StatusLabel.Text = DemoCodeFeedback.Text;
             return;
         }
 
+        _demoCode = null;
+        DemoCodeLabel.Text = "کد نمایشی تأیید شد.";
+        DemoCodeFeedback.Text = "کد نمایشی پذیرفته شد.";
         VerifyCodeButton.IsEnabled = false;
         ResendCodeButton.IsEnabled = false;
+        FillCodeButton.IsEnabled = false;
         try
         {
             StatusLabel.Text = "کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…";
@@ -148,6 +181,7 @@ public partial class SetupWizardPage : ContentPage
         {
             VerifyCodeButton.IsEnabled = true;
             ResendCodeButton.IsEnabled = true;
+            FillCodeButton.IsEnabled = true;
         }
     }
 
@@ -273,7 +307,7 @@ public partial class SetupWizardPage : ContentPage
         _pendingToken = new DeviceTokenRecord(sessionToken, storeId);
     }
 
-    private async void OnFinishClicked(object? sender, EventArgs e)
+    private void OnFinishClicked(object? sender, EventArgs e)
     {
         if (_pendingToken is null || _hubBaseUrl is null) return;
         try
@@ -298,7 +332,14 @@ public partial class SetupWizardPage : ContentPage
             CopyReportButton.IsVisible = true;
             return;
         }
-        await Task.Delay(200);
+        FinishButton.IsEnabled = false;
+        CompletionLabel.IsVisible = true;
+        EnterAppButton.IsVisible = true;
+        StatusLabel.Text = "تنظیمات ذخیره شد. برای ورود ادامه دهید.";
+    }
+
+    private void OnEnterAppClicked(object? sender, EventArgs e)
+    {
         Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
 
