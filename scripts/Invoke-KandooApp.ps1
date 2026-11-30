@@ -3,7 +3,10 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('Workload', 'Test', 'Windows', 'Android', 'AndroidRelease')]
     [string]$Mode,
-    [string]$ArtifactDirectory = 'artifacts'
+    [string]$ArtifactDirectory = 'artifacts',
+    # The CI run number, stamped into the app's own version so an installed build can tell which
+    # build it is. 0 (the default) leaves the project's static version alone for local builds.
+    [int]$BuildNumber = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +26,17 @@ function Invoke-DotNet {
     if ($LASTEXITCODE -ne 0) {
         throw "C50 command failed: mode=$Mode exit_code=$LASTEXITCODE"
     }
+}
+
+# The version the built app reports through AppInfo.Current.VersionString comes from
+# ApplicationDisplayVersion. It was the static '1.1.0' on every build, while the release stamps each
+# asset as '1.1.0.<workflow run number>'. So CompareVersions('1.1.0.1053', '1.1.0') always said a
+# newer version exists and the update check reported a phantom update forever (same class as PR
+# #98, one level up). Stamping the fourth component with the SAME run number the publish step uses
+# makes the installed version and the released version directly comparable.
+function Get-VersionOverrides {
+    if ($BuildNumber -le 0) { return @() }
+    return @('-p:ApplicationDisplayVersion=1.1.0.' + $BuildNumber, '-p:ApplicationVersion=' + $BuildNumber)
 }
 
 function Write-ArtifactEvidence {
@@ -48,13 +62,13 @@ try {
         }
         'Windows' {
             $publish = Join-Path $artifactRoot 'kandoo-app-c50-win-x64'
-            Invoke-DotNet @(
+            Invoke-DotNet (@(
                 'publish', 'Kandoo.App.csproj',
                 '--configuration', 'Release',
                 '--framework', 'net8.0-windows10.0.19041.0',
                 '-p:RuntimeIdentifierOverride=win10-x64', '--self-contained', 'true',
                 '-p:WindowsAppSDKSelfContained=true',
-                '--output', $publish)
+                '--output', $publish) + (Get-VersionOverrides))
             $zip = Join-Path $artifactRoot 'kandoo-app-c50-win-x64.zip'
             Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip -Force
             Write-ArtifactEvidence -Path $zip
@@ -108,9 +122,9 @@ try {
             $env:AndroidSigningKeyPass = $keyPass
             $env:AndroidSigningStorePass = $storePass
 
-            Invoke-DotNet @(
+            Invoke-DotNet (@(
                 'build', 'Kandoo.App.csproj',
-                '--configuration', 'Release', '--framework', 'net8.0-android')
+                '--configuration', 'Release', '--framework', 'net8.0-android') + (Get-VersionOverrides))
             $apk = Get-ChildItem -LiteralPath 'bin/Release/net8.0-android' -Recurse -Filter '*.apk' |
                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($null -eq $apk) {

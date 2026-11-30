@@ -81,7 +81,9 @@ jobs:
 
       - name: Publish self-contained Windows app and zip
         shell: pwsh
-        run: scripts/Invoke-CiStep.ps1 -StepName 'Publish self-contained Windows app and zip' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'Windows', '-ArtifactDirectory', 'artifacts')
+        # -BuildNumber stamps the app's own version with the same run number the publish step
+        # writes into the release notes, so an installed build can tell which build it is.
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Publish self-contained Windows app and zip' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'Windows', '-ArtifactDirectory', 'artifacts', '-BuildNumber', '${{ github.run_number }}')
 
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
@@ -105,7 +107,7 @@ jobs:
 
       - name: Build Android Release APK (C-59)
         shell: pwsh
-        run: scripts/Invoke-CiStep.ps1 -StepName 'Build Android Release APK' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'AndroidRelease', '-ArtifactDirectory', 'artifacts')
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Build Android Release APK' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'AndroidRelease', '-ArtifactDirectory', 'artifacts', '-BuildNumber', '${{ github.run_number }}')
 
       # C-PLAT backlog item 6: the signed APK also gets a permanent link on every main build.
       # Same moving release and the same helper as the installer, so one page can point at both.

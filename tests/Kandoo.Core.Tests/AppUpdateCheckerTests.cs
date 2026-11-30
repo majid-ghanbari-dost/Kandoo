@@ -131,6 +131,39 @@ public sealed class AppUpdateCheckerTests
         Assert.Equal("1.1.0.586", found!.Value.Version);
     }
 
+    // ---- The installed version must be comparable with the released stamp ----
+    // The published stamp is '1.1.0.<workflow run>' -- only the FOURTH component varies. An app
+    // built with the static '1.1.0' compared against '1.1.0.1053' always loses, so every installed
+    // build was told an update exists, forever. Found by sanity-checking against the live release
+    // (2026-11-30): installer stamp 1.1.0.1053, APK 1.1.0.597, app version 1.1.0.
+
+    [Fact]
+    public void The_published_stamp_shape_is_only_comparable_if_the_app_is_stamped_too()
+    {
+        // What the workflows publish, and what the app reported before this fix.
+        Assert.Equal(1, AppUpdateChecker.CompareVersions("1.1.0.1053", "1.1.0"));
+
+        // Once the app carries the same shape, a build at the published number is up to date...
+        Assert.Equal(0, AppUpdateChecker.CompareVersions("1.1.0.1053", "1.1.0.1053"));
+
+        // ...one run behind is an update...
+        Assert.Equal(1, AppUpdateChecker.CompareVersions("1.1.0.1053", "1.1.0.1052"));
+
+        // ...and it moves the OTHER way for a newer installed build, so "update" is not hardcoded.
+        Assert.Equal(-1, AppUpdateChecker.CompareVersions("1.1.0.1053", "1.1.0.1054"));
+    }
+
+    [Fact]
+    public void An_app_stamped_with_the_published_run_number_reports_up_to_date()
+    {
+        // The end-to-end shape of the fix: the release says 1.1.0.1037 for the installer, and the
+        // installer built by that run reports 1.1.0.1037 as its own version.
+        var info = AppUpdateChecker.Evaluate("1.1.0.1037", ReversedOrderReleasesJson, ".exe");
+
+        Assert.False(info.IsUpdateAvailable);
+        Assert.Equal("این نسخه به‌روز است.", info.StatusMessage);
+    }
+
     [Fact]
     public void A_windows_build_is_never_offered_the_apks_version_as_an_update()
     {
