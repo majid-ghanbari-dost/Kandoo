@@ -234,7 +234,8 @@ public sealed class HolooIncrementalSync
             shadowProducts.Add(shadow);
         }
 
-        // Also update LastSoldPrice on already-stored products if a delta invoice sold them more recently.
+        var deltaInvoiceProductUpdates = 0;
+        // Also update LastSoldPrice on already-stored products if a delta invoice sold them without wiping prior stock verification.
         if (canDelta && dataset.InvoiceItems.Count > 0)
         {
             var deltaInvoiceSales = HolooPriceResolver.ResolveAll(
@@ -256,18 +257,47 @@ public sealed class HolooIncrementalSync
                     continue;
 
                 var existing = _store.GetProduct(code) ?? durableStore?.GetProduct(code);
-                if (existing is not null)
+                if (existing is null)
+                    continue;
+
+                if (!string.IsNullOrWhiteSpace(existing.LastSoldInvoiceDate) &&
+                    !string.IsNullOrWhiteSpace(resolved.LastSoldInvoiceDate) &&
+                    HolooDateUtil.CompareTimestamps(resolved.LastSoldInvoiceDate, existing.LastSoldInvoiceDate) < 0)
                 {
-                    var updated = existing with
-                    {
-                        LastSoldPrice = resolved.LastSoldPrice,
-                        LastSoldInvoiceCode = resolved.LastSoldInvoiceCode,
-                        LastSoldInvoiceDate = resolved.LastSoldInvoiceDate,
-                        ImportedAt = syncedAt,
-                    };
-                    _store.UpsertProduct(updated);
-                    shadowProducts.Add(updated);
+                    continue;
                 }
+
+                var updatedInMemory = _store.UpdateLastSoldMetadata(
+                    code,
+                    resolved.LastSoldPrice.Value,
+                    resolved.LastSoldInvoiceCode,
+                    resolved.LastSoldInvoiceDate,
+                    syncedAt);
+
+                var updatedDurable = durableStore?.UpdateLastSoldMetadata(
+                    code,
+                    resolved.LastSoldPrice.Value,
+                    resolved.LastSoldInvoiceCode,
+                    resolved.LastSoldInvoiceDate,
+                    syncedAt);
+
+                if (updatedInMemory is null && updatedDurable is not null)
+                {
+                    _store.UpsertProduct(updatedDurable);
+                    if (!updatedDurable.StockUnverified &&
+                        updatedDurable.VerifiedStock.HasValue &&
+                        !string.IsNullOrWhiteSpace(updatedDurable.StockVerifiedBy))
+                    {
+                        _store.ConfirmProductStock(
+                            updatedDurable.ProductCode,
+                            updatedDurable.VerifiedStock.Value,
+                            updatedDurable.StockVerifiedBy,
+                            updatedDurable.StockVerifiedAt ?? syncedAt);
+                    }
+                }
+
+                if (updatedInMemory is not null || updatedDurable is not null)
+                    deltaInvoiceProductUpdates++;
             }
         }
 
@@ -393,6 +423,8 @@ public sealed class HolooIncrementalSync
         var invoicesMarker = HolooDateUtil.MaxTimestamp(dataset.Invoices.Select(static inv => inv.InvoiceDate));
         var articlePriceMarker = HolooDateUtil.MaxTimestamp(dataset.ArticlePrices.Select(static ap => ap.ModifyDate));
 
+        var totalProductsUpdated = shadowProducts.Count + deltaInvoiceProductUpdates;
+
         durableStore?.SaveCheckpoint(
             source.SourceKind,
             schema.Version.Value,
@@ -400,7 +432,7 @@ public sealed class HolooIncrementalSync
             nextMarker,
             mode == HolooSyncMode.Delta ? "delta" : "full",
             syncedAt,
-            shadowProducts.Count,
+            totalProductsUpdated,
             shadowCustomers.Count,
             shadowInvoices.Count,
             productsMarker,
@@ -418,7 +450,7 @@ public sealed class HolooIncrementalSync
             schema.SchemaFingerprintSha256,
             previousMarker,
             nextMarker,
-            shadowProducts.Count,
+            totalProductsUpdated,
             shadowCustomers.Count,
             shadowInvoices.Count,
             missingPrices,

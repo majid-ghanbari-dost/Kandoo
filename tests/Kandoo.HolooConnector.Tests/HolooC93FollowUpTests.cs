@@ -551,6 +551,105 @@ public class HolooC93FollowUpTests
         }
     }
 
+    [Fact]
+    public async Task DeltaSync_InvoiceOnlyLastSoldRefresh_PreservesVerifiedStock()
+    {
+        await using var holooDb = new SqliteConnection("Data Source=:memory:");
+        await holooDb.OpenAsync();
+        SqliteSyntheticHolooSource.CreateRealH16Schema(holooDb);
+
+        await ExecuteNonQueryAsync(holooDb, """
+            INSERT INTO M_GROUP (M_groupcode, M_groupname, Type_Anbar_C) VALUES ('01', 'لوازم', '1');
+            INSERT INTO S_GROUP (M_groupcode, S_groupcode, S_groupname) VALUES ('01', '01', 'کیف');
+            INSERT INTO TYPE_ANB (Type_Anbar_C, Type_Anbar_N) VALUES ('1', 'فروشگاه');
+            INSERT INTO UNIT (Unit_Code, Unit_Name) VALUES ('1', 'عدد');
+            INSERT INTO ARTICLE (A_Code, A_Code_C, A_Name, Buy_Price, Sel_Price, Exist, Type_Anbar_C, VahedCode, Endeditdate)
+            VALUES ('0101001', 'BAG-1', 'کیف چرمی', 500000, NULL, 8, '1', '1', '2026-11-01T10:00:00Z');
+            INSERT INTO CUSTOMER (C_Code, C_Name, C_Mobile, Endeditdate)
+            VALUES ('201', 'سارا', '09121112233', '2026-11-01T10:00:00Z');
+            INSERT INTO FACTURE (Fac_Code, Fac_Type, Fac_Date, C_Code, Sum_Price, FNaghd)
+            VALUES ('F-001', '1', '2026-11-01T09:00:00Z', '201', 750000, 750000);
+            INSERT INTO FACTART (Fac_Code, Fac_Type, A_Index, A_Code, Few_Article, Price_BS, Sel_Price)
+            VALUES ('F-001', '1', 1, '0101001', 1, 750000, 750000);
+            """);
+
+        var source = new SqliteSyntheticHolooSource(holooDb);
+        var memory = new HolooShadowStore();
+        using var durable = SqliteHolooShadowStore.OpenInMemory();
+        var sync = new HolooIncrementalSync(memory);
+
+        var t0 = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
+        await sync.SyncAsync(source, durable, t0);
+
+        memory.ConfirmProductStock("0101001", 6m, "مدیر", t0.AddMinutes(5));
+        durable.ConfirmProductStock("0101001", 6m, "مدیر", t0.AddMinutes(5));
+
+        // Newer invoice F-002 changes LastSoldPrice without modifying ARTICLE itself.
+        await ExecuteNonQueryAsync(holooDb, """
+            PRAGMA query_only = OFF;
+            INSERT INTO FACTURE (Fac_Code, Fac_Type, Fac_Date, C_Code, Sum_Price, FNaghd)
+            VALUES ('F-002', '1', '1405/08/11', '201', 1800000, 1800000);
+            INSERT INTO FACTART (Fac_Code, Fac_Type, A_Index, A_Code, Few_Article, Price_BS, Sel_Price)
+            VALUES ('F-002', '1', 1, '0101001', 2, 900000, 900000);
+            """);
+
+        var run2 = await sync.SyncAsync(source, durable, t0.AddDays(1));
+        Assert.Equal(HolooSyncMode.Delta, run2.SyncMode);
+        Assert.Equal(1, run2.ProductsImported);
+
+        var updatedMemory = memory.GetProduct("0101001")!;
+        Assert.Equal(900000m, updatedMemory.LastSoldPrice);
+        Assert.Equal("F-002", updatedMemory.LastSoldInvoiceCode);
+        Assert.False(updatedMemory.StockUnverified);
+        Assert.Equal(6m, updatedMemory.VerifiedStock);
+        Assert.Equal("مدیر", updatedMemory.StockVerifiedBy);
+
+        var updatedDurable = durable.GetProduct("0101001")!;
+        Assert.Equal(900000m, updatedDurable.LastSoldPrice);
+        Assert.Equal("F-002", updatedDurable.LastSoldInvoiceCode);
+        Assert.False(updatedDurable.StockUnverified);
+        Assert.Equal(6m, updatedDurable.VerifiedStock);
+        Assert.Equal("مدیر", updatedDurable.StockVerifiedBy);
+    }
+
+    [Fact]
+    public void SchemaVersion_Rejects_Untrusted_Explicit_Marker_And_Symlinks()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), "kandoo-schema-guard-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var untrustedDir = Path.Combine(tempRoot, "untrusted");
+            Directory.CreateDirectory(untrustedDir);
+            File.WriteAllText(Path.Combine(untrustedDir, "structure.csv"), "schema_version,H9-99\n");
+
+            var untrusted = HolooSchemaVersion.DetectDetailed(untrustedDir);
+            Assert.False(untrusted.Version.IsKnown);
+            Assert.False(untrusted.IsCompatible);
+            Assert.Equal("untrusted_explicit_marker", untrusted.DetectionSource);
+
+            var outsideFile = Path.Combine(tempRoot, "outside.csv");
+            File.WriteAllText(outsideFile, "schema_version,H1-6\n");
+            var linkDir = Path.Combine(tempRoot, "linked-bundle");
+            Directory.CreateDirectory(linkDir);
+            var linkStructure = Path.Combine(linkDir, "structure.csv");
+            if (TryCreateFileSymbolicLink(linkStructure, outsideFile))
+            {
+                var symlinkSchema = HolooSchemaVersion.DetectDetailed(linkDir);
+                Assert.False(symlinkSchema.Version.IsKnown);
+                Assert.False(symlinkSchema.IsCompatible);
+                Assert.Equal("symlink_or_reparse_point", symlinkSchema.DetectionSource);
+
+                Assert.Throws<InvalidDataException>(() => HolooCsvReader.ReadRows(linkStructure));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
     private static bool TryCreateFileSymbolicLink(string linkPath, string targetPath)
     {
         try
