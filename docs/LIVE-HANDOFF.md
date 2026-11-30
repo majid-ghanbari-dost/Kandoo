@@ -44,30 +44,32 @@ Update rule: refresh at every round start, after every processed PM message, and
 ### Logo wiring ownership map (M-015 §3, still operative)
 - installer → C-PLAT; Android adaptive launcher + splash → C-AND-STORE (PR #97 green, awaiting owner); customer login → C-AND-CUST (done in #92/#94); window icon + wizard header → C-DESIGN (in #91/#100).
 
-### New task assignments issued this round (owner chat, copy-ready triggers)
-1. **C-PLAT**: post-publish verification — read the live `main-latest` body (installer 07:38Z + APK 07:43Z publishes after #107) and confirm each asset bullet keeps its own commit provenance + per-asset version stamp; sanity-check AppUpdateChecker against the live release (exe→installer stamp, apk→APK stamp, no phantom update); report via PR body only if a defect is found; then standby.
+### New task assignments issued this round (owner chat, copy-ready triggers; REVISED ~08:45Z decision-safe — see journal)
+1. **C-PLAT**: post-publish verification — read the live `main-latest` body (installer 07:38Z + APK 07:43Z publishes after #107) and confirm each asset bullet keeps its own commit provenance + per-asset version stamp; sanity-check AppUpdateChecker against the live release (exe→installer stamp, apk→APK stamp, no phantom update); report via PR body only if a defect is found; then STOP.
 2. **C-HOLOO**: fix #104's failing `Build and test (ubuntu-latest)` + `Tests (windows-latest)`; keep scope unchanged; re-push; merge when green (non-UI, merge-first applies).
 3. **C-WIN-A**: finish #88 to ready (keep OPEN, no self-merge — UI per M-016); then next non-UI backlog item, or an ANY-AGENT pair review of today's unreviewed merges (#96/#101/#103–#107).
-4. **C-WIN-B**: split #102 — move WCAG light/dark palette into its own PR (HELD for owner approval); merge the non-UI remainder (Hub disconnect, cursor pagination, #83 review) when green.
-5. **C-AND-STORE**: #97 is green — HELD for owner merge decision; meanwhile verify adaptive launcher/splash rendering evidence or take next non-UI backlog item.
+4. **C-WIN-B**: split #102 — move WCAG light/dark palette into its own PR (kept OPEN for the owner's later review); merge the non-UI remainder (Hub disconnect, cursor pagination, #83 review) when green.
+5. **C-AND-STORE**: #97 is green — stays OPEN (owner reviews later); add adaptive launcher/splash rendering evidence (Android 8 + 13) meanwhile.
 6. **C-AND-CUST**: RESUME (stalled ~14 h) — standard M-014 trigger; first unmerged item in its section.
-7. **C-DESIGN**: #93/#99/#100 correctly held awaiting owner; no new UI work until approval; verify R-019 is filed on `arena/order-15-status` (UNKNOWN this round).
+7. **C-DESIGN**: #93/#99/#100 stay OPEN untouched (owner reviews later); verify R-019 is filed on `arena/order-15-status` (UNKNOWN this round); non-UI docs only.
 8. **PHP-A**: section items merged; next: ANY-AGENT pair review of php #44–#50 (unreviewed burst) or next section item.
-9. **PHP-B**: continue section until empty, then standby (burst #42–#50 already merged).
+9. **PHP-B**: continue section until empty, then STOP (burst #42–#50 already merged).
 10. **PY-A / PY-B**: next section item; Q-PYB-01 (token-scope 403) still open.
 
 ### Blockers / open questions
-- **Pending owner decisions (the unmerged PRs the owner asked about)**: merge approval for UI set **#88 / #93 / #99 / #100** (M-016 rule), green brand PR **#97**, green mixed PR **#102** (or let C-WIN-B split it), and #104 auto-merges once C-HOLOO makes it green.
+- **Deferred owner decisions (no agent is blocked on them)**: merge approval for UI set **#88 / #93 / #99 / #100**, green brand PR **#97**, and the split palette PR from #102. All stay OPEN until the owner reviews; agents proceed on decision-safe defaults.
 - `Q-C97-01` PM ruling pending; `Q-PYB-01` token-scope re-probe 403 (invoice #29); `Q-PYA-01`/`Q-PYB-03` owner input (E-74/E-70).
 - RESOLVED 2026-11-30: C-PLAT stale-trigger loop (corrected trigger → 5 merges + backlog verification); php #10 reconcile (closed 05:54Z).
 
 ### Next actions (ordered)
-1. Owner decides on the held/green PRs above (one word per PR is enough: merge/hold).
-2. Owner pastes the new per-agent triggers delivered in chat this round (12 blocks incl. C-AND-CUST resume).
-3. C-HOLOO fixes #104; C-WIN-B splits #102.
+1. Owner pastes the REVISED decision-safe trigger blocks (11 roles) delivered in chat ~08:45Z — no owner decision is required before or while pasting.
+2. C-HOLOO fixes #104; C-WIN-B splits #102.
+3. Owner reviews the held PRs whenever ready; manager then issues one-line merge triggers.
 4. PO testing: fresh build of `6ed6f6f` — permanent `main-latest` links current (installer 07:38Z, APK 07:43Z).
 
 ## Journal (newest first)
+### 2026-11-30 ~08:45Z — trigger round REVISED: decision-safe defaults embedded; owner defers PR decisions
+- Owner (screenshot of agent sessions; branch icons on C-DESIGN, C-WIN-A, C-WIN-B): "I still cannot decide — rebuild the triggers with your explanations baked in; do not put decision details on me; you must provide the triggers." All 11 trigger blocks re-issued decision-safe: UI/brand PRs (#88/#93/#99/#100, #97, palette part of #102) simply stay OPEN with explicit "owner reviews later — no one waits for that decision" language; #104 fix-and-merge when green; every block ends with an explicit STOP condition so sessions terminate cleanly instead of looping. Owner PR decisions deferred — recorded as non-blocking. Single serial write of this step = this commit.
 ### 2026-11-30 ~08:20Z — owner round: "all agents stopped and delivered; some PRs not merged" — status audit + new task/trigger round
 - Owner reported all agents stopped/delivered and asked why several PRs are unmerged; requested new tasks + per-agent triggers with copy markers, and the live-handoff update. GitHub audit: main `85184b88`/`6ed6f6f` green (CI #1052 + App #596); merged today Kandoo #96/#98/#101/#103/#105/#106/#107, php #38/#40–#50 (+ #10 closed as superseded), invoice #35/#36/#37. Open PRs triaged: GREEN awaiting owner = #97 (brand), #102 (mixed, palette part UI); RED = #104 (ubuntu build+test + windows tests); UI-HELD per M-016 = #88/#93/#99/#100. C-PLAT loop confirmed RESOLVED (5 merges + `32e2387`). C-AND-CUST stalled ~14 h → resume trigger. New per-agent task list + 12 copy-ready triggers delivered in owner chat. This handoff update = the single serial write of this step.
 ### 2026-11-30 (same day) — PM relay processed (M-016 APPROVED); C-PLAT stale-trigger loop diagnosed
