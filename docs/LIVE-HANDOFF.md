@@ -11,44 +11,40 @@ Continuity point for any new exec-manager model. This file holds LIVE STATE ONLY
 
 Update rule: refresh at every round start, after every processed PM message, and before any model change. One commit per update, newest-first journal at the bottom. Every claim carries an evidence ID (commit SHA, run URL, PR number, blob SHA); anything not verified from GitHub is marked `INFERRED` or `UNKNOWN`.
 
-## Snapshot 2026-11-30 ~10:40Z (owner round 4: "all agents delivered; some unmerged" + 11-lane session screenshot 14:04 local ≈10:34Z; verified from GitHub)
+## Snapshot 2026-11-30 ~11:05Z (owner round 5: "most agents stopped after the round-3 triggers without merging; only 3 still working; why dead end? are you waiting for my PR decision?" — verified from GitHub)
 
-### Round-2 execution — COMPLETE (verified), 2 lanes still silent
-- **C-PLAT — DONE, STOP**: PR **#113** merged 10:15:21Z (`299d32bd`) "docs(c-plat): section empty — release verification passes on the newest main" — main-latest re-verified: installer 1.1.0.1066/run 1066 + APK 1.1.0.606/run 606, both built from `16ba289`; version compare correct in all 3 cases (up-to-date at same run, update at one behind, update for pre-#110 install); NO defect, no fix PR. *Honest correction: the 10:20:25Z board row still said UNKNOWN — the #113 merge predated that write and was missed; fixed by the board refresh this round.*
-- **C-HOLOO — DONE, STOP**: closed stale **#104** 10:06:09Z (superseded by merged #108; state=closed, merged=false).
-- **C-AND-STORE — DONE, STOP**: **#97** evidence documented 10:08:09Z — CI PASS (17 checks green: runs 46364441865 + 46364441841); Android 8/13 device screenshots honestly absent (no emulator job per M-013 §4).
-- **C-WIN-A (new session) — BLOCKED → recorded**: draft **#88** head (`arena/2ff4abe8-kandoo`) owned by the original session, conflicts with current main, visual gate NOT passed (per #88 body) → docs-only **#112** filed 10:06:31Z (open, CI pending at 10:24Z check).
-- **STILL SILENT — owner should paste their triggers**: **C-AND-CUST** (no trace since #94 merged 18:42:35Z 2026-11-29 — ~16 h) and **PHP-A** (owed pair review of php #44–#50 not filed; invoice repo has no open PR, verified 10:24Z).
-- **Correctly stopped (empty sections)**: C-DESIGN (R-019 filed; #93/#99/#100 queued), C-WIN-B (#111 queued), PHP-B, PY-A, PY-B.
+### Round-3 execution so far (verified ~11:00–11:05Z) — the pipeline is ALIVE, not dead
+- **C-PLAT — ACTIVE**: PR **#114** opened 10:58:49Z "fix(installer): wire the owner brand icon into setup.exe and every shortcut (M-015 §3)" (head `arena/37c20bf6-kandoo`, base `69645ac0`) — round-3 task 3 executing exactly as scripted. Non-UI packaging PR → self-merge when green per PM-31. CI pending (total_count 0 at ~11:05Z).
+- **#112** (docs-only "Record C-WIN-A setup review status", non-UI): CI pending (total_count 0 at ~11:05Z on head `4b0e2835`) → its lane self-merges when green per PM-31.
+- **#99 touched 10:59:49Z** (C-DESIGN lane; exact change UNKNOWN — likely CI/status ping; INFERRED).
+- **Still silent on GitHub**: C-AND-CUST (invoice/Kandoo no trace since #94 merged 18:42:35Z 11-29) and PHP-A (php main unchanged since #50 merge 08:16:45Z; invoice main unchanged since #40 merge 09:19:13Z). Round-3 wake triggers delivered in owner chat ~10:40Z; owner reports 3 lanes still working — which 3 is not GitHub-verifiable (INFERRED: C-PLAT confirmed via #114 + 2 of C-AND-CUST/PHP-A/C-DESIGN).
 
 ### Kandoo main / CI — GREEN
-- Main head `206a11c7` (board refresh 10:20:25Z) above `e9d9320b` (handoff refresh 10:19:09Z) above `299d32bd` = merge PR **#113** (10:15:21Z). Latest STATUS refresh 09:39:41Z (`69f47d6`) on green head `22d214c`.
+- Main head `69645ac0` (board refresh 10:51:11Z) above `2877e653` (handoff refresh 10:43:57Z). Latest STATUS refresh 09:39:41Z (`69f47d6`) green on `22d214c`. No new substantive merges since #113 (10:15:21Z).
 
-### Open PRs (7 — verified 10:37Z; unmerged BY RULE, not by omission)
+### Open PRs (8 — verified 11:05Z)
 - **UI/brand → owner review per M-016 (PM-31 suspended for UI)**: **#88** (draft, C-WIN-A, BLOCKED), **#93** + **#99** + **#100** (C-DESIGN), **#97** (C-AND-STORE, CI PASS), **#111** (C-WIN-B palette).
-- **#112** (docs-only "Record C-WIN-A setup review status"): non-UI → its lane self-merges when green per PM-31.
+- **Non-UI → self-merge when green per PM-31**: **#112** (docs-only), **#114** (installer icon packaging, CI pending).
 - kandoo-cloud-php: none open. Kandoo-Digital-Invoice: none open.
 
-### Round-3 tasks + triggers (delivered in owner chat ~10:40Z, decision-safe, copy-marked)
-1. **C-AND-CUST** (silent ~16 h): RESUME — first undelivered item NOW; UI → PR stays OPEN per M-016; continue until section empty; STOP when empty/blocked.
-2. **PHP-A**: file the owed pair review of php #44–#50 in Kandoo-Digital-Invoice (docs-only, #39 precedent); self-merge when green; STOP.
-3. **C-PLAT**: installer logo wiring check — `SetupIconFile` + shortcuts vs `assets/brand/` (`kandoo.ico`); wire if missing (non-UI packaging PR, self-merge when green); if the icon file is absent → one-line Q for owner; STOP.
-4. **C-DESIGN**: verify spec §5.2 token-contrast unit test on main; if missing → non-UI test-only PR (self-merge when green); #93/#99/#100 untouched; STOP.
-5. **C-HOLOO / C-AND-STORE / C-WIN-B**: next NOT-yet-delivered NON-UI section item if any (PM-36); UI items skipped (owner-gated); else STOP; #97/#111 untouched.
-6. **C-WIN-A**: stay stopped — #88 fate is the owner's decision (a: original session finishes / b: close & rebuild); conditional rebuild instruction embedded in the trigger.
-7. **PHP-B / PY-A / PY-B**: stay stopped (empty sections; owner-input questions unchanged).
+### Why lanes stopped (owner round-5 question — the answer of record)
+1. **6 of 8 open PRs are UI/brand** → per M-016 (owner-approved 2026-11-29) PM-31 is suspended for UI: NO agent may merge without explicit owner approval. Delivery ≠ merge by design.
+2. **Remaining backlog for C-WIN-A/C-WIN-B/C-AND-STORE/C-AND-CUST/C-HOLOO is mostly UI work** (screens, boards, flows); round-3 triggers were deliberately scoped to decision-safe NON-UI items only + explicit STOP conditions (owner directive ~08:45Z: "do not put decision details on me") so lanes terminate cleanly instead of stacking more unreviewed UI PRs on an unreviewed set.
+3. **C-PLAT, C-DESIGN, PHP-B, PY-A, PY-B sections are COMPLETE or empty** (BACKLOG.md verified notes; Q-PYB-01 probe #4 still 403) → PM-36 no-idle-work → STOP is the correct terminal state, not a failure.
 
-### Owner decisions pending (non-blocking)
-- **#88 fate** (a / b above) — the only blocking-owner decision.
-- UI/brand review set whenever ready: **#93 / #97 / #99 / #100 / #111**.
-- `Q-C97-01` PM ruling pending; `Q-PYB-01` owner input (token 403, probe #4 failed); `Q-PYA-01`/`Q-PYB-03` owner input (E-74/E-70).
+### Owner decisions pending (the actual bottleneck — exactly 2)
+1. **#88 fate**: (a) original session finishes it / (b) close & rebuild fresh.
+2. **UI review set #93 / #97 / #99 / #100 / #111**: approve all, or list which are approved/rejected.
+- Non-blocking: `Q-C97-01` PM ruling; `Q-PYB-01` owner input (token 403, probe #4 failed); `Q-PYA-01`/`Q-PYB-03` owner input (E-74/E-70).
 
 ### Next actions (ordered)
-1. Owner pastes the 11 round-3 triggers (delivered with copy markers in chat) — two of them wake the silent lanes (C-AND-CUST, PHP-A).
-2. Owner reviews the UI/brand set when ready; manager issues one-line merge triggers then.
-3. Manager watches #112 CI and the two woken lanes for execution traces; handoff refreshed each round.
+1. Owner answers the 2 decisions in chat → manager instantly issues per-lane merge triggers + next-backlog resume triggers.
+2. Manager watches #114 + #112 CI → confirm non-UI self-merges (PM-31).
+3. Re-wake C-AND-CUST / PHP-A if still silent after the round-3 triggers.
 
 ## Journal (newest first)
+### 2026-11-30 ~11:05Z — owner round 5 ("agents stopped after round-3 triggers without merging; only 3 working; why dead end? waiting for my PR decision?"): diagnosis + evidence
+- Verified 11:00–11:05Z: round-3 pipeline ALIVE — C-PLAT opened **#114** 10:58:49Z (installer icon wiring per M-015 §3, non-UI packaging; CI pending); **#112** CI pending; **#99** touched 10:59:49Z; php main unchanged since #50 (08:16:45Z), invoice main unchanged since #40 (09:19:13Z) → C-AND-CUST + PHP-A still silent on GitHub. Open PRs now **8** (#114 joined). Direct answer delivered in owner chat: NOT a dead end — a designed gate; 6 UI PRs merge-gated on the owner per M-016, remaining backlog is mostly UI, round-3 was deliberately decision-safe with STOP conditions per the owner's ~08:45Z directive; exactly **2 owner decisions** unblock everything (#88 fate; UI review set approval). Serial write 1 = this handoff commit; board C-PLAT row refresh follows as serial write 2.
 ### 2026-11-30 ~10:40Z — owner round 4 ("all delivered; some unmerged" + 11-lane screenshot): round-2 audit COMPLETE + round-3 tasks/triggers
 - Owner screenshot 14:04 local (≈10:34Z): 11 lanes present today — matches GitHub. New evidence since the ~10:15Z snapshot: **C-PLAT finished** — #113 merged 10:15:21Z (`299d32bd`), release verification passes (installer 1.1.0.1066/run 1066, APK 1.1.0.606/run 606, both `16ba289`; no defect; commit `5a0ab32f` 10:13:42Z). Honest correction recorded: the 10:20:25Z board row for C-PLAT said UNKNOWN although #113 was already merged — fixed by this round's board refresh (serial write 2). Round-2 tally: DONE = C-PLAT (#113), C-HOLOO (#104 closed), C-AND-STORE (#97 evidence); BLOCKED→recorded = C-WIN-A (#112, docs-only, open); still silent = C-AND-CUST (~16 h) + PHP-A; correctly stopped = C-DESIGN, C-WIN-B, PHP-B, PY-A, PY-B. Unmerged set unchanged (7 open: #88/#93/#97/#99/#100/#111 owner-gated per M-016 + #112 docs-only self-merge-when-green; php + invoice: none). Round-3 decision-safe tasks + 11 copy-marked triggers delivered in owner chat. Serial write 1 = this handoff commit; serial write 2 = board C-PLAT row fix.
 ### 2026-11-30 ~10:15Z — owner round 3 (model handover): command re-taken; round-2 results verified; write connectivity confirmed
