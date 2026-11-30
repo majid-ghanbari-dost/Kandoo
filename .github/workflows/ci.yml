@@ -541,11 +541,19 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts" | Out-Null
+          # Stamp the app's OWN version with this run number. The installer published later in this
+          # same run is stamped '1.1.0.<run_number>'; while the app kept the static '1.1.0',
+          # CompareVersions('1.1.0.<run>', '1.1.0') always reported a newer version, so an installed
+          # build was told a phantom update exists forever (same class as PR #98). Both components
+          # must come from the SAME run number or the comparison is meaningless.
+          $appVersion = "1.1.0.${{ github.run_number }}"
           $publishArgs = @(
             'publish', 'Kandoo.App.csproj',
             '-c', 'Release', '-f', 'net8.0-windows10.0.19041.0', '-r', 'win-x64', '--self-contained', 'true',
             '-p:KandooWindowsOnly=true',
             '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true',
+            "-p:ApplicationDisplayVersion=$appVersion",
+            "-p:ApplicationVersion=${{ github.run_number }}",
             '-o', "$env:GITHUB_WORKSPACE\artifacts\Kandoo.App-win-x64",
             "-bl:$env:GITHUB_WORKSPACE\artifacts\maui-publish.binlog",
             '-v:m'
