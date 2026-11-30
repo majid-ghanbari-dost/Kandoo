@@ -258,9 +258,23 @@ public static class HolooInvoiceReviewImporter
                 var lineDiscount = (item.LineDiscountAmount ?? 0m) * options.CurrencyMultiplier;
                 if (lineDiscount < 0m)
                     lineDiscount = 0m;
-                var net = Math.Max(0m, gross - lineDiscount);
-                lineTotal = checked((long)Math.Round(net, MidpointRounding.AwayFromZero));
-                lineTotalProv = "derived";
+
+                if (lineDiscount > gross)
+                {
+                    lineTotal = 0L;
+                    lineTotalProv = "untrusted";
+                    AddAttention(
+                        attentionMap,
+                        $"line_items/{i}/line_total",
+                        lineDiscount.ToString(CultureInfo.InvariantCulture),
+                        "HOLOO_LINE_DISCOUNT_EXCEEDS_GROSS");
+                }
+                else
+                {
+                    var net = gross - lineDiscount;
+                    lineTotal = checked((long)Math.Round(net, MidpointRounding.AwayFromZero));
+                    lineTotalProv = "derived";
+                }
             }
             else
             {
@@ -481,46 +495,83 @@ public static class HolooInvoiceReviewImporter
             "OPERATOR_PHONE_REQUIRED");
     }
 
+    private static readonly char[] PhoneCandidateSeparators = ['/', '\\', '|', ',', '،', ';', '\n', '\r', '\t'];
+
     internal static bool TryNormalizeIranPhone(string? raw, out string normalized)
     {
         normalized = string.Empty;
         if (string.IsNullOrWhiteSpace(raw))
             return false;
 
-        var trimmed = HolooDateUtil.NormalizeDigits(raw.Trim());
+        var normalizedRaw = HolooDateUtil.NormalizeDigits(raw);
+        var segments = normalizedRaw.Split(
+            PhoneCandidateSeparators,
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        foreach (var segment in segments)
+        {
+            if (TryNormalizeSinglePhone(segment, out normalized))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryNormalizeSinglePhone(string segment, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(segment))
+            return false;
+
+        var trimmed = segment.Trim();
         var digits = new string(trimmed.Where(char.IsDigit).ToArray());
         if (digits.Length < 8)
             return false;
 
-        string candidate;
+        string candidateDigits;
         if (trimmed.StartsWith('+'))
         {
-            candidate = "+" + digits;
+            if (digits.StartsWith('0'))
+                return false;
+
+            candidateDigits = StripIranTrunkZero(digits);
         }
         else if (digits.StartsWith("00", StringComparison.Ordinal) && digits.Length >= 10)
         {
-            candidate = "+" + digits[2..];
+            var intlDigits = digits[2..];
+            if (intlDigits.StartsWith('0'))
+                return false;
+
+            candidateDigits = StripIranTrunkZero(intlDigits);
         }
         else if (digits.StartsWith("98", StringComparison.Ordinal) && digits.Length >= 11)
         {
-            candidate = "+" + digits;
+            candidateDigits = StripIranTrunkZero(digits);
         }
-        else if (digits.StartsWith('0') && digits.Length >= 10)
+        else if (digits.StartsWith('0') && digits.Length is >= 9 and <= 11)
         {
-            candidate = "+98" + digits[1..];
+            candidateDigits = "98" + digits[1..];
         }
-        else if (digits.Length == 10 && digits.StartsWith('9'))
+        else if (!digits.StartsWith('0') && digits.Length is >= 8 and <= 10)
         {
-            candidate = "+98" + digits;
+            candidateDigits = "98" + digits;
         }
         else
         {
-            candidate = "+98" + digits;
+            return false;
+        }
+
+        if (candidateDigits.Length is < 8 or > 15 || candidateDigits[0] == '0')
+            return false;
+        if (candidateDigits.StartsWith("98", StringComparison.Ordinal) &&
+            (candidateDigits.Length is < 10 or > 12 || candidateDigits[2] == '0'))
+        {
+            return false;
         }
 
         try
         {
-            normalized = PhoneNormalizer.Normalize(candidate);
+            normalized = PhoneNormalizer.Normalize("+" + candidateDigits);
             return true;
         }
         catch (ArgumentException)
@@ -528,6 +579,11 @@ public static class HolooInvoiceReviewImporter
             return false;
         }
     }
+
+    private static string StripIranTrunkZero(string intlDigits) =>
+        intlDigits.StartsWith("980", StringComparison.Ordinal) && intlDigits.Length >= 11
+            ? "98" + intlDigits[3..]
+            : intlDigits;
 
     private static void ValidateOptions(HolooReviewImportOptions options)
     {
@@ -551,6 +607,10 @@ public static class HolooInvoiceReviewImporter
         {
             entry = (rawValue, new List<string>());
             map[field] = entry;
+        }
+        else if (string.IsNullOrEmpty(entry.RawValue) && !string.IsNullOrEmpty(rawValue))
+        {
+            map[field] = (rawValue, entry.Reasons);
         }
 
         entry.Reasons.Add(reason);
