@@ -1,37 +1,45 @@
 // Minimal stand-in for the canvas runtime that the PO's .dc.html boards expect
 // (support.js is not in this repository; the PO exported only the board markup).
 //
-// Boards are plain HTML/CSS under <x-dc>; the runtime's job for a static render is:
-//   1. define DCLogic (referenced by the trailing <script type="text/x-dc"> — inert,
-//      never executed), and
-//   2. unwrap <x-dc> and <helmet> so the markup participates in layout.
-// This stub does exactly those two things and nothing else. Do not ship it as the
-// real runtime; it exists so CI can render the boards to PNG.
+// Boards are plain HTML/CSS under <x-dc>. For a static render, the runtime's only
+// jobs are:
+//   1. define DCLogic (referenced by the trailing <script type="text/x-dc">, which IS
+//      never executed — script type "text/x-dc" is inert), and
+//   2. move <helmet> children into <head> and unwrap <x-dc> so the markup participates
+//      in layout.
+// <helmet> is NOT a valid custom-element name (no hyphen), so it cannot be registered
+// with customElements; unwrap on DOMContentLoaded instead. Do not ship this as the real
+// runtime; it exists so CI can render the boards to PNG.
 'use strict';
 
 class DCLogic {}
 window.DCLogic = DCLogic;
 
-customElements.define('helmet', class extends HTMLElement {
-  connectedCallback() {
-    const head = document.head;
-    while (this.firstChild) {
-      head.appendChild(this.firstChild);
+function unwrapBoardNodes() {
+  // helmet first: it lives INSIDE x-dc in the boards; hoisting its children (board CSS)
+  // into <head> must happen before x-dc is unwrapped.
+  for (const helmet of Array.from(document.querySelectorAll('helmet'))) {
+    while (helmet.firstChild) {
+      document.head.appendChild(helmet.firstChild);
     }
-    this.remove();
+    helmet.remove();
   }
-});
 
-customElements.define('x-dc', class extends HTMLElement {
-  connectedCallback() {
-    const parent = this.parentElement;
+  for (const root of Array.from(document.querySelectorAll('x-dc'))) {
+    const parent = root.parentElement;
     if (!parent) {
-      this.remove();
-      return;
+      root.remove();
+      continue;
     }
-    while (this.firstChild) {
-      parent.insertBefore(this.firstChild, this);
+    while (root.firstChild) {
+      parent.insertBefore(root.firstChild, root);
     }
-    this.remove();
+    root.remove();
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', unwrapBoardNodes);
+} else {
+  unwrapBoardNodes();
+}
