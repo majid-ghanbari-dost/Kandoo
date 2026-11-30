@@ -946,3 +946,36 @@ merging `origin/main`, never assume the next free number.
 **State:** all six C-PLAT backlog items are complete and verified against `main`; the section is
 empty, so per PM-36 the lane moves to ANY AGENT items. M-016 is in force: UI/design PRs wait for
 the owner's explicit approval, so only non-UI work was merged here.
+
+### 2026-11-30 (continued) — PRs #106 and #107: release integrity
+
+**#106 `ebcec18` — pinned the reversed asset order.** Re-pulling the live release showed its body
+had flipped to list the APK **first**:
+
+```
+- **kandoo-app-android-release.apk**: version=1.1.0.586
+- **Kandoo-Setup-x64.exe**: version=1.1.0.1037
+```
+
+Verified against that payload: my per-asset fix answers `1.1.0.1037`/`1.1.0.586` correctly, while
+the old first-stamp code answers `1.1.0.586` for **both** — i.e. Windows would have been offered
+the APK's build as its available installer. The bug #98 fixed on Android had simply moved to
+Windows when the publish order changed. Three tests now pin the reversed order.
+
+**#107 `6ed6f6f` — each asset keeps its own provenance.** `Merge-ReleaseBody` kept only asset
+bullets and rebuilt the body from them, so every non-bullet line was discarded on each publish.
+Both workflows publish to the same release, so the trailing *"Kandoo installer built from main at
+<sha>"* paragraph survived only until the APK republished — after which the installer's commit was
+gone. Replaying the live body through the old logic confirmed the SHA vanished. The note is now
+flattened onto each asset's own bullet, so the body is one line per asset and each carries its own
+commit. `version=` stays on the same line, so the version check still parses.
+
+**Method note — this is the lesson of the session.** All three defects (#98, #105, #107) were
+invisible to a green build and to hand-written fixtures. Each was found the same way: **pull the
+real artefact and look at it.** The fixtures used bullet-form notes that the live release never had;
+the body's asset order changed under the fix; the provenance paragraph only dies on the *second*
+publisher. Prefer live data over fixtures for anything that parses an external format.
+
+**Still true:** all six C-PLAT backlog items complete; section empty; ANY AGENT items in progress.
+M-016 gates UI PRs on the owner's approval — nothing merged here was UI. Decision numbering collides
+constantly (mine renumbered 85/86→90/91; the #105 fix is 92) — always re-check after merging main.
