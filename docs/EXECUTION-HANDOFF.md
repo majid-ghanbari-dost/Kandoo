@@ -1,0 +1,185 @@
+# KANDOO — EXECUTION HANDOFF (single entry point)
+
+**Purpose:** A new PM, execution manager, or agent must be able to orient itself from this page without asking the PO to repeat project history. This is an index + current verified snapshot, not a replacement for the detailed source documents or task channels.
+
+- **Last verified:** 2026-11-30 13:42 UTC
+- **Repository:** `majid-ghanbari-dost/Kandoo`
+- **Verified main HEAD:** `988f25299facdffc95527129938bfcbd23b3927b`
+- **Current code/build head:** `06ee7c5e4de0aba36661fbfab6d6d3d434fada42`
+- **Owner:** Product Owner (PO); final authority on product direction and reserved decisions.
+- **PM:** Claude; owns product/project planning and PM-level decisions.
+- **Execution Manager:** ChatGPT; converts PM orders into executable work, coordinates agents, audits GitHub evidence, updates this handoff.
+- **PO interaction model:** PO is the trigger/relay only. Do not make the PO search the repository or carry routine questions between agents and PM.
+
+> **Start every new model/session here.** Refresh GitHub evidence before acting. This page is not permission to trust stale claims: current PRs, commits, CI, and source docs outrank this snapshot.
+
+## 1. What Kandoo is and what MVP means
+
+Kandoo is a local city-economy marketplace. The first commercial vertical is party/celebration stores (birthday and wedding supplies). Initial revenue/value path is the Kandoo digital invoice.
+
+MVP-1 delivery is staged across three connected lanes:
+1. **Windows Store application + local Store Hub** — real installed Windows product, not a web store; first-run store setup, local database/Hub, products/stock, customers, invoices, review queue, settings/devices, print/POS handoff, backup and diagnostics.
+2. **Android application** — Store mode and Customer mode, LAN pairing, store workflows, and customer invoice access.
+3. **PHP Cloud/customer web + digital invoice extraction** — customer invoice/API, OTP/session, local kit and integration contracts; Python extraction/capture remains a supporting lane.
+
+Core constraints:
+- Store and Customer are the product roles; Windows MVP is Store-focused, Android supports Store/Customer.
+- Store onboarding includes store/manager information, manager-number verification in demo mode, and backup path/schedule.
+- Demo SMS is an outbox demonstration, **not real SMS and not proof of phone ownership**. Real SMS provider selection/credentials are not authorized by implication.
+- Product stock is required; digital invoice is primary, print is optional; POS handoff is supported through the defined integration boundary.
+- Holoo integration is read-only/discovery/capture; never write to Holoo. Follow the frozen Holoo contracts and provenance rules.
+- Synthetic fixtures must be explicitly labeled fictional. Real invoice/customer data must not leave the PO's PC without explicit approval.
+- No new paid service, domain, hosting, SMS purchase, legal copy, or production data access without PO approval.
+- Approved design boards are the UI source of truth. Do not redesign by personal taste. Preserve dark mode; disabling it is forbidden.
+
+**Architecture and frozen contracts:** See `docs/MASTER_HANDOFF.md` for historical architecture baseline (its status snapshot is stale), `docs/DECISIONS.md`, `docs/decisions-made.md`, `docs/openapi.yaml`, `docs/product-ux-spec.md`, `docs/design/`, and the lane-specific contracts in the three repositories.
+
+## 2. Repository map
+
+| Repository | Purpose | Current verified main |
+|---|---|---|
+| `majid-ghanbari-dost/Kandoo` | C# parent repo: Windows/Android app, Hub/Core, installer, central orders and coordination | `988f25299facdffc95527129938bfcbd23b3927b` (2026-11-30 13:41:43Z) |
+| `majid-ghanbari-dost/kandoo-cloud-php` | PHP Cloud/customer API, local kit, web invoice, security/admin | `43ee175eb94dca3bef02856cbdb251596590aa2b` (2026-11-30 08:16:45Z) |
+| `majid-ghanbari-dost/Kandoo-Digital-Invoice` | Python invoice extraction, vectors/layouts and capture support | `d1d2a2056b5c691c3f4dd51733ec2614a5e2b37d` (2026-11-30 09:19:13Z) |
+
+The C# repo is the coordination home for this entry point, the shared role map, backlog, PM messages, decisions and generated status. Agents still work in their assigned repositories/branches. Do not create a second task queue or bypass the existing order/PR process.
+
+## 3. Verified live snapshot — 2026-11-30 13:42 UTC
+
+### C# / Kandoo main and builds
+- Main HEAD: `988f25299facdffc95527129938bfcbd23b3927b` — STATUS refresh commit.
+- The latest substantive code merge visible in the recent commit list is PR **#99**, merge commit `06ee7c5e4de0aba36661fbfab6d6d3d434fada42` at 13:30:29Z (customer navigation color restored to board value `#8C7B5E`).
+- Generated `docs/STATUS.md`: 2026-11-30 13:41 UTC; it reports CI **#1083** and Kandoo App **#619** green on `06ee7c5`.
+- Current generated artifacts: Windows setup.exe (86.8 MB) and signed Android APK (35.2 MB), both from `06ee7c5`; permanent rolling links are listed in `docs/STATUS.md`. They are unsigned/moving builds where noted; do not call them a formal release.
+- Permanent links:
+  - Windows: https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/Kandoo-Setup-x64.exe
+  - Android: https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/kandoo-app-android-release.apk
+
+### Open C# PRs — re-verified from GitHub
+| PR | Current state | Current head | Execution instruction |
+|---|---|---|---|
+| [#100](https://github.com/majid-ghanbari-dost/Kandoo/pull/100) Setup page rebuild to approved board | OPEN; manager-approved under the PO's round-6 delegation; not merged | `67edb43f6ffb67e2d8b2eadff686c7b451f77b19` | C-DESIGN must merge `origin/main` first, rerun green CI, then self-merge as authorized; never force-push. Manager integration cannot perform the workflow-touching operation due missing GitHub App `workflows` permission. |
+| [#93](https://github.com/majid-ghanbari-dost/Kandoo/pull/93) shared control restyle | OPEN; returned for evidence | `667e2897fc276cd8d8910933923823dd27c0da9a` | Must provide genuine CI-captured light + dark screenshots of the actual screens and compare them to approved boards; green CI alone is insufficient. |
+| [#88](https://github.com/majid-ghanbari-dost/Kandoo/pull/88) Setup behavior/demo-code feedback | OPEN, DRAFT | `07eaf0e2bec316336a25a941ee5c2b544e07ace1` | PO selected option (a): the ORIGINAL C-WIN-A session finishes this PR. Rebase on the rebuilt #100 wizard once it is on main; finish demo chip/outbox behavior, tests and light/dark evidence; then request review. |
+
+- PR **#99 is MERGED**, not open: merge `06ee7c5` at 13:30:29Z. Any earlier handoff that lists #99 as open/returned is stale.
+- The three PRs above are the complete open PR set returned by the current GitHub PR search for the C# repo at this snapshot.
+- Do not request the PO to review or reinstall until there is a real visible build change and the relevant evidence is available.
+
+### PHP and Python lanes
+- PHP repo: no open PRs returned. Latest main commit `43ee175e...` is PR #50 merge (P-34 concurrent replay-burst/idempotency test) at 08:16:45Z. Agent/session liveness is **UNKNOWN** unless a fresh GitHub trace is found.
+- Python repo: no open PRs returned. Latest main commit `d1d2a205...` is PR #40 merge (Q-PYB-01 probe #4 and staged decision) at 09:19:13Z. The PY-B publish blocker was subsequently resolved manager-side in Kandoo main: payload `4c60e590` and Decision 97 `689643c1`; no token or permission was changed. Agent/session liveness is **UNKNOWN** unless a fresh GitHub trace is found.
+- No open PR does not mean an agent session is running or stopped. Session liveness is not inferable from GitHub unless there is a fresh trace.
+
+### Agent roles
+There are **11 roles**: C-DESIGN (the 11th role), C-PLAT, C-WIN-A, C-WIN-B, C-AND-STORE, C-AND-CUST, C-HOLOO, PHP-A, PHP-B, PY-A, PY-B. The authoritative ownership map is `TASKS/MVP1-TEAM.md`, mirrored by `TASKS/<ROLE>.md`; the work queue is `docs/BACKLOG.md`.
+
+Latest verified lane-specific facts:
+- C-DESIGN: #100 is manager-approved and awaiting its authorized self-merge; #93 needs real visual evidence.
+- C-PLAT: installer icon task #114 merged; platform section marked complete in backlog/board.
+- C-WIN-A: #88 remains open/draft; original session must finish option (a).
+- C-WIN-B: palette helper/contrast tests #111 merged.
+- C-AND-STORE: brand wiring #97 merged; Android runtime acceptance on the PO's Galaxy J8 remains an owner-device check under Decision 40.
+- C-AND-CUST: #99 merged at `06ee7c5`; do not re-open its completed navigation-color issue.
+- C-HOLOO: #108 merged; remaining phase-2 items are in its BACKLOG section.
+- PHP-A/PHP-B and PY-A/PY-B: use their repo main, PR search, and role backlog to determine next work; do not infer session liveness from old board rows.
+
+**Staleness warning:** `docs/AGENT-BOARD.md` and the old `docs/LIVE-HANDOFF.md` were last refreshed around 12:10Z. They predate PR #99 merging at 13:30Z and the 13:41 STATUS refresh. Refresh the board from live GitHub before using its old status labels as current facts.
+
+## 4. Source-of-truth hierarchy — do not ask the PO to repeat documented answers
+
+At the start of every work round, read in this order:
+
+1. **This file** — orientation, current verified snapshot, handoff contract.
+2. `docs/STATUS.md` — machine-generated CI, artifacts, open PR snapshot; re-fetch it, do not trust the timestamp copied here.
+3. `docs/messages/PM-TO-MANAGER.md` and newest `docs/messages/M-*.md` — PM instructions. Also inspect the individual M-015/M-016 files; the aggregator currently ends at M-012, so it is not a complete index.
+4. `docs/MANAGER-RULES.md` — execution manager role, escalation and write/merge gates.
+5. `docs/OPERATING-RULES-v2.md` — agent execution rules, interpreted with later PM rulings.
+6. `docs/AGENT-BOARD.md`, `docs/BACKLOG.md`, `TASKS/MVP1-TEAM.md`, and relevant `TASKS/<ROLE>.md`.
+7. `docs/PM_LOG.md`, `docs/DECISIONS.md`, `docs/decisions-made.md`, `docs/product-ux-spec.md`, relevant design boards and frozen contracts.
+8. Relevant PR descriptions, review comments, commit history, CI runs, job annotations and artifacts in the owning repository.
+
+**Authority rules:**
+- Product vision, approved scope, reserved PO decisions and legal/financial/production constraints: PO-approved records.
+- PM orders and PM rulings: newest numbered M-message on main, cross-checked against the PO's explicit approvals/delegations.
+- Technical/process implementation choices inside approved scope: execution manager/agents may decide and record them under PM-30; do not escalate routine engineering choices.
+- Current execution truth: live GitHub PR/commit/CI/artifact evidence, not an old narrative handoff.
+- If two sources conflict, identify which is newer and higher authority, record the discrepancy, and continue only where safe. Never silently pick a convenient interpretation.
+
+## 5. Execution contract — stop asking questions already answered by the repository
+
+**Before asking the PO or PM anything**, the execution manager/agent MUST:
+1. Search the relevant repo for the answer: decisions, product UX spec, design boards, frozen contracts, backlog, role task file, PM messages, prior PR discussions and reports.
+2. Inspect current main/head commits, open PRs, CI results and artifacts; distinguish VERIFIED / INFERRED / UNKNOWN.
+3. Check whether the question is already answered by a previous PM ruling or PO approval.
+4. If the answer is in the repository, act on it and cite the file/decision/commit in the task or report. Do not ask again.
+5. If a fact is not available, mark it UNKNOWN, continue independent work, and ask only if it blocks the next safe action.
+
+**Only these four categories justify stopping for PO/PM input:**
+- A genuinely missing owner input or explicit owner decision.
+- A change to a frozen contract, approved board, product vision, or PO-reserved scope.
+- Real/private data leaving the PO's PC or access to sensitive owner data.
+- A material security, safety, or data-loss risk; also any new cost, purchase, production host or legal wording requires PO approval.
+
+A blocked subtask must not stop unrelated work. Record one concise question in `docs/questions/Q-<id>.md` when the rules require it, then take the next independent item from the role backlog. Do not ask the PO to relay routine agent-to-agent coordination.
+
+## 6. Communication and agent operating model
+
+- **Claude (PM):** one batched PM interaction per day is the target. The PM should publish complete, numbered, actionable GitHub orders and consolidate genuine escalations. Do not use Claude as a routine question-answer relay for matters already documented.
+- **ChatGPT (Execution Manager):** on each PO trigger, re-read this handoff and GitHub; reconcile all new PM messages; dispatch work; prepare one copy-ready trigger per agent; audit agent results; update GitHub handoff/board/status references; report only outcomes, evidence, blockers and next triggers.
+- **PO:** triggers ChatGPT/agents and relays only genuine PM escalations. The PO is not expected to inspect code, find files, reconcile status documents, or repeatedly ask Claude questions answered by existing records.
+- **Agents:** read this file, their role task file, backlog and current PM rules; work only within owned paths; use existing branches/PRs and acceptance criteria; continue with the next independent backlog item when allowed; report verifiable commit/PR/CI/artifact evidence. Never claim completion from a local statement alone.
+- **GitHub is the shared communication bus.** Orders, role tasks, PR descriptions, decisions and this handoff are the durable record. Chat is only a trigger/notification surface.
+
+**Important capability boundary:** the execution manager can read/write GitHub when the connected GitHub permissions allow, create/update coordination files and PR/issue records where supported, and audit CI evidence. It cannot directly start Claude or an agent's private session, and it cannot monitor GitHub autonomously in the background. The PO must trigger each work round; after that trigger, the manager should do the GitHub work rather than ask the PO to perform repository research.
+
+## 7. Work dispatch and completion rules
+
+- Use `docs/BACKLOG.md` and `TASKS/MVP1-TEAM.md` as the dispatch map; one owner per path (PM-32).
+- Agents work in parallel across independent lanes; cross-lane dependencies use frozen contracts and versioned vectors, not waiting or informal chat.
+- Definition of done is the current PM/CI contract: green required CI, required artifacts, automated smoke/acceptance evidence, and a PR description containing task, branch/head SHA, CI run URL, result and artifact names.
+- Keep PRs small and focused; fix branch conflicts by merging `origin/main` into the working branch; never force-push or rewrite main.
+- Non-UI agents follow current PM-31 merge authority for their own green PRs, subject to any later specific restriction.
+- UI work must match approved boards. The PO's **round-6 delegation** applies specifically to review set #93/#97/#99/#100/#111 with the gate: (1) CI green, (2) real light AND dark visual evidence where applicable, (3) match to approved boards. #97 and #111 have merged; #99 has since merged; #93 was returned; #100 was manager-approved and its authorized C-DESIGN self-merge remains pending. This limited delegation is not blanket permission to change product design or merge unrelated UI work.
+- #88 is explicitly option (a): the original session finishes it. Do not close/rebuild it or restart from a stale trigger.
+
+## 8. Next execution sequence (based on current evidence)
+
+1. **Refresh the live board and handoff** from current GitHub; correct the stale #99/#100/#93/#88 rows and current main/build heads.
+2. **C-DESIGN:** update #100 with current `origin/main`, rerun the required CI, then perform the already-authorized self-merge if all checks are green. Do not force-push. This is the immediate path for the Setup-board rebuild to enter the next main-latest installer.
+3. **C-WIN-A original session:** continue #88 option (a) against the merged Setup rebuild; deliver the on-screen demo-code/outbox feedback, tests, and real light/dark evidence.
+4. **C-DESIGN:** address #93's return conditions with actual light/dark screenshots of the screens covered; compare against the approved boards; do not use synthetic-only images as proof.
+5. **Reconcile remaining roles:** inspect each role's current backlog, main and open PR state across PHP/Python/C# repos; issue new bounded tasks only where there is real unfinished work. No agent should be awakened merely to appear busy.
+6. **MVP acceptance:** separate CI success from PO device acceptance. The installer/APK being built is not proof that the PO has installed/tested it on the target Windows PC/Galaxy J8.
+
+## 9. Daily reporting format — results, not activity
+
+Every manager report to the PO must contain:
+- **Delivered:** merged PRs, exact merge commits, green CI run URLs, artifact links.
+- **In progress:** each role, exact PR/branch/head SHA, next acceptance step.
+- **Blocked:** only real blockers, first verbatim error line, owner and unblock action.
+- **PO decisions required:** only the four escalation categories above; otherwise write NONE.
+- **Next triggers:** copy-ready, role-specific, bounded triggers.
+- **Handoff:** this file's new commit SHA and the last verified GitHub timestamp.
+
+Do not report number of messages, restarts, prompts, or agent activity as progress. Progress means accepted deliverables against MVP acceptance criteria.
+
+## 10. Known inconsistencies to resolve — do not conceal them
+
+1. `docs/LIVE-HANDOFF.md` and `docs/AGENT-BOARD.md` are behind the 13:30Z #99 merge and 13:41Z STATUS refresh. This file records the newer evidence.
+2. `docs/messages/PM-TO-MANAGER.md` currently ends at M-012 even though M-013 through M-016 exist as individual files. The PM should make the aggregator and numbered message archive consistent; until then, read the individual M files.
+3. `docs/STATUS.md` is generated from CI and is the machine status, but its installer/APK were built from `06ee7c5`, not from the later docs-only HEAD `988f252`. State the exact build source SHA whenever sharing a download.
+4. `docs/MASTER_HANDOFF.md` is a 2026-10-24 implementation snapshot and is historical for status; do not use its old branch/head/status as current.
+5. Search result for #88 reports current head `07eaf0e2`, while its PR body contains an older head reference `e7cc0a8`; use GitHub's current PR head SHA and update the stale PR description when the owning session next edits it.
+
+## 11. Handoff update protocol
+
+On every PO trigger / work-round start:
+1. Re-read this file and refresh current GitHub facts (main heads, PRs, CI, artifacts, latest PM message).
+2. Update this file when any material state changes or a new round starts. One serial GitHub write per step; verify the commit and re-fetch the file after writing.
+3. Refresh `docs/AGENT-BOARD.md` when agent traces, PR states, ownership or blockers change.
+4. Keep `docs/STATUS.md` generated by its workflow; do not hand-edit it.
+5. Keep decision records append-only; do not rewrite history.
+6. If unable to update a file because of a permission error, report the exact error and the repository/path affected; never claim the handoff was updated.
+
+**This file is the model-neutral entry point.** The detailed execution chronology remains in `docs/LIVE-HANDOFF.md`; standing rules remain in `docs/MANAGER-RULES.md`; machine status remains in `docs/STATUS.md`; the task queue and ownership map remain in `docs/BACKLOG.md` and `TASKS/MVP1-TEAM.md`. No task is authorized merely because it appears in this document.
