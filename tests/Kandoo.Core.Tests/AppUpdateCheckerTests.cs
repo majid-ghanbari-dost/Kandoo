@@ -62,6 +62,103 @@ public sealed class AppUpdateCheckerTests
         Assert.Equal(expected, AppUpdateChecker.ExtractVersionFromTag(tag));
     }
 
+    // ---- Each asset carries its OWN run counter, so the version must come from that asset ----
+    // This is the real body of the live main-latest release (fetched 2026-11-30). The installer is
+    // built by CI run 989 and the APK by Kandoo App run 556; a check that reads the first stamp
+    // tells an Android user about the installer's build and reports an update that never ends.
+
+    private const string TwoAssetReleasesJson = """
+    [
+      {
+        "tag_name": "main-latest",
+        "name": "Kandoo — latest main build",
+        "draft": false,
+        "body": "Kandoo — latest main build (unsigned moving build, not a released version).\n\n- **Kandoo-Setup-x64.exe**: version=1.1.0.989\n- **kandoo-app-android-release.apk**: version=1.1.0.556\n\nKandoo Android build from main at c0ffba9 (run 556). Debug-signed store candidate for the pilot, not a Play upload.",
+        "html_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/tag/main-latest",
+        "assets": [
+          {
+            "name": "Kandoo-Setup-x64.exe",
+            "browser_download_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/Kandoo-Setup-x64.exe"
+          },
+          {
+            "name": "kandoo-app-android-release.apk",
+            "browser_download_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/kandoo-app-android-release.apk"
+          }
+        ]
+      }
+    ]
+    """;
+
+    [Fact]
+    public void FindLatestRelease_reads_the_windows_installers_own_version()
+    {
+        var found = AppUpdateChecker.FindLatestRelease(TwoAssetReleasesJson, ".exe");
+
+        Assert.NotNull(found);
+        Assert.Equal("1.1.0.989", found!.Value.Version);
+        Assert.EndsWith("Kandoo-Setup-x64.exe", found.Value.DownloadUrl);
+    }
+
+    [Fact]
+    public void FindLatestRelease_reads_the_apks_own_version_not_the_installers()
+    {
+        var found = AppUpdateChecker.FindLatestRelease(TwoAssetReleasesJson, ".apk");
+
+        Assert.NotNull(found);
+        Assert.Equal("1.1.0.556", found!.Value.Version);
+        Assert.EndsWith("kandoo-app-android-release.apk", found.Value.DownloadUrl);
+    }
+
+    [Fact]
+    public void An_android_build_at_its_own_version_is_not_offered_a_phantom_update()
+    {
+        // Before the fix, .apk reported 1.1.0.989 (the installer's build), so an APK at 1.1.0.556
+        // was told it was out of date on every single check, forever.
+        var info = AppUpdateChecker.Evaluate("1.1.0.556", TwoAssetReleasesJson, ".apk");
+
+        Assert.Equal("1.1.0.556", info.LatestVersion);
+        Assert.False(info.IsUpdateAvailable);
+    }
+
+    [Fact]
+    public void An_android_build_behind_its_own_asset_is_still_told_to_update()
+    {
+        var info = AppUpdateChecker.Evaluate("1.1.0.555", TwoAssetReleasesJson, ".apk");
+
+        Assert.True(info.IsUpdateAvailable);
+        Assert.Equal("1.1.0.556", info.LatestVersion);
+    }
+
+    [Fact]
+    public void The_windows_build_is_compared_against_the_installers_own_version()
+    {
+        var upToDate = AppUpdateChecker.Evaluate("1.1.0.989", TwoAssetReleasesJson, ".exe");
+        var behind = AppUpdateChecker.Evaluate("1.1.0.988", TwoAssetReleasesJson, ".exe");
+
+        Assert.False(upToDate.IsUpdateAvailable);
+        Assert.True(behind.IsUpdateAvailable);
+        Assert.Equal("1.1.0.989", behind.LatestVersion);
+    }
+
+    [Theory]
+    [InlineData("Kandoo-Setup-x64.exe")]
+    [InlineData("kandoo-app-android-release.apk")]
+    public void ExtractVersionFromNotes_prefers_the_named_assets_stamp(string assetName)
+    {
+        const string body = "- **Kandoo-Setup-x64.exe**: version=1.1.0.989\n- **kandoo-app-android-release.apk**: version=1.1.0.556";
+
+        var version = AppUpdateChecker.ExtractVersionFromNotes(null, body, assetName);
+
+        Assert.Equal(assetName.EndsWith(".apk") ? "1.1.0.556" : "1.1.0.989", version);
+    }
+
+    [Fact]
+    public void ExtractVersionFromNotes_without_an_asset_name_still_reads_a_single_stamp()
+    {
+        // The no-asset-name path must keep working for a release published with one asset.
+        Assert.Equal("1.1.0.7", AppUpdateChecker.ExtractVersionFromNotes(null, "version=1.1.0.7"));
+    }
+
     // ---- Q-REVIEW-PR60 finding 1: the tag is a fixed name, so the version must come from notes ----
 
     [Theory]
