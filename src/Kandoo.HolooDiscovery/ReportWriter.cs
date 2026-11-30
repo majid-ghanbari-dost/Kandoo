@@ -60,9 +60,25 @@ public static class ReportWriter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
-        if (!Directory.Exists(Path.GetDirectoryName(fullPath)))
+        var dir = Path.GetDirectoryName(fullPath);
+        if (string.IsNullOrWhiteSpace(dir))
         {
             throw new DirectoryNotFoundException("The selected report directory must already exist.");
+        }
+
+        var dirInfo = new DirectoryInfo(dir);
+        if (!dirInfo.Exists ||
+            (dirInfo.Attributes & FileAttributes.ReparsePoint) != 0 ||
+            dirInfo.LinkTarget is not null)
+        {
+            throw new DirectoryNotFoundException("The selected report directory must exist and must not be a symlink or reparse point.");
+        }
+
+        var reportInfo = new FileInfo(fullPath);
+        if ((reportInfo.Exists && (reportInfo.Attributes & FileAttributes.ReparsePoint) != 0) ||
+            reportInfo.LinkTarget is not null)
+        {
+            throw new InvalidDataException("The selected report file path must not be a symbolic link or reparse point.");
         }
 
         File.WriteAllText(fullPath, Render(discovery, backup), new UTF8Encoding(false));
