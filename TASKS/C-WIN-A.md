@@ -16,6 +16,9 @@ Your section **C-WIN-A** in `docs/BACKLOG.md` on `main`, top to bottom:
 4. Invoices list/detail on the C-99 route: filters, SMS status, cancel/return entry (`Invoices.dc.html`). **C-99 `GET /v1/stores/{id}/invoices` is still outstanding (your PR #28 explicitly left it out; Q-C98-03=A stands): `limit` + `next_cursor` (same pattern as products), list projection (number, customer with masked mobile, date, amount, status draft/issued/cancelled, `sms_status` joined from the SMS delivery record), filters `status` + `sms_status`, "needs review" chip hidden until Mode B, tests included.**
 5. Screenshot comparison against the boards for every screen above; fix the differences.
 
+## Round 2 item state (2026-11-30)
+- **Setup / PR #88: BLOCKED, draft and open.** Head `07eaf0e` passed its original CI and installer smoke, but conflicts with current `main` and predates C-DESIGN's wizard rebuild; its blocking Hub-start await is a known regression. M-015/M-016 visual comparison and checklist are not complete for this head. The active session branch is `arena/b446427a-kandoo`, while #88's head is `arena/2ff4abe8-kandoo`; session rules prohibit pushing to that other branch. Do not mark ready or merge until its owner resolves the overlap and checks the current head. C-DESIGN's independent board-fidelity work remains open as PR #100 and is also awaiting owner approval.
+
 ## Context
 - PR #28 ("Setup: make Hub startup retries safe", head `6a50aef`) merged 2026-11-28T11:07Z — a partial setup-reliability fix, honestly scoped as NOT the wizard/C-99/screenshot work.
 - Group 1 stays PARTIAL until the Setup wizard per Q-C98-02=B is built.
