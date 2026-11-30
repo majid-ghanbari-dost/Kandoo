@@ -43,12 +43,13 @@
 ### 3. Shared control styles — DONE in PR (pending merge)
 - [x] InputStyle (Entry) → white bg, ink text, muted placeholder, 48 min height, vertical-center
 - [x] PairingInputStyle (Editor) → same; new PickerStyle (white, 48 px, muted title)
-- [x] PrimaryButtonStyle → honey fill / ink bold text / radius 10 (was green/cream); SecondaryButtonStyle → 1 px ink outline transparent (was filled honey); DangerButtonStyle → review/cream w/ radius 10
-- [x] CardStyle / RowStyle → white + 1 px #E8D9AE, radius 12/16 (RowStyle: list rows; new ListRowStyle 56 px)
+- [x] PrimaryButtonStyle → honey fill / ink bold text / radius 8 (was green/cream); SecondaryButtonStyle → 1 px ink outline transparent (was filled honey); DangerButtonStyle → review/cream w/ radius 8
+- [x] InputStyle/PairingInputStyle/PickerStyle → 44 px (board), radius note; CardStyle → white radius 12 padding 20 (board) / RowStyle list rows 56 px
 - [x] Chips: ChipStyle/ChipSuccessStyle/ChipWarningStyle/ChipDangerStyle (12 px bold, 12x4 padding)
 - [x] CheckBoxStyle unchanged (ink); DemoBannerStyle unchanged (cream on review, 6.6:1); AmountStyle unchanged (green)
 - [x] Vazirmatn already embedded + token colors Border (#D9C9A0), Muted (#6B5A3E) added in #91
 - [x] Fonts: no system font fallback needed — Vazirmatn embedded; min text 12 px
+- [x] Reconciled to the boards after the M-016 ruling (2026-11-29): button radius 8, input metrics 44 px, card padding 20 — board Setup.dc.html wins over the old spec §2 numbers
 - [ ] NOT styleable (documented in PR): platform Picker internals (the dropdown list), CheckBox glyph, DisplayAlert dialog, Toast (no MAUI control; needs CommunityToolkit or custom modal — needs owner decision, not a silent platform control in a Kandoo screen)
 - [ ] Stepper extracted as reusable component — currently wizard-local (working, RTL-tested); extraction deferred to avoid churn; tracked for task 5
 
