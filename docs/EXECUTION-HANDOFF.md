@@ -189,4 +189,5 @@ On every PO trigger / work-round start:
 - Created this entry point: commit `23066aef260086e9ebb7f91d75b358bfe290c358`.
 - Added the pointer from `docs/LIVE-HANDOFF.md`: commit `2906eec7217ff1f17882935a1362a98de3deb163`.
 - Updated `docs/MANAGER-RULES.md` to designate this file as the entry point and reflect 11 roles: commit `87764dd167ebf429f1740f084c9ae18670ff0dc2`.
+- Aligned the standing PM-message tracking rule to update this entry point: commit `0c733296df4d38f25de357695d4e5c3eafd2506f`.
 - These are documentation-only coordination commits after the application/status baseline above. Always resolve the actual current `main` head from GitHub before starting work.
