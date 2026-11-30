@@ -129,31 +129,49 @@ function Wait-AppWindow {
     throw "app window did not appear within ${TimeoutSeconds}s"
 }
 
-function Find-ByName {
-    param($Root, [string]$Name, [string]$ControlType = 'Any')
+function Find-EditElements {
+    param($Root)
     $condition = New-Object System.Windows.Automation.PropertyCondition(
-        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
-    $element = $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-    return $element
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Edit)
+    $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
-function Set-EditValue {
-    param($Root, [string]$Name, [string]$Value, [int]$TimeoutSeconds = 20)
-    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    while ((Get-Date) -lt $deadline) {
-        $edit = Find-ByName -Root $Root -Name $Name
-        if ($null -ne $edit) {
-            try {
-                $pattern = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-                $pattern.SetValue($Value)
-                return $true
-            } catch {
-                return $false
-            }
-        }
-        Start-Sleep -Milliseconds 400
+function Set-EditValueAt {
+    param($Edit, [string]$Value)
+    try {
+        $pattern = $Edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+        $pattern.SetValue($Value)
+        return $true
+    } catch {
+        Write-Host "::warning::ValuePattern failed on edit '$($Edit.Current.Name)': $($_.Exception.Message)"
+    }
+    try {
+        $legacy = $Edit.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
+        $legacy.SetValue($Value)
+        return $true
+    } catch {
+        Write-Host "::warning::LegacyIAccessible failed on edit '$($Edit.Current.Name)': $($_.Exception.Message)"
     }
     return $false
+}
+
+function Fill-Step1Fields {
+    param($Root, [string[]]$Values)
+    $edits = Find-EditElements -Root $Root
+    Write-Host "SETUP_CAPTURE_EDITS count=$($edits.Count)"
+    for ($i = 0; $i -lt $edits.Count; $i++) {
+        Write-Host "SETUP_CAPTURE_EDIT[$i] name='$($edits[$i].Current.Name)' offscreen=$($edits[$i].Current.IsOffscreen)"
+    }
+    if ($edits.Count -lt $Values.Count) {
+        Write-Host "::warning::expected >= $($Values.Count) edits, found $($edits.Count)"
+        return $false
+    }
+    $ok = $true
+    for ($i = 0; $i -lt $Values.Count; $i++) {
+        $ok = (Set-EditValueAt -Edit $edits[$i] -Value $Values[$i]) -and $ok
+    }
+    return $ok
 }
 
 function Find-Button {
@@ -232,13 +250,10 @@ foreach ($theme in @('light', 'dark')) {
         $record.steps += 'step1'
 
         # Fill the three required fields (the wizard validates inline; empty fields never
-        # reach the demo-SMS step). Synthetic values only.
-        $filled = $true
-        $filled = (Set-EditValue -Root $root -Name 'نام فروشگاه برای داده‌های فروشگاه' -Value 'فروشگاه آزمایشی کندو') -and $filled
-        $filled = (Set-EditValue -Root $root -Name 'نام مدیر' -Value 'مدیر آزمایشی') -and $filled
-        $filled = (Set-EditValue -Root $root -Name 'شماره موبایل مدیر' -Value '09123456789') -and $filled
+        # reach the demo-SMS step). Edits appear in tree order: store, manager, phone.
+        $filled = Fill-Step1Fields -Root $root -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789')
         if (-not $filled) {
-            $record.warnings += 'could not set one or more step-1 fields via UIA (ValuePattern); steps 2-3 may be missing'
+            $record.warnings += 'could not set one or more step-1 fields via UIA; steps 2-3 may be missing'
         }
 
         # Advance: invoke the real send button; the wizard starts the Hub on a random port.
