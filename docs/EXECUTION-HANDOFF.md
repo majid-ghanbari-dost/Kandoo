@@ -4,8 +4,8 @@
 
 - **Last verified:** 2026-11-30 13:42 UTC
 - **Repository:** `majid-ghanbari-dost/Kandoo`
-- **Verified main HEAD:** `988f25299facdffc95527129938bfcbd23b3927b`
-- **Current code/build head:** `06ee7c5e4de0aba36661fbfab6d6d3d434fada42`
+- **Application/status baseline before this handoff's documentation-only commits:** `988f25299facdffc95527129938bfcbd23b3927b`
+- **Current code/build head:** `06ee7c5e4de0aba36661fbfab6d6d3d434fada42` (later main commits in this handoff sequence are documentation-only)
 - **Owner:** Product Owner (PO); final authority on product direction and reserved decisions.
 - **PM:** Claude; owns product/project planning and PM-level decisions.
 - **Execution Manager:** ChatGPT; converts PM orders into executable work, coordinates agents, audits GitHub evidence, updates this handoff.
@@ -183,3 +183,10 @@ On every PO trigger / work-round start:
 6. If unable to update a file because of a permission error, report the exact error and the repository/path affected; never claim the handoff was updated.
 
 **This file is the model-neutral entry point.** The detailed execution chronology remains in `docs/LIVE-HANDOFF.md`; standing rules remain in `docs/MANAGER-RULES.md`; machine status remains in `docs/STATUS.md`; the task queue and ownership map remain in `docs/BACKLOG.md` and `TASKS/MVP1-TEAM.md`. No task is authorized merely because it appears in this document.
+
+
+## Publication record
+- Created this entry point: commit `23066aef260086e9ebb7f91d75b358bfe290c358`.
+- Added the pointer from `docs/LIVE-HANDOFF.md`: commit `2906eec7217ff1f17882935a1362a98de3deb163`.
+- Updated `docs/MANAGER-RULES.md` to designate this file as the entry point and reflect 11 roles: commit `87764dd167ebf429f1740f084c9ae18670ff0dc2`.
+- These are documentation-only coordination commits after the application/status baseline above. Always resolve the actual current `main` head from GitHub before starting work.
