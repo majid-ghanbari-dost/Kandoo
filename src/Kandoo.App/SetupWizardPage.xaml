@@ -171,7 +171,8 @@
                                 <Border x:Name="ManagerNameBorder" Style="{StaticResource FieldBorderStyle}">
                                     <Entry x:Name="ManagerNameEntry"
                                            Style="{StaticResource FieldEntryStyle}"
-                                           Placeholder="نام مدیر" />
+                                           Placeholder="نام مدیر"
+                                           SemanticProperties.Description="نام مدیر" />
                                 </Border>
                                 <Label x:Name="ManagerNameError" Style="{StaticResource FieldErrorStyle}" />
                             </VerticalStackLayout>
@@ -182,7 +183,8 @@
                                     <Entry x:Name="ManagerPhoneEntry"
                                            Style="{StaticResource FieldEntryStyle}"
                                            Keyboard="Telephone"
-                                           Placeholder="۰۹…" />
+                                           Placeholder="۰۹…"
+                                           SemanticProperties.Description="شماره موبایل مدیر" />
                                 </Border>
                                 <Label x:Name="ManagerPhoneError" Style="{StaticResource FieldErrorStyle}" />
                                 <Label Style="{StaticResource FieldHelperStyle}" Text="کد تأیید نمایشی برای این شماره نمایش داده می‌شود (پیامک واقعی نیست)." />

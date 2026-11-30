@@ -129,6 +129,33 @@ function Wait-AppWindow {
     throw "app window did not appear within ${TimeoutSeconds}s"
 }
 
+function Find-ByName {
+    param($Root, [string]$Name, [string]$ControlType = 'Any')
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    $element = $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    return $element
+}
+
+function Set-EditValue {
+    param($Root, [string]$Name, [string]$Value, [int]$TimeoutSeconds = 20)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $edit = Find-ByName -Root $Root -Name $Name
+        if ($null -ne $edit) {
+            try {
+                $pattern = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+                $pattern.SetValue($Value)
+                return $true
+            } catch {
+                return $false
+            }
+        }
+        Start-Sleep -Milliseconds 400
+    }
+    return $false
+}
+
 function Find-Button {
     param($Root, [string]$Name)
     $condition = New-Object System.Windows.Automation.PropertyCondition(
@@ -203,6 +230,16 @@ foreach ($theme in @('light', 'dark')) {
         $file1 = Capture-AppWindow -Process $process -Path (Join-Path $outDir "$prefix-step1.png")
         $captured += $file1
         $record.steps += 'step1'
+
+        # Fill the three required fields (the wizard validates inline; empty fields never
+        # reach the demo-SMS step). Synthetic values only.
+        $filled = $true
+        $filled = (Set-EditValue -Root $root -Name 'نام فروشگاه برای داده‌های فروشگاه' -Value 'فروشگاه آزمایشی کندو') -and $filled
+        $filled = (Set-EditValue -Root $root -Name 'نام مدیر' -Value 'مدیر آزمایشی') -and $filled
+        $filled = (Set-EditValue -Root $root -Name 'شماره موبایل مدیر' -Value '09123456789') -and $filled
+        if (-not $filled) {
+            $record.warnings += 'could not set one or more step-1 fields via UIA (ValuePattern); steps 2-3 may be missing'
+        }
 
         # Advance: invoke the real send button; the wizard starts the Hub on a random port.
         if (-not (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30)) {
