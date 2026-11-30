@@ -36,7 +36,15 @@ function Invoke-DotNet {
 # makes the installed version and the released version directly comparable.
 function Get-VersionOverrides {
     if ($BuildNumber -le 0) { return @() }
-    return @('-p:ApplicationDisplayVersion=1.1.0.' + $BuildNumber, '-p:ApplicationVersion=' + $BuildNumber)
+    # Both arguments are standalone interpolated strings. Writing them as a single comma list
+    # ('-p:...=1.1.0.' + $BuildNumber, '-p:ApplicationVersion=' + $BuildNumber) does NOT work:
+    # in PowerShell the comma binds tighter than '+', so the whole expression became ONE string,
+    # '-p:ApplicationDisplayVersion=1.1.0.598 -p:ApplicationVersion=598', and dotnet rejected it
+    # with NETSDK1018 in the Kandoo App job on 2026-11-30.
+    return @(
+        "-p:ApplicationDisplayVersion=1.1.0.$BuildNumber",
+        "-p:ApplicationVersion=$BuildNumber"
+    )
 }
 
 function Write-ArtifactEvidence {
@@ -62,13 +70,16 @@ try {
         }
         'Windows' {
             $publish = Join-Path $artifactRoot 'kandoo-app-c50-win-x64'
+            # Materialise the overrides into a variable first; joining them onto the literal array
+            # inline is what produced the single mangled argument above.
+            $versionOverrides = @(Get-VersionOverrides)
             Invoke-DotNet (@(
                 'publish', 'Kandoo.App.csproj',
                 '--configuration', 'Release',
                 '--framework', 'net8.0-windows10.0.19041.0',
                 '-p:RuntimeIdentifierOverride=win10-x64', '--self-contained', 'true',
                 '-p:WindowsAppSDKSelfContained=true',
-                '--output', $publish) + (Get-VersionOverrides))
+                '--output', $publish) + $versionOverrides)
             $zip = Join-Path $artifactRoot 'kandoo-app-c50-win-x64.zip'
             Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip -Force
             Write-ArtifactEvidence -Path $zip
@@ -122,9 +133,10 @@ try {
             $env:AndroidSigningKeyPass = $keyPass
             $env:AndroidSigningStorePass = $storePass
 
+            $versionOverrides = @(Get-VersionOverrides)
             Invoke-DotNet (@(
                 'build', 'Kandoo.App.csproj',
-                '--configuration', 'Release', '--framework', 'net8.0-android') + (Get-VersionOverrides))
+                '--configuration', 'Release', '--framework', 'net8.0-android') + $versionOverrides)
             $apk = Get-ChildItem -LiteralPath 'bin/Release/net8.0-android' -Recurse -Filter '*.apk' |
                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($null -eq $apk) {
