@@ -17,8 +17,6 @@ public sealed class AndroidBrandResourceTests
         var legacy = Read("src/Kandoo.App/Platforms/Android/Resources/mipmap-anydpi/ic_launcher.xml");
         var colors = Read("src/Kandoo.App/Platforms/Android/Resources/values/colors.xml");
 
-        Assert.Contains("assets\\brand\\android-adaptive-foreground-432.png", project, StringComparison.Ordinal);
-        Assert.Contains("drawable-nodpi\\kandoo_launcher_foreground.png", project, StringComparison.Ordinal);
         Assert.Contains("assets\\brand\\kandoo-logo-128.png", project, StringComparison.Ordinal);
         Assert.Contains("Resources\\Splash\\kandoo_splash.png", project, StringComparison.Ordinal);
         Assert.Contains("Color=\"#FFF8E7\"", project, StringComparison.Ordinal);
@@ -27,7 +25,10 @@ public sealed class AndroidBrandResourceTests
         Assert.Contains("@drawable/kandoo_launcher_foreground", legacy, StringComparison.Ordinal);
         Assert.Contains("#FFF8E7", colors, StringComparison.OrdinalIgnoreCase);
 
-        Assert.True(File.Exists(RepositoryFile("assets/brand/android-adaptive-foreground-432.png")));
+        var officialForeground = RepositoryFile("assets/brand/android-adaptive-foreground-432.png");
+        var androidForeground = RepositoryFile(
+            "src/Kandoo.App/Platforms/Android/Resources/drawable-nodpi/kandoo_launcher_foreground.png");
+        Assert.Equal(File.ReadAllBytes(officialForeground), File.ReadAllBytes(androidForeground));
         Assert.True(File.Exists(RepositoryFile("assets/brand/kandoo-logo-128.png")));
     }
 

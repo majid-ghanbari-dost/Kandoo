@@ -51,8 +51,6 @@
   </ItemGroup>
   <!-- M-015 §3: Android launcher and splash must use owner-supplied brand art, never hand-drawn placeholders. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-android'">
-    <AndroidResource Include="..\..\assets\brand\android-adaptive-foreground-432.png"
-                     Link="Platforms\Android\Resources\drawable-nodpi\kandoo_launcher_foreground.png" />
     <MauiSplashScreen Include="..\..\assets\brand\kandoo-logo-128.png"
                       Link="Resources\Splash\kandoo_splash.png"
                       Color="#FFF8E7"
