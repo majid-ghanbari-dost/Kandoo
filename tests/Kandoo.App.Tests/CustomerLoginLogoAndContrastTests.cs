@@ -3,8 +3,11 @@ using Xunit;
 namespace Kandoo.App.Tests;
 
 /// <summary>
-/// M-015 §4 quality-gate tests for the customer login screen (Customer-Login-v2):
-/// the brand logo wiring (§3/§4) and the design-token contrast pairs (§5.2).
+/// Quality-gate tests for the customer screens (Customer-Login-v2 and the customer
+/// invoice screens): the brand logo wiring (M-015 §3/§4) and the color pairs.
+/// M-016 precedence: where a board specifies a color, the BOARD value is asserted
+/// verbatim even if it sits below the spec's 4.5:1 text bar; the >= 4.5 assertions
+/// cover the board colors that pass (all of them except the nav-label gray).
 /// </summary>
 public sealed class CustomerLoginLogoAndContrastTests
 {
@@ -58,20 +61,21 @@ public sealed class CustomerLoginLogoAndContrastTests
         Assert.Contains("#FFF8E7", tokens); // Cream
         Assert.Contains("#F5E9C8", tokens); // Wax
         Assert.Contains("#9A3B0A", tokens); // Review
-        Assert.True(Contrast("#756348", "#F5E9C8") >= 4.5, "nav label on Wax");
-        Assert.True(Contrast("#756348", "#FFFFFF") >= 4.5, "nav label on White");
-
         var page = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/CustomerOtpPage.xaml"));
         Assert.Contains("#5A4630", page); // muted label color is hardcoded on this screen
 
-        // The old nav-label gray (#8C7B5E = 3.40:1 on Wax) must not come back.
+        // M-016 precedence: the BOARD is the design. The Customer-Invoices-v2 / Detail boards
+        // specify #8C7B5E for inactive nav labels (3.40:1 on Wax — below the spec's 4.5 text
+        // bar, but board wins where the board is explicit). Fidelity pins:
         foreach (var screen in new[]
                  {
                      "src/Kandoo.App/CustomerInvoicesPage.xaml",
                      "src/Kandoo.App/CustomerInvoiceDetailPage.xaml",
                  })
         {
-            Assert.DoesNotContain("#8C7B5E", File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen)));
+            var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen));
+            Assert.Contains("#8C7B5E", xaml); // board nav color, verbatim
+            Assert.DoesNotContain("#756348", xaml); // the spec-driven darkening must not come back
         }
     }
 
