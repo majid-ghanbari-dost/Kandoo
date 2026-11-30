@@ -650,6 +650,118 @@ public class HolooC93FollowUpTests
         }
     }
 
+    [Fact]
+    public void HolooInvoiceReviewImporter_TryNormalizeIranPhone_Handles_TrunkZero_MultiNumber_And_Rejects_Overlong()
+    {
+        Assert.True(HolooInvoiceReviewImporter.TryNormalizeIranPhone("+98 0912 345 6789", out var p1));
+        Assert.Equal("+989123456789", p1);
+
+        Assert.True(HolooInvoiceReviewImporter.TryNormalizeIranPhone("0098 0912 345 6789", out var p2));
+        Assert.Equal("+989123456789", p2);
+
+        Assert.True(HolooInvoiceReviewImporter.TryNormalizeIranPhone("98 0912 345 6789", out var p3));
+        Assert.Equal("+989123456789", p3);
+
+        Assert.True(HolooInvoiceReviewImporter.TryNormalizeIranPhone("۰۹۱۲ ۳۴۵ ۶۷۸۹ / ۰۹۱۹۱۱۱۲۲۳۳", out var p4));
+        Assert.Equal("+989123456789", p4);
+
+        Assert.True(HolooInvoiceReviewImporter.TryNormalizeIranPhone("۰۲۱-۸۸۷۷۶۶۵۵", out var landline));
+        Assert.Equal("+982188776655", landline);
+
+        Assert.False(HolooInvoiceReviewImporter.TryNormalizeIranPhone("+00989123456789", out _));
+        Assert.False(HolooInvoiceReviewImporter.TryNormalizeIranPhone("0912345678909191112233", out _));
+        Assert.False(HolooInvoiceReviewImporter.TryNormalizeIranPhone("+980000000000", out _));
+    }
+
+    [Fact]
+    public void HolooInvoiceReviewImporter_LineDiscountExceedingGross_Flags_Attention_And_Marks_Untrusted()
+    {
+        var shadow = new HolooShadowStore { SchemaVersion = "H1-6" };
+        shadow.UpsertProduct(new ShadowProduct
+        {
+            ProductCode = "P-DISC",
+            ProductName = "کالای تخفیف‌دار",
+            ExplicitSalePrice = 500_000m,
+            SchemaVersion = "H1-6",
+            ImportedAt = DateTimeOffset.UtcNow,
+        });
+        shadow.UpsertInvoice(new ShadowInvoice
+        {
+            InvoiceCode = "INV-OVERDISC",
+            InvoiceType = "1",
+            InvoiceDate = "2026-11-30T06:00:00Z",
+            TotalAmount = 0m,
+            Items = new[]
+            {
+                new ShadowInvoiceItem
+                {
+                    LineIndex = 1,
+                    ProductCode = "P-DISC",
+                    Quantity = 1m,
+                    UnitPrice = 500_000m,
+                    LineDiscountAmount = 750_000m,
+                },
+            },
+            SchemaVersion = "H1-6",
+            ImportedAt = DateTimeOffset.UtcNow,
+        });
+
+        var batch = HolooInvoiceReviewImporter.PrepareRecentInvoicesForReview(
+            shadow,
+            new HolooReviewImportOptions(Guid.Parse("11111111-1111-4111-8111-111111111111"), Guid.Parse("22222222-2222-4222-8222-222222222222")));
+        var imported = Assert.Single(batch.ImportedInvoices);
+
+        Assert.Contains(imported.AttentionSummaries, static s =>
+            s.Contains("line_items/0/line_total", StringComparison.Ordinal) &&
+            s.Contains("HOLOO_LINE_DISCOUNT_EXCEEDS_GROSS", StringComparison.Ordinal));
+        var lineProv = imported.ConsumedReview.Source
+            .GetProperty("provenance")
+            .GetProperty("fields")
+            .GetProperty("line_items")[0]
+            .GetProperty("line_total")
+            .GetString();
+        Assert.Equal("untrusted", lineProv);
+    }
+
+    [Fact]
+    public void HolooProductCatalogExporter_StockUnverifiedFalse_Without_Valid_VerifiedStock_FailsClosed_As_Unconfirmed()
+    {
+        var entries = HolooProductCatalogExporter.ExportProducts(new[]
+        {
+            new ShadowProduct
+            {
+                ProductCode = "P-NULL-VERIFIED",
+                ProductName = "کالای بدون موجودی تاییدشده",
+                ExplicitSalePrice = 100_000m,
+                HolooVisibleStock = 12m,
+                StockUnverified = false,
+                VerifiedStock = null,
+                SchemaVersion = "H1-6",
+                ImportedAt = DateTimeOffset.UtcNow,
+            },
+            new ShadowProduct
+            {
+                ProductCode = "P-NEG-VERIFIED",
+                ProductName = "کالای با موجودی منفی",
+                ExplicitSalePrice = 200_000m,
+                HolooVisibleStock = 5m,
+                StockUnverified = false,
+                VerifiedStock = -3m,
+                SchemaVersion = "H1-6",
+                ImportedAt = DateTimeOffset.UtcNow,
+            },
+        });
+
+        Assert.Equal(2, entries.Count);
+        foreach (var entry in entries)
+        {
+            Assert.True(entry.StockUnverified);
+            Assert.Equal(0L, entry.RegistrationInput.InitialStockMillis);
+            Assert.Contains("UNCONFIRMED_STOCK", entry.RegistrationInput.Specification ?? string.Empty);
+            Assert.Contains(entry.RegistrationInput.OperatorFields!, static f => f.Key == "stock_status" && f.Value == "unconfirmed");
+        }
+    }
+
     private static bool TryCreateFileSymbolicLink(string linkPath, string targetPath)
     {
         try

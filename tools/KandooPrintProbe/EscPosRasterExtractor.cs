@@ -11,6 +11,8 @@ namespace KandooPrintProbe
         private const byte GS = 0x1D;
         private const byte V = 0x76;
         private const byte RASTER = 0x30;
+        private const int MaxRasterBlocks = 4096;
+        private const long MaxRasterPixels = 32_000_000L;
 
         public string ExtractToPng(
             string splFilePath,
@@ -50,13 +52,28 @@ namespace KandooPrintProbe
                     width,
                     block.OutputWidthDots);
 
-                height += block.OutputHeightDots;
+                try
+                {
+                    height = checked(height + block.OutputHeightDots);
+                }
+                catch (OverflowException ex)
+                {
+                    throw new InvalidDataException(
+                        "ESC/POS raster total height exceeds supported bounds.",
+                        ex);
+                }
             }
 
             if (width <= 0 || height <= 0)
             {
                 throw new InvalidDataException(
                     "Raster image dimensions are invalid.");
+            }
+
+            if ((long)width * height > MaxRasterPixels)
+            {
+                throw new InvalidDataException(
+                    $"ESC/POS raster dimensions ({width}x{height}) exceed maximum pixel budget ({MaxRasterPixels}).");
             }
 
             string fullOutputPath =
@@ -74,6 +91,13 @@ namespace KandooPrintProbe
 
             if (!string.IsNullOrEmpty(directory))
             {
+                var dirInfo = new DirectoryInfo(directory);
+                if (dirInfo.Exists && ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0 || dirInfo.LinkTarget is not null))
+                {
+                    throw new InvalidDataException(
+                        "Output PNG directory cannot be a symbolic link or junction.");
+                }
+
                 Directory.CreateDirectory(directory);
             }
 
@@ -172,6 +196,20 @@ namespace KandooPrintProbe
                 {
                     throw new InvalidDataException(
                         "Raster block is too large.");
+                }
+
+                if (blocks.Count >= MaxRasterBlocks)
+                {
+                    throw new InvalidDataException(
+                        $"ESC/POS raster contains too many blocks (> {MaxRasterBlocks}).");
+                }
+
+                long blockWidthDots = (long)widthBytes * 8 * ((mode == 1 || mode == 3) ? 2 : 1);
+                long blockHeightDots = (long)heightDots * ((mode == 2 || mode == 3) ? 2 : 1);
+                if (blockWidthDots * blockHeightDots > MaxRasterPixels)
+                {
+                    throw new InvalidDataException(
+                        $"ESC/POS raster block at offset {index} exceeds maximum pixel budget ({MaxRasterPixels}).");
                 }
 
                 byte[] payload =
