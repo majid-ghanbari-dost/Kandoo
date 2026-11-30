@@ -1,7 +1,10 @@
 # KANDOO — LIVE HANDOFF (exec-manager)
 
-Continuity point for any new exec-manager model. This file holds LIVE STATE ONLY.
+> **NEW MODEL ENTRY POINT:** Read `docs/EXECUTION-HANDOFF.md` first. It is the model-neutral orientation and current verified snapshot. This file remains the detailed execution chronology; if its snapshot conflicts with the newer entry point or live GitHub evidence, the newer evidence wins.
 
+Continuity chronology for the execution manager. This file records round-by-round details and is not the sole entry point.
+
+- Model-neutral entry point and current snapshot: `docs/EXECUTION-HANDOFF.md`
 - Standing rules and duties: `docs/MANAGER-RULES.md` (separate, changes rarely)
 - Per-agent board with evidence: `docs/AGENT-BOARD.md`
 - Machine-generated truth: `docs/STATUS.md` (PM-33 — the only status document)
