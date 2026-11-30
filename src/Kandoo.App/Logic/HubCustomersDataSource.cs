@@ -647,7 +647,7 @@ public static class CustomerMapper
     {
         public string Key { get; } = key;
         public string Name { get; set; } = name;
-        public string Phone { get; } = phone;
+        public string Phone { get; set; } = phone;
         public long TotalPurchasesRials { get; set; }
         public long OutstandingRials { get; set; }
         public DateTimeOffset? OldestUnpaidUtc { get; set; }
