@@ -89,6 +89,57 @@ public sealed class AppUpdateCheckerTests
     ]
     """;
 
+    // The live body's asset ORDER is not stable: on 2026-11-30 the APK was listed FIRST and the
+    // installer second, the reverse of the body this fix was written against. A first-stamp reader
+    // would have reported the APK's build as the available installer version. Pinning the reversed
+    // order stops the fix from depending on which workflow happened to publish last.
+    private const string ReversedOrderReleasesJson = """
+    [
+      {
+        "tag_name": "main-latest",
+        "name": "Kandoo — latest main build",
+        "draft": false,
+        "body": "Kandoo — latest main build (unsigned moving build, not a released version).\n\n- **kandoo-app-android-release.apk**: version=1.1.0.586\n- **Kandoo-Setup-x64.exe**: version=1.1.0.1037\n\nKandoo installer built from main at 8742785 (run 1037).",
+        "assets": [
+          {
+            "name": "kandoo-app-android-release.apk",
+            "browser_download_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/kandoo-app-android-release.apk"
+          },
+          {
+            "name": "Kandoo-Setup-x64.exe",
+            "browser_download_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/Kandoo-Setup-x64.exe"
+          }
+        ]
+      }
+    ]
+    """;
+
+    [Fact]
+    public void Reversed_asset_order_does_not_affect_the_installers_version()
+    {
+        var found = AppUpdateChecker.FindLatestRelease(ReversedOrderReleasesJson, ".exe");
+
+        // A first-stamp reader would answer 1.1.0.586 here and offer an "update" to the APK's build.
+        Assert.Equal("1.1.0.1037", found!.Value.Version);
+    }
+
+    [Fact]
+    public void Reversed_asset_order_does_not_affect_the_apks_version()
+    {
+        var found = AppUpdateChecker.FindLatestRelease(ReversedOrderReleasesJson, ".apk");
+
+        Assert.Equal("1.1.0.586", found!.Value.Version);
+    }
+
+    [Fact]
+    public void A_windows_build_is_never_offered_the_apks_version_as_an_update()
+    {
+        var info = AppUpdateChecker.Evaluate("1.1.0.1037", ReversedOrderReleasesJson, ".exe");
+
+        Assert.False(info.IsUpdateAvailable);
+        Assert.Equal("1.1.0.1037", info.LatestVersion);
+    }
+
     [Fact]
     public void FindLatestRelease_reads_the_windows_installers_own_version()
     {
