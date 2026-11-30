@@ -152,6 +152,73 @@ public sealed class AppUpdateCheckerTests
         Assert.Equal(assetName.EndsWith(".apk") ? "1.1.0.556" : "1.1.0.989", version);
     }
 
+    // ---- Q-REVIEW-PR98 note 1: a partial publish must not answer for the other platform ----
+
+    private const string OnlyInstallerPublished = """
+    [
+      {
+        "tag_name": "main-latest",
+        "name": "Kandoo — latest main build",
+        "draft": false,
+        "body": "Kandoo — latest main build.\n\n- **Kandoo-Setup-x64.exe**: version=1.1.0.989",
+        "assets": [
+          {
+            "name": "Kandoo-Setup-x64.exe",
+            "browser_download_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/Kandoo-Setup-x64.exe"
+          },
+          {
+            "name": "kandoo-app-android-release.apk",
+            "browser_download_url": "https://github.com/majid-ghanbari-dost/Kandoo/releases/download/main-latest/kandoo-app-android-release.apk"
+          }
+        ]
+      }
+    ]
+    """;
+
+    [Fact]
+    public void A_partial_publish_does_not_lend_the_installers_version_to_the_apk()
+    {
+        // The APK bullet has not been written yet, so the only stamp in the body belongs to the
+        // installer. Returning it would report 1.1.0.989 to an Android user: the same phantom
+        // update the per-asset fix removed, reached through a narrower door.
+        var version = AppUpdateChecker.ExtractVersionFromNotes(
+            "Kandoo — latest main build",
+            "- **Kandoo-Setup-x64.exe**: version=1.1.0.989",
+            "kandoo-app-android-release.apk");
+
+        Assert.Null(version);
+    }
+
+    [Fact]
+    public void A_partial_publish_still_answers_for_the_asset_that_was_published()
+    {
+        var version = AppUpdateChecker.ExtractVersionFromNotes(
+            "Kandoo — latest main build",
+            "- **Kandoo-Setup-x64.exe**: version=1.1.0.989",
+            "Kandoo-Setup-x64.exe");
+
+        Assert.Equal("1.1.0.989", version);
+    }
+
+    [Fact]
+    public void A_partial_publish_reports_cannot_compare_instead_of_a_wrong_update()
+    {
+        var info = AppUpdateChecker.Evaluate("1.1.0.556", OnlyInstallerPublished, ".apk");
+
+        Assert.False(info.IsUpdateAvailable);
+        // The honest answer, not a fabricated "a newer version exists".
+        Assert.DoesNotContain("موجود است", info.StatusMessage);
+    }
+
+    [Fact]
+    public void An_unattributed_stamp_is_still_trusted()
+    {
+        // Older releases and single-asset releases write a bare 'version=...' with no asset name.
+        // Those must keep working: the note is about wrongly-attributed stamps, not all stamps.
+        Assert.Equal("1.1.0.7",
+            AppUpdateChecker.ExtractVersionFromNotes(null, "version=1.1.0.7", "kandoo-app-android-release.apk"));
+    }
+
     [Fact]
     public void ExtractVersionFromNotes_without_an_asset_name_still_reads_a_single_stamp()
     {
