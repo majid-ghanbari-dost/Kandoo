@@ -11,56 +11,54 @@ Continuity point for any new exec-manager model. This file holds LIVE STATE ONLY
 
 Update rule: refresh at every round start, after every processed PM message, and before any model change. One commit per update, newest-first journal at the bottom. Every claim carries an evidence ID (commit SHA, run URL, PR number, blob SHA); anything not verified from GitHub is marked `INFERRED` or `UNKNOWN`.
 
-## Snapshot 2026-11-30 (round start; verified from GitHub — evidence IDs inline; updated same day after PM relay + C-PLAT incident)
+## Snapshot 2026-11-30 ~10:40Z (owner round 4: "all agents delivered; some unmerged" + 11-lane session screenshot 14:04 local ≈10:34Z; verified from GitHub)
 
-### PM channel
-- **M-016 processed** (2026-11-29T19:29:25Z, commit `2d9e377`, blob `f2b4497f`): **BOARD FIDELITY (Setup page first).** Binding rulings: (1) the approved boards (`docs/design/*.dc.html`, `canvas.json`) ARE the design — board wins, `docs/design/UI-QUALITY-SPEC.md` revised accordingly, no redesign by taste; (2) **PM-31 is SUSPENDED for UI/design PRs** — no UI or design PR merges without the owner's explicit approval; (3) C-DESIGN's §2 Setup-page plan starts only after owner approval; (4) M-016's "answer as R-018" renumbered to **R-019** — R-018 exists (M-015 answer, commit `821a18e5`, blob `cdfa3b4e` on `arena/order-15-status`).
-- **PM relay processed (2026-11-30, owner chat → manager)**: PM instructed the manager to execute M-016 NOW — **the owner APPROVED the M-016 plan on 2026-11-29**; start C-DESIGN on the Setup page PR immediately (independent PR, board fidelity first, light + dark, installer link, screenshots next to the rendered board; PR stays open until the owner approves explicitly); relayed text again says "answer as R-018" → renumbered to **R-019** (verified free: `docs/messages/R-019.md` absent on `arena/order-15-status`, checked 2026-11-30). The relayed instruction is NOT yet a numbered file on `main` (docs/messages/ ends at M-016, checked 2026-11-30) — recorded here as an owner-relayed PM instruction until it lands as M-017 or a PM-TO-MANAGER.md entry.
-- Prior: M-015 answered in R-018; R-017 (billing) filed 2026-11-29.
+### Round-2 execution — COMPLETE (verified), 2 lanes still silent
+- **C-PLAT — DONE, STOP**: PR **#113** merged 10:15:21Z (`299d32bd`) "docs(c-plat): section empty — release verification passes on the newest main" — main-latest re-verified: installer 1.1.0.1066/run 1066 + APK 1.1.0.606/run 606, both built from `16ba289`; version compare correct in all 3 cases (up-to-date at same run, update at one behind, update for pre-#110 install); NO defect, no fix PR. *Honest correction: the 10:20:25Z board row still said UNKNOWN — the #113 merge predated that write and was missed; fixed by the board refresh this round.*
+- **C-HOLOO — DONE, STOP**: closed stale **#104** 10:06:09Z (superseded by merged #108; state=closed, merged=false).
+- **C-AND-STORE — DONE, STOP**: **#97** evidence documented 10:08:09Z — CI PASS (17 checks green: runs 46364441865 + 46364441841); Android 8/13 device screenshots honestly absent (no emulator job per M-013 §4).
+- **C-WIN-A (new session) — BLOCKED → recorded**: draft **#88** head (`arena/2ff4abe8-kandoo`) owned by the original session, conflicts with current main, visual gate NOT passed (per #88 body) → docs-only **#112** filed 10:06:31Z (open, CI pending at 10:24Z check).
+- **STILL SILENT — owner should paste their triggers**: **C-AND-CUST** (no trace since #94 merged 18:42:35Z 2026-11-29 — ~16 h) and **PHP-A** (owed pair review of php #44–#50 not filed; invoice repo has no open PR, verified 10:24Z).
+- **Correctly stopped (empty sections)**: C-DESIGN (R-019 filed; #93/#99/#100 queued), C-WIN-B (#111 queued), PHP-B, PY-A, PY-B.
 
 ### Kandoo main / CI — GREEN
-- Main head `2d9e377` = M-016 + UI-spec revision (docs-only `[skip ci]`, 19:29:25Z) + manager handoff commits on top (`0ced038` 2026-11-30 handoff refresh). Latest CI-green head `c0ffba9` (merge PR #94, 18:42:34Z): `CI` #989 (run 46296767747) ✅; `Kandoo App` #556 (run 46296767775) ✅. STATUS.md blob `b37fe5fe` (generated 18:53Z 2026-11-29).
-- `main-latest` release refreshed 18:47/18:53Z 2026-11-29 (installer 87.2 MB, signed APK 37.8 MB — permanent links live).
+- Main head `206a11c7` (board refresh 10:20:25Z) above `e9d9320b` (handoff refresh 10:19:09Z) above `299d32bd` = merge PR **#113** (10:15:21Z). Latest STATUS refresh 09:39:41Z (`69f47d6`) on green head `22d214c`.
 
-### Merged after the previous snapshot (~16:34Z → 19:29Z 2026-11-29) — attribution from PR titles / pair-review titles (INFERRED where unlabeled)
-- Kandoo **#91** C-DESIGN Setup rebuild — merged before 18:45Z; pair review **#95** "PASS + logo-source drift note" merged 18:45:48Z (`5cb9c21`). Board-fidelity reconciliation of #91's content is owed by C-DESIGN under M-016.
-- Kandoo **#92** customer-login brand logo wiring M-015 §3 + §4 gate tests — 18:23:07Z (`df0cdeb`); **#94** customer logo placeholder sweep + §5.2 nav contrast fix — 18:42:34Z (`c0ffba9`).
-- Earlier-wave merges (#75/#76/#79/#54/#80/#84; php #21/#26/#28–#37; invoice #24/#25/#27–#34) recorded in the previous journal.
-- Note: #91/#92/#94 merged BEFORE M-016's owner-approval rule existed (19:29Z); from M-016 onward the rule applies to all UI/design PRs.
+### Open PRs (7 — verified 10:37Z; unmerged BY RULE, not by omission)
+- **UI/brand → owner review per M-016 (PM-31 suspended for UI)**: **#88** (draft, C-WIN-A, BLOCKED), **#93** + **#99** + **#100** (C-DESIGN), **#97** (C-AND-STORE, CI PASS), **#111** (C-WIN-B palette).
+- **#112** (docs-only "Record C-WIN-A setup review status"): non-UI → its lane self-merges when green per PM-31.
+- kandoo-cloud-php: none open. Kandoo-Digital-Invoice: none open.
 
-### Open PRs (verified 2026-11-30 round start)
-- Kandoo **#88** C-WIN-A "M-015: show demo code and feedback in setup" (DRAFT, updated 18:14:28Z) — UI PR: HELD for explicit owner approval per M-016; agent must not merge.
-- Kandoo **#93** C-DESIGN "shared control styles rebuilt to UI-QUALITY-SPEC §2" (updated 18:25:20Z) — UI PR: HELD per M-016; content to be reconciled to the boards (M-016 root cause: spec §2 numbers ≠ board numbers).
-- kandoo-cloud-php **#10** PHP-A "P-36 mobile receipt fidelity and print test" (untouched since 06:26:51Z) — superseded-looking: #14 (same title) and #18 (print layout) merged 2026-11-29; PHP-A to reconcile (close as superseded with a note, or finish+merge if it is the sole live copy and non-UI).
-- Kandoo-Digital-Invoice: none open.
+### Round-3 tasks + triggers (delivered in owner chat ~10:40Z, decision-safe, copy-marked)
+1. **C-AND-CUST** (silent ~16 h): RESUME — first undelivered item NOW; UI → PR stays OPEN per M-016; continue until section empty; STOP when empty/blocked.
+2. **PHP-A**: file the owed pair review of php #44–#50 in Kandoo-Digital-Invoice (docs-only, #39 precedent); self-merge when green; STOP.
+3. **C-PLAT**: installer logo wiring check — `SetupIconFile` + shortcuts vs `assets/brand/` (`kandoo.ico`); wire if missing (non-UI packaging PR, self-merge when green); if the icon file is absent → one-line Q for owner; STOP.
+4. **C-DESIGN**: verify spec §5.2 token-contrast unit test on main; if missing → non-UI test-only PR (self-merge when green); #93/#99/#100 untouched; STOP.
+5. **C-HOLOO / C-AND-STORE / C-WIN-B**: next NOT-yet-delivered NON-UI section item if any (PM-36); UI items skipped (owner-gated); else STOP; #97/#111 untouched.
+6. **C-WIN-A**: stay stopped — #88 fate is the owner's decision (a: original session finishes / b: close & rebuild); conditional rebuild instruction embedded in the trigger.
+7. **PHP-B / PY-A / PY-B**: stay stopped (empty sections; owner-input questions unchanged).
 
-### Agent state (end of 2026-11-29 work day; full board = `docs/AGENT-BOARD.md`)
-- All 11 lanes left GitHub traces on 2026-11-29; last traces: php #37 17:33Z, invoice #34 18:10Z, Kandoo merges/docs to 19:29Z. Overnight quiet expected (owner timezone Asia/Tehran).
-- **C-PLAT incident (2026-11-30, owner report)**: the owner re-issued an OLD C-PLAT trigger whose first task line says "Start with the Redact regex bug from Q-REVIEW-PR60-2 (PR #69 finding 1)" — that bug is ALREADY CLOSED (PR #80 "Redact identifier-aware fix — Q-REVIEW-PR60-2 bug CLOSED" merged 2026-11-29T12:50:24Z, merge `2c657773`; PR #84 real-release version check merged 12:53:52Z, `58eb87f6`). Every session restart re-runs the stale first task, so the lane loops on closed work ("merges but never finishes") while the agent platform throws generic "Something went wrong. Please try again." errors. Remedy delivered in owner chat: fresh C-PLAT session, paste ONLY the new trigger block, which states the closed-task guard and points at the first NOT-yet-merged backlog item.
-- `assets/brand/` INFERRED present on main — logo wiring merged in #92/#94 per commit messages; verify on demand before assigning further logo work.
-
-### Logo wiring ownership map (M-015 §3, still operative)
-- installer → C-PLAT; Android adaptive launcher + splash → C-AND-STORE; customer login → C-AND-CUST (done in #92/#94); window icon + wizard header → C-DESIGN.
-
-### M-016 dispatch plan (updated 2026-11-30: owner approval relayed)
-1. **C-DESIGN**: UNBLOCKED — owner approved the M-016 plan (PM relay, 2026-11-30). Copy-ready trigger delivered in owner chat: execute M-016 §2 now (render board → rebuild Setup page → light+dark → window sizing → contrast tests), §3 delivery (installer link + screenshots side-by-side + honest diff list), ONE independent PR kept OPEN until owner approval, reconcile #93, do not merge #88/#93, answer as **R-019**.
-2. **C-WIN-A**: keep #88 open and green for owner review (no self-merge, M-016), continue non-UI section items.
-3. **C-PLAT**: fresh session with the corrected trigger (closed-task guard for Q-REVIEW-PR60-2; M-016 rule included).
-4. **All other lanes**: standard M-014 trigger + resume evidence + M-015/M-016 pointers + the UI-PR owner-approval rule; merge-first applies to non-UI green PRs only.
-5. Priority order: C-DESIGN (now unblocked) → C-PLAT (corrected) → C-WIN-A → PHP-A → PY-A → C-WIN-B → C-AND-STORE → PHP-B → PY-B → C-AND-CUST → C-HOLOO.
-
-### Blockers / open questions
-- Pending owner actions: paste the C-DESIGN trigger (M-016 approved); paste the corrected C-PLAT trigger; later, explicit approval to merge UI PRs (#88, #93, and every future UI PR).
-- `Q-C97-01` PM ruling pending; `Q-PYB-01` token-scope re-probe 403 (invoice #29, 17:11Z); `Q-PYA-01`/`Q-PYB-03` owner input (E-74/E-70).
-- RESOLVED 2026-11-29: Q-REVIEW-PR60-2 (PR #80); CI residual race (PR #76, Decision 84); Q-PYB-02 (invoice #29).
+### Owner decisions pending (non-blocking)
+- **#88 fate** (a / b above) — the only blocking-owner decision.
+- UI/brand review set whenever ready: **#93 / #97 / #99 / #100 / #111**.
+- `Q-C97-01` PM ruling pending; `Q-PYB-01` owner input (token 403, probe #4 failed); `Q-PYA-01`/`Q-PYB-03` owner input (E-74/E-70).
 
 ### Next actions (ordered)
-1. Owner pastes the corrected C-PLAT trigger and the C-DESIGN M-016 trigger (both delivered in chat 2026-11-30).
-2. Owner pastes the remaining lane triggers (unchanged blocks delivered 2026-11-30 round start).
-3. Manager: R-019 reserved for C-DESIGN's M-016 answer; acknowledge the PM relay in `MANAGER-TO-PM.md`/daily R as the next serial write.
-4. PO testing: permanent `main-latest` links current (build of `c0ffba9`).
+1. Owner pastes the 11 round-3 triggers (delivered with copy markers in chat) — two of them wake the silent lanes (C-AND-CUST, PHP-A).
+2. Owner reviews the UI/brand set when ready; manager issues one-line merge triggers then.
+3. Manager watches #112 CI and the two woken lanes for execution traces; handoff refreshed each round.
 
 ## Journal (newest first)
+### 2026-11-30 ~10:40Z — owner round 4 ("all delivered; some unmerged" + 11-lane screenshot): round-2 audit COMPLETE + round-3 tasks/triggers
+- Owner screenshot 14:04 local (≈10:34Z): 11 lanes present today — matches GitHub. New evidence since the ~10:15Z snapshot: **C-PLAT finished** — #113 merged 10:15:21Z (`299d32bd`), release verification passes (installer 1.1.0.1066/run 1066, APK 1.1.0.606/run 606, both `16ba289`; no defect; commit `5a0ab32f` 10:13:42Z). Honest correction recorded: the 10:20:25Z board row for C-PLAT said UNKNOWN although #113 was already merged — fixed by this round's board refresh (serial write 2). Round-2 tally: DONE = C-PLAT (#113), C-HOLOO (#104 closed), C-AND-STORE (#97 evidence); BLOCKED→recorded = C-WIN-A (#112, docs-only, open); still silent = C-AND-CUST (~16 h) + PHP-A; correctly stopped = C-DESIGN, C-WIN-B, PHP-B, PY-A, PY-B. Unmerged set unchanged (7 open: #88/#93/#97/#99/#100/#111 owner-gated per M-016 + #112 docs-only self-merge-when-green; php + invoice: none). Round-3 decision-safe tasks + 11 copy-marked triggers delivered in owner chat. Serial write 1 = this handoff commit; serial write 2 = board C-PLAT row fix.
+### 2026-11-30 ~10:15Z — owner round 3 (model handover): command re-taken; round-2 results verified; write connectivity confirmed
+- Owner: re-read both docs, take live command (agents are on the previous model's latest tasks), verify GitHub write access, keep the handoff updated. Re-verified 10:12Z: LIVE-HANDOFF (blob `4cfe8d9c` @ `0b16cad7`), MANAGER-RULES (blob `9d06c906`), PM-TO-MANAGER.md (blob `c1d77a5e`), `docs/messages/` ends at M-016 (no M-017), R-014..R-019 on `arena/order-15-status`. Round-2 trigger execution since the ~09:50Z snapshot: C-HOLOO closed #104 (10:06:09Z, superseded by #108); C-AND-STORE documented #97 evidence (10:08:09Z; CI PASS 17 green, runs 46364441865/46364441841; `assets/brand/` NOW ON MAIN — `kandoo-logo-128.png`, `android-adaptive-foreground-432.png`; Android 8/13 device screenshots honestly absent); C-WIN-A BLOCKED on #88 (head owned by original session, conflicts with main, visual gate incomplete) → docs-only PR #112 filed (10:06:31Z, clean, CI pending). Silent: C-PLAT, C-AND-CUST (~15.5 h), PHP-A. Open PRs 7 (#88/#93/#97/#99/#100/#111 + #112); php + invoice: none. Main `0b16cad7`; STATUS refresh 09:39:41Z green on `22d214c`. This commit = owner-requested write-connectivity verification (serial write 1); AGENT-BOARD refresh follows as serial write 2.
+### 2026-11-30 ~09:50Z — owner round 2 (session screenshot re-sent): audit + round-2 triggers + handoff refresh
+- Owner re-sent the standing request with a fresh session screenshot (branch icons on several lanes). Audit: merged since 08:45Z = #108 (supersedes #104), #110, #109 + invoice #39/#40; #102 whole-merge at 08:35Z was corrected by the #109→#111 palette split; R-019 verified filed on `arena/order-15-status`. Remaining open = 7 PRs, ALL either UI/brand awaiting owner review (#88/#93/#97/#99/#100/#111) or stale #104 (close with comment). C-AND-CUST still stalled ~15 h (resume trigger re-issued); PHP-A's php #44–#50 review still owed; PHP-B/PY-A/PY-B sections empty → stay-stopped triggers. 11 decision-safe per-agent triggers delivered with copy markers. Single serial write of this step = this commit.
+### 2026-11-30 ~08:45Z — trigger round REVISED: decision-safe defaults embedded; owner defers PR decisions
+- Owner (screenshot of agent sessions; branch icons on C-DESIGN, C-WIN-A, C-WIN-B): "I still cannot decide — rebuild the triggers with your explanations baked in; do not put decision details on me; you must provide the triggers." All 11 trigger blocks re-issued decision-safe: UI/brand PRs (#88/#93/#99/#100, #97, palette part of #102) simply stay OPEN with explicit "owner reviews later — no one waits for that decision" language; #104 fix-and-merge when green; every block ends with an explicit STOP condition so sessions terminate cleanly instead of looping. Owner PR decisions deferred — recorded as non-blocking. Single serial write of this step = this commit.
+### 2026-11-30 ~08:20Z — owner round: "all agents stopped and delivered; some PRs not merged" — status audit + new task/trigger round
+- Owner reported all agents stopped/delivered and asked why several PRs are unmerged; requested new tasks + per-agent triggers with copy markers, and the live-handoff update. GitHub audit: main `85184b88`/`6ed6f6f` green (CI #1052 + App #596); merged today Kandoo #96/#98/#101/#103/#105/#106/#107, php #38/#40–#50 (+ #10 closed as superseded), invoice #35/#36/#37. Open PRs triaged: GREEN awaiting owner = #97 (brand), #102 (mixed, palette part UI); RED = #104 (ubuntu build+test + windows tests); UI-HELD per M-016 = #88/#93/#99/#100. C-PLAT loop confirmed RESOLVED (5 merges + `32e2387`). C-AND-CUST stalled ~14 h → resume trigger. New per-agent task list + 12 copy-ready triggers delivered in owner chat. This handoff update = the single serial write of this step.
 ### 2026-11-30 (same day) — PM relay processed (M-016 APPROVED); C-PLAT stale-trigger loop diagnosed
 - Owner relayed the PM instruction: execute M-016 now, the PO approved the plan on 2026-11-29; start C-DESIGN on the Setup page PR immediately; PR stays open until explicit owner approval; "answer as R-018" → renumbered R-019 (verified free on `arena/order-15-status`). The relay is not yet a numbered file on main (docs/messages/ ends at M-016, verified) — recorded as owner-relayed until it lands. C-DESIGN trigger re-issued UNBLOCKED in owner chat.
 - Owner reported C-PLAT loop: repeated "Something went wrong. Please try again." + "merges but never finishes" across several restarts, using the OLD trigger whose first task (Redact regex bug Q-REVIEW-PR60-2) is already CLOSED (PR #80, merge `2c657773`, 12:50:24Z 2026-11-29; PR #84 `58eb87f6`). Diagnosis: stale-trigger loop — each restart re-runs closed work. Corrected trigger (closed-task guard + first-unmerged-item instruction + M-016 rule) delivered in owner chat for a FRESH C-PLAT session.

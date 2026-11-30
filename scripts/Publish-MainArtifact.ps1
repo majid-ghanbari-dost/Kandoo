@@ -65,7 +65,17 @@ function Merge-ReleaseBody {
             }
         }
     }
-    $keptLines.Add("$entryPrefix$effectiveNote")
+    # One line per asset, not one line plus a loose paragraph.
+    #
+    # The body used to keep only asset bullets and rebuild from them, so every non-bullet line was
+    # thrown away on each publish. Because BOTH workflows publish to this one release, the trailing
+    # "Kandoo installer built from main at <sha>" paragraph survived only until the APK republished,
+    # at which point the body documented the APK's commit and silently lost the installer's -- the
+    # owner could no longer tell which commit the installer he was testing came from. Collapsing the
+    # note onto the asset's own line makes each asset carry its own provenance for as long as that
+    # asset is on the release.
+    $flattened = (($effectiveNote -split "(\r?\n)+") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join ' '
+    $keptLines.Add("$entryPrefix$flattened")
     return $header + "`n`n" + ($keptLines -join "`n")
 }
 

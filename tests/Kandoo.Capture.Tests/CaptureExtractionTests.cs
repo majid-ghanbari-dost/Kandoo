@@ -320,6 +320,66 @@ public sealed class CaptureExtractionTests
         }
     }
 
+    [Fact]
+    public void C19_XpsTextExtractor_Orders_TenPlusPages_Naturally_And_Enforces_Size_Budget()
+    {
+        using var multiPageStream = new MemoryStream();
+        using (var archive = new ZipArchive(multiPageStream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            static void AddPage(ZipArchive zip, string path, string text)
+            {
+                var entry = zip.CreateEntry(path);
+                using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
+                writer.Write($"""
+                    <FixedPage xmlns="http://schemas.openxps.org/oxps/v1.0">
+                      <Glyphs OriginX="10" OriginY="10" UnicodeString="{text}" />
+                    </FixedPage>
+                    """);
+            }
+
+            // Insert out of natural order: 10 before 2
+            AddPage(archive, "Documents/1/Pages/10.fpage", "P10");
+            AddPage(archive, "Documents/1/Pages/1.fpage", "P1");
+            AddPage(archive, "Documents/1/Pages/2.fpage", "P2");
+        }
+
+        multiPageStream.Position = 0;
+        var orderedText = new XpsTextExtractor().ExtractText(multiPageStream);
+        Assert.Equal(string.Join(Environment.NewLine, "P1", "P2", "P10"), orderedText);
+
+        using var bombStream = new MemoryStream();
+        using (var archive = new ZipArchive(bombStream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var hugeEntry = archive.CreateEntry("Documents/1/Pages/1.fpage");
+            using var writer = new StreamWriter(hugeEntry.Open(), Encoding.UTF8);
+            writer.Write("<FixedPage xmlns=\"http://schemas.openxps.org/oxps/v1.0\">");
+            writer.Write(new string(' ', 16 * 1024 * 1024 + 256));
+            writer.Write("</FixedPage>");
+        }
+
+        bombStream.Position = 0;
+        Assert.Throws<InvalidDataException>(() => new XpsTextExtractor().ExtractText(bombStream));
+    }
+
+    [Fact]
+    public void C19_EscPosRasterExtractor_Rejects_Oversized_Pixel_Budget_FailClosed()
+    {
+        // mode=3 scales 2x width and 2x height: 500 bytes = 8000 px wide, 2100 dots = 4200 px high => 33.6M px (> 32M limit)
+        const int widthBytes = 500;
+        const int heightDots = 2100;
+        var oversized = new byte[8 + widthBytes * heightDots];
+        oversized[0] = 0x1D;
+        oversized[1] = 0x76;
+        oversized[2] = 0x30;
+        oversized[3] = 3;
+        oversized[4] = widthBytes & 0xFF;
+        oversized[5] = (widthBytes >> 8) & 0xFF;
+        oversized[6] = heightDots & 0xFF;
+        oversized[7] = (heightDots >> 8) & 0xFF;
+
+        Assert.Throws<InvalidDataException>(() => new EscPosRasterExtractor().Extract(oversized));
+    }
+
     private sealed class FlakyOnceSink : ICapturedSpoolSink
     {
         public int Attempts { get; private set; }

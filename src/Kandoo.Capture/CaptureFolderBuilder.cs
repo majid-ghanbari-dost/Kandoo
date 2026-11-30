@@ -43,11 +43,14 @@ public static class CaptureFolderBuilder
             throw new ArgumentException("Batch root directory is required.", nameof(request));
         if (string.IsNullOrWhiteSpace(request.JobFolderName))
             throw new ArgumentException("Job folder name is required.", nameof(request));
-        if (request.JobFolderName.Equals("Unassigned", StringComparison.OrdinalIgnoreCase) ||
-            request.JobFolderName.Contains("..", StringComparison.Ordinal) ||
-            request.JobFolderName.IndexOfAny(['/', '\\']) >= 0)
+        var trimmedFolderName = request.JobFolderName.Trim();
+        if (trimmedFolderName is "." or ".." ||
+            trimmedFolderName.Equals("Unassigned", StringComparison.OrdinalIgnoreCase) ||
+            trimmedFolderName.Contains("..", StringComparison.Ordinal) ||
+            trimmedFolderName.IndexOfAny(['/', '\\']) >= 0 ||
+            Path.GetFileName(trimmedFolderName) != trimmedFolderName)
         {
-            throw new ArgumentException("Job folder name cannot be 'Unassigned' or contain path separators.", nameof(request));
+            throw new ArgumentException("Job folder name cannot be '.', '..', 'Unassigned', or contain path separators.", nameof(request));
         }
 
         if (string.IsNullOrWhiteSpace(request.SpoolJobId))
