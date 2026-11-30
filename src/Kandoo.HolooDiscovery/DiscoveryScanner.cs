@@ -26,7 +26,10 @@ public static class DiscoveryScanner
         var databases = new List<CandidateDatabase>();
         foreach (var folder in folders)
         {
-            if (!Directory.Exists(folder))
+            var folderInfo = new DirectoryInfo(folder);
+            if (!folderInfo.Exists ||
+                (folderInfo.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                folderInfo.LinkTarget is not null)
             {
                 continue;
             }
@@ -68,5 +71,41 @@ public static class DiscoveryScanner
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToArray());
+    }
+
+    internal static string NormalizeInstallFolder(string? installLocation, string? displayIcon)
+    {
+        var cleaned = installLocation?.Trim().Trim('"').Trim() ?? string.Empty;
+        if (cleaned.Length > 0)
+        {
+            try
+            {
+                return Path.GetFullPath(cleaned);
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                // Fall back to DisplayIcon when InstallLocation contains malformed characters.
+            }
+        }
+
+        return FolderFromDisplayIcon(displayIcon);
+    }
+
+    private static string FolderFromDisplayIcon(string? displayIcon)
+    {
+        if (string.IsNullOrWhiteSpace(displayIcon)) return string.Empty;
+        var path = displayIcon.Trim().Trim('"');
+        var comma = path.LastIndexOf(',');
+        if (comma > 1) path = path[..comma];
+        try
+        {
+            return Directory.Exists(path)
+                ? Path.GetFullPath(path)
+                : Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return string.Empty;
+        }
     }
 }

@@ -36,16 +36,56 @@ public sealed class SqliteHolooShadowStore : IDisposable
         if (string.IsNullOrWhiteSpace(databasePath))
             throw new ArgumentException("Database path is required.", nameof(databasePath));
 
-        var dir = Path.GetDirectoryName(Path.GetFullPath(databasePath));
+        var fullPath = Path.GetFullPath(databasePath);
+        var fileInfo = new FileInfo(fullPath);
+        if ((fileInfo.Exists && (fileInfo.Attributes & FileAttributes.ReparsePoint) != 0) || fileInfo.LinkTarget is not null)
+            throw new InvalidDataException($"Shadow store database path '{fullPath}' must not be a symbolic link or reparse point.");
+
+        var dir = Path.GetDirectoryName(fullPath);
         if (!string.IsNullOrWhiteSpace(dir))
             Directory.CreateDirectory(dir);
 
         var builder = new SqliteConnectionStringBuilder
         {
-            DataSource = Path.GetFullPath(databasePath),
+            DataSource = fullPath,
             Mode = SqliteOpenMode.ReadWriteCreate,
         };
         return new SqliteHolooShadowStore(builder.ConnectionString);
+    }
+
+    public ShadowProduct? UpdateLastSoldMetadata(
+        string productCode,
+        decimal lastSoldPrice,
+        string? lastSoldInvoiceCode,
+        string? lastSoldInvoiceDate,
+        DateTimeOffset importedAt)
+    {
+        if (string.IsNullOrWhiteSpace(productCode))
+            throw new ArgumentException("ProductCode is required.", nameof(productCode));
+
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = """
+                UPDATE holoo_shadow_products
+                SET last_sold_price = @lastSold,
+                    last_sold_invoice_code = @lastInvCode,
+                    last_sold_invoice_date = @lastInvDate,
+                    imported_at = @importedAt
+                WHERE product_code = @code;
+                """;
+            cmd.Parameters.AddWithValue("@lastSold", lastSoldPrice.ToString(CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("@lastInvCode", ToDbValue(lastSoldInvoiceCode));
+            cmd.Parameters.AddWithValue("@lastInvDate", ToDbValue(lastSoldInvoiceDate));
+            cmd.Parameters.AddWithValue("@importedAt", importedAt.ToString("O", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("@code", productCode);
+            var changed = cmd.ExecuteNonQuery();
+            if (changed == 0)
+                return null;
+        }
+
+        return GetProduct(productCode);
     }
 
     public void UpsertProduct(ShadowProduct product) => UpsertProducts([product]);

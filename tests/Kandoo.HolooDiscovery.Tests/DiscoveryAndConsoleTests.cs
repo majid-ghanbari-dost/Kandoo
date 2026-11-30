@@ -205,4 +205,92 @@ public sealed class DiscoveryAndConsoleTests
                 Directory.Delete(link);
         }
     }
+
+    [Fact]
+    public void DiscoveryAndReportWriter_RejectOrSkip_SymlinkAndJunctionTargets()
+    {
+        using var sandbox = new TestSandbox();
+        var realDir = Path.Combine(sandbox.Root, "real");
+        var reportDir = Path.Combine(sandbox.Root, "reports");
+        Directory.CreateDirectory(realDir);
+        Directory.CreateDirectory(reportDir);
+
+        var realDb = Path.Combine(realDir, "sample.mdb");
+        File.WriteAllBytes(realDb, [0x50, 0x4B, 0x03, 0x04]);
+
+        var linkedFolder = Path.Combine(sandbox.Root, "linked-install");
+        var folderLinkCreated = TryCreateDirectoryLink(linkedFolder, realDir);
+        if (!OperatingSystem.IsWindows())
+            Assert.True(folderLinkCreated);
+
+        if (folderLinkCreated)
+        {
+            var scan = DiscoveryScanner.Scan(
+                "synthetic",
+                [new InstalledProgram("Holoo Linked", linkedFolder, "1.0")],
+                []);
+            Assert.Empty(scan.CandidateDatabases);
+            Directory.Delete(linkedFolder);
+        }
+
+        var linkedBackup = Path.Combine(sandbox.Root, "linked-backup.zip");
+        var linkedReport = Path.Combine(reportDir, "linked-report.txt");
+        if (TryCreateFileSymbolicLink(linkedBackup, realDb) &&
+            TryCreateFileSymbolicLink(linkedReport, realDb))
+        {
+            Assert.Throws<InvalidDataException>(() => BackupInspector.Inspect(linkedBackup));
+            Assert.Throws<InvalidDataException>(() =>
+                ReportWriter.Write(linkedReport, DiscoveryScanner.Scan("synthetic", [], []), null));
+        }
+    }
+
+    [Fact]
+    public void NormalizeInstallFolder_StripsQuotes_And_FallsBackFromEmptyQuotes()
+    {
+        using var sandbox = new TestSandbox();
+        var quotedPath = $"\"{sandbox.Root}\"";
+        Assert.Equal(Path.GetFullPath(sandbox.Root), DiscoveryScanner.NormalizeInstallFolder(quotedPath, null));
+
+        var exePath = Path.Combine(sandbox.Root, "Holoo.exe");
+        var fallback = DiscoveryScanner.NormalizeInstallFolder("\"\"", $"\"{exePath},0\"");
+        Assert.Equal(Path.GetFullPath(sandbox.Root), fallback);
+    }
+
+    private static bool TryCreateDirectoryLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            Directory.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && (ex is UnauthorizedAccessException or IOException))
+        {
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/c mklink /J \"{linkPath}\" \"{targetPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            proc?.WaitForExit();
+            return proc?.ExitCode == 0 && Directory.Exists(linkPath);
+        }
+    }
+
+    private static bool TryCreateFileSymbolicLink(string linkPath, string targetPath)
+    {
+        try
+        {
+            File.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+        catch (IOException) when (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+    }
 }
