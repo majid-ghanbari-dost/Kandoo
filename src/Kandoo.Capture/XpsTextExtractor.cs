@@ -9,6 +9,10 @@ namespace Kandoo.Capture;
 /// <summary>OpenXPS glyph extraction brought over from KandooPrintProbe.</summary>
 public sealed class XpsTextExtractor
 {
+    private const int MaxPageEntries = 512;
+    private const long MaxPageUncompressedBytes = 16 * 1024 * 1024;
+    private const long MaxTotalUncompressedBytes = 64 * 1024 * 1024;
+
     public string ExtractText(string splFilePath)
     {
         if (!File.Exists(splFilePath))
@@ -29,13 +33,29 @@ public sealed class XpsTextExtractor
     public string ExtractText(Stream splStream)
     {
         ArgumentNullException.ThrowIfNull(splStream);
-        var glyphs = new List<GlyphInfo>();
+        var pageTexts = new List<string>();
         using var archive = new ZipArchive(splStream, ZipArchiveMode.Read, leaveOpen: true);
-        foreach (var page in archive.Entries
-                     .Where(entry => entry.FullName.EndsWith(".fpage", StringComparison.OrdinalIgnoreCase))
-                     .OrderBy(entry => entry.FullName, StringComparer.Ordinal))
+        var pages = archive.Entries
+            .Where(entry => entry.FullName.EndsWith(".fpage", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(entry => entry.FullName, NaturalNameComparer.Instance)
+            .ToList();
+
+        if (pages.Count > MaxPageEntries)
         {
-            using var stream = page.Open();
+            throw new InvalidDataException($"OpenXPS spool contains too many pages ({pages.Count} > {MaxPageEntries}).");
+        }
+
+        long remainingTotalBytes = MaxTotalUncompressedBytes;
+        foreach (var page in pages)
+        {
+            if (page.Length > MaxPageUncompressedBytes)
+            {
+                throw new InvalidDataException($"OpenXPS page '{page.FullName}' exceeds uncompressed limit ({MaxPageUncompressedBytes} bytes).");
+            }
+
+            var pageBudget = Math.Min(MaxPageUncompressedBytes, remainingTotalBytes);
+            using var rawStream = page.Open();
+            using var stream = new BoundedReadStream(rawStream, pageBudget);
             using var xmlReader = XmlReader.Create(stream, new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Prohibit,
@@ -43,21 +63,29 @@ public sealed class XpsTextExtractor
                 MaxCharactersFromEntities = 1024,
             });
             var document = XDocument.Load(xmlReader);
+            remainingTotalBytes = Math.Max(0L, remainingTotalBytes - stream.BytesRead);
+            var pageGlyphs = new List<GlyphInfo>();
             XNamespace ns = "http://schemas.openxps.org/oxps/v1.0";
             foreach (var glyph in document.Descendants(ns + "Glyphs"))
             {
                 var text = glyph.Attribute("UnicodeString")?.Value;
                 if (!string.IsNullOrEmpty(text))
                 {
-                    glyphs.Add(new GlyphInfo(
+                    pageGlyphs.Add(new GlyphInfo(
                         text,
                         ReadDouble(glyph.Attribute("OriginX")?.Value),
                         ReadDouble(glyph.Attribute("OriginY")?.Value)));
                 }
             }
+
+            var pageText = BuildText(pageGlyphs);
+            if (!string.IsNullOrEmpty(pageText))
+            {
+                pageTexts.Add(pageText);
+            }
         }
 
-        return BuildText(glyphs);
+        return string.Join(Environment.NewLine, pageTexts);
     }
 
     private static string BuildText(List<GlyphInfo> glyphs)
@@ -225,5 +253,35 @@ public sealed class XpsTextExtractor
     {
         public string Text { get; set; } = text;
         public TextDirection Direction { get; } = direction;
+    }
+
+    private sealed class BoundedReadStream(Stream inner, long maxBytes) : Stream
+    {
+        private readonly Stream _inner = inner;
+        private readonly long _maxBytes = maxBytes;
+
+        public long BytesRead { get; private set; }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => BytesRead; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = _inner.Read(buffer, offset, count);
+            BytesRead += read;
+            if (BytesRead > _maxBytes)
+            {
+                throw new InvalidDataException($"OpenXPS entry exceeded uncompressed size budget ({_maxBytes} bytes).");
+            }
+
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }
