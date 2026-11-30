@@ -129,6 +129,29 @@ function Wait-AppWindow {
     throw "app window did not appear within ${TimeoutSeconds}s"
 }
 
+function Dump-Diagnostics {
+    param($Root, [string]$Tag)
+    $edits = Find-EditElements -Root $Root
+    for ($i = 0; $i -lt $edits.Count; $i++) {
+        $value = ''
+        try { $value = ($edits[$i].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).Value }
+        catch { $value = '<no value pattern>' }
+        Write-Host "::notice::SETUP_DIAG_${Tag}_EDIT[$i] value='$value'"
+    }
+    $textCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $texts = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition)
+    $interesting = @()
+    foreach ($text in $texts) {
+        $name = $text.Current.Name
+        if ($name -and ($name -match 'وارد|ناموفق|کامل|خطا|نمی‌شود|مشخص|مرحله|اصلاح|آماده')) {
+            $interesting += $name
+        }
+    }
+    Write-Host "::notice::SETUP_DIAG_${Tag}_TEXTS: $($interesting -join ' || ')"
+}
+
 function Find-EditElements {
     param($Root)
     $condition = New-Object System.Windows.Automation.PropertyCondition(
@@ -255,11 +278,15 @@ foreach ($theme in @('light', 'dark')) {
         if (-not $filled) {
             $record.warnings += 'could not set one or more step-1 fields via UIA; steps 2-3 may be missing'
         }
+        Dump-Diagnostics -Root $root -Tag FILL
 
         # Advance: invoke the real send button; the wizard starts the Hub on a random port.
         if (-not (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30)) {
             $record.warnings += 'SEND button not found/invoked; steps 2-3 missing'
         } else {
+            Start-Sleep -Seconds 4
+            $rootAfter = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
+            Dump-Diagnostics -Root $rootAfter -Tag SEND
             $code = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
             if ($null -eq $code) {
                 $record.warnings += "demo code did not appear in outbox within ${Step2TimeoutSeconds}s (Hub failed to start?); steps 2-3 missing"
