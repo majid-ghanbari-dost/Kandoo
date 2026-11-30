@@ -409,6 +409,115 @@ public sealed class CaptureToReviewTests
         }
     }
 
+    [Fact]
+    public void CaptureFolderBuilder_Rejects_Dot_And_Traversal_JobFolderNames()
+    {
+        var tempDir = CreateTempDir();
+        try
+        {
+            var spl = new byte[] { 0x1B, 0x40, 0x0A };
+            foreach (var invalidName in new[] { ".", "..", "Unassigned", "sub/job", "sub\\job" })
+            {
+                Assert.Throws<ArgumentException>(() => CaptureFolderBuilder.Build(new CaptureFolderBuildRequest(
+                    tempDir,
+                    invalidName,
+                    "job-invalid",
+                    spl)));
+            }
+        }
+        finally
+        {
+            DeleteIfExists(tempDir);
+        }
+    }
+
+    [Fact]
+    public void CaptureReviewItemAssembler_Preserves_Invalid_PayableRawText_And_Propagates_PageReview_To_Payable()
+    {
+        const string invalidPayableJson = """
+            {
+              "result_version": "capture-folder-result-v1",
+              "status": "REVIEW",
+              "verdict": "REVIEW",
+              "verdict_source": "E-06",
+              "capture_folder": "synthetic-job",
+              "pages": [
+                { "page_index": 1, "file": "page1.png", "width": 100, "height": 100, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "AUTO_CANDIDATE", "e02": { "status": "AUTO_CANDIDATE" } }
+              ],
+              "invoice_candidates": {
+                "line_items": [
+                  {
+                    "line_index": 0,
+                    "source_page_index": 1,
+                    "source_line_index": 0,
+                    "quantity": { "page_index": 1, "kind": "quantity", "field_name": "line.0.qty", "line_index": 0, "raw_value": "۱", "status": "EXTRACTED", "confidence": 99.0 },
+                    "line_total": { "page_index": 1, "kind": "line_total", "field_name": "line.0.total", "line_index": 0, "raw_value": "۱,۰۰۰,۰۰۰", "status": "EXTRACTED", "confidence": 99.0 }
+                  }
+                ],
+                "payable_candidates": [
+                  { "page_index": 1, "kind": "payable", "field_name": "invoice.payable", "raw_value": "مبلغ نامعتبر", "status": "EXTRACTED", "confidence": 90.0 }
+                ]
+              }
+            }
+            """;
+
+        using (var doc1 = JsonDocument.Parse(invalidPayableJson))
+        {
+            var pkg1 = CaptureReviewItemAssembler.Assemble(
+                new CaptureProducerContext(TestStoreId, TestDeviceId, OperationId: "op-invalid-payable"),
+                inspection: null,
+                new CaptureExtractionRunResult(CaptureExtractionDisposition.Review, "EXTRACTION_REVIEW", 10, doc1.RootElement.Clone()));
+
+            Assert.Equal("مبلغ نامعتبر", pkg1.Evidence.PayableRawText);
+            Assert.Equal("untrusted", pkg1.ConsumedReview.Source.GetProperty("provenance").GetProperty("fields").GetProperty("summary").GetProperty("payable").GetString());
+            var payableCell = pkg1.ConsumedReview.Source.GetProperty("attention_cells").EnumerateArray()
+                .Single(c => c.GetProperty("field").GetString() == "summary/payable");
+            Assert.Equal("مبلغ نامعتبر", payableCell.GetProperty("raw_value").GetString());
+            Assert.Contains("PAYABLE_UNAVAILABLE_OR_INVALID", payableCell.GetProperty("reason").GetString());
+        }
+
+        const string validPayableOnReviewPageJson = """
+            {
+              "result_version": "capture-folder-result-v1",
+              "status": "REVIEW",
+              "verdict": "REVIEW",
+              "verdict_source": "E-06",
+              "capture_folder": "synthetic-job-2",
+              "pages": [
+                { "page_index": 1, "file": "page1.png", "width": 100, "height": 100, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "status": "REVIEW", "e02": { "status": "REVIEW" } }
+              ],
+              "invoice_candidates": {
+                "line_items": [
+                  {
+                    "line_index": 0,
+                    "source_page_index": 1,
+                    "source_line_index": 0,
+                    "quantity": { "page_index": 1, "kind": "quantity", "field_name": "line.0.qty", "line_index": 0, "raw_value": "۱", "status": "EXTRACTED", "confidence": 99.0 },
+                    "line_total": { "page_index": 1, "kind": "line_total", "field_name": "line.0.total", "line_index": 0, "raw_value": "۱,۰۰۰,۰۰۰", "status": "EXTRACTED", "confidence": 99.0 }
+                  }
+                ],
+                "payable_candidates": [
+                  { "page_index": 1, "kind": "payable", "field_name": "invoice.payable", "raw_value": "۱,۰۰۰,۰۰۰", "status": "EXTRACTED", "confidence": 99.0 }
+                ]
+              }
+            }
+            """;
+
+        using (var doc2 = JsonDocument.Parse(validPayableOnReviewPageJson))
+        {
+            var pkg2 = CaptureReviewItemAssembler.Assemble(
+                new CaptureProducerContext(TestStoreId, TestDeviceId, OperationId: "op-review-page-payable"),
+                inspection: null,
+                new CaptureExtractionRunResult(CaptureExtractionDisposition.Review, "EXTRACTION_REVIEW", 10, doc2.RootElement.Clone()));
+
+            Assert.Equal(1_000_000L, pkg2.ConsumedReview.PayableRials);
+            Assert.Equal("untrusted", pkg2.ConsumedReview.Source.GetProperty("provenance").GetProperty("fields").GetProperty("summary").GetProperty("payable").GetString());
+            var payableCell = pkg2.ConsumedReview.Source.GetProperty("attention_cells").EnumerateArray()
+                .Single(c => c.GetProperty("field").GetString() == "summary/payable");
+            Assert.Contains("PAGE_REVIEW_REVIEW_REQUIRED", payableCell.GetProperty("reason").GetString());
+        }
+    }
+
     private static bool TryCreateDirectoryLinkOrJunction(string linkPath, string targetPath)
     {
         try

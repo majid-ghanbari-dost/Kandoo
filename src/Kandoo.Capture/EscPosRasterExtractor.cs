@@ -10,6 +10,8 @@ public sealed class EscPosRasterExtractor
     private const byte GS = 0x1D;
     private const byte V = 0x76;
     private const byte Raster = 0x30;
+    internal const int MaxRasterBlocks = 4096;
+    internal const long MaxRasterPixels = 32_000_000L;
 
     public EscPosRasterImage Extract(ReadOnlySpan<byte> data)
     {
@@ -45,6 +47,18 @@ public sealed class EscPosRasterExtractor
                 throw new InvalidDataException($"Raster block at offset {index} is truncated or too large.");
             }
 
+            if (blocks.Count >= MaxRasterBlocks)
+            {
+                throw new InvalidDataException($"ESC/POS raster contains too many blocks (> {MaxRasterBlocks}).");
+            }
+
+            var blockWidth = (long)widthBytes * 8 * (mode is 1 or 3 ? 2 : 1);
+            var blockHeight = (long)heightDots * (mode is 2 or 3 ? 2 : 1);
+            if (blockWidth * blockHeight > MaxRasterPixels)
+            {
+                throw new InvalidDataException($"ESC/POS raster block at offset {index} exceeds maximum pixel budget ({MaxRasterPixels}).");
+            }
+
             var payload = data[(int)payloadStart..(int)payloadEnd].ToArray();
             blocks.Add(new RasterBlock(mode, widthBytes, heightDots, payload));
             position = (int)payloadEnd;
@@ -60,7 +74,19 @@ public sealed class EscPosRasterExtractor
         foreach (var block in blocks)
         {
             width = Math.Max(width, block.OutputWidth);
-            height = checked(height + block.OutputHeight);
+            try
+            {
+                height = checked(height + block.OutputHeight);
+            }
+            catch (OverflowException ex)
+            {
+                throw new InvalidDataException("ESC/POS raster total height exceeds supported bounds.", ex);
+            }
+        }
+
+        if ((long)width * height > MaxRasterPixels)
+        {
+            throw new InvalidDataException($"ESC/POS raster dimensions ({width}x{height}) exceed maximum pixel budget ({MaxRasterPixels}).");
         }
 
         var image = new EscPosRasterImage(width, height);
