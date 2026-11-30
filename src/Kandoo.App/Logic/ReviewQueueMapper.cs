@@ -38,6 +38,7 @@ public static class ReviewQueueMapper
                 ?? OptionalString(source, "invoice_id")
                 ?? reviewId;
             if (!summary.TryGetProperty("payable", out var payableElement) ||
+                payableElement.ValueKind != JsonValueKind.Number ||
                 !payableElement.TryGetInt64(out var payable) || payable < 0)
             {
                 throw new JsonException("Review summary.payable must be a non-negative integer Rial amount.");

@@ -128,6 +128,29 @@ public sealed class ReviewQueueTests
             """)));
     }
 
+    // Synthetic Hub responses: malformed amounts must fail as JSON contract errors,
+    // not leak JsonElement's InvalidOperationException into the review page.
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"1000\"")]
+    [InlineData("true")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    [InlineData("-1")]
+    [InlineData("1.5")]
+    [InlineData("9223372036854775808")]
+    public void MalformedPayableAmountsFailWithJsonException(string amount)
+    {
+        var json = "{\"items\":[{\"review_id\":\"synthetic-1\",\"queue_status\":\"REVIEW\",\"source\":{\"header\":{},\"summary\":{\"payable\":" + amount + "}}}]}";
+        Assert.Throws<JsonException>(() => ReviewQueueMapper.Map(Root(json)));
+    }
+
+    [Fact]
+    public void EmptyReviewResponseIsAnEmptyList()
+    {
+        Assert.Empty(ReviewQueueMapper.Map(Root("{\"items\":[]}")));
+    }
+
     private static JsonElement Root(string json)
     {
         using var document = JsonDocument.Parse(json);
