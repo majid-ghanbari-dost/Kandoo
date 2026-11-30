@@ -196,7 +196,9 @@ Hub__Capture__CaptureDirectory = <در نصب‌ساز: %LOCALAPPDATA%\Kandoo\ca
 
 (مقادیر `Hub__Demo__Mode` و `Hub__Demo__BaseUrl` دیگر در کد خوانده نمی‌شوند و از این جدول حذف شدند.)
 
-`Hub__OwnerBootstrapProof` را خالی نگذارید: بدون آن، نقطهٔ `owner-sessions` کد ۵۰۳ برمی‌گرداند. (ضمناً یادداشت قدیمی خطوط ۲۷۳–۲۷۷ در `scripts/demo-check.ps1` هنوز می‌گوید `DemoSmsProvider` در هاب ساخته نمی‌شود؛ این مورد برای اصلاح توضیحی به لِین `C-PLAT` ارجاع شده است.)
+`Hub__OwnerBootstrapProof` را خالی نگذارید: بدون آن، نقطهٔ `owner-sessions` کد ۵۰۳ برمی‌گرداند.
+
+> **اصلاح شد:** یادداشت قدیمی در `scripts/demo-check.ps1` (بند ۷) می‌گفت `DemoSmsProvider` در هاب ساخته نمی‌شود. این درست نبود: `SqliteHubStore.SendDemoSms` آن را در هر فراخوانی می‌سازد و `HubOperationService` پس از صدور قطعی فاکتور آن را صدا می‌زند، بنابراین `demo-sms.log` را خودِ محصول می‌سازد. آن یادداشت اصلاح شد و دیگر به لِین دیگری ارجاع داده نمی‌شود.
 
 ## حالت مشتری و ابر کندوی محلی (نمایشی)
 
