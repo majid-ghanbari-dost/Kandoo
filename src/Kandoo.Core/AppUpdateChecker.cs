@@ -213,11 +213,25 @@ public static class AppUpdateChecker
                 continue;
             }
 
-            // Prefer the explicit stamp the publish step writes.
+            // Prefer the explicit stamp the publish step writes. When we are looking for a
+            // particular asset, a stamp that sits on another asset's bullet is NOT an answer:
+            // after a partial publish (the APK has not been rebuilt yet) the body can hold only
+            // the installer's line, and returning it would tell an Android user about the
+            // installer's build -- the same phantom update this method was fixed to stop, just
+            // through a narrower door (Q-REVIEW-PR98 note 1).
             var stamped = Regex.Match(text, @"\bversion\s*=\s*(\d+(?:\.\d+)+)", RegexOptions.IgnoreCase);
             if (stamped.Success)
             {
-                return stamped.Groups[1].Value;
+                var owner = OwningAssetName(text);
+                if (string.IsNullOrWhiteSpace(assetName) ||
+                    string.IsNullOrWhiteSpace(owner) ||
+                    string.Equals(owner, assetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return stamped.Groups[1].Value;
+                }
+
+                // A stamp belonging to a different asset: keep looking rather than guessing.
+                continue;
             }
 
             // Then any bare dotted version, so a release published (or renamed) before the stamp
@@ -230,6 +244,18 @@ public static class AppUpdateChecker
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The asset a release-notes bullet names, e.g. <c>- **Kandoo-Setup-x64.exe**: version=...</c>
+    /// yields <c>Kandoo-Setup-x64.exe</c>. Returns null when the stamped line names no asset.
+    /// </summary>
+    private static string? OwningAssetName(string text)
+    {
+        var line = Regex.Match(text, @"[^\r\n]*\bversion\s*=\s*\d+(?:\.\d+)+", RegexOptions.IgnoreCase);
+        var source = line.Success ? line.Value : text;
+        var named = Regex.Match(source, @"\*\*([^*]+\.[A-Za-z0-9]{2,6})\*\*");
+        return named.Success ? named.Groups[1].Value.Trim() : null;
     }
 
     /// <summary>
