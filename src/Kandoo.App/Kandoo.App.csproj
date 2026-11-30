@@ -54,6 +54,7 @@
     <AndroidResource Include="..\..\assets\brand\android-adaptive-foreground-432.png"
                      Link="Platforms\Android\Resources\drawable-nodpi\kandoo_launcher_foreground.png" />
     <MauiSplashScreen Include="..\..\assets\brand\kandoo-logo-128.png"
+                      Link="Resources\Splash\kandoo_splash.png"
                       Color="#FFF8E7"
                       BaseSize="128,128" />
   </ItemGroup>

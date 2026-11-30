@@ -20,6 +20,7 @@ public sealed class AndroidBrandResourceTests
         Assert.Contains("assets\\brand\\android-adaptive-foreground-432.png", project, StringComparison.Ordinal);
         Assert.Contains("drawable-nodpi\\kandoo_launcher_foreground.png", project, StringComparison.Ordinal);
         Assert.Contains("assets\\brand\\kandoo-logo-128.png", project, StringComparison.Ordinal);
+        Assert.Contains("Resources\\Splash\\kandoo_splash.png", project, StringComparison.Ordinal);
         Assert.Contains("Color=\"#FFF8E7\"", project, StringComparison.Ordinal);
         Assert.Contains("@drawable/kandoo_launcher_foreground", adaptive, StringComparison.Ordinal);
         Assert.DoesNotContain("monochrome", adaptive, StringComparison.OrdinalIgnoreCase);
