@@ -11,7 +11,7 @@ Standing rules and channel contract of the execution manager. The model-neutral 
 At every round start, after every trigger, and at every model change:
 1. Read `docs/messages/PM-TO-MANAGER.md` and the newest `M-*.md` on `main`.
 2. Cross-check new PM instructions against live PR / CI / agent state; on ambiguity or contradiction ask the PM — never guess.
-3. Record results, obstacles and decision requests in the manager answer channel; keep the last processed PM message ID current in `docs/LIVE-HANDOFF.md`.
+3. Record results, obstacles and decision requests in the manager answer channel; keep the last processed PM message ID current in `docs/EXECUTION-HANDOFF.md` (and retain detailed chronology in `docs/LIVE-HANDOFF.md`).
 4. Continue working after processing.
 
 ## Rule precedence (verified sources)
