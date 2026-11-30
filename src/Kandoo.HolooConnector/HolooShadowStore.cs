@@ -189,6 +189,30 @@ public sealed class HolooShadowStore
         };
     }
 
+    public ShadowProduct? UpdateLastSoldMetadata(
+        string productCode,
+        decimal lastSoldPrice,
+        string? lastSoldInvoiceCode,
+        string? lastSoldInvoiceDate,
+        DateTimeOffset importedAt)
+    {
+        if (string.IsNullOrWhiteSpace(productCode))
+            throw new ArgumentException("ProductCode is required.", nameof(productCode));
+
+        if (!_products.TryGetValue(productCode, out var existing))
+            return null;
+
+        var updated = existing with
+        {
+            LastSoldPrice = lastSoldPrice,
+            LastSoldInvoiceCode = lastSoldInvoiceCode,
+            LastSoldInvoiceDate = lastSoldInvoiceDate,
+            ImportedAt = importedAt,
+        };
+        _products[productCode] = updated;
+        return updated;
+    }
+
     public ShadowProduct ConfirmProductStock(
         string productCode,
         decimal verifiedStock,
