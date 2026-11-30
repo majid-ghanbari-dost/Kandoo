@@ -39,6 +39,8 @@ How to use (all agents): when your current task is done and merged, take the NEX
 2. Device remembered, logout, session expiry handling, error copy per the board `Customer-Locked`.
 3. Link the customer app to the local PHP Cloud in the demo profile (LAN URL setting).
 
+**C-AND-CUST section state (verified 2026-11-30):** all three items are DELIVERED and merged — item 1: OTP login per the P-31 contract, invoices per store, invoice detail, locked/empty/new-invoice states, role switch (PRs #26, #33); item 2: device remembered, logout, session expiry handling (`ShouldClearSession`), `Customer-Locked` error copy (PR #33); item 3: LAN URL setting linking the customer app to the local PHP Cloud in the demo profile (`LanUrlPrompt.cs`, Decision 47) (PR #33). Everything merged after that is ANY AGENT work (board-text gates, test hardening, logo sweep #92/#94, review PR #99) — not section items. **Section EMPTY — lane stopped per the round-3 trigger.** UI PR #99 stays OPEN for the owner's review per M-016.
+
 ## C-HOLOO (Holoo connector)
 1. Phase 2 of C-93: incremental sync and shadow store tables, schema-version detection.
 2. Import of recent invoices into the review queue with provenance; unverified stock marking.
