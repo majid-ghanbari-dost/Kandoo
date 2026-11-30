@@ -6,6 +6,10 @@ using System.Text.Json;
 
 namespace Kandoo.App;
 
+public sealed record DeviceDisconnectOutcome(
+    string Status,
+    int LocksReleased);
+
 public sealed class HubDeviceAdministrationDataSource
 {
     private readonly HttpClient _client;
@@ -137,6 +141,45 @@ public sealed class HubDeviceAdministrationDataSource
         {
             throw new JsonException("Hub returned an unsupported revoke result.");
         }
+    }
+
+    /// <summary>
+    /// Terminates active Hub sessions for a companion device and releases any invoice draft locks
+    /// it holds without revoking its device pairing (<c>POST /v1/stores/{store_id}/devices/{device_id}/disconnect</c>).
+    /// </summary>
+    public async Task<DeviceDisconnectOutcome> DisconnectAsync(
+        Guid deviceId,
+        CancellationToken cancellationToken = default)
+    {
+        if (deviceId == Guid.Empty)
+        {
+            throw new ArgumentException("A companion device ID is required.", nameof(deviceId));
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/devices/{deviceId:D}/disconnect");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(new { });
+        using var response = await _client.SendAsync(
+            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var root = await HubApiUtilities.ReadResponseAsync(response, cancellationToken);
+        var status = HubApiUtilities.RequiredString(root, "status");
+        if (status != "DISCONNECTED")
+        {
+            throw new JsonException("Hub returned an unsupported disconnect result.");
+        }
+
+        var locksReleased = 0;
+        if (root.TryGetProperty("locks_released", out var locksEl) &&
+            locksEl.ValueKind == JsonValueKind.Number &&
+            locksEl.TryGetInt32(out var parsedLocks) &&
+            parsedLocks >= 0)
+        {
+            locksReleased = parsedLocks;
+        }
+
+        return new DeviceDisconnectOutcome(status, locksReleased);
     }
 
     public static IssuedPairingGrant ParsePairingGrantResponse(JsonElement root)
