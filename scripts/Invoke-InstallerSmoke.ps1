@@ -12,6 +12,8 @@ Checks:
   shortcuts          Start Menu shortcut "Kandoo" exists and its target file exists
   icon               M-015 §3 brand wiring: app\kandoo.ico is installed as a real .ico, the Start Menu
                      shortcut carries that icon (not the exe's default), and setup.exe itself embeds it
+  arp-icon           DEF-07: the Add/Remove Programs entry exists and both DisplayIcon and
+                     UninstallDisplayIcon point at an existing kandoo.ico (Control Panel / Settings -> Apps)
   app-selfcontained  app\Kandoo.App.runtimeconfig.json declares includedFrameworks (no machine .NET needed)
   first-run-selfcheck  app\Kandoo.App.exe --self-check <file>: the INSTALLED app resolves the installed Hub, starts it,
                      creates the owner session and writes KANDOO_SETUP_OK (catches path/layout/bootstrap bugs)
@@ -172,7 +174,107 @@ Invoke-Check 'icon' {
     "app icon $imageCount images ($($bytes.Length) bytes), shortcut icon = $iconFile, setup.exe icon $setupIconSummary"
 }
 
-# 5. The MAUI app must not need a machine-wide .NET -------------------------------------------------
+# 5. DEF-07: the Control Panel / Settings -> Apps entry must show the Kandoo icon -----------------
+# The uninstall entry ("اینستال" to the owner) had no icon at all, because no DisplayIcon value
+# was ever written. This check reads the Add/Remove Programs key the installer just created and
+# requires both values to exist and to point at a file that is really on disk: a stale path shows
+# a blank icon in Control Panel, which is the exact symptom being fixed.
+Invoke-Check 'arp-icon' {
+    Assert-Installed
+
+    # Inno Setup writes under HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\<AppId>.
+    # A 32-bit installer on a 64-bit OS lands in the WOW6432Node view, and installing with /DIR
+    # into a non-per-machine-user folder can leave the key in the 64-bit view, so all three
+    # views are probed rather than assuming one. REGEDIT32/64 views are read through .NET's
+    # RegistryKey.OpenBaseKey because PowerShell's Registry:: provider follows the process bitness.
+    $appId = '{4F1C2A3E-8B6D-4E1F-9C2D-7A3B5E1D9F40}'
+    $uninstallRoot = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    $views = @(
+        @{ Name = 'Default';    View = [Microsoft.Win32.RegistryView]::Default },
+        @{ Name = 'Registry32'; View = [Microsoft.Win32.RegistryView]::Registry32 },
+        @{ Name = 'Registry64'; View = [Microsoft.Win32.RegistryView]::Registry64 }
+    )
+
+    $found = $null
+    $searched = [System.Collections.Generic.List[string]]::new()
+    foreach ($view in $views) {
+        $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $view.View)
+        try {
+            # Inno can write the key as <AppId> or, after an administrative/per-user install of
+            # the same AppId, as <AppId>_is1. Accept the exact name first, then any _isN variant,
+            # so the check asserts the icon rather than a particular Inno key-naming quirk.
+            $keyName = $null
+            $parentKey = $base.OpenSubKey($uninstallRoot)
+            if ($null -ne $parentKey) {
+                $candidates = @($parentKey.GetSubKeyNames() | Where-Object { $_ -eq $appId -or $_ -match "^$([regex]::Escape($appId))_is\d+$" })
+                if ($candidates -contains $appId) { $keyName = $appId }
+                elseif ($candidates.Count -gt 0) { $keyName = $candidates[0] }
+                $parentKey.Close()
+            }
+            $key = if ($null -ne $keyName) { $base.OpenSubKey("$uninstallRoot\$keyName") } else { $null }
+            if ($null -eq $key) {
+                # Also list the AppName entries, so a failure says what IS installed instead of
+                # only that the exact AppId was missing (AppId/AppName mismatch is a real defect).
+                $names = @()
+                $parent = $base.OpenSubKey($uninstallRoot)
+                if ($null -ne $parent) {
+                    foreach ($sub in @($parent.GetSubKeyNames())) {
+                        if ($sub -match 'Kandoo') {
+                            $appName = $parent.OpenSubKey($sub)
+                            if ($null -ne $appName) { $names += "$sub=$($appName.GetValue('DisplayName'))" }
+                        }
+                    }
+                    $parent.Close()
+                }
+                $searched.Add("$($view.Name): no key" + $(if ($names.Count) { " (Kandoo-ish keys: $($names -join ', '))" } else { '' }))
+                continue
+            }
+
+            $displayIcon = [string]$key.GetValue('DisplayIcon')
+            $uninstallIcon = [string]$key.GetValue('UninstallDisplayIcon')
+            $displayName = [string]$key.GetValue('DisplayName')
+            $key.Close()
+            $searched.Add("$($view.Name): DisplayIcon='$displayIcon' UninstallDisplayIcon='$uninstallIcon'")
+            $found = [pscustomobject]@{
+                View             = $view.Name
+                DisplayName      = $displayName
+                DisplayIcon      = $displayIcon
+                UninstallDisplayIcon = $uninstallIcon
+            }
+            break
+        }
+        finally {
+            $base.Close()
+        }
+    }
+
+    if ($null -eq $found) {
+        throw "no Add/Remove Programs key for $appId | " + ($searched -join ' | ')
+    }
+
+    # Both values must be present: Inno writes DisplayIcon and UninstallDisplayIcon, and a
+    # regression that sets only one would still leave an entry somewhere without the brand mark.
+    foreach ($value in @(@{ Name = 'DisplayIcon'; Value = $found.DisplayIcon },
+                         @{ Name = 'UninstallDisplayIcon'; Value = $found.UninstallDisplayIcon })) {
+        if ([string]::IsNullOrWhiteSpace($value.Value)) {
+            throw "$($value.Name) is missing in the ARP entry ($($found.View) view, DisplayName='$($found.DisplayName)') | " + ($searched -join ' | ')
+        }
+
+        # Strip an optional ",<index>" suffix and the quotes Inno may add around a spaced path.
+        $path = ($value.Value -replace ',\s*-?\d+\s*$', '').Trim().Trim('"')
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            throw "$($value.Name) points at a file that does not exist: '$path'"
+        }
+        if ([System.IO.Path]::GetFileName($path) -ne 'kandoo.ico') {
+            throw "$($value.Name) points at '$path', not the brand kandoo.ico"
+        }
+    }
+
+    $finalPath = ($found.DisplayIcon -replace ',\s*-?\d+\s*$', '').Trim().Trim('"')
+    "ARP entry '$($found.DisplayName)' ($($found.View) view): DisplayIcon and UninstallDisplayIcon -> $finalPath"
+}
+
+# 6. The MAUI app must not need a machine-wide .NET -------------------------------------------------
 Invoke-Check 'app-selfcontained' {
     Assert-Installed
     $rc = Join-Path $InstallDir 'app\Kandoo.App.runtimeconfig.json'
@@ -181,7 +283,7 @@ Invoke-Check 'app-selfcontained' {
     'app runtimeconfig declares includedFrameworks'
 }
 
-# 6. First-run flow of the INSTALLED app (headless self-check) ---------------------------------------
+# 7. First-run flow of the INSTALLED app (headless self-check) ---------------------------------------
 Invoke-Check 'first-run-selfcheck' {
     Assert-Installed
     $appDir = Join-Path $InstallDir 'app'
@@ -206,7 +308,7 @@ Invoke-Check 'first-run-selfcheck' {
     }
 }
 
-# 7. Hub from the INSTALLED folder -----------------------------------------------------------------
+# 8. Hub from the INSTALLED folder -----------------------------------------------------------------
 Invoke-Check 'hub-health' {
     Assert-Installed
     $hubDir = Join-Path $InstallDir 'hub'
@@ -233,7 +335,7 @@ Invoke-Check 'hub-health' {
     }
 }
 
-# 8. MAUI app (SOFT: reported as a warning, does not fail the job) ----------------------------------
+# 9. MAUI app (SOFT: reported as a warning, does not fail the job) ----------------------------------
 Invoke-Check 'maui-app' -Soft {
     Assert-Installed
     $appDir = Join-Path $InstallDir 'app'

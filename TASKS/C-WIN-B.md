@@ -11,7 +11,7 @@
 - **DEF-04 contrast (owner override of the board's dim values):** the dashboard wore the light-only shared
   styles while `PageStyle` flips to the dark ladder (`Ink #2B1D0E` on `DarkPage #1F1710` = 1.08:1). It now
   merges `StoreTheme.xaml` and every text pair clears 4.5:1 in light **and** dark; the changed hexes are
-  listed in decision 100 for the PM.
+  listed in decision 101 for the PM.
 - **DEF-06 proportions:** full-width button column replaced by a 1080 px-capped column, two-column primary
   row, three-column quick-access grid, themed panels with 12 px radius and 52 px tiles. Behaviour unchanged
   (all `x:Name`s and handlers asserted by `CWinBDashboardTests`).
