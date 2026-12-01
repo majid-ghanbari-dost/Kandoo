@@ -306,3 +306,26 @@ A second live check after the targeted comments found new commits and CI movemen
 - **Python #41:** all three latest runs 46592340120 / 46592340967 / 46592340135 are now green. E-71 remains synthetic-only; E-74 remains partial.
 
 The above branch-behind counts are GitHub compare results against current `main` (current main tip at the time of this addendum: `3f37dfebcf6a1ee8281ed6cb4489c55bd477fcd6`). The 10-behind branches include #100 and the subsequent manager documentation commits; the 60/160-behind lanes need careful normal integration. No force-push is authorized.
+
+
+---
+
+## R-023 (2026-12-01) — idle-lane reconciliation and next dispatch requested
+
+The PO reports that C-AND-STORE, C-WIN-A, PHP-A, PHP-B and C-HOLOO are currently idle. I rechecked the live GitHub state before proposing any restart.
+
+### Verified disposition
+
+- **PHP-A:** completed the Round-1 review/local-kit follow-up; PR #52 is merged at `091103173eea34688443bf20bed3f2c8814c0cda`. The associated CI and Windows smoke runs were green. No unfinished Round-1 PHP-A deliverable is evidenced.
+- **PHP-B:** P-34 round 2 PR #53 is merged; its CI and Windows smoke were green. No unfinished Round-1 PHP-B deliverable is evidenced.
+- **C-HOLOO:** PR #119 is now CLOSED/MERGED at head `531a48d67926294dd7fc6fc7f7b45008abf25252`. The PR adds the five missing Phase-2 migration/idempotency tests and reports that the underlying incremental-sync/shadow-store implementation had already landed in earlier PRs. Treat the dispatched C-93 Phase-2 task as delivered; do not reopen it without a new finding.
+- **C-AND-STORE:** PR #116 is open and green, head `f74542afcc9eb3b0bb5a2fd3b910c68f48450a76`, but it is a test-only review-queue verification. The actual next Android Store product flow remains outstanding; the PR itself records that the invoices list is unavailable until the Hub invoices-list route exists.
+- **C-WIN-A:** PR #88 remains OPEN/DRAFT, head `07eaf0e2bec316336a25a941ee5c2b544e07ace1`, GitHub reports `mergeable=false`. Its body still says the quality gate is not passed: no Setup step-2 board screenshot, no completed Windows visual audit, and RUN-LOCAL update remains outside its scope. It has not demonstrated the required integration with current main.
+
+### Management decision requested
+
+The standing one-agent-per-repository rule means C-WIN-A and C-AND-STORE must not be restarted concurrently against the same Kandoo repository. Please issue a clear priority order for these two Kandoo lanes and define the next bounded task for the lane that waits.
+
+Please also decide whether PHP-A and PHP-B should be considered **closed for this MVP round** or receive a new, explicit follow-on task. Their previous assignments are complete; do not restart them on duplicate work. C-HOLOO likewise needs a new task only if there is a specific remaining Phase-2 acceptance gap or a new C-93 priority.
+
+Until your instruction arrives, I will not invent new scope, duplicate completed work, or run conflicting agents in the same repository. The current unfinished deliverables remain tracked in the Round-1 dispatch and R-022 audit.
