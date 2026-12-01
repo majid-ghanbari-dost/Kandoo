@@ -144,8 +144,8 @@ internal static class WindowChrome
         try
         {
             Microsoft.UI.Xaml.FrameworkElement? content = window.Content as Microsoft.UI.Xaml.FrameworkElement;
-            float xamlScale = content?.XamlRoot?.RasterizationScale ?? 0f;
-            if (xamlScale > 0.5f)
+            double xamlScale = content?.XamlRoot?.RasterizationScale ?? 0.0;
+            if (xamlScale > 0.5)
             {
                 scale = xamlScale;
             }
