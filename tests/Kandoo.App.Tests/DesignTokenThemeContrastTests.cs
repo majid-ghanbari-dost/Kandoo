@@ -67,7 +67,7 @@ public sealed class DesignTokenThemeContrastTests
         foreach (var key in new[]
         {
             "DarkPage", "DarkCard", "DarkInput", "DarkBorder",
-            "DarkText", "DarkMuted", "DarkMutedDeep", "DarkReview", "DarkWax",
+            "DarkText", "DarkMuted", "DarkMutedDeep", "DarkReview", "DarkWax", "DarkGreen",
         })
         {
             Assert.True(t.ContainsKey(key), $"dark token {key} missing from DesignTokens.xaml");
@@ -82,6 +82,12 @@ public sealed class DesignTokenThemeContrastTests
             ("DarkMuted", "DarkPage"),
             ("DarkMuted", "DarkCard"),
             ("DarkMuted", "DarkInput"),
+            ("DarkMuted", "DarkWax"),      // placeholder in dark wax rows
+            ("DarkMutedDeep", "DarkWax"),  // helper text on dark wax cards
+            ("DarkGreen", "DarkCard"),     // amount/inline success text on cards
+            ("DarkGreen", "DarkPage"),
+            ("DarkGreen", "DarkWax"),
+            ("DarkGreen", "DarkInput"),
             ("DarkMutedDeep", "DarkPage"),
             ("DarkMutedDeep", "DarkCard"),
             ("DarkMutedDeep", "DarkInput"),
