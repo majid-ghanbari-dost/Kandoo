@@ -12,6 +12,13 @@ namespace Kandoo.App.Tests;
 /// </summary>
 public sealed class CustomerInvoiceDarkModeTests
 {
+    private static string Shorthand(string hex) =>
+        $"#{hex[1]}{hex[3]}{hex[5]}"; // #AABBCC -> #ABC
+
+    private static bool BoardHas(string board, string hex) =>
+        board.Contains(hex, StringComparison.OrdinalIgnoreCase)
+        || board.Contains(Shorthand(hex), StringComparison.OrdinalIgnoreCase);
+
     private static string Board(string name) =>
         File.ReadAllText(P31VectorReplayTests.FindRepositoryFile($"docs/design/{name}.dc.html"));
 
@@ -26,6 +33,7 @@ public sealed class CustomerInvoiceDarkModeTests
         var light = CustomerScreenPalette.Light;
 
         // Every light hex must literally appear in the approved boards (board wins, M-016).
+        // Boards write some colors in shorthand (#fff), so accept that form too.
         foreach (var (hex, label) in new[]
                  {
                      (light.PageBackgroundHex, "page surface"),
@@ -36,11 +44,11 @@ public sealed class CustomerInvoiceDarkModeTests
                      (light.StrokeHex, "strokes"),
                      (light.HoneyHex, "honey accent"),
                      (light.ReviewHex, "review accent"),
+                     (light.NavSurfaceHex, "nav surface"),
                  })
         {
             Assert.True(
-                invoices.Contains(hex, StringComparison.OrdinalIgnoreCase)
-                || detail.Contains(hex, StringComparison.OrdinalIgnoreCase),
+                BoardHas(invoices, hex) || BoardHas(detail, hex),
                 $"{label} {hex} is not on the Customer-Invoices-v2 / Customer-Invoice-Detail boards");
         }
 
