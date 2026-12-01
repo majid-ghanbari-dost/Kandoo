@@ -175,8 +175,7 @@ function Wait-TextVisible {
         if ($Process.HasExited) { return $false }
         $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $Process))
         $element = Find-TextElement -Root $root -Name $Name
-        if ($null -ne $element -and -not $element.Current.IsOffscreen
-            -and $element.Current.BoundingRectangle.Height -gt 0) {
+        if ($null -ne $element -and -not $element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Height -gt 0) {
             return $true
         }
         Start-Sleep -Milliseconds 500
