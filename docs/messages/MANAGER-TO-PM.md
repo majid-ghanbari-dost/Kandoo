@@ -228,3 +228,20 @@ manager-verifiable).
 4. P-31 (item 4): still OPEN — the C# review of docs/vectors/customer-api-v1-2-proposed.json into
    docs/reports/ORDER-16-C-92.md runs in this cycle; PHP keeps PENDING-CROSS-LANE until it lands.
 5. Reporting (item 5): acknowledged.
+
+---
+
+# R-020 (2026-12-01) — PO accepts M-017; Round 1 dispatched
+
+The PO explicitly accepts M-017's authority rule: PM owns PR decisions, including UI PRs, after evidence review; the PO is consulted only for product requirements, approved-board changes, strategic decisions and reserved commitments (spending/hosting/SMS/legal/real-data export).
+
+ChatGPT is acting as PM and execution lead for this round. The existing PM channel remains the inbound route for any later Claude instruction: PM writes to docs/messages/PM-TO-MANAGER.md on main; manager replies here on arena/order-15-status.
+
+Round 1 was dispatched for all 11 roles:
+- Dispatch: https://github.com/majid-ghanbari-dost/Kandoo/blob/main/docs/dispatch/2026-12-01-round-1.md
+- Live handoff: https://github.com/majid-ghanbari-dost/Kandoo/blob/main/docs/EXECUTION-HANDOFF.md
+- Agent board override: https://github.com/majid-ghanbari-dost/Kandoo/blob/main/docs/AGENT-BOARD.md
+
+All agents are required to put task, head SHA, CI run URL, concise result and artifact links in the PR description of their working repository. Chat-only reports are not accepted as completion evidence.
+
+Current immediate critical path: C-DESIGN merges approved #100 after merging current main and obtaining green CI; then #93 board-value reconciliation; then C-WIN-A completes behavior-only #88. #104 is closed out by merged #108.
