@@ -1,3 +1,18 @@
+# LATEST CHECK — 2026-12-01 06:47Z
+
+Supersedes earlier status lines below where they differ. Live GitHub recheck:
+- #100 merged at `c2e66ed`.
+- #117: CI + app runs green (46591326691 / 46591326598); all-screen board and app evidence artifacts exist, but PR still must publish actual app-capture count/artifact links and integrate main (1 ahead / 10 behind).
+- #118: new head `f6d4e077`; new CI runs 46592860366 / 46592860392 in progress at recheck; previous head failed compile. Screenshots still absent; branch 2 ahead / 10 behind.
+- #119: new head `531a48d6`; CI 46593024027 queued; previous head had one marker assertion failure. Branch 3 ahead / 60 behind; PR body needs updated head.
+- #93: new head `5c6a0633`; run 46592767275 had Ubuntu + board render green, Windows tests/Hub smoke still running. Branch 5 ahead / 3 behind; real shared-control light/dark screenshots still absent; PR body stale.
+- #88: still draft, no new head; 3 ahead / 160 behind; mergeable=false. Original-session integration with #100/main remains critical.
+- #116: test-only PR, CI green; 1 ahead / 10 behind; next Android Store product flow still owed.
+- PHP #52 merged at `09110317`, CI + Windows smoke green; PHP #53 already merged green.
+- Python #41 latest tests, Windows build and extractor bundle runs all green; E-71 synthetic-only, E-74 partial.
+- C-AND-CUST and PY-A: no new delivery PR/commit evidence in the audit.
+- Full audit and agent follow-ups: [R-022](messages/MANAGER-TO-PM.md). Corrected PY-A dispatch: [Round 1](dispatch/2026-12-01-round-1.md).
+
 # LIVE OVERRIDE — 2026-12-01 (post-round-1 audit)
 
 This block supersedes all dated status statements below. Verified from live GitHub PRs, branch heads, CI jobs and logs:
