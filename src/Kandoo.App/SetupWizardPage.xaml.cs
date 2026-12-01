@@ -61,7 +61,7 @@ public partial class SetupWizardPage : ContentPage
     private static readonly Color DarkTextColor = Color.FromArgb("#F4EBDD");
     private static readonly Color DarkMutedColor = Color.FromArgb("#B9AC93");
     private static readonly Color DarkMutedDeepColor = Color.FromArgb("#CDBC9F");
-    private static readonly Color DarkBorderColor = Color.FromArgb("#4A3E31");
+    private static readonly Color DarkBorderColor = Color.FromArgb("#8C7A68"); // matches DesignTokens DarkBorder (WCAG 1.4.11, >= 3:1)
     private static readonly Color DarkReviewColor = Color.FromArgb("#F19B6C");
     private static readonly Color LightBorderStrongColor = Color.FromArgb("#C9B88E");
     private static readonly Color ReviewLightColor = Color.FromArgb("#9A3B0A");
