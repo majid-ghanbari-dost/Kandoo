@@ -51,7 +51,7 @@ public sealed class KandooBrandIconWiringTests
 
         // Every shortcut created by the installer carries the brand icon explicitly (the
         // Start Menu app entry, the uninstall entry, the optional desktop icon).
-        var iconLines = Regex.Matches(iss, "IconFilename:[^\"\\n]*kandoo.ico").Count;
+        var iconLines = Regex.Matches(iss, "IconFilename:[^\n]*kandoo.ico").Count;
         Assert.True(iconLines >= 3, $"expected >= 3 IconFilename: ...kandoo.ico entries, found {iconLines}");
 
         // No shortcut may fall back to an exe/default icon placeholder.
