@@ -962,6 +962,65 @@ jobs:
           $manifestNotes = "sha256 manifest for Kandoo-Setup-x64.exe (Stage-2 candidate, PR #123, commit $sha)."
           scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $manifestPath -AssetName 'Kandoo-Setup-x64.manifest.txt' -Notes $manifestNotes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
 
+      # PO 2026-12-01 §11(6): the published candidate is downloaded BACK from the release and its
+      # SHA256 is compared against the manifest asset — real verification from the published bytes,
+      # not just what was uploaded. Fails the step (and the job) on any mismatch.
+      - name: Verify the published candidate (download + SHA256 vs manifest)
+        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'stage2-verify'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          gh release download stage2-candidate --repo $env:GITHUB_REPOSITORY --dir $dir --clobber
+          $exe = Join-Path $dir 'Kandoo-Setup-x64.exe'
+          $manifest = Join-Path $dir 'Kandoo-Setup-x64.manifest.txt'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "downloaded exe missing: $exe" }
+          if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw "downloaded manifest missing: $manifest" }
+          $computed = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bytes = (Get-Item -LiteralPath $exe).Length
+          $manifestRaw = Get-Content -LiteralPath $manifest -Raw
+          $expected = $null
+          if ($manifestRaw -match '(?im)^sha256=([0-9a-fA-F]{64})\s*$') { $expected = $Matches[1].ToLowerInvariant() }
+          if (-not $expected) { Write-Host '::error::CANDIDATE_VERIFY manifest carries no sha256= line'; throw 'manifest sha256 missing' }
+          Write-Host "CANDIDATE_EXE_BYTES=$bytes"
+          Write-Host "CANDIDATE_SHA256_COMPUTED=$computed"
+          Write-Host "CANDIDATE_SHA256_MANIFEST=$expected"
+          Write-Host "::notice::CANDIDATE_SHA256_COMPUTED=$computed"
+          Write-Host "::notice::CANDIDATE_SHA256_MANIFEST=$expected"
+          Get-Content -LiteralPath $manifest | ForEach-Object { Write-Host $_ }
+          if ($expected -ne $computed) {
+            Write-Host "::error::CANDIDATE_SHA256_MISMATCH computed=$computed manifest=$expected"
+            throw 'SHA256 of the downloaded candidate does not match the manifest'
+          }
+          Write-Host 'CANDIDATE_SHA256_VERIFY_OK'
+
+      # PO 2026-12-01 §11(7): standalone exe + delivery archive (exe + manifest + SHA256SUMS) +
+      # manifest — all three, one place (the stage2-candidate prerelease). The archive is what the
+      # PO passes around for evaluation; the exe inside it is byte-identical to the verified asset.
+      - name: Build and publish the delivery archive
+        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'stage2-verify'   # populated by the verify step above
+          $exe = Join-Path $dir 'Kandoo-Setup-x64.exe'
+          $manifest = Join-Path $dir 'Kandoo-Setup-x64.manifest.txt'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "verified exe missing: $exe" }
+          $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath (Join-Path $dir 'SHA256SUMS.txt') -Value "$sha  Kandoo-Setup-x64.exe" -Encoding ascii
+          $zip = Join-Path $env:RUNNER_TEMP 'Kandoo-Stage2-Delivery.zip'
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -LiteralPath $exe, $manifest, (Join-Path $dir 'SHA256SUMS.txt') -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host "DELIVERY_ZIP_BYTES=$((Get-Item -LiteralPath $zip).Length)"
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $zip -AssetName 'Kandoo-Stage2-Delivery.zip' -Notes "Delivery archive for the Stage-2 candidate (PR #123), built from $sha7: exe + sha256 manifest + SHA256SUMS.txt. NOT a released build." -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
+          Write-Host 'DELIVERY_ARCHIVE_PUBLISHED'
+
       - name: Upload C-87 setup.exe (C-87-fix-12)
         uses: actions/upload-artifact@v4
         if: success()
@@ -1007,6 +1066,63 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+
+  # PO 2026-12-01 §3/§4/§5 evidence: SILENT-INSTALL the freshly built candidate and capture the
+  # REAL installed app through the REAL setup path (light+dark, title bar included), including
+  # below-minimum resize attempts (OS clamp) and the work-area maximum. The frames are committed
+  # to this branch under docs/evidence/<sha7>/ (docs/** is paths-ignored, so this never re-triggers
+  # CI or moves the stage2-candidate tag) and uploaded as an artifact. Branch-only.
+  stage2-evidence:
+    name: Stage-2 evidence captures (windows-latest)
+    needs: [windows-installer]
+    if: github.ref == 'refs/heads/arena/17c1114d-kandoo' && github.event_name == 'push'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: true
+
+      - name: Download the built installer
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-hub-c87-setup-exe
+          path: packaging/HubPilot/Output
+
+      - name: Silent-install the candidate and capture the installed app (light+dark)
+        shell: pwsh
+        run: |
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts -EvidenceCopyDirectory "docs/evidence/$sha7"
+
+      - name: Upload evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-stage2-evidence
+          path: artifacts/stage2-evidence/*
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit the evidence frames to the branch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          $evidence = "docs/evidence/$sha7"
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "no evidence at $evidence" }
+          git config user.name 'Kandoo C-DESIGN'
+          git config user.email 'c-design@kandoo.local'
+          git add -f "$evidence"
+          $status = git status --porcelain
+          if (-not $status) { Write-Host 'EVIDENCE_NOTHING_TO_COMMIT'; exit 0 }
+          git commit -m "docs(evidence): stage-2 installed-app captures for $sha7 [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+          Write-Host "EVIDENCE_PUSHED docs/evidence/$sha7"
 
   installer-smoke:
     name: Installer smoke (windows-latest)
