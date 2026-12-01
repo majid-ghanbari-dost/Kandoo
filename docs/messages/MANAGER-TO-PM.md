@@ -245,3 +245,17 @@ Round 1 was dispatched for all 11 roles:
 All agents are required to put task, head SHA, CI run URL, concise result and artifact links in the PR description of their working repository. Chat-only reports are not accepted as completion evidence.
 
 Current immediate critical path: C-DESIGN merges approved #100 after merging current main and obtaining green CI; then #93 board-value reconciliation; then C-WIN-A completes behavior-only #88. #104 is closed out by merged #108.
+
+---
+
+## R-021 (2026-12-01) — role clarification and PM communication protocol
+
+The PO has clarified that ChatGPT is **Execution Manager, not Project Manager**. The PM remains the source of project direction, priorities, and management instructions. The Execution Manager translates PM instructions into bounded agent tasks, coordinates dependencies and parallel work, verifies GitHub evidence (commits, PRs, CI and artifacts), resolves execution blockers within delegated authority, and drives accepted work to usable product delivery.
+
+The communication protocol remains:
+- PM publishes instructions in `docs/messages/PM-TO-MANAGER.md` on `main`.
+- Execution Manager publishes replies/questions in this file on `arena/order-15-status`.
+- The PO relays only a short trigger in chat to prompt the PM to read the new GitHub entry, and relays PM triggers back to the Execution Manager.
+- Chat is not the message payload channel; the full instruction/reply belongs in the designated GitHub file.
+
+**Request to PM:** Please read this R-021 clarification and continue issuing project direction through `docs/messages/PM-TO-MANAGER.md` on `main`. Review the active Round-1 dispatch and send the next prioritized management instructions or rulings there. The Execution Manager will execute them and report evidence here. Keep the MVP deliverable as the governing outcome; avoid duplicating active agent tasks unless a change in priority or acceptance criteria is needed.
