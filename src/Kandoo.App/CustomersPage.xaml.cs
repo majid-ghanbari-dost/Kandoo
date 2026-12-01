@@ -179,7 +179,7 @@ public partial class CustomersPage : ContentPage
         wrapper.Add(new BoxView
         {
             HeightRequest = 1,
-            Color = StoreSidebarHelper.DividerCream
+            Color = StoreThemeColors.CardHairline
         });
 
         var grid = new Grid
@@ -193,7 +193,7 @@ public partial class CustomersPage : ContentPage
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8,
-            BackgroundColor = isSelected ? Color.FromArgb("#FFF4D6") : Colors.White
+            BackgroundColor = isSelected ? StoreThemeColors.SelectedRow : StoreThemeColors.Card
         };
 
         grid.Add(new Label
@@ -201,7 +201,7 @@ public partial class CustomersPage : ContentPage
             Text = row.Name,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreThemeColors.PrimaryText,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -210,7 +210,7 @@ public partial class CustomersPage : ContentPage
             Text = row.Phone,
             FontFamily = "Vazirmatn",
             FontSize = 14,
-            TextColor = StoreSidebarHelper.MutedInk,
+            TextColor = StoreThemeColors.MutedDeepText,
             VerticalOptions = LayoutOptions.Center
         }, 1, 0);
 
@@ -219,7 +219,7 @@ public partial class CustomersPage : ContentPage
             Text = row.TotalDisplay,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
-            TextColor = StoreSidebarHelper.Green,
+            TextColor = StoreThemeColors.GreenInlineText,
             VerticalOptions = LayoutOptions.Center
         }, 2, 0);
 
@@ -228,7 +228,7 @@ public partial class CustomersPage : ContentPage
             Text = row.OutstandingDisplay,
             FontFamily = row.OutstandingRials > 0 ? "Vazirmatn-Bold" : "Vazirmatn",
             FontSize = 14,
-            TextColor = row.OutstandingRials > 0 ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink,
+            TextColor = row.OutstandingRials > 0 ? StoreThemeColors.ReviewInlineText : StoreThemeColors.PrimaryText,
             VerticalOptions = LayoutOptions.Center
         }, 3, 0);
 
@@ -253,13 +253,13 @@ public partial class CustomersPage : ContentPage
             DetailPhoneLabel.Text = "—";
             DetailTotalLabel.Text = "۰ ریال";
             DetailOutstandingLabel.Text = "۰ ریال";
-            DetailOutstandingLabel.TextColor = StoreSidebarHelper.Ink;
+            DetailOutstandingLabel.TextColor = StoreThemeColors.PrimaryText;
             RecentInvoicesStack.Add(new Label
             {
                 Text = "برای مشاهدهٔ جزئیات و آخرین فاکتورها، یک مشتری را از فهرست انتخاب کنید.",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = StoreThemeColors.MutedDeepText
             });
             return;
         }
@@ -269,8 +269,8 @@ public partial class CustomersPage : ContentPage
         DetailTotalLabel.Text = customer.TotalDisplay;
         DetailOutstandingLabel.Text = customer.OutstandingDisplay;
         DetailOutstandingLabel.TextColor = customer.OutstandingRials > 0
-            ? StoreSidebarHelper.Review
-            : StoreSidebarHelper.Ink;
+            ? StoreThemeColors.ReviewInlineText
+            : StoreThemeColors.PrimaryText;
 
         if (customer.Invoices.Count == 0)
         {
@@ -279,7 +279,7 @@ public partial class CustomersPage : ContentPage
                 Text = "فاکتور ثبت‌شده‌ای برای نمایش وجود ندارد.",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = StoreThemeColors.MutedDeepText
             });
             return;
         }
@@ -300,20 +300,20 @@ public partial class CustomersPage : ContentPage
                 Text = invoice.InvoiceNumber,
                 FontFamily = "Vazirmatn",
                 FontSize = 14,
-                TextColor = StoreSidebarHelper.Ink
+                TextColor = StoreThemeColors.PrimaryText
             }, 0, 0);
             invRow.Add(new Label
             {
                 Text = invoice.AmountDisplay,
                 FontFamily = "Vazirmatn-Bold",
                 FontSize = 14,
-                TextColor = StoreSidebarHelper.Ink
+                TextColor = StoreThemeColors.PrimaryText
             }, 1, 0);
             RecentInvoicesStack.Add(invRow);
             RecentInvoicesStack.Add(new BoxView
             {
                 HeightRequest = 1,
-                Color = StoreSidebarHelper.DividerCream
+                Color = StoreThemeColors.CardHairline
             });
         }
     }
@@ -339,7 +339,7 @@ public partial class CustomersPage : ContentPage
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
-        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.Stroke = hasError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.CardHairline;
         EmptyState.StrokeThickness = hasError ? 2 : 1;
         RetryLoadButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
@@ -347,7 +347,7 @@ public partial class CustomersPage : ContentPage
         EmptyTitleLabel.Text = hasError
             ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
             : "هیچ مشتری ثبت نشده است";
-        EmptyTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
+        EmptyTitleLabel.TextColor = hasError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.PrimaryText;
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
                 ? "ارتباط با سرویس هاب فروشگاه برقرار نشد. پس از بررسی هاب، «تلاش دوباره» را بزنید."

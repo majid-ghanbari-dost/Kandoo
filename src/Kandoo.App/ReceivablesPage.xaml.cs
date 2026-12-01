@@ -46,7 +46,7 @@ public sealed partial class ReceivablesPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.TextColor = StoreThemeColors.ReviewInlineText;
             StatusLabel.Text = "نشست فعال هاب برای مشاهدهٔ طلب از مشتری‌ها لازم است.";
             UpdateEmptyState(
                 isEmpty: true,
@@ -80,7 +80,7 @@ public sealed partial class ReceivablesPage : ContentPage
                 : FormattableString.Invariant($"{summary.ReceivableInvoiceCount:N0} فاکتور دارای طلب");
 
             RenderDebtors(debtors, summary.ReceivableOutstandingRials);
-            StatusLabel.TextColor = StoreSidebarHelper.Green;
+            StatusLabel.TextColor = StoreThemeColors.GreenInlineText;
             StatusLabel.Text = "جمع طلب و بدهکاران از رویدادهای قطعی هاب بارگذاری شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -88,7 +88,7 @@ public sealed partial class ReceivablesPage : ContentPage
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ReceivablesPage), exception, _settings);
             ReceivableItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
-            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.TextColor = StoreThemeColors.ReviewInlineText;
             StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت اطلاعات طلب.";
             UpdateEmptyState(
                 isEmpty: true,
@@ -115,7 +115,7 @@ public sealed partial class ReceivablesPage : ContentPage
 
         foreach (var debtor in debtors)
         {
-            ReceivableItems.Add(new BoxView { HeightRequest = 1, Color = StoreSidebarHelper.DividerCream });
+            ReceivableItems.Add(new BoxView { HeightRequest = 1, Color = StoreThemeColors.CardHairline });
             var grid = new Grid
             {
                 ColumnDefinitions =
@@ -129,18 +129,18 @@ public sealed partial class ReceivablesPage : ContentPage
                 Padding = new Thickness(16, 12),
                 ColumnSpacing = 8
             };
-            grid.Add(new Label { Text = debtor.Name, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 0, 0);
-            grid.Add(new Label { Text = debtor.Phone, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 1, 0);
-            grid.Add(new Label { Text = debtor.OutstandingDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Review, VerticalOptions = LayoutOptions.Center }, 2, 0);
-            grid.Add(new Label { Text = debtor.OldestUnpaidDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 3, 0);
+            grid.Add(new Label { Text = debtor.Name, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreThemeColors.PrimaryText, VerticalOptions = LayoutOptions.Center }, 0, 0);
+            grid.Add(new Label { Text = debtor.Phone, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreThemeColors.MutedDeepText, VerticalOptions = LayoutOptions.Center }, 1, 0);
+            grid.Add(new Label { Text = debtor.OutstandingDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreThemeColors.ReviewInlineText, VerticalOptions = LayoutOptions.Center }, 2, 0);
+            grid.Add(new Label { Text = debtor.OldestUnpaidDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreThemeColors.MutedDeepText, VerticalOptions = LayoutOptions.Center }, 3, 0);
 
             var settleBtn = new Button
             {
                 Text = "ثبت پرداخت",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
-                BackgroundColor = StoreSidebarHelper.Wax,
-                TextColor = StoreSidebarHelper.Ink,
+                BackgroundColor = StoreThemeColors.WaxSurface,
+                TextColor = StoreThemeColors.PrimaryText,
                 CornerRadius = 20,
                 MinimumHeightRequest = 38,
                 Padding = new Thickness(14, 4)
@@ -168,7 +168,7 @@ public sealed partial class ReceivablesPage : ContentPage
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
-        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.Stroke = hasError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.CardHairline;
         EmptyState.StrokeThickness = hasError ? 2 : 1;
         RetryButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
@@ -176,7 +176,7 @@ public sealed partial class ReceivablesPage : ContentPage
         EmptyTitleLabel.Text = hasError
             ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
             : "طلب باز از مشتری‌ها وجود ندارد";
-        EmptyTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
+        EmptyTitleLabel.TextColor = hasError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.PrimaryText;
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
                 ? "ارتباط با سرویس هاب فروشگاه برقرار نشد. پس از بررسی هاب، «تلاش دوباره» را بزنید."

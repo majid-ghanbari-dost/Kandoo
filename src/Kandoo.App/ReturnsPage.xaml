@@ -3,7 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.ReturnsPage"
              Title="برگشت یا لغو فاکتور"
-             Style="{StaticResource PageStyle}">
+             Style="{StaticResource PageStyle}"
+             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
+                <ResourceDictionary Source="StoreTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -14,18 +24,18 @@
                                  MaximumWidthRequest="980"
                                  HorizontalOptions="Fill">
                 <!-- Header matching Return.dc.html -->
-                <Label Style="{StaticResource TitleStyle}"
+                <Label Style="{StaticResource ThemedTitleStyle}"
                        Text="برگشت یا لغو فاکتور" />
 
                 <HorizontalStackLayout Spacing="12">
                     <Label x:Name="StatusLabel"
-                           Style="{StaticResource CaptionStyle}"
-                           TextColor="#5A4630"
+                           Style="{StaticResource ThemedCaptionStyle}"
+                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
                            IsVisible="False"
                            VerticalOptions="Center" />
                     <Button x:Name="RetryReturnsButton"
                             IsVisible="False"
-                            Style="{StaticResource SecondaryButtonStyle}"
+                            Style="{StaticResource ThemedSecondaryButtonStyle}"
                             BackgroundColor="{StaticResource Honey}"
                             TextColor="{StaticResource Ink}"
                             CornerRadius="8"
@@ -35,9 +45,9 @@
                             Clicked="OnRetryReturnsClicked" />
                     <Button x:Name="CopyErrorButton"
                             IsVisible="False"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            BackgroundColor="{StaticResource Wax}"
-                            TextColor="{StaticResource Ink}"
+                            Style="{StaticResource ThemedSecondaryButtonStyle}"
+                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                             CornerRadius="8"
                             MinimumHeightRequest="38"
                             Padding="12,4"
@@ -47,8 +57,8 @@
 
                 <!-- Main form card matching Return.dc.html -->
                 <Border x:Name="ReturnFormCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
@@ -57,18 +67,18 @@
                             <Label Text="شماره‌ی فاکتور"
                                    FontFamily="{StaticResource FontFamilyBold}"
                                    FontSize="14"
-                                   TextColor="{StaticResource Ink}" />
+                                   TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <Border x:Name="InvoiceNumberBorder"
                                         Grid.Column="0"
-                                        BackgroundColor="#FFFFFF"
-                                        Stroke="#C9B88E"
+                                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                        Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}"
                                         StrokeThickness="1"
                                         Padding="8,0">
                                     <Entry x:Name="InvoiceNumberEntry"
-                                           BackgroundColor="#FFFFFF"
-                                           TextColor="{StaticResource Ink}"
-                                           PlaceholderColor="#5A4630"
+                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                           TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                           PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="16"
                                            MinimumHeightRequest="44"
@@ -78,9 +88,9 @@
                                 </Border>
                                 <Button Grid.Column="1"
                                         x:Name="LookupInvoiceButton"
-                                        Style="{StaticResource SecondaryButtonStyle}"
-                                        BackgroundColor="{StaticResource Wax}"
-                                        TextColor="{StaticResource Ink}"
+                                        Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                        BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                         CornerRadius="8"
                                         Text="بررسی فاکتور"
                                         Clicked="OnLookupInvoiceClicked" />
@@ -91,7 +101,7 @@
                         <Label Text="کالاهای برگشتی"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="15"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
 
                         <VerticalStackLayout x:Name="ReturnedItems"
                                              Spacing="6" />
@@ -102,17 +112,17 @@
                                    Text="کالای مرتبط در انبار"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="14"
-                                   TextColor="#5A4630"
+                                   TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
                                    VerticalOptions="Center" />
                             <Border x:Name="ProductPickerBorder"
                                     Grid.Column="1"
-                                    BackgroundColor="#FFFFFF"
-                                    Stroke="#C9B88E"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}"
                                     StrokeThickness="1"
                                     Padding="8,0">
                                 <Picker x:Name="CatalogProductPicker"
-                                        BackgroundColor="#FFFFFF"
-                                        TextColor="{StaticResource Ink}"
+                                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                         FontFamily="{StaticResource FontFamilyRegular}"
                                         FontSize="15"
                                         MinimumHeightRequest="44"
@@ -125,16 +135,16 @@
                             <Label Text="تعداد برگشتی"
                                    FontFamily="{StaticResource FontFamilyBold}"
                                    FontSize="14"
-                                   TextColor="{StaticResource Ink}" />
+                                   TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
                             <Border x:Name="ReturnQuantityBorder"
-                                    BackgroundColor="#FFFFFF"
-                                    Stroke="#C9B88E"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}"
                                     StrokeThickness="1"
                                     Padding="8,0">
                                 <Entry x:Name="ReturnQuantityEntry"
-                                       BackgroundColor="#FFFFFF"
-                                       TextColor="{StaticResource Ink}"
-                                       PlaceholderColor="#5A4630"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                       TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="16"
                                        MinimumHeightRequest="44"
@@ -149,16 +159,16 @@
                             <Label Text="دلیل (الزامی)"
                                    FontFamily="{StaticResource FontFamilyBold}"
                                    FontSize="14"
-                                   TextColor="{StaticResource Ink}" />
+                                   TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
                             <Border x:Name="ReasonBorder"
-                                    BackgroundColor="#FFFFFF"
-                                    Stroke="#C9B88E"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}"
                                     StrokeThickness="1"
                                     Padding="8,0">
                                 <Entry x:Name="ReasonEntry"
-                                       BackgroundColor="#FFFFFF"
-                                       TextColor="{StaticResource Ink}"
-                                       PlaceholderColor="#5A4630"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                       TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="16"
                                        MinimumHeightRequest="44"
@@ -172,25 +182,25 @@
                             <Label Text="بازپرداخت"
                                    FontFamily="{StaticResource FontFamilyBold}"
                                    FontSize="15"
-                                   TextColor="{StaticResource Ink}" />
+                                   TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
                             <HorizontalStackLayout Spacing="20">
                                 <RadioButton x:Name="RefundCash"
                                              GroupName="RefundMethod"
                                              IsChecked="True"
                                              Content="نقدی"
-                                             TextColor="{StaticResource Ink}"
+                                             TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                              FontFamily="{StaticResource FontFamilyRegular}"
                                              FontSize="15" />
                                 <RadioButton x:Name="RefundCard"
                                              GroupName="RefundMethod"
                                              Content="کارت"
-                                             TextColor="{StaticResource Ink}"
+                                             TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                              FontFamily="{StaticResource FontFamilyRegular}"
                                              FontSize="15" />
                                 <RadioButton x:Name="RefundCredit"
                                              GroupName="RefundMethod"
                                              Content="کسر از طلب"
-                                             TextColor="{StaticResource Ink}"
+                                             TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                              FontFamily="{StaticResource FontFamilyRegular}"
                                              FontSize="15" />
                             </HorizontalStackLayout>
@@ -200,9 +210,9 @@
 
                 <!-- Action button matching Return.dc.html (#9A3B0A) -->
                 <Button x:Name="SubmitReturnButton"
-                        Style="{StaticResource DangerButtonStyle}"
+                        Style="{StaticResource ThemedDangerButtonStyle}"
                         BackgroundColor="{StaticResource Review}"
-                        TextColor="#FFFFFF"
+                        TextColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource OnFillTextLight}}"
                         CornerRadius="8"
                         HorizontalOptions="Start"
                         MinimumWidthRequest="180"
@@ -213,21 +223,21 @@
                 <!-- Footer rule from Return.dc.html -->
                 <Label FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630"
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
                        Text="فاکتور اصلی پاک نمی‌شود. یک رویداد «برگشت» ثبت می‌شود و موجودی و حساب‌ها خودکار اصلاح می‌شوند." />
 
                 <!-- Recent append-only return events -->
                 <Border x:Name="RecentEventsCard"
                         IsVisible="False"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="16">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="رویدادهای برگشت ثبت‌شده در این دستگاه"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="15"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
                         <VerticalStackLayout x:Name="RecentEventsStack"
                                              Spacing="6" />
                     </VerticalStackLayout>

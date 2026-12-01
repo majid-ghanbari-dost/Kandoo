@@ -90,7 +90,7 @@ public partial class ProductsPage : ContentPage
 
     private static void StyleChip(Button chip, bool active)
     {
-        chip.BackgroundColor = active ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        chip.BackgroundColor = active ? StoreThemeColors.Honey : StoreThemeColors.WaxSurface;
         chip.FontFamily = active ? "Vazirmatn-Bold" : "Vazirmatn";
     }
 
@@ -172,7 +172,7 @@ public partial class ProductsPage : ContentPage
         container.Add(new BoxView
         {
             HeightRequest = 1,
-            Color = StoreSidebarHelper.DividerCream
+            Color = StoreThemeColors.CardHairline
         });
 
         var grid = new Grid
@@ -195,7 +195,7 @@ public partial class ProductsPage : ContentPage
             Text = row.CodeDisplay,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreThemeColors.PrimaryText,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -209,7 +209,7 @@ public partial class ProductsPage : ContentPage
             Text = row.Name,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink
+            TextColor = StoreThemeColors.PrimaryText
         });
         var subtitle = row.FormatVariantSubtitle(_groupNamesById);
         if (!string.IsNullOrWhiteSpace(subtitle))
@@ -219,7 +219,7 @@ public partial class ProductsPage : ContentPage
                 Text = subtitle,
                 FontFamily = "Vazirmatn",
                 FontSize = 12,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = StoreThemeColors.MutedDeepText
             });
         }
 
@@ -230,7 +230,7 @@ public partial class ProductsPage : ContentPage
             Text = row.TablePriceDisplay,
             FontFamily = row.IsIncompletePrice ? "Vazirmatn" : "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = row.IsIncompletePrice ? StoreSidebarHelper.MutedInk : StoreSidebarHelper.Green,
+            TextColor = row.IsIncompletePrice ? StoreThemeColors.MutedDeepText : StoreThemeColors.GreenInlineText,
             VerticalOptions = LayoutOptions.Center
         }, 2, 0);
 
@@ -239,7 +239,7 @@ public partial class ProductsPage : ContentPage
             Text = row.StockDisplay,
             FontFamily = "Vazirmatn",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreThemeColors.PrimaryText,
             VerticalOptions = LayoutOptions.Center
         }, 3, 0);
 
@@ -255,7 +255,7 @@ public partial class ProductsPage : ContentPage
                 Text = row.StatusBadgeText,
                 FontFamily = "Vazirmatn-Bold",
                 FontSize = 12.5,
-                TextColor = Colors.White
+                TextColor = StoreThemeColors.OnFillText
             }
         };
         StoreSidebarHelper.ApplyRoundedCorners(badge, 6);
@@ -266,8 +266,8 @@ public partial class ProductsPage : ContentPage
             Text = "ویرایش",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
-            BackgroundColor = StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.Ink,
+            BackgroundColor = StoreThemeColors.WaxSurface,
+            TextColor = StoreThemeColors.PrimaryText,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),
@@ -305,7 +305,7 @@ public partial class ProductsPage : ContentPage
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
-        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.Stroke = hasError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.CardHairline;
         EmptyState.StrokeThickness = hasError ? 2 : 1;
         RetryLoadButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
@@ -313,7 +313,7 @@ public partial class ProductsPage : ContentPage
         EmptyStateTitleLabel.Text = hasError
             ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
             : "هیچ کالایی یافت نشد";
-        EmptyStateTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
+        EmptyStateTitleLabel.TextColor = hasError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.PrimaryText;
         EmptyStateSubtitleLabel.Text = hasError
             ? (isHubOffline
                 ? "ارتباط شبکه با هاب فروشگاه برقرار نشد. پس از بررسی اجرای هاب، «تلاش دوباره» را بزنید."
