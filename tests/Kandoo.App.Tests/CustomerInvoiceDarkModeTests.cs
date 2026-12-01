@@ -109,37 +109,37 @@ public sealed class CustomerInvoiceDarkModeTests
     [Fact]
     public void Capture_Tour_Plan_File_Names_And_Manifest_Are_Honest()
     {
-        CustomerScreenCaptureContext.ResetForTests();
+        CustomerScreenCaptureTour.ResetForTests();
         try
         {
-            CustomerScreenCaptureContext.Activate(null);
-            Assert.True(CustomerScreenCaptureContext.IsActive);
+            CustomerScreenCaptureTour.Activate(null);
+            Assert.True(CustomerScreenCaptureTour.IsActive);
 
             // Four real frames: two screens x light/dark.
-            Assert.Equal(4, CustomerScreenCaptureContext.Plan.Length);
+            Assert.Equal(4, CustomerScreenCaptureTour.Plan.Length);
             Assert.Equal("customer-invoices-light.png",
-                CustomerScreenCaptureContext.FileNameFor(CustomerCaptureScreen.Invoices, AppTheme.Light));
+                CustomerScreenCaptureTour.FileNameFor(CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Light));
             Assert.Equal("customer-invoice-detail-dark.png",
-                CustomerScreenCaptureContext.FileNameFor(CustomerCaptureScreen.Detail, AppTheme.Dark));
+                CustomerScreenCaptureTour.FileNameFor(CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark));
 
             // The fixtures are labelled as synthetic (Decision 30 pattern) in the code and state.
-            var cards = CustomerScreenCaptureContext.SyntheticCards();
+            var cards = CustomerScreenCaptureTour.SyntheticCards();
             Assert.Equal(2, cards.Count);
-            Assert.False(CustomerScreenCaptureContext.SyntheticInvoicesState().IsEmpty);
-            var detail = CustomerScreenCaptureContext.SyntheticDetail();
+            Assert.False(CustomerScreenCaptureTour.SyntheticInvoicesState().IsEmpty);
+            var detail = CustomerScreenCaptureTour.SyntheticDetail();
             Assert.NotEmpty(detail.Items);
             Assert.Contains(detail.DataGaps, g => g.Contains("customer_name"));
 
             // Honesty labels travel with the manifest (checked against the source of truth).
             var source = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
-                "src/Kandoo.App/Logic/CustomerScreenCaptureContext.cs"));
+                "src/Kandoo.App/Logic/CustomerScreenCaptureTour.cs"));
             Assert.Contains("Decision 30", source);
             Assert.Contains("not real data", source);
             Assert.Contains("board values verbatim", source);
         }
         finally
         {
-            CustomerScreenCaptureContext.ResetForTests();
+            CustomerScreenCaptureTour.ResetForTests();
         }
     }
 }

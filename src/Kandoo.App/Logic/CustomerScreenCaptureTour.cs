@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Maui.Controls;
 
 namespace Kandoo.App;
 
@@ -10,37 +9,42 @@ public enum CustomerCaptureScreen
     Detail
 }
 
+/// <summary>Capture-mode theme keys (plain enum so the net8.0 app-tests can pin the plan).</summary>
+public enum CustomerCaptureTheme
+{
+    Light,
+    Dark
+}
+
 /// <summary>
-/// Real-screenshot capture mode for the customer invoice screens (C-AND-CUST, dispatch
-/// 2026-12-01: "Capture real app light/dark screenshots and attach artifacts; synthetic
-/// compositions do not count as app screenshots").
+/// Pure plan/state/fixtures for the real-screenshot capture mode of the customer invoice
+/// screens (C-AND-CUST, dispatch 2026-12-01: "Capture real app light/dark screenshots and
+/// attach artifacts; synthetic compositions do not count as app screenshots").
 ///
-/// The app itself drives this tour (the CI capture script cannot drive the app — its own
-/// header says so), so the frames are REAL app renders in both themes. The populated rows
-/// used during capture are explicit synthetic fixtures in the Decision 30 pattern ("UI layout
-/// preview only") and are labelled as such in the manifest and in this code. Triggered only
-/// by <c>--capture-customer-screens</c> or <c>KANDOO_CAPTURE_SCREENS=1</c> — never implicitly.
+/// The populated rows used during capture are explicit synthetic fixtures in the Decision 30
+/// pattern ("UI layout preview only") and are labelled as such in the manifest and in this
+/// code. The MAUI-side tour driver lives in CustomerScreenCaptureContext (app root); this
+/// class is plain data/logic so the app-tests project (net8.0, no MAUI) can gate it.
 /// </summary>
-public static class CustomerScreenCaptureContext
+public static class CustomerScreenCaptureTour
 {
     public const string DefaultOutputDirectory = "artifacts/screens/customer";
     public const string ManifestFileName = "customer-screens-manifest.json";
 
     /// <summary>One step per (screen, theme). Light first so the board comparison starts there.</summary>
-    public static readonly (CustomerCaptureScreen Screen, AppTheme Theme)[] Plan =
+    public static readonly (CustomerCaptureScreen Screen, CustomerCaptureTheme Theme)[] Plan =
     {
-        (CustomerCaptureScreen.Invoices, AppTheme.Light),
-        (CustomerCaptureScreen.Invoices, AppTheme.Dark),
-        (CustomerCaptureScreen.Detail, AppTheme.Light),
-        (CustomerCaptureScreen.Detail, AppTheme.Dark),
+        (CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Light),
+        (CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Dark),
+        (CustomerCaptureScreen.Detail, CustomerCaptureTheme.Light),
+        (CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark),
     };
 
-    private static int _step;
-    private static bool _driving;
+    internal static int _step;
 
-    public static bool IsActive { get; private set; }
-    public static bool IsFinished { get; private set; }
-    public static string OutputDirectory { get; private set; } = DefaultOutputDirectory;
+    public static bool IsActive { get; internal set; }
+    public static bool IsFinished { get; internal set; }
+    public static string OutputDirectory { get; internal set; } = DefaultOutputDirectory;
 
     /// <summary>Turns capture mode on. Called once from Program.Main before any UI exists.</summary>
     public static void Activate(string? outputDirectory)
@@ -48,6 +52,7 @@ public static class CustomerScreenCaptureContext
         IsActive = true;
         _step = 0;
         IsFinished = false;
+        StepOutcomes.Clear();
         if (!string.IsNullOrWhiteSpace(outputDirectory))
             OutputDirectory = outputDirectory;
     }
@@ -59,77 +64,14 @@ public static class CustomerScreenCaptureContext
         IsFinished = false;
         _step = 0;
         OutputDirectory = DefaultOutputDirectory;
+        StepOutcomes.Clear();
     }
 
-    public static string FileNameFor(CustomerCaptureScreen screen, AppTheme theme) =>
-        $"customer-{(screen == CustomerCaptureScreen.Invoices ? "invoices" : "invoice-detail")}-{(theme == AppTheme.Dark ? "dark" : "light")}.png";
-
-    /// <summary>
-    /// Drives the tour from a shown page: for the page's own steps (one per theme) it syncs
-    /// the app theme, lets the frame settle, captures the REAL window, then navigates to the
-    /// next screen. Pages call this from OnAppearing; a driving flag prevents re-entry.
-    /// </summary>
-    public static async Task OnPageShown(ContentPage page, INavigation navigation, int settleMilliseconds = 1500)
-    {
-        if (!IsActive || IsFinished || _driving)
-            return;
-
-        var shown = page switch
-        {
-            CustomerInvoicesPage => CustomerCaptureScreen.Invoices,
-            CustomerInvoiceDetailPage => CustomerCaptureScreen.Detail,
-            _ => (CustomerCaptureScreen?)null
-        };
-        if (shown is null)
-            return;
-
-        _driving = true;
-        try
-        {
-            while (_step < Plan.Length && Plan[_step].Screen == shown)
-            {
-                var (screen, theme) = Plan[_step];
-                if (Application.Current is { } appTheme)
-                    appTheme.UserAppTheme = theme;
-                await Task.Delay(settleMilliseconds);
-
-                Directory.CreateDirectory(OutputDirectory);
-                var path = Path.Combine(OutputDirectory, FileNameFor(screen, theme));
-                CustomerScreenCapture.TryCapture(page, theme, path);
-                StepOutcomes.Add((Plan[_step], File.Exists(path)));
-                _step++;
-            }
-
-            if (_step >= Plan.Length)
-            {
-                IsFinished = true;
-                WriteManifest();
-                if (Application.Current is { } appQuit)
-                    appQuit.Quit();
-                return;
-            }
-
-            // The remaining step is on a different screen (the while loop above drains all
-            // steps of the current page, light and dark, before we get here).
-            var nextScreen = Plan[_step].Screen;
-            if (nextScreen == CustomerCaptureScreen.Detail)
-            {
-                await navigation.PushAsync(new CustomerInvoiceDetailPage(
-                    CaptureFixtureStoreId, CaptureFixtureStoreName, CaptureFixtureInvoiceId, CaptureFixtureDisplayNumber));
-            }
-            else
-            {
-                await navigation.PopAsync();
-            }
-        }
-        finally
-        {
-            _driving = false;
-        }
-    }
+    public static string FileNameFor(CustomerCaptureScreen screen, CustomerCaptureTheme theme) =>
+        $"customer-{(screen == CustomerCaptureScreen.Invoices ? "invoices" : "invoice-detail")}-{(theme == CustomerCaptureTheme.Dark ? "dark" : "light")}.png";
 
     /// <summary>Per-step capture outcomes for the manifest.</summary>
-    internal static List<((CustomerCaptureScreen Screen, AppTheme Theme) Step, bool Captured)> StepOutcomes { get; } = new();
+    internal static List<((CustomerCaptureScreen Screen, CustomerCaptureTheme Theme) Step, bool Captured)> StepOutcomes { get; } = new();
 
     // ---- synthetic fixtures (Decision 30 pattern: explicit, fictional, UI-layout-only) ----
 
@@ -177,7 +119,8 @@ public static class CustomerScreenCaptureContext
         },
         HasDataGaps: true);
 
-    private static void WriteManifest()
+    /// <summary>Writes the honesty-labelled manifest next to the captured frames.</summary>
+    internal static void WriteManifest()
     {
         var manifest = new
         {
@@ -201,31 +144,9 @@ public static class CustomerScreenCaptureContext
                 }).ToArray(),
             requested = Plan.Length,
         };
+        Directory.CreateDirectory(OutputDirectory);
         File.WriteAllText(
             Path.Combine(OutputDirectory, ManifestFileName),
             JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
-    }
-}
-
-/// <summary>
-/// Platform capture of the visible page window. The Windows implementation lives in
-/// Platforms/Windows (PrintWindow + WinRT PNG encoder); other platforms compile the call away.
-/// </summary>
-public static partial class CustomerScreenCapture
-{
-    static partial void CaptureTo(ContentPage page, bool dark, string path);
-
-    /// <summary>Best-effort capture: a failure must never break the app.</summary>
-    public static void TryCapture(ContentPage page, AppTheme theme, string path)
-    {
-        try
-        {
-            if (OperatingSystem.IsWindows())
-                CaptureTo(page, theme == AppTheme.Dark, path);
-        }
-        catch
-        {
-            // Capture is evidence tooling; the manifest gap (captured=false) is the honest report.
-        }
     }
 }
