@@ -10,14 +10,14 @@
              BackgroundColor="{StaticResource Wax}">
     <ContentPage.Resources>
         <Style x:Key="WhiteCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="White" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark={StaticResource DarkCard}}" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Stroke" Value="Transparent" />
         </Style>
         <Style x:Key="BoardInputStyle" TargetType="Entry">
-            <Setter Property="BackgroundColor" Value="White" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
-            <Setter Property="PlaceholderColor" Value="{StaticResource Ink}" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark={StaticResource DarkInput}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkMuted}}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="HeightRequest" Value="48" />
@@ -25,12 +25,12 @@
         <Style x:Key="StoreHeaderStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
         </Style>
         <Style x:Key="CardTitleStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
         </Style>
         <Style x:Key="CardDateStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
@@ -40,7 +40,7 @@
         <Style x:Key="BigAmountStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="20" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
         </Style>
         <Style x:Key="NavLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
