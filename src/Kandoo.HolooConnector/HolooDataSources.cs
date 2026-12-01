@@ -747,6 +747,7 @@ public sealed class CsvBundleHolooSource : IHolooDataSource
 
     public Task<HolooSchemaInspection> InspectSchemaAsync(CancellationToken cancellationToken = default)
     {
+        EnsureDirectoryNotReparsePoint(_bundleRoot);
         if (!string.IsNullOrWhiteSpace(_manifestPath))
         {
             var verify = HolooBundleVerifier.Verify(_manifestPath, _bundleRoot);
@@ -768,6 +769,9 @@ public sealed class CsvBundleHolooSource : IHolooDataSource
         ArgumentNullException.ThrowIfNull(schema);
         if (!schema.Version.IsKnown)
             throw new InvalidOperationException("Cannot import CSV bundle with unknown schema version.");
+
+        EnsureDirectoryNotReparsePoint(_bundleRoot);
+        EnsureDirectoryNotReparsePoint(_samplesDirectory);
 
         var products = ReadIfExists("products_sample.csv", "ARTICLE.csv")
             .Select(HolooMapper.MapArticleFull)
@@ -834,5 +838,12 @@ public sealed class CsvBundleHolooSource : IHolooDataSource
         }
 
         return Array.Empty<Dictionary<string, string>>();
+    }
+
+    private static void EnsureDirectoryNotReparsePoint(string directoryPath)
+    {
+        var info = new DirectoryInfo(Path.GetFullPath(directoryPath));
+        if (info.Exists && ((info.Attributes & FileAttributes.ReparsePoint) != 0 || info.LinkTarget is not null))
+            throw new InvalidDataException($"Holoo bundle directory '{info.FullName}' must not be a symbolic link or reparse point.");
     }
 }

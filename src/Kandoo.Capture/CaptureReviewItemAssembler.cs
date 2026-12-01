@@ -159,7 +159,13 @@ public static class CaptureReviewItemAssembler
 
         var pageStatusByIndex = extracted?.Pages
             .GroupBy(static p => p.PageIndex)
-            .ToDictionary(static g => g.Key, static g => g.First().E02Status)
+            .ToDictionary(
+                static g => g.Key,
+                static g => g.Any(static p => string.Equals(p.E02Status, "BLOCKED", StringComparison.Ordinal))
+                    ? "BLOCKED"
+                    : g.Any(static p => string.Equals(p.E02Status, "REVIEW", StringComparison.Ordinal))
+                        ? "REVIEW"
+                        : g.First().E02Status)
             ?? new Dictionary<int, string?>();
 
         if (hasCandidateLines)
@@ -379,25 +385,46 @@ public static class CaptureReviewItemAssembler
         var payableProv = "unavailable";
         string? payableRawText = null;
         if (extracted is { PayableCandidates.Count: 1 } &&
-            extracted.PayableCandidates[0] is var payableCell &&
-            PersianNumberParser.TryParseNonNegativeInt64(payableCell.RawValue, out var parsedPayable))
+            extracted.PayableCandidates[0] is var payableCell)
         {
             payableRawText = payableCell.RawValue;
-            payable = parsedPayable;
-            payableProv = string.Equals(payableCell.Status, "EXTRACTED", StringComparison.Ordinal)
-                ? "captured"
-                : "untrusted";
+            pageStatusByIndex.TryGetValue(payableCell.PageIndex, out var payablePageE02Status);
+            var payablePageNeedsReview = string.Equals(payablePageE02Status, "REVIEW", StringComparison.Ordinal) ||
+                                         string.Equals(payablePageE02Status, "BLOCKED", StringComparison.Ordinal);
 
-            if (!string.Equals(payableCell.Status, "EXTRACTED", StringComparison.Ordinal))
-                AddAttention(attentionMap, "summary/payable", payableRawText ?? string.Empty, $"CELL_STATUS_{payableCell.Status}");
-
-            if (payable != subtotal)
+            if (PersianNumberParser.TryParseNonNegativeInt64(payableCell.RawValue, out var parsedPayable))
             {
+                payable = parsedPayable;
+                var cellExtracted = string.Equals(payableCell.Status, "EXTRACTED", StringComparison.Ordinal);
+                payableProv = cellExtracted && !payablePageNeedsReview
+                    ? "captured"
+                    : "untrusted";
+
+                if (payablePageNeedsReview)
+                    AddAttention(attentionMap, "summary/payable", payableRawText ?? string.Empty, $"PAGE_{payablePageE02Status}_REVIEW_REQUIRED");
+
+                if (!cellExtracted)
+                    AddAttention(attentionMap, "summary/payable", payableRawText ?? string.Empty, $"CELL_STATUS_{payableCell.Status}");
+
+                if (payable != subtotal)
+                {
+                    AddAttention(
+                        attentionMap,
+                        "summary/payable",
+                        payableRawText ?? payable.ToString(CultureInfo.InvariantCulture),
+                        $"PAYABLE_SUBTOTAL_MISMATCH: expected {subtotal.ToString(CultureInfo.InvariantCulture)}");
+                }
+            }
+            else
+            {
+                payableProv = "untrusted";
                 AddAttention(
                     attentionMap,
                     "summary/payable",
-                    payableRawText ?? payable.ToString(CultureInfo.InvariantCulture),
-                    $"PAYABLE_SUBTOTAL_MISMATCH: expected {subtotal.ToString(CultureInfo.InvariantCulture)}");
+                    payableRawText ?? string.Empty,
+                    payablePageNeedsReview
+                        ? $"PAGE_{payablePageE02Status}_REVIEW_REQUIRED"
+                        : "PAYABLE_UNAVAILABLE_OR_INVALID");
             }
         }
         else

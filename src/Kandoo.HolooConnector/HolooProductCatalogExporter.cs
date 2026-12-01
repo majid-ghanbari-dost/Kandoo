@@ -60,8 +60,9 @@ public static class HolooProductCatalogExporter
             string stockBadgeFa;
             string? spec;
             var opFields = new List<ProductOperatorField>();
+            var isConfirmedStock = !product.StockUnverified && product.VerifiedStock is >= 0m;
 
-            if (product.StockUnverified)
+            if (!isConfirmedStock)
             {
                 initialStockMillis = 0L;
                 stockBadgeFa = HolooConsentUiPolicy.UnconfirmedStockBadgeFa;
@@ -79,7 +80,7 @@ public static class HolooProductCatalogExporter
             }
             else
             {
-                var verifiedQty = product.VerifiedStock ?? 0m;
+                var verifiedQty = product.VerifiedStock!.Value;
                 initialStockMillis = verifiedQty > 0m
                     ? checked((long)Math.Round(verifiedQty * 1000m, MidpointRounding.AwayFromZero))
                     : 0L;
@@ -114,7 +115,7 @@ public static class HolooProductCatalogExporter
             entries.Add(new HolooProductExportEntry(
                 product.ProductCode.Trim(),
                 registration,
-                product.StockUnverified,
+                !isConfirmedStock,
                 product.HolooVisibleStock,
                 priceRes,
                 HolooConsentUiPolicy.OriginBadgeFa,

@@ -48,7 +48,7 @@
         <Style x:Key="NavLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="TextColor" Value="#756348" />
+            <Setter Property="TextColor" Value="#8C7B5E" />
             <Setter Property="HorizontalTextAlignment" Value="Center" />
         </Style>
         <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">
@@ -207,7 +207,7 @@
 
             <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
-                      Stroke="#756348"
+                      Stroke="#8C7B5E"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -223,7 +223,7 @@
                     <TapGestureRecognizer Tapped="OnRolesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
-                      Stroke="#756348"
+                      Stroke="#8C7B5E"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"

@@ -49,4 +49,11 @@
   <ItemGroup>
     <MauiImage Include="..\..\assets\brand\kandoo-logo-128.png" Link="Resources\Images\kandoo_logo.png" />
   </ItemGroup>
+  <!-- M-015 §3: Android launcher and splash must use owner-supplied brand art, never hand-drawn placeholders. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-android'">
+    <MauiSplashScreen Include="..\..\assets\brand\kandoo-logo-128.png"
+                      Link="Resources\Splash\kandoo_splash.png"
+                      Color="#FFF8E7"
+                      BaseSize="128,128" />
+  </ItemGroup>
 </Project>

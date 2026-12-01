@@ -2,6 +2,15 @@
 
 **Set by:** exec-manager, 2026-11-28 (M-014 §6 execution, Decision 53). One-page standing assignment; `TASKS/MVP1-TEAM.md` stays the scope/estimate reference; `docs/BACKLOG.md` on `main` of `majid-ghanbari-dost/Kandoo` is the ordered source of your work.
 
+## C-PLAT OPEN ITEMS
+
+**EMPTY.** The section is complete (see the two verified section-state notes in `docs/BACKLOG.md`); the last item — the release verification that PR #110 paused — passed on 2026-11-30 and needed no fix, so nothing is carried here. Re-verified this round against the live `main-latest` release and `docs/STATUS.md` at green head `22d214c`:
+
+- **Provenance and per-asset stamps** — exactly two bullets, each holding its own `version=` and its own `from main at <sha>`: `Kandoo-Setup-x64.exe` 1.1.0.1066 (CI run #1066, `16ba289`), `kandoo-app-android-release.apk` 1.1.0.606 (Kandoo App run #606, `16ba289`). Independent run counters, nothing on a loose line.
+- **`STATUS.md` ↔ release** — the permanent links, asset sizes and the 09:35/09:39 upload times match the live asset set; the "Test the product now" artifacts are the same two runs (#1066/#606, both green at `16ba289`).
+- **Version-comparison invariant** (pure `AppUpdateChecker` logic fed the live release JSON): installer stamp → `1.1.0.1066`, APK stamp → `1.1.0.606`; an install at its own run reports «این نسخه به‌روز است.» on both platforms, one run behind reports «نسخه جدید … موجود است.», and a pre-#110 `1.1.0` install correctly reports the update (the one upgrade the owner must do by hand).
+- **Limit of that check, recorded honestly:** the built assets are not reachable from an agent sandbox (release-asset and artifact blob hosts refuse the connection, CI logs are empty via the API), so the *stamp inside the shipped binary* is verified from the build inputs (`-p:ApplicationDisplayVersion`/`ApplicationVersion` → `AppInfo.Current.VersionString`) and the tests that pin the shape, not from reading the binary. A run whose published stamp and self-reported version diverge means a build path was missed.
+
 ## Working repo and paths
 - Repo: `majid-ghanbari-dost/Kandoo`.
 - Paths you own (PM-32, unchanged from `TASKS/MVP1-TEAM.md`): `.github/workflows/`, `scripts/`, `packaging/`, `src/Kandoo.Hub*`, `src/Kandoo.Core*`.

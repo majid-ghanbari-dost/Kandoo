@@ -244,6 +244,21 @@ try {
     if (-not $state2.PatchedBody.Contains('- **Kandoo-Setup-x64.exe**:') -or -not $state2.PatchedBody.Contains('- **kandoo-app-android-release.apk**:')) {
         throw "Test 2 release body did not preserve both asset lines: $($state2.PatchedBody)"
     }
+    # Each asset must keep its OWN provenance. Both workflows publish to this one release, so if a
+    # note ever escapes its bullet the other asset's commit is lost on the next publish: the owner
+    # could no longer tell which commit the installer he is testing came from.
+    if (-not $state2.PatchedBody.Contains('Kandoo installer built from main at 1111111')) {
+        throw "Test 2 lost the installer's own provenance line: $($state2.PatchedBody)"
+    }
+    $bodyLines = @($state2.PatchedBody -split "`r?`n" | Where-Object { $_ -match '^- \*\*' })
+    if ($bodyLines.Count -ne 2) {
+        throw "Test 2 expected exactly one line per asset, got $($bodyLines.Count): $($state2.PatchedBody)"
+    }
+    foreach ($bodyLine in $bodyLines) {
+        if (($bodyLine -split '(?<=\*\*): ').Count -ne 2) {
+            throw "Test 2 asset line is not a single entry: $bodyLine"
+        }
+    }
     if ($state2.UploadedSize -ne 16) { throw "Test 2 uploaded byte mismatch: $($state2.UploadedSize)" }
     if ($state2.TagRefCreated -ne 'abcdef1234567890abcdef1234567890abcdef12') {
         throw "Test 2 tag ref create-fallback did not POST GITHUB_SHA, got: '$($state2.TagRefCreated)'"
