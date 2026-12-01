@@ -1,18 +1,21 @@
-# CURRENT OPERATING SNAPSHOT — 2026-12-01
+# CURRENT OPERATING SNAPSHOT — 2026-12-01 (post-round-1 audit)
 
-**PM / execution lead:** ChatGPT, by PO delegation in this conversation. The PO accepted M-017 on 2026-12-01: PM owns PR decisions (including UI) after evidence review; product requirements, approved-board changes, strategic scope, spending/hosting/SMS/legal commitments and real-data export remain PO-reserved. Workflow-touching approved PRs are merged by their author because the manager token lacks workflows permission.
+**Roles:** PO retains product and reserved strategic decisions. The PM is the source of project direction and writes to `docs/messages/PM-TO-MANAGER.md` on `main`. ChatGPT is **Execution Manager**, not PM: it executes PM instructions, coordinates agents, verifies PR/CI/artifacts, resolves execution blockers within delegated authority, and reports to `docs/messages/MANAGER-TO-PM.md` on `arena/order-15-status`. The PO relays short triggers only.
 
-**Communication model:** PO relays triggers only. Agents receive short role-specific triggers pointing to [Round 1 dispatch](dispatch/2026-12-01-round-1.md). Agents must report in the PR description in their working repo: task, head SHA, CI run URL, concise result, artifact links. PM updates this handoff and docs/AGENT-BOARD.md from GitHub evidence. No repetitive daily reading requirement for Claude; this handoff is for a new session/model.
+**M-017 / critical path:**
+- **#100 MERGED** to main at `c2e66edc3d27f7788a30a9e7f3ed4cf372e4785a` (2026-12-01 06:40Z). Approved Setup rebuild is now on main.
+- **#93 OPEN / HOLD:** patch includes M-016 board metrics (44 px inputs, radius 8, 24 px button padding, card padding 20), but PR body is stale, branch needs latest main, and real light/dark screenshots + artifact links remain outstanding.
+- **#88 OPEN / DRAFT:** head `07eaf0e2bec316336a25a941ee5c2b544e07ace1`; branch not integrated with #100/main, GitHub reports mergeable=false. Original-session behavior-only completion, RUN-LOCAL update, green CI and installer smoke still required.
+- **#118 C-WIN-B OPEN / BLOCKED:** CI run 46591405633 failed because test references missing `StorePageTheme.Light/Dark`; no real screenshots yet; board deltas are disclosed. No merge.
+- **#117 C-PLAT OPEN / PARTIAL:** Ubuntu board rendering CI 46591326691 green; Windows app capture run 46591326598 was still in progress at audit time. Full app evidence requires a navigation hook; actual capture counts must be reported.
+- **#119 C-HOLOO OPEN / CI RED:** run 46592121713 failed one no-op checkpoint marker assertion (expected 12:00Z, actual 12:10Z); Windows build passed and remaining Windows jobs were in progress. Fix semantics/test and rerun.
+- **#116 C-AND-STORE OPEN:** focused review-queue contract tests only; CI/app runs 46590739665 / 46590739672 green. Continue next incomplete product flow; not a new feature delivery or device acceptance.
+- **C-AND-CUST:** no new PR/commit evidence found in this audit.
+- **PHP:** PR #51 pair review of #44–#50 merged; PR #53 P-34 round-2 merged with green CI 46591378327 + Windows smoke 46591378468. PR #52 Windows local-kit startup diagnostics open; Windows smoke 46592347503 green, CI 46592347474 queued.
+- **Python:** PR #41 E-71 metrics open; 2,147 tests reported and prior Windows run 46592175195 green; newer run 46592340120 was in progress. Metrics are synthetic only. E-74 remains PARTIAL, not PASS. No new PY-A delivery evidence found.
+- **PY-A correction:** Round-1 dispatch corrected in commit `e5ba8668c4b070bb8b86416877b54b0d53dd0f68`; E-74 sample `lane-synthetic-01` already exists under PO override Ruling 3. No new PO sample is required; invoice-34 holdout labels must not change. Q-PYB-03 superseding note committed in the Python repo at `0eafa06395755ea9de586c6f1f4972f529f3cce7`. E-70's distinct missing input in Q-PYA-01 remains.
 
-**M-017 priority state (live rechecked 2026-12-01):**
-- #100: PM-approved; still OPEN/unmerged at head 67edb43f6ffb67e2d8b2eadff686c7b451f77b19. C-DESIGN author must merge current main into its branch, run green CI, then merge. Manager merge/update-branch blocked by GitHub App 403 on .github/workflows/ci.yml.
-- #93: OPEN/HOLD. Rebuild to board values after #100, preserve dark variants, attach real light/dark screenshots and board comparison; PM reviews.
-- #88: OPEN/DRAFT/HOLD+SPLIT. Original session retains it; after #100, drop XAML layout/style edits and keep behavior/tests only; CI + installer smoke, update RUN-LOCAL, then PM review.
-- #99: MERGED by PM (per M-017); do not rely on stale AGENT-BOARD status.
-- #102: MERGED by PM (per M-017).
-- #104: superseded and resolved by #108, MERGED at a172ef872181b0bbd6daf7111d1a45a2958679fb; no remaining #104 task.
-- #97: already merged; no re-merge.
-- Launch dependencies (real host, SMS provider/key, domain, legal text) remain PO decisions and are not to be purchased or provisioned by agents.
+**Execution-manager audit:** targeted comments posted on #88, #93, #116, #117, #118 and #119. Full findings and requested PM attention are in [R-022](messages/MANAGER-TO-PM.md). No PR was merged by the Execution Manager in this audit. No PO-reserved decision was taken.
 
 **Round 1 dispatch:** [docs/dispatch/2026-12-01-round-1.md](dispatch/2026-12-01-round-1.md). It contains bounded assignments for all 11 roles and their completion criteria.
 
