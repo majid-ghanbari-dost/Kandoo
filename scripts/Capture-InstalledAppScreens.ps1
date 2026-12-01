@@ -61,11 +61,40 @@ public static class EvidenceNative
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOZORDER = 0x0004;
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_SHOWWINDOW = 0x0040;
+    public const int SW_MAXIMIZE = 3;
+    public const int SW_RESTORE = 9;
+    public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+    public const uint WM_SETTINGCHANGE = 0x001A;
+    public const uint SMTO_ABORTIFHUNG = 0x0002;
+    public static readonly IntPtr HWND_BROADCAST = new IntPtr(0xffff);
+
+    /// Raise above every non-topmost window (the CI console, background windows) so the
+    /// captured pixels are the app and nothing else; restore afterwards.
+    public static void RaiseTopmost(IntPtr hWnd)
+    {
+        SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    }
+
+    public static void ClearTopmost(IntPtr hWnd)
+    {
+        SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    }
+
+    public static void BroadcastImmersiveColorSet()
+    {
+        UIntPtr result;
+        SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, IntPtr.Zero, "ImmersiveColorSet", SMTO_ABORTIFHUNG, 2000, out result);
+    }
 
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -144,13 +173,18 @@ function Capture-AppWindow {
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
     if ($width -le 0 -or $height -le 0) { throw "invalid window bounds ${width}x${height}" }
+    [void][EvidenceNative]::RaiseTopmost($handle)
+    Start-Sleep -Milliseconds 500
     $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
         $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
         $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     }
-    finally { $graphics.Dispose(); $bitmap.Dispose() }
+    finally {
+        $graphics.Dispose(); $bitmap.Dispose()
+        [void][EvidenceNative]::ClearTopmost($handle)
+    }
     [pscustomobject]@{ Path = $Path; Width = $width; Height = $height; Bytes = (Get-Item -LiteralPath $Path).Length }
 }
 
@@ -161,7 +195,16 @@ function Resize-AppWindow {
     [void][EvidenceNative]::SetWindowPos($handle, [IntPtr]::Zero, 0, 0, $Width, $Height,
         [EvidenceNative]::SWP_NOMOVE -bor [EvidenceNative]::SWP_NOZORDER)
     Start-Sleep -Milliseconds 700
-    return Get-WindowBounds -Process $Process
+    $bounds = Get-WindowBounds -Process $Process
+    # Frame wider than the work area (RTL app): flush the right edge so the navigation rail
+    # and right-aligned content are never clipped off-screen in the capture.
+    if ($bounds.Width -gt $workArea.Width) {
+        [void][EvidenceNative]::SetWindowPos($handle, [IntPtr]::Zero, $workArea.X + $workArea.Width - $bounds.Width, $bounds.Top, 0, 0,
+            [EvidenceNative]::SWP_NOZORDER -bor [EvidenceNative]::SWP_NOSIZE)
+        Start-Sleep -Milliseconds 400
+        $bounds = Get-WindowBounds -Process $Process
+    }
+    return $bounds
 }
 
 function Find-EditElements {
@@ -271,6 +314,38 @@ function Test-Step3Visible {
 $workArea = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 Write-Host "EVIDENCE_WORKING_AREA $($workArea.Width)x$($workArea.Height)"
 
+# The app forces its own theme via KANDOO_THEME, but the Windows platform chrome it sits in
+# (custom title bar, caption buttons, navigation bar on pushed pages) follows the OS. Force
+# the OS theme to match for the capture and restore it afterwards.
+$personalizeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+$savedAppsUseLight = $null
+$savedSystemUsesLight = $null
+try {
+    $savedAppsUseLight = (Get-ItemProperty -Path $personalizeKey -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme
+    $savedSystemUsesLight = (Get-ItemProperty -Path $personalizeKey -Name SystemUsesLightTheme -ErrorAction Stop).SystemUsesLightTheme
+} catch { Write-Host "::warning::EVIDENCE could not read OS theme keys: $($_.Exception.Message)" }
+
+function Set-OsTheme {
+    param([bool]$Light)
+    try {
+        Set-ItemProperty -Path $personalizeKey -Name AppsUseLightTheme -Value ([int]$Light) -Type DWord
+        Set-ItemProperty -Path $personalizeKey -Name SystemUsesLightTheme -Value ([int]$Light) -Type DWord
+        [EvidenceNative]::BroadcastImmersiveColorSet()
+        Start-Sleep -Seconds 2
+    } catch {
+        Write-Host "::warning::EVIDENCE could not set OS theme (continuing): $($_.Exception.Message)"
+    }
+}
+
+function Restore-OsTheme {
+    if ($null -eq $savedAppsUseLight -or $null -eq $savedSystemUsesLight) { return }
+    try {
+        Set-ItemProperty -Path $personalizeKey -Name AppsUseLightTheme -Value ([int]$savedAppsUseLight) -Type DWord
+        Set-ItemProperty -Path $personalizeKey -Name SystemUsesLightTheme -Value ([int]$savedSystemUsesLight) -Type DWord
+        [EvidenceNative]::BroadcastImmersiveColorSet()
+    } catch { }
+}
+
 $manifest = [ordered]@{
     generated_utc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     installed_from = $setup
@@ -278,8 +353,10 @@ $manifest = [ordered]@{
     working_area = "$($workArea.Width)x$($workArea.Height)"
     images = @()
     notes = @(
-        'Frames are full-window GetWindowRect captures of the silent-INSTALLED app (title bar included).',
-        'windows-latest exposes a single 100% display; 125/150% DPI rows are NOT VERIFIED, not passed.',
+        'Frames are full-window GetWindowRect captures of the silent-INSTALLED app (title bar included), raised topmost during the copy so no other window is sampled.',
+        'The OS theme was forced to match KANDOO_THEME for the capture (the platform chrome follows the OS), then restored.',
+        'windows-latest exposes a single 100% display of 1024x768 (work area 1024x720); 125/150% DPI rows are NOT VERIFIED, not passed.',
+        'The main window minimum (1100 x 720) exceeds the CI work area; Main below-min frames document the clamp and MainMax is a real SW_MAXIMIZE frame covering the work area.',
         'Below-min resize attempts document the OS clamp; the observed bounds are logged per frame.'
     )
 }
@@ -293,6 +370,7 @@ foreach ($theme in @('light', 'dark')) {
     Reset-LocalSetupState
 
     Write-Host "EVIDENCE_THEME $theme start"
+    Set-OsTheme -Light ($theme -eq 'light')
     $env:KANDOO_THEME = $theme
     $env:KANDOO_FORCE_SETUP = '1'
     $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
@@ -394,9 +472,14 @@ foreach ($theme in @('light', 'dark')) {
                 Write-Host "EVIDENCE_MAIN_BELOWMIN requested=1000x650 observed=$($belowMin.Width)x$($belowMin.Height)"
                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "MainBelowMin-$theme.png")) 'Main below-min resize (clamped)'
 
-                $max = Resize-AppWindow -Process $process -Width $workArea.Width -Height $workArea.Height
-                Write-Host "EVIDENCE_MAIN_MAX requested=$($workArea.Width)x$($workArea.Height) observed=$($max.Width)x$($max.Height)"
-                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "MainMax-$theme.png")) 'Store workspace, work-area max'
+                $maxHandle = Resolve-AppWindowHandle -Process $process
+                [void][EvidenceNative]::ShowWindow($maxHandle, [EvidenceNative]::SW_MAXIMIZE)
+                Start-Sleep -Milliseconds 900
+                $max = Get-WindowBounds -Process $process
+                Write-Host "EVIDENCE_MAIN_MAX maximized observed=$($max.Width)x$($max.Height) (work area $($workArea.Width)x$($workArea.Height))"
+                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "MainMax-$theme.png")) 'Store workspace, maximized (work area)'
+                [void][EvidenceNative]::ShowWindow($maxHandle, [EvidenceNative]::SW_RESTORE)
+                Start-Sleep -Milliseconds 400
             } else {
                 Write-Host "::warning::EVIDENCE main window did not load ($theme)"
             }
@@ -413,6 +496,8 @@ foreach ($theme in @('light', 'dark')) {
         Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
     }
 }
+
+Restore-OsTheme
 
 $manifestPath = Join-Path $outDir 'manifest.json'
 $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8

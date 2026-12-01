@@ -159,6 +159,11 @@ internal static class WindowChrome
             presenter.IsMinimizable = true;
         }
 
+        // C-DESIGN 2026-12-01: the wizard→store swap does not recreate the MAUI window,
+        // so the title set for the setup window ("… — راه‌اندازی اولیه") would linger on the
+        // store workspace (found in the installed-app evidence frames). Set the store title.
+        window.Title = "فاکتور دیجیتال کندو";
+
         // Re-clamp/resize for the main window; honors the persisted frame as well, but the
         // wizard→store swap always lands sized like the store workspace.
         Place(appWindow, windowId, window);
@@ -214,6 +219,12 @@ internal static class WindowChrome
             height = System.Math.Max(minHeight, System.Math.Min(desiredHeight, workArea.Height - (2 * Margin)));
             x = workArea.X + ((workArea.Width - width) / 2);
             y = workArea.Y + ((workArea.Height - height) / 2);
+            if (width > workArea.Width)
+            {
+                // Frame wider than the work area (RTL app): flush the right edge so the
+                // navigation rail and right-aligned content stay on-screen.
+                x = workArea.X + workArea.Width - width;
+            }
         }
 
         appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
@@ -251,7 +262,10 @@ internal static class WindowChrome
         int maxY = workArea.Y + workArea.Height - height;
         if (maxX < minX)
         {
-            maxX = minX;
+            // Window wider than the work area (RTL app): align the RIGHT edge with the
+            // work area instead of the left, so the navigation rail — on the right — and
+            // the right-aligned content are never clipped off-screen.
+            x = workArea.X + workArea.Width - width;
         }
 
         if (maxY < minY)
@@ -259,7 +273,13 @@ internal static class WindowChrome
             maxY = minY;
         }
 
-        x = System.Math.Max(minX, System.Math.Min(x, maxX));
+        // When maxX < minX the frame is wider than the work area and the right-aligned
+        // x computed above is kept as-is (it is intentionally negative); otherwise clamp.
+        if (maxX >= minX)
+        {
+            x = System.Math.Max(minX, System.Math.Min(x, maxX));
+        }
+
         y = System.Math.Max(minY, System.Math.Min(y, maxY));
         return (width, height, x, y);
     }

@@ -24,5 +24,5 @@ public static class RoleStartPages
     }
 
     public static NavigationPage Create(LocalUserProfile profile, IUserProfileStore profiles) =>
-        new(HomeFor(profile, profiles));
+        KandooNavigation.Create(HomeFor(profile, profiles));
 }

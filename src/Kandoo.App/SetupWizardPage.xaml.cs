@@ -506,7 +506,7 @@ public partial class SetupWizardPage : ContentPage
         // C-DESIGN: leave the fixed Setup chrome behind — main window is 1280 x 800, resizable.
         Kandoo.App.WinUI.WindowChrome.ApplyMainChrome();
 #endif
-        Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
+        Application.Current!.MainPage = KandooNavigation.Create(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
 
     private async Task WaitForHubAsync(TimeSpan timeout)

@@ -38,14 +38,12 @@ public partial class App : Application
                 ? new SetupWizardPage(profiles)
                 : RoleStartPages.HomeFor(profile, profiles);
         }
-        // The NavigationPage bar sits below the Windows custom title bar; theme it so it
-        // never shows the platform default (light in dark mode).
-        bool dark = UserAppTheme == AppTheme.Dark || (UserAppTheme == AppTheme.Unspecified && RequestedTheme == AppTheme.Dark);
-        MainPage = new NavigationPage(startPage)
-        {
-            BarBackgroundColor = dark ? Color.FromArgb("#2A221C") : Color.FromArgb("#FFF8E7"),
-            BarTextColor = dark ? Color.FromArgb("#F4EBDD") : Color.FromArgb("#2B1D0E"),
-        };
+        // The NavigationPage bar sits below the Windows custom title bar. Roots carry no
+        // back affordance and the platform bar renders the page title with system-default
+        // colors (near-black), which is unreadable on the dark page when the app forces a
+        // theme opposite to the OS — so KandooNavigation hides the bar on the root and
+        // themes the bar that remains for pushed pages. (Real-install evidence, PR #123.)
+        MainPage = KandooNavigation.Create(startPage);
     }
 
     // M-005 item 3a: keep window chrome (minimize/close) on the RIGHT on Windows
