@@ -623,7 +623,13 @@ jobs:
           $dir = Join-Path $env:GITHUB_WORKSPACE 'artifacts/screens/customer'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           $log = Join-Path $dir 'step-log.txt'
-          function Log([string]$m) { Add-Content -LiteralPath $log -Value ("{0:HH:mm:ss.fff} {1}" -f (Get-Date), $m) }
+          # Also publish each line as a ::notice:: annotation: artifact/blob downloads are
+          # not reachable from every environment, but the annotations API is.
+          function Log([string]$m) {
+            $line = ("{0:HH:mm:ss.fff} {1}" -f (Get-Date), $m)
+            Add-Content -LiteralPath $log -Value $line
+            Write-Host "::notice::CUST-CAPTURE $m"
+          }
           try {
             $exe = Join-Path $env:GITHUB_WORKSPACE 'artifacts/Kandoo.App-win-x64/Kandoo.App.exe'
             Log "exe=$exe exists=$(Test-Path -LiteralPath $exe)"
