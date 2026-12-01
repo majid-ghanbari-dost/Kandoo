@@ -24,7 +24,8 @@
                                  MaximumWidthRequest="1020"
                                  HorizontalOptions="Fill">
                 <!-- Header row matching Products.dc.html -->
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+                <!-- Products.dc.html: title + two actions only (no refresh button), .b radius 8 -->
+                <Grid ColumnDefinitions="*,Auto,Auto"
                       ColumnSpacing="10">
                     <Label Grid.Column="0"
                            Style="{StaticResource ThemedTitleStyle}"
@@ -35,7 +36,7 @@
                             Style="{StaticResource ThemedPrimaryButtonStyle}"
                             BackgroundColor="{StaticResource Green}"
                             TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
-                            CornerRadius="10"
+                            CornerRadius="8"
                             Text="کالای جدید"
                             Clicked="OnNewProductClicked"
                             SemanticProperties.Description="ثبت کالای جدید" />
@@ -44,17 +45,10 @@
                             Style="{StaticResource ThemedSecondaryButtonStyle}"
                             BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
                             TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
-                            CornerRadius="10"
+                            CornerRadius="8"
                             Text="ورود از هلو"
                             Clicked="OnHolooImportClicked"
                             SemanticProperties.Description="ورود کالا از هلو" />
-                    <Button Grid.Column="3"
-                            x:Name="LoadButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            CornerRadius="10"
-                            Text="بروزرسانی"
-                            Clicked="OnLoadClicked"
-                            SemanticProperties.Description="بارگذاری دوباره فهرست کالاها از هاب" />
                 </Grid>
 
                 <!-- Search input matching Products.dc.html -->
@@ -131,15 +125,14 @@
                         StrokeThickness="1"
                         Padding="0">
                     <VerticalStackLayout Spacing="0">
-                        <Grid ColumnDefinitions="90,2*,140,100,140,90"
-                              Padding="16,12"
-                              BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkTableHeader}}">
+                        <!-- Products.dc.html: th{padding:12px;color:#5A4630} on the white card, 5 columns -->
+                        <Grid ColumnDefinitions="90,2*,140,100,140"
+                              Padding="16,12">
                             <Label Grid.Column="0" Text="کد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                             <Label Grid.Column="1" Text="نام" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                             <Label Grid.Column="2" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                             <Label Grid.Column="3" Text="موجودی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                             <Label Grid.Column="4" Text="وضعیت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
-                            <Label Grid.Column="5" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" HorizontalTextAlignment="Center" />
                         </Grid>
                         <VerticalStackLayout x:Name="ProductItems" Spacing="0" />
                     </VerticalStackLayout>

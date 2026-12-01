@@ -19,8 +19,11 @@ namespace Kandoo.App.Tests;
 /// <para>
 /// M-016 makes the board the specification, and the dispatch for this round asks for the audit to
 /// <em>record exact board deltas</em> rather than to silently re-paint screens. This file is that
-/// record, executable: the audit found five colors that a screen paints and its board never draws,
-/// each is registered with its reason, and any new one fails the build until somebody decides.
+/// record, executable: the audit found three colors that a screen paints and its board never draws
+/// (the other unboarded surfaces the round-1 audit found — the `#FAF2DC`/`#FAF5E6`/`#FFF4D6` washes
+/// and the Products «عملیات» column/refresh button — were removed under comment 7304879793 instead of
+/// registered), each remaining one is registered with its reason, and any new one fails the build
+/// until somebody decides.
 /// </para>
 /// <para>
 /// Colors are collected from the real sources: the xaml <c>AppThemeBinding Light=#...</c> literals,
@@ -40,22 +43,12 @@ public sealed class CWinBBoardDeltaRegisterTests
     /// </summary>
     private static readonly Dictionary<string, string> RegisteredDeltas = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["#FAF2DC"] =
-            "Table-header strip. No board draws it: Products.dc.html paints 'th{padding:12px;color:#5A4630}' " +
-            "transparent on the white card. Screen invention shipped before this audit; light mode is kept " +
-            "byte-identical here and the PM decides whether the strip stays (decision 98).",
-        ["#FAF5E6"] =
-            "Read-only field background. Boards only draw editable inputs ('background:#fff'); the read-only " +
-            "affordance is a screen addition (Product-Edit / Settings connection card). Decision 98.",
-        ["#FFF4D6"] =
-            "Selected customer row tint. The Customers board shows selection through the detail card only, not " +
-            "through a row fill. Screen addition. Decision 98.",
         ["#256B43"] =
-            "Brand Green token used for on-screen amounts and availability states that the cited board does not " +
-            "have to draw (e.g. Customers' totals, States' retry copy). Same token the boards use where they do " +
-            "show it (Products 256B43). Not a palette invention.",
+            "Brand Green token, painted for amounts/availability states that the cited board does not have to " +
+            "draw (Customers' totals, Returns' queue counts, States' retry copy). Same token the boards use where " +
+            "they do show it (Products 256B43). Not a palette invention.",
         ["#9A3B0A"] =
-            "Brand Review token used for error/outstanding states the cited board does not draw. Same token the " +
+            "Brand Review token, painted for error/outstanding states the cited board does not draw. Same token the " +
             "boards use where they do show it (Products/Devices/States 9A3B0A). Not a palette invention.",
         ["#F0E4C2"] =
             "Hairline divider between list rows. Devices.dc.html keeps its rows inside one wax block without " +
@@ -96,9 +89,6 @@ public sealed class CWinBBoardDeltaRegisterTests
         ["Card"] = p => p.CardHex,
         ["Honey"] = p => p.HoneyHex,
         ["Page"] = p => p.PageHex,
-        ["TableHeader"] = p => p.TableHeaderHex,
-        ["ReadonlyField"] = p => p.ReadonlyFieldHex,
-        ["SelectedRow"] = p => p.SelectedRowHex,
         ["GreenFill"] = p => p.GreenFillHex,
         ["ReviewFill"] = p => p.ReviewFillHex,
         ["OnFillText"] = p => p.OnFillTextHex,
@@ -211,9 +201,6 @@ public sealed class CWinBBoardDeltaRegisterTests
             ("muted-deep text", light.MutedDeepTextHex, dark.MutedDeepTextHex),
             ("muted text", light.MutedTextHex, dark.MutedTextHex),
             ("wax surface", light.WaxSurfaceHex, dark.WaxSurfaceHex),
-            ("table header", light.TableHeaderHex, dark.TableHeaderHex),
-            ("read-only field", light.ReadonlyFieldHex, dark.ReadonlyFieldHex),
-            ("selected row", light.SelectedRowHex, dark.SelectedRowHex),
             ("green inline text", light.GreenInlineTextHex, dark.GreenInlineTextHex),
             ("review inline text", light.ReviewInlineTextHex, dark.ReviewInlineTextHex),
             ("muted fill", light.MutedFillHex, dark.MutedFillHex)

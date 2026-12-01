@@ -85,11 +85,8 @@ public sealed class CWinBDarkModeThemeTests
         ["#256B43"] = new[] { "#6FD096", "#256B43" },
         ["#9A3B0A"] = new[] { "#F19B6C", "#9A3B0A" },
         ["#F2A900"] = new[] { "#F2A900" },
-        // surfaces that are not page/card
-        ["#F5E9C8"] = new[] { "#3D3225" },
-        ["#FAF2DC"] = new[] { "#2D2013" },
-        ["#FAF5E6"] = new[] { "#322820" },
-        ["#FFF4D6"] = new[] { "#43331F" }
+        // wax surfaces (rows, chips, read-only fields, the selected customer row)
+        ["#F5E9C8"] = new[] { "#3D3225" }
     };
 
     /// <summary>
@@ -151,6 +148,7 @@ public sealed class CWinBDarkModeThemeTests
             "BackgroundColor=\"#FFFFFF\"",
             "BackgroundColor=\"#FAF2DC\"",
             "BackgroundColor=\"#FAF5E6\"",
+            "BackgroundColor=\"#FFF4D6\"",
             "TextColor=\"#FFFFFF\"",
             "TextColor=\"#5A4630\"",
             "TextColor=\"#9A3B0A\"",
@@ -219,13 +217,29 @@ public sealed class CWinBDarkModeThemeTests
     }
 
     [Fact]
-    public void DarkLadder_ReusesTheApprovedSetupValuesVerbatim()
+    public void DarkLadder_IsTheSharedApprovedOneAndIsNotRedeclared()
     {
-        var namedColors = ReadNamedColors();
+        var sharedTokens = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match match in NamedColorPattern.Matches(ReadAppFile("Resources/DesignTokens.xaml")))
+        {
+            sharedTokens[match.Groups["key"].Value] = match.Groups["hex"].Value;
+        }
+
+        // The nine dark keys live in the shared token file since PR #100 merged; the values are the
+        // ones C-DESIGN shipped, and this lane must not re-tune them.
         foreach (var (key, expected) in SetupDarkLadder)
         {
-            Assert.True(namedColors.ContainsKey(key), $"StoreTheme.xaml is missing the approved dark key {key}.");
-            Assert.Equal(expected, namedColors[key], StringComparer.OrdinalIgnoreCase);
+            Assert.True(sharedTokens.ContainsKey(key), $"DesignTokens.xaml is missing the shared dark token {key}.");
+            Assert.Equal(expected, sharedTokens[key], StringComparer.OrdinalIgnoreCase);
+        }
+
+        // And StoreTheme.xaml must not declare them a second time: one ladder, one definition.
+        var storeThemeKeys = NamedColorPattern.Matches(ReadAppFile("StoreTheme.xaml"))
+            .Select(match => match.Groups["key"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var sharedKey in sharedTokens.Keys.Where(key => key.StartsWith("Dark", StringComparison.Ordinal)))
+        {
+            Assert.DoesNotContain(sharedKey, storeThemeKeys);
         }
     }
 
@@ -234,22 +248,24 @@ public sealed class CWinBDarkModeThemeTests
     {
         var namedColors = ReadNamedColors();
 
-        // Light: every named color is the board value the palette publishes.
+        // The shared light tokens the screens paint with are the board values the palette publishes.
         (string Key, string Hex)[] light =
         {
-            ("CardSurfaceLight", StorePageThemeLight.CardHex),
-            ("CardHairlineLight", StorePageThemeLight.CardHairlineHex),
-            ("FieldBorderLight", StorePageThemeLight.FieldBorderHex),
-            ("MutedDeepLight", StorePageThemeLight.MutedDeepTextHex),
-            ("TableHeaderLight", StorePageThemeLight.TableHeaderHex),
-            ("ReadonlyFieldLight", StorePageThemeLight.ReadonlyFieldHex),
-            ("SelectedRowLight", StorePageThemeLight.SelectedRowHex)
+            ("Cream", StorePageThemeLight.PageHex),
+            ("Ink", StorePageThemeLight.PrimaryTextHex),
+            ("Wax", StorePageThemeLight.WaxSurfaceHex),
+            ("Honey", StorePageThemeLight.HoneyHex),
+            ("Green", StorePageThemeLight.GreenFillHex),
+            ("Review", StorePageThemeLight.ReviewFillHex),
+            ("Muted", StorePageThemeLight.MutedTextHex),
+            ("MutedDeep", StorePageThemeLight.MutedDeepTextHex),
+            ("BorderStrong", StorePageThemeLight.FieldBorderHex)
         };
+        // The shared dark tokens are the ladder; the three C-WIN-B extras are the only new ones.
         (string Key, string Hex)[] dark =
         {
             ("DarkPage", StorePageThemeDark.PageHex),
             ("DarkCard", StorePageThemeDark.CardHex),
-            ("DarkInput", StorePageThemeDark.ReadonlyFieldHex),
             ("DarkBorder", StorePageThemeDark.CardHairlineHex),
             ("DarkText", StorePageThemeDark.PrimaryTextHex),
             ("DarkMuted", StorePageThemeDark.MutedTextHex),
@@ -258,8 +274,6 @@ public sealed class CWinBDarkModeThemeTests
             ("DarkWax", StorePageThemeDark.WaxSurfaceHex),
             ("DarkFieldBorder", StorePageThemeDark.FieldBorderHex),
             ("DarkGreenInline", StorePageThemeDark.GreenInlineTextHex),
-            ("DarkTableHeader", StorePageThemeDark.TableHeaderHex),
-            ("DarkSelectedRow", StorePageThemeDark.SelectedRowHex),
             ("DarkMutedFill", StorePageThemeDark.MutedFillHex)
         };
 
@@ -324,10 +338,7 @@ public sealed class CWinBDarkModeThemeTests
             {
                 ("page", palette.PageHex),
                 ("card", palette.CardHex),
-                ("wax", palette.WaxSurfaceHex),
-                ("table-header", palette.TableHeaderHex),
-                ("readonly-field", palette.ReadonlyFieldHex),
-                ("selected-row", palette.SelectedRowHex)
+                ("wax", palette.WaxSurfaceHex)
             };
 
             foreach (var (name, hex) in surfaces)
@@ -437,13 +448,27 @@ public sealed class CWinBDarkModeThemeTests
         return Normalize(binding.Groups["dark"].Value);
     }
 
+    /// <summary>
+    /// Named colors this lane can reference: the shared ladder in Resources/DesignTokens.xaml plus the
+    /// three C-WIN-B-only semantics in StoreTheme.xaml. StoreTheme wins on a collision (it must not
+    /// collide — the test below fails if it re-defines a shared key).
+    /// </summary>
     private static Dictionary<string, string> ReadNamedColors()
     {
-        var xaml = ReadAppFile("StoreTheme.xaml");
         var colors = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (Match match in NamedColorPattern.Matches(xaml))
+        foreach (var file in new[] { "Resources/DesignTokens.xaml", "StoreTheme.xaml" })
         {
-            colors[match.Groups["key"].Value] = match.Groups["hex"].Value;
+            foreach (Match match in NamedColorPattern.Matches(ReadAppFile(file)))
+            {
+                if (file == "StoreTheme.xaml")
+                {
+                    Assert.False(
+                        colors.ContainsKey(match.Groups["key"].Value),
+                        $"StoreTheme.xaml re-defines the shared token {match.Groups["key"].Value}; use the DesignTokens value.");
+                }
+
+                colors[match.Groups["key"].Value] = match.Groups["hex"].Value;
+            }
         }
 
         return colors;

@@ -25,9 +25,6 @@ internal static class StoreThemeColors
     public static Color MutedDeepText => Resolve(palette => palette.MutedDeepTextHex);
     public static Color MutedText => Resolve(palette => palette.MutedTextHex);
     public static Color WaxSurface => Resolve(palette => palette.WaxSurfaceHex);
-    public static Color TableHeader => Resolve(palette => palette.TableHeaderHex);
-    public static Color ReadonlyField => Resolve(palette => palette.ReadonlyFieldHex);
-    public static Color SelectedRow => Resolve(palette => palette.SelectedRowHex);
     public static Color Honey => Resolve(palette => palette.HoneyHex);
     public static Color OnHoneyText => Resolve(palette => palette.OnHoneyTextHex);
     public static Color GreenFill => Resolve(palette => palette.GreenFillHex);

@@ -8,9 +8,10 @@
     Rules this file follows (M-016 board-wins, PM-017 item 4 "dark mode on every screen"):
       * Light values are the board values, byte-identical to what the screens rendered before
         this file existed (docs/design/*.dc.html). Nothing in light mode may change.
-      * Dark values reuse C-DESIGN's approved Setup dark ladder (PR #100) where it exists; the
-        four keys the Setup page never needed come from the merged WCAG 2.1 palette (PR #111)
-        or are derived from it. CWinBDarkModeThemeTests asserts every pair.
+      * Dark values are the shared DesignTokens ladder (PR #100, now on main) wherever a token
+        exists; this file only adds the three semantics that ladder does not define, each from the
+        merged WCAG 2.1 palette (PR #111). CWinBDarkModeThemeTests asserts every pair, and asserts
+        this file's dark literals come from the same ladder.
       * Every AppThemeBinding here spells both sides as a literal hex (never a StaticResource
         into DesignTokens.xaml): a merged dictionary must resolve on its own when a page loads
         it by Source, and literal pairs are what the drift test parses.
@@ -20,36 +21,17 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- ===== Named colors: light side = board value, dark side = dark counterpart ===== -->
-    <Color x:Key="CardSurfaceLight">#FFFFFF</Color>
-    <Color x:Key="CardHairlineLight">#F0E4C2</Color>
-    <Color x:Key="FieldBorderLight">#C9B88E</Color>
-    <Color x:Key="MutedDeepLight">#5A4630</Color>
-    <Color x:Key="TableHeaderLight">#FAF2DC</Color>
-    <Color x:Key="ReadonlyFieldLight">#FAF5E6</Color>
-    <Color x:Key="SelectedRowLight">#FFF4D6</Color>
+    <!-- Named colors. Everything else this lane paints comes from the shared ladder in
+         Resources/DesignTokens.xaml (Cream/Ink/Wax/Honey/Green/Review/Muted/MutedDeep/BorderStrong
+         and DarkPage/DarkCard/DarkInput/DarkBorder/DarkText/DarkMuted/DarkMutedDeep/DarkReview/
+         DarkWax), so there is exactly one dark theme. Only these three semantics are missing there. -->
 
-    <!-- C-DESIGN Setup ladder (PR #100): same keys, same values, byte-identical. -->
-    <Color x:Key="DarkPage">#1F1710</Color>
-    <Color x:Key="DarkCard">#2A221C</Color>
-    <Color x:Key="DarkInput">#322820</Color>
-    <Color x:Key="DarkBorder">#4A3E31</Color>
-    <Color x:Key="DarkText">#F4EBDD</Color>
-    <Color x:Key="DarkMuted">#B9AC93</Color>
-    <Color x:Key="DarkMutedDeep">#CDBC9F</Color>
-    <Color x:Key="DarkReview">#F19B6C</Color>
-    <Color x:Key="DarkWax">#3D3225</Color>
-
-    <!-- The four keys the Setup subset never needed. #8F7653 = UiThemePalette.Dark.InputBorderHex
-         (merged PR #111), 3.63:1 on DarkCard so inputs clear the spec §5.2 non-text bar; #6FD096 =
-         UiThemePalette.Dark.GreenInlineTextHex, 8.29:1 on DarkCard; the table-header strip and the
-         selected customer row are derived from the same espresso ladder (13.39:1 / 10.26:1). -->
+    <!-- UiThemePalette.Dark.InputBorderHex (merged PR #111): 3.63:1 on DarkCard, so an input border
+         still clears the spec §5.2 non-text bar in dark mode. -->
     <Color x:Key="DarkFieldBorder">#8F7653</Color>
+    <!-- UiThemePalette.Dark.GreenInlineTextHex: 8.29:1 on DarkCard for amounts/totals. -->
     <Color x:Key="DarkGreenInline">#6FD096</Color>
-    <Color x:Key="DarkTableHeader">#2D2013</Color>
-    <Color x:Key="DarkSelectedRow">#43331F</Color>
-    <!-- The pending-sync chip keeps the board's muted-brown fill in light; on dark it lifts to the
-         Muted token #6B5A3E so the chip's white label keeps 5.5:1. -->
+    <!-- Pending-sync chip fill in dark (white label keeps 5.58:1). -->
     <Color x:Key="DarkMutedFill">#6B5A3E</Color>
 
     <!-- ===== Text styles (font family/size mirror DesignTokens.xaml; only color is themed) ===== -->

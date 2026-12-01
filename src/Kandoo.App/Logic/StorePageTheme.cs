@@ -13,17 +13,15 @@ namespace Kandoo.App;
 /// only names them so XAML, code-behind and tests cannot drift apart.
 /// </para>
 /// <para>
-/// The boards define no dark values, so the dark counterparts are the owner-facing dark
-/// derivation. Every value that already exists in the C-DESIGN Setup dark ladder
-/// (<c>DesignTokens.xaml</c> in PR #100: <c>DarkPage</c>, <c>DarkCard</c>, <c>DarkInput</c>,
-/// <c>DarkBorder</c>, <c>DarkText</c>, <c>DarkMuted</c>, <c>DarkMutedDeep</c>,
-/// <c>DarkReview</c>, <c>DarkWax</c>) is reused byte-identically so the two screens never
-/// disagree in dark mode. The four keys the Setup page never needed
-/// (<c>DarkFieldBorder</c>, <c>DarkGreenInline</c>, <c>DarkTableHeader</c>,
-/// <c>DarkSelectedRow</c>) are taken from the merged WCAG 2.1 palette
-/// (<see cref="UiThemePalette.Dark"/> / PR #111) or derived from it, and each pair that the
-/// screens actually paint is asserted at WCAG 2.1 §1.4.3 (4.5:1 body) and §1.4.11 (3:1
-/// controls) in <c>CWinBDarkModeThemeTests</c>.
+/// The boards define no dark values, so the dark counterparts are the shared ladder that
+/// <c>Resources/DesignTokens.xaml</c> now carries (PR #100 merged): <c>DarkPage</c>,
+/// <c>DarkCard</c>, <c>DarkInput</c>, <c>DarkBorder</c>, <c>DarkText</c>, <c>DarkMuted</c>,
+/// <c>DarkMutedDeep</c>, <c>DarkReview</c>, <c>DarkWax</c> — every one reused byte-identically
+/// so the screens and the Setup wizard never disagree in dark mode. The three semantics that
+/// ladder does not define (<c>DarkFieldBorder</c>, <c>DarkGreenInline</c>, <c>DarkMutedFill</c>)
+/// come from the merged WCAG 2.1 palette (<see cref="UiThemePalette.Dark"/> / PR #111), and each
+/// pair the screens actually paint is asserted at WCAG 2.1 §1.4.3 (4.5:1 body) and §1.4.11
+/// (3:1 controls) in <c>CWinBDarkModeThemeTests</c>.
 /// </para>
 /// </remarks>
 public sealed record StoreScreenPalette(
@@ -35,9 +33,6 @@ public sealed record StoreScreenPalette(
     string MutedDeepTextHex,
     string MutedTextHex,
     string WaxSurfaceHex,
-    string TableHeaderHex,
-    string ReadonlyFieldHex,
-    string SelectedRowHex,
     string HoneyHex,
     string OnHoneyTextHex,
     string GreenFillHex,
@@ -57,9 +52,6 @@ public sealed record StoreScreenPalette(
         MutedDeepTextHex: "#5A4630",
         MutedTextHex: "#6B5A3E",
         WaxSurfaceHex: "#F5E9C8",
-        TableHeaderHex: "#FAF2DC",
-        ReadonlyFieldHex: "#FAF5E6",
-        SelectedRowHex: "#FFF4D6",
         HoneyHex: "#F2A900",
         OnHoneyTextHex: "#2B1D0E",
         GreenFillHex: "#256B43",
@@ -79,9 +71,6 @@ public sealed record StoreScreenPalette(
         MutedDeepTextHex: "#CDBC9F",
         MutedTextHex: "#B9AC93",
         WaxSurfaceHex: "#3D3225",
-        TableHeaderHex: "#2D2013",
-        ReadonlyFieldHex: "#322820",
-        SelectedRowHex: "#43331F",
         HoneyHex: "#F2A900",
         OnHoneyTextHex: "#2B1D0E",
         GreenFillHex: "#256B43",
@@ -131,9 +120,6 @@ public static class StorePageTheme
             palette.MutedDeepTextHex,
             palette.MutedTextHex,
             palette.WaxSurfaceHex,
-            palette.TableHeaderHex,
-            palette.ReadonlyFieldHex,
-            palette.SelectedRowHex,
             palette.HoneyHex,
             palette.OnHoneyTextHex,
             palette.GreenFillHex,

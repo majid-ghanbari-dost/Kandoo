@@ -193,7 +193,7 @@ public partial class CustomersPage : ContentPage
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8,
-            BackgroundColor = isSelected ? StoreThemeColors.SelectedRow : StoreThemeColors.Card
+            BackgroundColor = isSelected ? StoreThemeColors.WaxSurface : StoreThemeColors.Card
         };
 
         grid.Add(new Label

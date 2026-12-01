@@ -313,7 +313,7 @@
                         <VerticalStackLayout Spacing="0">
                             <Grid ColumnDefinitions="65,115,2*,145,145,85"
                                   Padding="16,12"
-                                  BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkTableHeader}}">
+                                 >
                                 <Label Grid.Column="0" Text="سند" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="1" Text="تاریخ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="2" Text="شرح" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
@@ -372,7 +372,7 @@
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="*,180" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkTableHeader}}">
+                            <Grid ColumnDefinitions="*,180" Padding="16,12">
                                 <Label Grid.Column="0" Text="روش پرداخت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="1" Text="مبلغ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                             </Grid>
@@ -391,7 +391,7 @@
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkTableHeader}}">
+                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12">
                                 <Label Grid.Column="0" Text="کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="1" Text="تعداد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="2" Text="مبلغ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
@@ -423,7 +423,7 @@
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="2*,130,140,140,120" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkTableHeader}}">
+                            <Grid ColumnDefinitions="2*,130,140,140,120" Padding="16,12">
                                 <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
@@ -462,7 +462,7 @@
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkTableHeader}}">
+                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12">
                                 <Label Grid.Column="0" Text="گروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="1" Text="تعداد کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                                 <Label Grid.Column="2" Text="ارزش" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />

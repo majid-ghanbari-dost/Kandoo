@@ -106,7 +106,6 @@ public partial class ProductsPage : ContentPage
             return;
         }
 
-        LoadButton.IsEnabled = false;
         _lastError = null;
         try
         {
@@ -142,10 +141,6 @@ public partial class ProductsPage : ContentPage
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت فهرست کالاها.";
             UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
-        }
-        finally
-        {
-            LoadButton.IsEnabled = true;
         }
     }
 
@@ -184,7 +179,6 @@ public partial class ProductsPage : ContentPage
                 new ColumnDefinition(new GridLength(140)),
                 new ColumnDefinition(new GridLength(100)),
                 new ColumnDefinition(new GridLength(140)),
-                new ColumnDefinition(new GridLength(90)),
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8
@@ -261,24 +255,12 @@ public partial class ProductsPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(badge, 6);
         grid.Add(badge, 4, 0);
 
-        var editButton = new Button
-        {
-            Text = "ویرایش",
-            FontFamily = "Vazirmatn-Bold",
-            FontSize = 13,
-            BackgroundColor = StoreThemeColors.WaxSurface,
-            TextColor = StoreThemeColors.PrimaryText,
-            CornerRadius = 8,
-            MinimumHeightRequest = 38,
-            Padding = new Thickness(10, 4),
-            VerticalOptions = LayoutOptions.Center
-        };
-        SemanticProperties.SetDescription(editButton, $"ویرایش کالای {row.Name}");
-        editButton.Clicked += async (_, _) =>
-        {
-            await Navigation.PushAsync(new ProductEditorPage(_settings, row));
-        };
-        grid.Add(editButton, 5, 0);
+        // Products.dc.html has no actions column: the row itself opens the editor, so editing stays
+        // reachable through an approved control instead of an unboarded button.
+        var editRow = new TapGestureRecognizer();
+        editRow.Tapped += async (_, _) => await Navigation.PushAsync(new ProductEditorPage(_settings, row));
+        grid.GestureRecognizers.Add(editRow);
+        SemanticProperties.SetDescription(grid, $"ویرایش کالای {row.Name}");
 
         container.Add(grid);
         return container;

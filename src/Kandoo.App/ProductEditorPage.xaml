@@ -269,8 +269,8 @@
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="تگ رقمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
-                                <Border x:Name="EditTagBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FAF5E6, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="EditTagEntry" IsReadOnly="True" BackgroundColor="{AppThemeBinding Light=#FAF5E6, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[تگ]" />
+                                <Border x:Name="EditTagBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditTagEntry" IsReadOnly="True" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[تگ]" />
                                 </Border>
                             </Grid>
 
