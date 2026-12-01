@@ -249,6 +249,13 @@ function Invoke-Button {
 
 function Dump-MarkerTexts {
     param($Root, [string]$Tag)
+    $edits = Find-EditElements -Root $Root
+    for ($i = 0; $i -lt $edits.Count; $i++) {
+        $value = ''
+        try { $value = ($edits[$i].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).Value }
+        catch { $value = '<no value pattern>' }
+        Write-Host "::notice::STYLED_DIAG_${Tag}_EDIT[$i] value='$value'"
+    }
     $textCondition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::Text)
@@ -256,7 +263,7 @@ function Dump-MarkerTexts {
     $interesting = @()
     foreach ($text in $texts) {
         $name = $text.Current.Name
-        if ($name -and ($name -match 'صف بازبینی|فهرست کالاها|فاکتور دیجیتال کندو|ذخیره تنظیمات ناموفق|مرحله|پشتیبان|کار ساخت')) {
+        if ($name -and ($name -match 'صف بازبینی|فهرست کالاها|فاکتور دیجیتال کندو|ذخیره تنظیمات ناموفق|مرحله|پشتیبان|کار ساخت|ناموفق|نادرست|شماره|ارسال|تأیید|کد|خطا')) {
             $interesting += $name
         }
     }
@@ -328,6 +335,8 @@ foreach ($theme in @('light', 'dark')) {
         if (-not $filled) { $record.warnings += 'step-1 fields could not be filled; Main/Review/Products will be missing' }
 
         if (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30) {
+            Start-Sleep -Seconds 2
+            Dump-MarkerTexts -Root (Get-AppRoot -Process $process) -Tag SEND
             $code = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
             if ($null -eq $code) {
                 $record.warnings += "demo code did not appear in the outbox within ${Step2TimeoutSeconds}s"
@@ -418,7 +427,9 @@ foreach ($theme in @('light', 'dark')) {
         if (-not $process.HasExited) { try { $process.Kill($true) } catch { } }
     }
 
-    # Relaunch: setup is persisted now; the app boots straight to Main.
+    # Relaunch: setup is persisted now; the app boots straight to Main. Unset the
+    # completing-launch force flag FIRST or the relaunch boots the wizard again.
+    Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 1
     $process2 = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
     try {
