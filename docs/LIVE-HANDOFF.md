@@ -26,6 +26,7 @@ Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refre
 - Automated gates: `tests/Kandoo.App.Tests/CWinCDesignRound8WindowChromeTests.cs` (DEF-01 caption/title-bar absence, DEF-02 sizes/clamp/manifest/no-persisted-bounds, DEF-03 packaging/tokens, DEF-08 spelling).
 - NOT owned here (do not bundle): DEF-04/06 = C-WIN-B, DEF-05 = C-WIN-A, DEF-07 = C-PLAT.
 - PR remains PM-gated (UI PR; no self-merge). Screenshots stay "inferred" until the artifacts are eyeballed (blob egress blocked); boards remain the acceptance source.
+- CI at head `55c12d9` (after a compile fix for `XamlRoot.RasterizationScale` being `double` on WinUI 3, CS0266): **all four suites green** (push + pull_request × CI/Kandoo App), incl. Windows publish + installer smoke. Advisory capture at that head: `CHROME_SCREENS_CAPTURED=4/4`, zero warnings — `Setup-light.png` 47,402 B, `Setup-dark.png` 46,336 B, `Main-light.png` 50,451 B, `Main-dark.png` 50,065 B. Frames **not eyeballed** (artifact egress blocked from sandbox); they are corroboration, not verification. Opened as **PR #123** (PM-gated).
 
 ## Snapshot 2026-12-01 ~10:00Z (owner round 8: REAL INSTALL TEST — 5 screenshots; defect register DEF-01..DEF-07; build under test = main-latest exe 07:05:28Z from `6131bb4`, i.e. the #100-rebuild build) — recorded verbatim from the owner, stored here so it never needs re-stating
 

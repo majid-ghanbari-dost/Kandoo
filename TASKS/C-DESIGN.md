@@ -36,8 +36,9 @@
 - [x] CI: `scripts/Capture-WindowChromeScreens.ps1` — full-window light+dark captures (Setup +
       post-completion dashboard, title bar/caption row in frame) wired into ci.yml as an advisory
       step (before staged-Hub removal) + kandoo-chrome-screens-c-design artifact
-- [ ] Light+dark screenshots from CI reviewed (blob egress blocked — inferred until artifact seen)
-- [ ] PR open → STOP; PM board comparison mandatory; deviations marked OWNER-ORDERED
+- [x] CI capture runs light+dark, 4/4 (Setup-light 47,402 B, Setup-dark 46,336 B, Main-light 50,451 B, Main-dark 50,065 B), zero capture warnings; head 55c12d9, all-green both suites (push + PR)
+- [ ] Light+dark screenshots from CI reviewed (blob egress blocked — artifact NOT downloadable from sandbox; frames remain "inferred"; PM/owner eyeball pending)
+- [ ] PR #123 open → STOP; PM board comparison mandatory; deviations marked OWNER-ORDERED; do NOT self-merge
 
 ## Task Order (from M-015 §1)
 
