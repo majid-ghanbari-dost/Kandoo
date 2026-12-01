@@ -39,7 +39,8 @@ public sealed partial class ReceivablesPage : ContentPage
         }
     }
 
-    private async void OnRefreshClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
+    // Empty/error-state retry: the boards draw no refresh button, so reloading is offered through the state that needs it.
+    private async void OnRetryClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
 
     private async Task LoadFromHubAsync()
     {
@@ -55,7 +56,6 @@ public sealed partial class ReceivablesPage : ContentPage
             return;
         }
 
-        RefreshButton.IsEnabled = false;
         _lastError = null;
         try
         {
@@ -94,10 +94,6 @@ public sealed partial class ReceivablesPage : ContentPage
                 isEmpty: true,
                 errorMessage: exception.Message,
                 isHubOffline: isOffline);
-        }
-        finally
-        {
-            RefreshButton.IsEnabled = true;
         }
     }
 

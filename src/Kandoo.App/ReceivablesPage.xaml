@@ -23,18 +23,12 @@
                                  Spacing="16"
                                  MaximumWidthRequest="980"
                                  HorizontalOptions="Fill">
-                <!-- Header matching Receivables.dc.html -->
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <!-- Header matching Receivables.dc.html: the board draws the title only. -->
+                <Grid ColumnDefinitions="*" ColumnSpacing="10">
                     <Label Grid.Column="0"
                            Style="{StaticResource ThemedTitleStyle}"
                            Text="طلب از مشتری‌ها"
                            VerticalOptions="Center" />
-                    <Button Grid.Column="1"
-                            x:Name="RefreshButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            CornerRadius="10"
-                            Text="بروزرسانی"
-                            Clicked="OnRefreshClicked" />
                 </Grid>
 
                 <Label x:Name="StatusLabel"
@@ -116,7 +110,7 @@
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="تلاش دوباره"
-                                    Clicked="OnRefreshClicked" />
+                                    Clicked="OnRetryClicked" />
                             <Button x:Name="CopyReportButton"
                                     IsVisible="False"
                                     Style="{StaticResource ThemedSecondaryButtonStyle}"

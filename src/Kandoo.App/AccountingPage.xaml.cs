@@ -69,8 +69,6 @@ public sealed partial class AccountingPage : ContentPage
         }
     }
 
-    private async void OnRefreshClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
-
     private void OnProViewToggled(object? sender, CheckedChangedEventArgs e) => UpdateTabVisibility();
 
     private void OnTabOverviewClicked(object? sender, EventArgs e) => SelectTab(AccountingTab.Overview);
@@ -195,6 +193,9 @@ public sealed partial class AccountingPage : ContentPage
         chip.FontFamily = active ? "Vazirmatn-Bold" : "Vazirmatn";
     }
 
+    // Empty/error-state retry: the boards draw no refresh button, so reloading is offered through the state that needs it.
+    private async void OnRetryClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
+
     private async Task LoadFromHubAsync()
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
@@ -205,7 +206,6 @@ public sealed partial class AccountingPage : ContentPage
             return;
         }
 
-        RefreshButton.IsEnabled = false;
         _lastError = null;
         ErrorStateCard.IsVisible = false;
         try
@@ -278,10 +278,6 @@ public sealed partial class AccountingPage : ContentPage
             ErrorDetailLabel.Text = exception.Message;
             CopyReportButton.Text = "کپی گزارش خطا";
             ErrorStateCard.IsVisible = true;
-        }
-        finally
-        {
-            RefreshButton.IsEnabled = true;
         }
     }
 

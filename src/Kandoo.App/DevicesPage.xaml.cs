@@ -52,7 +52,8 @@ public sealed partial class DevicesPage : ContentPage
         }
     }
 
-    private async void OnRefreshDevicesClicked(object? sender, EventArgs e)
+    // Empty/error-state retry: the boards draw no refresh button, so reloading is offered through the state that needs it.
+    private async void OnRetryDevicesClicked(object? sender, EventArgs e)
     {
         await LoadDevicesFromHubAsync();
     }
@@ -68,7 +69,6 @@ public sealed partial class DevicesPage : ContentPage
             return;
         }
 
-        RefreshDevicesButton.IsEnabled = false;
         _lastError = null;
         try
         {
@@ -87,10 +87,6 @@ public sealed partial class DevicesPage : ContentPage
             StatusLabel.TextColor = StoreThemeColors.ReviewInlineText;
             StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : $"خطا در دریافت دستگاه‌ها: {exception.Message}";
             UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
-        }
-        finally
-        {
-            RefreshDevicesButton.IsEnabled = true;
         }
     }
 

@@ -71,14 +71,6 @@ public partial class CustomersPage : ContentPage
         }
     }
 
-    private async void OnLoadClicked(object? sender, EventArgs e)
-    {
-        _showingSyntheticPreview = false;
-        SyntheticBanner.IsVisible = false;
-        ToggleSyntheticButton.Text = "پیش‌نمایش ساختگی";
-        await LoadFromHubAsync();
-    }
-
     private async void OnOpenReceivablesClicked(object? sender, EventArgs e)
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
@@ -114,6 +106,15 @@ public partial class CustomersPage : ContentPage
 
     private void OnSearchTextChanged(object? sender, TextChangedEventArgs e) => RenderCustomerList();
 
+    // Empty/error-state retry: the boards draw no refresh button, so reloading is offered through the state that needs it.
+    private async void OnRetryLoadClicked(object? sender, EventArgs e)
+    {
+        _showingSyntheticPreview = false;
+        SyntheticBanner.IsVisible = false;
+        ToggleSyntheticButton.Text = "پیش‌نمایش ساختگی";
+        await LoadFromHubAsync();
+    }
+
     private async Task LoadFromHubAsync()
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
@@ -125,7 +126,6 @@ public partial class CustomersPage : ContentPage
             return;
         }
 
-        LoadButton.IsEnabled = false;
         _lastError = null;
         try
         {
@@ -146,10 +146,6 @@ public partial class CustomersPage : ContentPage
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت مشتری‌ها.";
             UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
-        }
-        finally
-        {
-            LoadButton.IsEnabled = true;
         }
     }
 

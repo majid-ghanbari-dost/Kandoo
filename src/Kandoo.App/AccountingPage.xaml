@@ -24,7 +24,7 @@
                                  MaximumWidthRequest="980"
                                  HorizontalOptions="Fill">
                 <!-- Header row matching Accounting.dc.html + Pro-View.dc.html -->
-                <Grid ColumnDefinitions="*,Auto,Auto"
+                <Grid ColumnDefinitions="*,Auto"
                       ColumnSpacing="12">
                     <Label x:Name="PageTitleLabel"
                            Grid.Column="0"
@@ -43,12 +43,6 @@
                                TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                VerticalOptions="Center" />
                     </HorizontalStackLayout>
-                    <Button Grid.Column="2"
-                            x:Name="RefreshButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            CornerRadius="10"
-                            Text="بروزرسانی"
-                            Clicked="OnRefreshClicked" />
                 </Grid>
 
                 <!-- Sub-view navigation chips (Overview / Sales-Report / Receivables / Inventory-Value) -->
@@ -124,7 +118,7 @@
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="تلاش دوباره"
-                                    Clicked="OnRefreshClicked" />
+                                    Clicked="OnRetryClicked" />
                             <Button x:Name="CopyReportButton"
                                     Style="{StaticResource ThemedSecondaryButtonStyle}"
                                     BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"

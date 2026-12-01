@@ -36,7 +36,7 @@
                 </Border>
 
                 <!-- Header -->
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
                       ColumnSpacing="10">
                     <Label Grid.Column="0"
                            Style="{StaticResource ThemedTitleStyle}"
@@ -70,13 +70,6 @@
                             Text="پیش‌نمایش ساختگی"
                             Clicked="OnToggleSyntheticClicked"
                             SemanticProperties.Description="نمایش نمونه داده ساختگی برای بررسی چیدمان" />
-                    <Button Grid.Column="4"
-                            x:Name="LoadButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            CornerRadius="10"
-                            Text="بروزرسانی"
-                            Clicked="OnLoadClicked"
-                            SemanticProperties.Description="بارگذاری فهرست مشتری‌ها از هاب" />
                 </Grid>
 
                 <Label x:Name="StatusLabel"
@@ -159,7 +152,7 @@
                                             TextColor="{StaticResource Ink}"
                                             CornerRadius="8"
                                             Text="تلاش دوباره"
-                                            Clicked="OnLoadClicked"
+                                            Clicked="OnRetryLoadClicked"
                                             IsVisible="False" />
                                     <Button x:Name="CopyReportButton"
                                             Style="{StaticResource ThemedSecondaryButtonStyle}"
