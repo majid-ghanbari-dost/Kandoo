@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "note": "Reach steps are UIA clicks in order. 'sidebar:<label>' = a nav rail button built by StoreSidebarHelper; 'main:<label>' = a MainPage quick action; 'button:<label>' = a button on the screen opened by the previous step.",
+  "note": "Reach steps are UIA clicks in order. 'sidebar:<label>' = a nav rail button built by StoreSidebarHelper; 'main:<label>' = a MainPage quick action; 'button:<label>' = a button on the screen opened by the previous step. Output names ({id}-{theme}.png inside <artifactDir>/screens) match tools/ci/design-boards/board_manifest.py, so these captures land in the official M-017 design-evidence manifest instead of a private artifact.",
   "appDirectory": "artifacts/Kandoo.App-win-x64",
   "exeName": "Kandoo.App.exe",
   "themes": [
     "light",
     "dark"
   ],
-  "artifactSubdirectory": "cwinb-screens",
+  "artifactSubdirectory": "screens",
   "screens": [
     {
       "id": "Products",

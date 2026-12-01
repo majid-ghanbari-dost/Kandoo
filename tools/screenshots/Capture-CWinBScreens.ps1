@@ -9,6 +9,10 @@
     screen named in tools/screenshots/cwinb-screens.json, screenshots the real window bounds,
     and repeats the whole run with the OS app theme flipped to dark.
 
+    Output names match tools/ci/design-boards/board_manifest.py: <artifactDir>/screens/
+    <Screen>-<theme>.png, so these captures land in the official M-017 design-evidence
+    manifest (finalize/verify) instead of a private artifact nobody reconciles.
+
     It is deliberately honest:
       * a screen that cannot be reached is recorded with status NOT_REACHED and the exact
         failing reach step - it never writes a PNG "as if" the screen had been shown;
@@ -31,7 +35,7 @@
 [CmdletBinding()]
 param(
     [string]$AppDirectory = 'artifacts/Kandoo.App-win-x64',
-    [string]$ArtifactDirectory = 'artifacts',
+    [string]$ArtifactDirectory = 'artifacts/design-evidence',
     [string]$PlanPath = 'tools/screenshots/cwinb-screens.json',
     [string[]]$Themes = @('light', 'dark'),
     [int]$SettleMilliseconds = 1500,
@@ -324,7 +328,7 @@ $summary = [pscustomobject]@{
     screens        = $manifest
 }
 
-$manifestPath = Join-Path $screensDir 'cwinb-screens-manifest.json'
+$manifestPath = Join-Path $artifactDir 'cwinb-screens-manifest.json'
 $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
 
 Write-Host "CWINB_SCREENS_CAPTURED=$captured/$attempted manifest=$manifestPath"

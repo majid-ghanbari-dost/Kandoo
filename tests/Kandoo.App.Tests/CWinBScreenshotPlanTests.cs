@@ -154,6 +154,33 @@ public sealed class CWinBScreenshotPlanTests
     }
 
     [Fact]
+    public void Plan_WritesIntoTheOfficialDesignEvidenceLayout()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(PlanRelativePath)));
+        var root = document.RootElement;
+
+        // C-PLAT's manifest (tools/ci/design-boards/board_manifest.py) finalizes a screen as
+        // "captured" only when `<out>/screens/<page name without 'Page.xaml'>-<theme>.png` exists.
+        // Landing anywhere else would make this evidence invisible to the gate that consumes it.
+        Assert.Equal("screens", root.GetProperty("artifactSubdirectory").GetString());
+
+        var manifestScript = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("tools/ci/design-boards/board_manifest.py"));
+        Assert.Contains("Page\\.xaml$", manifestScript, StringComparison.Ordinal);
+
+        foreach (var screen in root.GetProperty("screens").EnumerateArray())
+        {
+            var id = screen.GetProperty("id").GetString()!;
+            var page = screen.GetProperty("page").GetString()!;
+            Assert.Equal(id + "Page.xaml", page); // _slug(): page file minus "Page.xaml"
+        }
+
+        var captureScript = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(ScriptRelativePath));
+        Assert.Contains("-{1}.png", captureScript, StringComparison.Ordinal);
+        Assert.Contains("artifacts/design-evidence", captureScript, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void CaptureScript_ScreenIdsMatchTheirFileNames()
     {
         var script = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(ScriptRelativePath));
