@@ -28,7 +28,6 @@
     <Color x:Key="TableHeaderLight">#FAF2DC</Color>
     <Color x:Key="ReadonlyFieldLight">#FAF5E6</Color>
     <Color x:Key="SelectedRowLight">#FFF4D6</Color>
-    <Color x:Key="OnFillTextLight">#FFFFFF</Color>
 
     <!-- C-DESIGN Setup ladder (PR #100): same keys, same values, byte-identical. -->
     <Color x:Key="DarkPage">#1F1710</Color>

@@ -243,8 +243,7 @@ public sealed class CWinBDarkModeThemeTests
             ("MutedDeepLight", StorePageThemeLight.MutedDeepTextHex),
             ("TableHeaderLight", StorePageThemeLight.TableHeaderHex),
             ("ReadonlyFieldLight", StorePageThemeLight.ReadonlyFieldHex),
-            ("SelectedRowLight", StorePageThemeLight.SelectedRowHex),
-            ("OnFillTextLight", StorePageThemeLight.OnFillTextHex)
+            ("SelectedRowLight", StorePageThemeLight.SelectedRowHex)
         };
         (string Key, string Hex)[] dark =
         {

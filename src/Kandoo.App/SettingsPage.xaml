@@ -137,7 +137,7 @@
                                        Text="بررسی‌نشده"
                                        FontFamily="{StaticResource FontFamilyBold}"
                                        FontSize="13"
-                                       TextColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource OnFillTextLight}}" />
+                                       TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}" />
                             </Border>
                         </Grid>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" />
@@ -447,7 +447,7 @@
                             <Button x:Name="BackupNowButton"
                                     Style="{StaticResource ThemedPrimaryButtonStyle}"
                                     BackgroundColor="{StaticResource Green}"
-                                    TextColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource OnFillTextLight}}"
+                                    TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
                                     CornerRadius="8"
                                     Text="پشتیبان‌گیری الان"
                                     Clicked="OnBackupClicked" />

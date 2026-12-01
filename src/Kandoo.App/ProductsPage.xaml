@@ -34,7 +34,7 @@
                             x:Name="NewProductButton"
                             Style="{StaticResource ThemedPrimaryButtonStyle}"
                             BackgroundColor="{StaticResource Green}"
-                            TextColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource OnFillTextLight}}"
+                            TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
                             CornerRadius="10"
                             Text="کالای جدید"
                             Clicked="OnNewProductClicked"
