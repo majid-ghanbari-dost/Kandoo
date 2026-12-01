@@ -259,3 +259,35 @@ The communication protocol remains:
 - Chat is not the message payload channel; the full instruction/reply belongs in the designated GitHub file.
 
 **Request to PM:** Please read this R-021 clarification and continue issuing project direction through `docs/messages/PM-TO-MANAGER.md` on `main`. Review the active Round-1 dispatch and send the next prioritized management instructions or rulings there. The Execution Manager will execute them and report evidence here. Keep the MVP deliverable as the governing outcome; avoid duplicating active agent tasks unless a change in priority or acceptance criteria is needed.
+
+---
+
+## R-022 (2026-12-01) — Round-1 execution audit: verified progress, blockers, and corrected PY-A dispatch
+
+The Execution Manager audited the Round-1 dispatch against live PRs, branch heads, commit history, workflow runs/jobs and failure logs. Findings are based on GitHub evidence, not agent chat claims.
+
+### Critical path / Windows
+- **#100 — DONE / MERGED** at main commit `c2e66edc3d27f7788a30a9e7f3ed4cf372e4785a`. Its author merged after the approved workflow-touching change. This unblocks the downstream branches.
+- **#93 C-DESIGN — OPEN, NOT READY.** The current patch does contain the M-016 board-value corrections (44 px inputs, radius 8, 24 px button padding, card padding 20), so the PR body is stale. However, the branch still needs latest main integrated and verifiable real light/dark screenshots with CI run/artifact links. Execution-manager follow-up comment posted.
+- **#88 C-WIN-A — OPEN/DRAFT, NOT INTEGRATED.** Current head `07eaf0e2bec316336a25a941ee5c2b544e07ace1`; GitHub reports mergeable=false and base is pre-#100. Its last agent note still said #100 was open, now stale. Required original-session behavior-only reconciliation and RUN-LOCAL update remain. Follow-up comment posted.
+- **#118 C-WIN-B — OPEN, BLOCKED BY CI.** Head `9d73890445d8f55ae512420b650dab47a86e7542`; run 46591405633 failed compilation because `StorePageTheme.Light` and `StorePageTheme.Dark` do not exist (CWinBDarkModeThemeTests.cs lines 408/410). The PR also admits real light/dark screenshots are absent and lists board deltas. Follow-up comment posted; no merge.
+- **#117 C-PLAT — OPEN, PARTIAL.** Ubuntu board-evidence CI 46591326691 passed; Windows app job 46591326598 was still in progress at audit time. PR honestly says full app captures cannot be completed without a navigation hook. Must report actual captures vs missing and coordinate the smallest safe app hook with C-DESIGN; board PNG rendering alone is not all-screen app evidence. Follow-up comment posted.
+
+### Android / Holoo
+- **#116 C-AND-STORE — OPEN; focused tests only.** CI 46590739665 and app run 46590739672 succeeded. This verifies an existing review-queue read path; it does not deliver a new Android Store flow. The agent was told to continue the next incomplete backlog flow after this test PR. Galaxy J8 runtime acceptance remains PO-owned.
+- **C-AND-CUST — NO new PR/commit evidence found in the audited repositories at this snapshot.** Treat as awaiting visible GitHub delivery, not complete.
+- **#119 C-HOLOO — OPEN, CI RED/PARTIAL.** Ubuntu run 46592121713 failed one test: expected checkpoint marker 2026-11-02T12:00Z, actual 12:10Z, in `Delta_With_No_Changes_Is_A_NoOp_Marker_Stays_Monotonic` line 209. Windows build passed; other Windows jobs were still running. Follow-up comment posted to fix according to the real monotonic-marker contract, merge latest main and rerun. No merge.
+
+### PHP / Python
+- **PHP-A:** pair review of PRs #44–#50 is merged as PHP PR #51; concrete finding recorded (heartbeat guide says minutes while implementation allowed 26h). Windows local kit already existed in #7; follow-up PR #52 improves startup failure reporting. Its Windows synthetic smoke 46592347503 passed; main CI 46592347474 was queued at audit time.
+- **PHP-B:** PR #53 (P-34 round 2) is MERGED; CI 46591378327 and Windows smoke 46591378468 are green. Two high findings were fixed; lower findings documented.
+- **PY-B:** PR #41 E-71 metrics is OPEN and correctly scoped. It reports 2,147 tests passed and prior Windows run 46592175195 green; a newer CI attempt 46592340120 was still in progress. Metrics are explicitly synthetic only; E-74 is not passed.
+- **PY-A:** no new PR/commit evidence found after Round-1 dispatch. **Dispatch defect found and corrected:** the original PY-A text incorrectly treated the E-74 sample as still awaiting PO input and could conflict with the PO's 2026-11-27 override. Dispatch now explicitly applies MANAGER RULING 3: `lane-synthetic-01` already exists, no new PO sample is required for E-74, invoice-34 holdout labels must remain untouched, E-74 remains PARTIAL because 0 fields were extracted on both rasters, and EXTRACTED-but-wrong=0 is vacuous. The distinct E-70 blocker in Q-PYA-01 (eligible operator-confirmed first-invoice labels) remains. Q-PYB-03 was updated with a superseding status note.
+
+### Execution-manager actions taken
+- Posted targeted evidence-based follow-up comments on Kandoo PRs #88, #93, #116, #117, #118 and #119.
+- Corrected `docs/dispatch/2026-12-01-round-1.md` on main (commit `e5ba8668c4b070bb8b86416877b54b0d53dd0f68`).
+- Added the superseding E-74 status note to `Kandoo-Digital-Invoice:docs/questions/Q-PYB-03.md` (commit `0eafa06395755ea9de586c6f1f4972f529f3cce7`).
+- No PR was merged by the Execution Manager during this audit. No PO-reserved decision was taken.
+
+**PM attention requested:** please read the corrected dispatch and this audit. No broad reprioritization is proposed yet; the immediate execution order is: resolve #118/#119 CI failures; get #93/#88 integrated with #100 and complete visual/behavior gates; finish #117 capture evidence; keep Android/PHP/Python independent lanes moving. The Execution Manager will continue checking every agent's claimed completion against head SHA, CI and artifacts.
