@@ -594,6 +594,27 @@ jobs:
         shell: pwsh
         run: scripts/Capture-WindowsScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
 
+      # M-017 (C-PLAT): app-side half of the all-screens evidence set, in LIGHT and DARK, at the
+      # file names the manifest expects (artifacts/design-evidence/screens/<Screen>-<theme>.png).
+      # Advisory like C-96 on purpose: this host cannot navigate the app, and a missing capture
+      # must show up as a missing evidence item, not as a red build caused by a screenshot.
+      # The hard gate is the ubuntu design-evidence-all-screens job.
+      - name: Capture app screens light+dark for design evidence (M-017)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
+
+      - name: Upload app design-evidence captures (M-017)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-design-evidence-app-screens
+          path: |
+            artifacts/design-evidence/screens/*.png
+            artifacts/design-evidence/capture-report.json
+          if-no-files-found: warn
+          retention-days: 7
+
 
       - name: Upload Windows screen screenshots (C-96)
         if: always()
@@ -1087,4 +1108,74 @@ jobs:
             artifacts/smoke.txt
             artifacts/smoke-outcome.txt
           if-no-files-found: warn
+          retention-days: 7
+
+
+  design-evidence-all-screens:
+    name: Design evidence, all screens (ubuntu-latest)
+    needs: changes
+    # M-017 cross-cutting priority (C-PLAT): extend board rendering and artifact publication
+    # from Setup to EVERY shipped screen. Cheap (ubuntu, no build) and always on, because the
+    # set of ships changes with almost any merge.
+    #
+    # What it does, in order:
+    #   1. screens  - derive the shipped screens and bind each to its approved board (the table
+    #                 in tools/ci/design-boards/screen_boards.py, provenance-labelled).
+    #   2. render   - render every board at ITS OWN canvas frame size (a 390x844 phone board and
+    #                 a 1280x760 desktop board are not comparable at one fixed window size).
+    #   3. verify   - fail the run if any listed item has no evidence. This is the gate that
+    #                 makes "all screens" checkable instead of a claim.
+    # App screenshots (light+dark of the running app) come from the windows-app job, which
+    # publishes them into this same manifest; see the note in the PR.
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Derive the screen-to-board set (every shipped screen)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py screens \
+            --repo . --out "$PWD/artifacts/design-evidence/manifest.json"
+
+      - name: Render every board at its canvas frame size
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py render \
+            --repo . --out "$PWD/artifacts/design-evidence"
+
+      - name: Decide evidence from what is on disk (never from what was attempted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py finalize \
+            --repo . --out "$PWD/artifacts/design-evidence" \
+            --manifest "$PWD/artifacts/design-evidence/manifest.json" | tee artifacts/design-evidence/report.txt
+
+      # The gate is scoped deliberately. Boards are checked-in files, so a missing render is a
+      # real regression and fails here. App-screen captures come from a Windows host that cannot
+      # navigate the app yet; gating those would leave main permanently red and teach everyone to
+      # ignore the check. They are printed in the report and uploaded as evidence instead, and
+      # become gated the day a navigation hook exists.
+      - name: Fail if any board in the shipped-screen set has no render
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py verify \
+            --manifest "$PWD/artifacts/design-evidence/manifest.json" --scope boards \
+            | tee -a artifacts/design-evidence/report.txt
+
+      - name: Upload all-screens design evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-design-evidence-all-screens
+          path: |
+            artifacts/design-evidence/manifest.json
+            artifacts/design-evidence/report.txt
+            artifacts/design-evidence/boards/*.png
+          if-no-files-found: error
           retention-days: 7
