@@ -55,7 +55,8 @@ public partial class SettingsPage : ContentPage
     {
         Border[] cards =
         {
-            ErrorStateCard, HubStatusCard, StoreProfileCard, SmsCard, BackupCard, PrinterCaptureCard
+            ErrorStateCard, HubStatusCard, StoreProfileCard, SmsCard, BackupCard, PrinterCaptureCard,
+            DiagnosticsCard
         };
         foreach (var card in cards)
         {
@@ -66,7 +67,8 @@ public partial class SettingsPage : ContentPage
         {
             RestoreButtonBorder, StoreNameBorder, ManagerNameBorder, ManagerPhoneBorder,
             StoreIdBorder, SmsApiKeyBorder, SmsSenderLineBorder, SmsTestPhoneBorder,
-            BackupPathBorder, PrinterNameBorder, SpoolDirBorder, CaptureDirBorder
+            BackupPathBorder, PrinterNameBorder, SpoolDirBorder, CaptureDirBorder,
+            DiagnosticsHubUrlBorder, DiagnosticsStoreIdBorder, DiagnosticsTokenBorder
         };
         foreach (var border in inputs)
         {

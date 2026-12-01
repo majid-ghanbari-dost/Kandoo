@@ -6,14 +6,27 @@ namespace Kandoo.App;
 public partial class MainPage : ContentPage
 {
     private static readonly Color CardWhite = Color.FromArgb("#FFFFFF");
+    private static readonly Color DarkCard = Color.FromArgb("#2A221C");
     private static readonly Color InkColor = Color.FromArgb("#2B1D0E");
+    private static readonly Color DarkTextColor = Color.FromArgb("#F4EBDD");
     private static readonly Color MutedDeepColor = Color.FromArgb("#5A4630");
+    private static readonly Color DarkMutedColor = Color.FromArgb("#B9AC93");
     private static readonly Color DividerColor = Color.FromArgb("#F0E4C2");
+    private static readonly Color DarkDividerColor = Color.FromArgb("#3D3225");
     private static readonly Color ReviewBadge = Color.FromArgb("#9A3B0A");
     private static readonly Color GreenBadge = Color.FromArgb("#256B43");
     private static readonly Color WaxColor = Color.FromArgb("#F5E9C8");
     private static readonly Color CreamColor = Color.FromArgb("#FFF8E7");
     private static readonly Color HoneyColor = Color.FromArgb("#F2A900");
+    private static readonly Color AmountLight = Color.FromArgb("#256B43");
+    private static readonly Color AmountDark = Color.FromArgb("#6FD096");
+
+    private static bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    private static Color CardBackground => IsDark ? DarkCard : CardWhite;
+    private static Color CardText => IsDark ? DarkTextColor : InkColor;
+    private static Color CardMuted => IsDark ? DarkMutedColor : MutedDeepColor;
+    private static Color CardDivider => IsDark ? DarkDividerColor : DividerColor;
+    private static Color AmountColor => IsDark ? AmountDark : AmountLight;
 
     private readonly HttpClient _httpClient = new();
     private readonly ReviewQueueCoordinator _coordinator;
@@ -176,21 +189,28 @@ public partial class MainPage : ContentPage
             Text = $"فاکتور {row.InvoiceNumber}",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 16,
-            TextColor = InkColor
+            TextColor = CardText
+        });
+        text.Children.Add(new Label
+        {
+            Text = row.CustomerPhoneDisplay,
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = CardMuted
         });
         text.Children.Add(new Label
         {
             Text = $"تاریخ: {row.JalaliDate}",
             FontFamily = "Vazirmatn",
-            FontSize = 14,
-            TextColor = MutedDeepColor
+            FontSize = 13,
+            TextColor = CardMuted
         });
         text.Children.Add(new Label
         {
             Text = row.AmountDisplay,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 16,
-            TextColor = GreenBadge
+            TextColor = AmountColor
         });
 
         var chip = new Border
@@ -203,7 +223,7 @@ public partial class MainPage : ContentPage
         };
         chip.Content = new Label
         {
-            Text = isReview ? "نیازمند بازبینی" : "صادر شد",
+            Text = isReview ? "نیازمند بازبینی" : "پیامک ارسال شد",
             FontFamily = "Vazirmatn",
             FontSize = 14,
             TextColor = CreamColor
@@ -218,7 +238,7 @@ public partial class MainPage : ContentPage
         {
             var approve = new Button
             {
-                Text = "تأیید و صدور",
+                Text = "تأیید و ارسال پیامک",
                 BackgroundColor = HoneyColor,
                 TextColor = InkColor,
                 FontFamily = "Vazirmatn-Bold",
@@ -229,7 +249,7 @@ public partial class MainPage : ContentPage
                 Padding = new Thickness(20, 0)
             };
             approve.Clicked += async (_, _) => await OpenReviewAsync(row);
-            SemanticProperties.SetDescription(approve, "بازبینی و صدور این فاکتور");
+            SemanticProperties.SetDescription(approve, "بازبینی و ارسال پیامک این فاکتور");
             actions.Children.Add(approve);
 
             var edit = new Button
@@ -252,7 +272,7 @@ public partial class MainPage : ContentPage
         {
             var resend = new Button
             {
-                Text = "مشاهده و ارسال دوباره",
+                Text = "ارسال دوباره",
                 BackgroundColor = WaxColor,
                 TextColor = InkColor,
                 FontFamily = "Vazirmatn",
@@ -263,7 +283,7 @@ public partial class MainPage : ContentPage
                 Padding = new Thickness(20, 0)
             };
             resend.Clicked += async (_, _) => await OpenReviewAsync(row);
-            SemanticProperties.SetDescription(resend, "مشاهده فاکتور صادرشده و ارسال دوباره");
+            SemanticProperties.SetDescription(resend, "ارسال دوباره پیامک فاکتور");
             actions.Children.Add(resend);
         }
 
@@ -274,6 +294,16 @@ public partial class MainPage : ContentPage
             HorizontalOptions = LayoutOptions.End
         };
         statusColumn.Children.Add(chip);
+        if (isReview && row.ReasonDisplay.Length > 0)
+        {
+            statusColumn.Children.Add(new Label
+            {
+                Text = row.ReasonDisplay,
+                FontFamily = "Vazirmatn",
+                FontSize = 14,
+                TextColor = CardText
+            });
+        }
 
         var grid = new Grid
         {
@@ -294,12 +324,12 @@ public partial class MainPage : ContentPage
             Spacing = 12
         };
         stack.Children.Add(grid);
-        stack.Children.Add(new BoxView { HeightRequest = 1, Color = DividerColor });
+        stack.Children.Add(new BoxView { HeightRequest = 1, Color = CardDivider });
         stack.Children.Add(actions);
 
         var card = new Border
         {
-            BackgroundColor = CardWhite,
+            BackgroundColor = CardBackground,
             StrokeThickness = 0,
             Padding = new Thickness(20),
             Content = stack

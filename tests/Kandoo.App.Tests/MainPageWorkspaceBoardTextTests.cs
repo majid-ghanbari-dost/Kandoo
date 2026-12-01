@@ -21,6 +21,11 @@ public sealed class MainPageWorkspaceBoardTextTests
             "فاکتورهای منتظر تأیید",
             "کندو در این فاکتورها مطمئن نبود. بررسی کنید و بفرستید.",
             "نیازمند بازبینی",
+            "پیامک ارسال شد",
+            "دلیل:",
+            "مشتری:",
+            "تأیید و ارسال پیامک",
+            "ارسال دوباره",
             "صف بازبینی",
             "فاکتورها",
             "کالاها",
@@ -33,7 +38,9 @@ public sealed class MainPageWorkspaceBoardTextTests
             {
                 "src/Kandoo.App/MainPage.xaml",
                 "src/Kandoo.App/MainPage.xaml.cs",
-                "src/Kandoo.App/StoreSidebarHelper.cs"
+                "src/Kandoo.App/StoreSidebarHelper.cs",
+                "src/Kandoo.App/Logic/ReviewQueueModels.cs",
+                "src/Kandoo.App/Logic/FakeReviewQueueDataSource.cs"
             },
             required);
     }

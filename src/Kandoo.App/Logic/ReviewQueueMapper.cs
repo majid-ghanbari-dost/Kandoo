@@ -57,10 +57,37 @@ public static class ReviewQueueMapper
                 jalaliDate = JalaliDateConverter.Format(capturedAt);
             }
 
-            rows.Add(new ReviewQueueRow(reviewId, invoiceNumber, jalaliDate, queueStatus, payable));
+            rows.Add(new ReviewQueueRow(
+                reviewId, invoiceNumber, jalaliDate, queueStatus, payable,
+                CustomerPhone: OptionalString(OptionalObject(source, "customer"), "phone"),
+                Reason: FirstAttentionReason(source)));
         }
 
         return rows;
+    }
+
+    private static JsonElement? OptionalObject(JsonElement parent, string name) =>
+        parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object
+            ? value
+            : (JsonElement?)null;
+
+    private static string? FirstAttentionReason(JsonElement source)
+    {
+        if (!source.TryGetProperty("attention_cells", out var cells) || cells.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (var cell in cells.EnumerateArray())
+        {
+            var reason = OptionalString(cell, "reason");
+            if (reason is not null)
+            {
+                return reason;
+            }
+        }
+
+        return null;
     }
 
     private static JsonElement RequiredObject(JsonElement parent, string name)
@@ -79,9 +106,14 @@ public static class ReviewQueueMapper
         return value ?? throw new JsonException($"Review field {name} must be a non-empty string.");
     }
 
-    private static string? OptionalString(JsonElement parent, string name)
+    private static string? OptionalString(JsonElement? parent, string name)
     {
-        if (!parent.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+        if (parent is null)
+        {
+            return null;
+        }
+
+        if (!parent.Value.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
         {
             return null;
         }
