@@ -10,9 +10,19 @@ namespace Kandoo.App;
 /// </summary>
 internal static class KandooNavigation
 {
-    public static NavigationPage Create(Page root)
+    public static NavigationPage Create(Page root, string? windowTitle = null)
     {
         NavigationPage.SetHasNavigationBar(root, false);
+        if (windowTitle is not null && Application.Current is { } app)
+        {
+            // MAUI re-applies the MAUI Window.Title to the OS caption; setting
+            // AppWindow.Title directly is overwritten on the next handler sync.
+            foreach (var window in app.Windows)
+            {
+                window.Title = windowTitle;
+            }
+        }
+
         bool dark = IsDark();
         return new NavigationPage(root)
         {
