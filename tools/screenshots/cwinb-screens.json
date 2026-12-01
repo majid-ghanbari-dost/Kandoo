@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "note": "Reach steps are UIA clicks in order. 'sidebar:<label>' = a nav rail button built by StoreSidebarHelper; 'main:<label>' = a MainPage quick action; 'button:<label>' = a button on the screen opened by the previous step.",
+  "appDirectory": "artifacts/Kandoo.App-win-x64",
+  "exeName": "Kandoo.App.exe",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "artifactSubdirectory": "cwinb-screens",
+  "screens": [
+    {
+      "id": "Products",
+      "page": "ProductsPage.xaml",
+      "boards": [
+        "Products.dc.html"
+      ],
+      "reach": [
+        "sidebar:کالاها"
+      ]
+    },
+    {
+      "id": "ProductEditor",
+      "page": "ProductEditorPage.xaml",
+      "boards": [
+        "Product.dc.html",
+        "Product-Edit.dc.html"
+      ],
+      "reach": [
+        "sidebar:کالاها",
+        "button:کالای جدید"
+      ]
+    },
+    {
+      "id": "Customers",
+      "page": "CustomersPage.xaml",
+      "boards": [
+        "Customers.dc.html"
+      ],
+      "reach": [
+        "sidebar:مشتری‌ها"
+      ]
+    },
+    {
+      "id": "Receivables",
+      "page": "ReceivablesPage.xaml",
+      "boards": [
+        "Receivables.dc.html"
+      ],
+      "reach": [
+        "sidebar:مشتری‌ها",
+        "button:طلب از مشتری‌ها"
+      ]
+    },
+    {
+      "id": "Returns",
+      "page": "ReturnsPage.xaml",
+      "boards": [
+        "Return.dc.html"
+      ],
+      "reach": [
+        "main:برگشت‌ها"
+      ]
+    },
+    {
+      "id": "Settings",
+      "page": "SettingsPage.xaml",
+      "boards": [
+        "Settings.dc.html"
+      ],
+      "reach": [
+        "sidebar:تنظیمات"
+      ]
+    },
+    {
+      "id": "Devices",
+      "page": "DevicesPage.xaml",
+      "boards": [
+        "Devices.dc.html"
+      ],
+      "reach": [
+        "sidebar:دستگاه‌ها و دسترسی"
+      ]
+    },
+    {
+      "id": "States",
+      "page": "StatesPage.xaml",
+      "boards": [
+        "States.dc.html"
+      ],
+      "reach": [
+        "main:حالت‌ها و خطاها"
+      ]
+    },
+    {
+      "id": "Accounting",
+      "page": "AccountingPage.xaml",
+      "boards": [
+        "Accounting.dc.html",
+        "Pro-View.dc.html",
+        "Inventory-Value.dc.html",
+        "Sales-Report.dc.html"
+      ],
+      "reach": [
+        "sidebar:حسابداری"
+      ]
+    }
+  ]
+}

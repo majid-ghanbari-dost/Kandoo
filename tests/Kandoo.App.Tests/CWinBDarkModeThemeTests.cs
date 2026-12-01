@@ -396,7 +396,10 @@ public sealed class CWinBDarkModeThemeTests
             var codeBehind = ReadAppFile(Path.ChangeExtension(screen, ".xaml.cs"));
 
             Assert.DoesNotContain("Color.FromArgb(\"#", codeBehind, StringComparison.Ordinal);
-            Assert.DoesNotContain("Colors.", codeBehind, StringComparison.Ordinal);
+            // "Colors.White/Black/Transparent" — but StoreThemeColors is this lane's own helper.
+            Assert.False(
+                Regex.IsMatch(codeBehind, @"(?<![A-Za-z])Colors\."),
+                $"{screen} still paints a raw MAUI Colors.* value instead of StoreThemeColors.");
 
             foreach (var sharedColor in new[] { "Ink", "MutedInk", "Green", "Review", "Wax", "DividerCream", "BorderTan", "CardWhite", "UnconfirmedBrown" })
             {
@@ -405,9 +408,9 @@ public sealed class CWinBDarkModeThemeTests
         }
     }
 
-    private static StoreScreenPalette StorePageThemeLight => StorePageTheme.Light;
+    private static StoreScreenPalette StorePageThemeLight => StoreScreenPalette.Light;
 
-    private static StoreScreenPalette StorePageThemeDark => StorePageTheme.Dark;
+    private static StoreScreenPalette StorePageThemeDark => StoreScreenPalette.Dark;
 
     private static void AssertAtLeast(double minimum, string foreground, string background, string what)
     {
