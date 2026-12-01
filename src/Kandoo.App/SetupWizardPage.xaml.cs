@@ -22,6 +22,7 @@ public partial class SetupWizardPage : ContentPage
     private LocalUserProfile? _shopProfile;
     private DeviceTokenRecord? _pendingToken;
     private Task? _setupTask;
+    private readonly SetupCompletionState _completion = new();
     private readonly SetupDemoVerification _verification = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox"));
 
@@ -277,10 +278,12 @@ public partial class SetupWizardPage : ContentPage
         }
         catch (ArgumentException)
         {
+            UpdateDemoCodeChip();
             ShowStatus("شماره موبایل معتبر نیست؛ به مرحله ۱ برگردید و شماره را اصلاح کنید.", isError: true);
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
+            UpdateDemoCodeChip();
             _lastError = exception.Message;
             ShowStatus("نوشتن کد نمایشی ناموفق بود: " + exception.Message, isError: true);
             CopyReportButton.IsVisible = true;
@@ -464,9 +467,22 @@ public partial class SetupWizardPage : ContentPage
         _pendingToken = new DeviceTokenRecord(sessionToken, storeId);
     }
 
-    private async void OnFinishClicked(object? sender, EventArgs e)
+    private void OnFinishClicked(object? sender, EventArgs e)
     {
-        if (_pendingToken is null || _hubBaseUrl is null) return;
+        if (_completion.IsSaved)
+        {
+#if WINDOWS
+            Kandoo.App.WinUI.WindowChrome.ApplyMainChrome();
+#endif
+            Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
+            return;
+        }
+
+        if (_pendingToken is null || _hubBaseUrl is null)
+        {
+            ShowStatus("راه‌اندازی هاب کامل نشده است؛ دوباره تلاش کنید.", isError: true);
+            return;
+        }
         try
         {
             var schedule = BackupSchedulePicker.SelectedIndex switch
@@ -477,24 +493,25 @@ public partial class SetupWizardPage : ContentPage
             };
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
                 ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
-            _configurationStore.Save(configuration);
-            _tokenFile.Save(_pendingToken);
-            SaveHubBaseUrl(_hubBaseUrl);
-            _profiles.Save(_shopProfile!);
+            _completion.Save(() =>
+            {
+                _configurationStore.Save(configuration);
+                _tokenFile.Save(_pendingToken);
+                SaveHubBaseUrl(_hubBaseUrl);
+                _profiles.Save(_shopProfile!);
+            });
+            BackupPathEntry.IsEnabled = false;
+            BackupSchedulePicker.IsEnabled = false;
+            FinishButton.Text = "ورود به برنامه";
+            CopyReportButton.IsVisible = false;
+            ShowStatus("تنظیمات ذخیره شد؛ برای ورود به برنامه دکمه را بزنید. پشتیبان‌گیری خودکار هنوز فعال نیست.");
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
             ShowStatus("ذخیره تنظیمات ناموفق بود: " + exception.Message, isError: true);
             CopyReportButton.IsVisible = true;
-            return;
         }
-        await Task.Delay(200);
-#if WINDOWS
-        // C-DESIGN: leave the fixed Setup chrome behind — main window is 1280 x 800, resizable.
-        Kandoo.App.WinUI.WindowChrome.ApplyMainChrome();
-#endif
-        Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
 
     private async Task WaitForHubAsync(TimeSpan timeout)
