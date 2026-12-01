@@ -563,6 +563,145 @@
                         </HorizontalStackLayout>
                     </VerticalStackLayout>
                 </Border>
+
+                <!-- Card 6: Diagnostics & developer tools (relocated from the store main
+                     page per PO 2026-12-01 §4). Nothing deleted: raw Hub connection,
+                     data-mode toggle, states gallery, diagnostic bundle and role switch
+                     all live here now. -->
+                <Border x:Name="DiagnosticsCard"
+                        BackgroundColor="#FFFFFF"
+                        Stroke="#F0E4C2"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="عیب‌یابی و ابزار توسعه‌دهنده"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{StaticResource Ink}" />
+                        <Label Text="این بخش برای اتصال دستی و عیب‌یابی است؛ استفادهٔ روزمره لازم نیست."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13"
+                               TextColor="#5A4630" />
+
+                        <Label Text="منبع دادهٔ صف بازبینی"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="14"
+                               TextColor="{StaticResource Ink}" />
+                        <HorizontalStackLayout Spacing="8">
+                            <Button x:Name="DiagnosticsDemoButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    CornerRadius="8"
+                                    Text="داده نمایشی"
+                                    Clicked="OnDiagnosticsDemoClicked"
+                                    SemanticProperties.Description="صف بازبینی را با دادهٔ نمایشی پر کن" />
+                            <Button x:Name="DiagnosticsRealButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    CornerRadius="8"
+                                    Text="داده واقعی Hub"
+                                    Clicked="OnDiagnosticsRealClicked"
+                                    SemanticProperties.Description="صف بازبینی را از هاب واقعی بخوان" />
+                        </HorizontalStackLayout>
+                        <Label x:Name="DiagnosticsModeLabel"
+                               Style="{StaticResource CaptionStyle}"
+                               TextColor="#5A4630" />
+
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <Label Text="اتصال دستی به Hub"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="14"
+                               TextColor="{StaticResource Ink}" />
+                        <Border x:Name="DiagnosticsHubUrlBorder"
+                                BackgroundColor="#FFFFFF"
+                                Stroke="#C9B88E"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 8"
+                                Padding="12,0">
+                            <Entry x:Name="DiagnosticsHubUrlEntry"
+                                   BackgroundColor="#FFFFFF"
+                                   TextColor="{StaticResource Ink}"
+                                   PlaceholderColor="#5A4630"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="15"
+                                   MinimumHeightRequest="44"
+                                   Placeholder="نشانی Hub، مانند https://hub.lan"
+                                   Keyboard="Url" />
+                        </Border>
+                        <Border x:Name="DiagnosticsStoreIdBorder"
+                                BackgroundColor="#FFFFFF"
+                                Stroke="#C9B88E"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 8"
+                                Padding="12,0">
+                            <Entry x:Name="DiagnosticsStoreIdEntry"
+                                   BackgroundColor="#FFFFFF"
+                                   TextColor="{StaticResource Ink}"
+                                   PlaceholderColor="#5A4630"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="15"
+                                   MinimumHeightRequest="44"
+                                   Placeholder="شناسهٔ فروشگاه" />
+                        </Border>
+                        <Border x:Name="DiagnosticsTokenBorder"
+                                BackgroundColor="#FFFFFF"
+                                Stroke="#C9B88E"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 8"
+                                Padding="12,0">
+                            <Entry x:Name="DiagnosticsTokenEntry"
+                                   BackgroundColor="#FFFFFF"
+                                   TextColor="{StaticResource Ink}"
+                                   PlaceholderColor="#5A4630"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="15"
+                                   MinimumHeightRequest="44"
+                                   Placeholder="نشست دستگاه (خالی = حفظ نشست فعلی)"
+                                   IsPassword="True" />
+                        </Border>
+                        <HorizontalStackLayout Spacing="8">
+                            <Button x:Name="DiagnosticsSaveButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    CornerRadius="8"
+                                    Text="ذخیره و اتصال"
+                                    Clicked="OnDiagnosticsSaveClicked" />
+                            <Button x:Name="DiagnosticsTestButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    CornerRadius="8"
+                                    Text="بررسی اتصال"
+                                    Clicked="OnDiagnosticsTestClicked" />
+                        </HorizontalStackLayout>
+                        <Label x:Name="DiagnosticsStatusLabel"
+                               Style="{StaticResource CaptionStyle}"
+                               TextColor="#5A4630" />
+
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+
+                        <HorizontalStackLayout Spacing="8">
+                            <Button x:Name="DiagnosticsStatesButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    CornerRadius="8"
+                                    Text="حالت‌ها و خطاها"
+                                    Clicked="OnDiagnosticsStatesClicked" />
+                            <Button x:Name="DiagnosticsCopyBundleButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    CornerRadius="8"
+                                    Text="کپی گزارش عیب‌یابی"
+                                    Clicked="OnDiagnosticsCopyBundleClicked" />
+                        </HorizontalStackLayout>
+
+                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <Label Text="نقش برنامه"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="14"
+                               TextColor="{StaticResource Ink}" />
+                        <Button x:Name="ChangeRoleButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                CornerRadius="8"
+                                Text="تغییر نقش (فروشگاه / مشتری)"
+                                Clicked="OnChangeRoleClicked"
+                                HorizontalOptions="Start" />
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

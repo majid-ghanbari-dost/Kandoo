@@ -7,6 +7,7 @@ namespace Kandoo.App;
 public partial class SettingsPage : ContentPage
 {
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
+    private readonly SharedTokenFile _tokenFile = new();
     private readonly StoreLocalSettingsStore _localSettingsStore =
         new(appDataDirectory: null, defaultDataRoot: TryReadRegistryDataDirectory());
     private HubConnectionSettings? _settings;
@@ -26,6 +27,7 @@ public partial class SettingsPage : ContentPage
         LoadLocalSettings();
         RefreshLocalOutboxSummary();
         RefreshCaptureManifestSummary();
+        PrefillDiagnostics();
 
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بررسی وضعیت هاب."
@@ -36,6 +38,7 @@ public partial class SettingsPage : ContentPage
     {
         base.OnAppearing();
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        UpdateDiagnosticsModeLabel();
         StoreIdValueEntry.Text = _settings is not null && _settings.StoreId != Guid.Empty
             ? _settings.StoreId.ToString("D")
             : "ثبت نشده";
@@ -450,6 +453,168 @@ public partial class SettingsPage : ContentPage
     private string? FindLocalHubDatabasePath() =>
         StoreLocalSettingsStore.FindHubDatabasePath(
             configuredDataDirectory: _localSettingsStore.DefaultDataRoot);
+
+    // ---------- Diagnostics & developer tools (PO 2026-12-01 §4 relocation) ----------
+
+    private void PrefillDiagnostics()
+    {
+        var resolved = HubConnectionResolver.Resolve();
+        DiagnosticsHubUrlEntry.Text = resolved?.BaseUrl ?? HubConnectionResolver.LoadHubBaseUrl() ?? string.Empty;
+        DiagnosticsStoreIdEntry.Text = resolved is not null && resolved.StoreId != Guid.Empty
+            ? resolved.StoreId.ToString("D")
+            : string.Empty;
+        // The session token is never echoed into the entry; leaving it empty keeps the stored one.
+        DiagnosticsTokenEntry.Text = string.Empty;
+        UpdateDiagnosticsModeLabel();
+    }
+
+    private void UpdateDiagnosticsModeLabel()
+    {
+        var saved = ReviewModeStore.GetSaved();
+        if (saved == "demo")
+        {
+            DiagnosticsModeLabel.Text = "دادهٔ نمایشی فعال است؛ صف بازبینی نمایشی نمایش داده می‌شود.";
+        }
+        else if (saved == "real")
+        {
+            DiagnosticsModeLabel.Text = "دادهٔ واقعی Hub فعال است.";
+        }
+        else
+        {
+            DiagnosticsModeLabel.Text = HubConnectionResolver.Resolve() is not null
+                ? "دادهٔ واقعی Hub (نشست ذخیره‌شده) فعال است."
+                : "دادهٔ نمایشی فعال است؛ نشست Hub ذخیره نشده است.";
+        }
+    }
+
+    private void OnDiagnosticsDemoClicked(object? sender, EventArgs e)
+    {
+        ReviewModeStore.Save(real: false);
+        UpdateDiagnosticsModeLabel();
+        DiagnosticsStatusLabel.Text = "دادهٔ نمایشی فعال شد. صفحهٔ اصلی را دوباره باز کنید.";
+    }
+
+    private void OnDiagnosticsRealClicked(object? sender, EventArgs e)
+    {
+        ReviewModeStore.Save(real: true);
+        UpdateDiagnosticsModeLabel();
+        DiagnosticsStatusLabel.Text = HubConnectionResolver.Resolve() is not null
+            ? "دادهٔ واقعی فعال شد. صفحهٔ اصلی را دوباره باز کنید."
+            : "دادهٔ واقعی انتخاب شد، اما نشست Hub ذخیره نشده؛ ابتدا اتصال دستی یا جفت‌سازی را انجام دهید.";
+    }
+
+    private bool TryReadManualSettings(out HubConnectionSettings? settings)
+    {
+        settings = null;
+        var baseUrl = DiagnosticsHubUrlEntry.Text?.Trim();
+        var storeIdText = DiagnosticsStoreIdEntry.Text?.Trim();
+        var token = DiagnosticsTokenEntry.Text;
+
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            DiagnosticsStatusLabel.Text = "نشانی Hub باید http/https مطلق باشد.";
+            return false;
+        }
+
+        if (!Guid.TryParse(storeIdText, out var storeId) || storeId == Guid.Empty)
+        {
+            DiagnosticsStatusLabel.Text = "شناسهٔ فروشگاه معتبر نیست.";
+            return false;
+        }
+
+        // Empty token keeps the stored session; typing a token replaces it.
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            var existing = HubConnectionResolver.Resolve();
+            if (existing is not null && existing.SessionToken is { Length: > 0 })
+            {
+                settings = new HubConnectionSettings(uri.AbsoluteUri.TrimEnd('/'), storeId, existing.SessionToken);
+                return true;
+            }
+
+            DiagnosticsStatusLabel.Text = "نشست دستگاه را وارد کنید.";
+            return false;
+        }
+
+        settings = new HubConnectionSettings(uri.AbsoluteUri.TrimEnd('/'), storeId, token.Trim());
+        return true;
+    }
+
+    private void OnDiagnosticsSaveClicked(object? sender, EventArgs e)
+    {
+        if (!TryReadManualSettings(out var settings))
+        {
+            return;
+        }
+
+        try
+        {
+            HubConnectionResolver.SaveHubBaseUrl(settings!.BaseUrl);
+            _tokenFile.Save(new DeviceTokenRecord(settings.SessionToken, settings.StoreId));
+            _settings = settings;
+            ReviewModeStore.Save(real: true);
+            DiagnosticsTokenEntry.Text = string.Empty;
+            UpdateDiagnosticsModeLabel();
+            DiagnosticsStatusLabel.Text = "اتصال ذخیره شد؛ دادهٔ واقعی فعال شد.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            DiagnosticsStatusLabel.Text = $"ذخیره ناموفق: {exception.Message}";
+        }
+    }
+
+    private async void OnDiagnosticsTestClicked(object? sender, EventArgs e)
+    {
+        if (!TryReadManualSettings(out var settings))
+        {
+            return;
+        }
+
+        DiagnosticsStatusLabel.Text = "در حال بررسی اتصال…";
+        try
+        {
+            var source = new HubReviewQueueDataSource(StoreSidebarHelper.CreateHubHttpClient(), settings!);
+            var rows = await source.LoadAsync(CancellationToken.None);
+            DiagnosticsStatusLabel.Text = FormattableString.Invariant($"اتصال برقرار است؛ {rows.Count} مورد در صف بازبینی.");
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, settings);
+            DiagnosticsStatusLabel.Text = $"اتصال ناموفق: {StorePageDiagnostics.RedactSecrets(exception.Message)}";
+        }
+    }
+
+    private async void OnDiagnosticsStatesClicked(object? sender, EventArgs e)
+    {
+        await Navigation.PushAsync(new StatesPage());
+    }
+
+    private async void OnDiagnosticsCopyBundleClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var crash = AppCrashReports.Store.LoadLastReport();
+            var bundle = StorePageDiagnostics.Default.BuildSummaryBundle(
+                crash,
+                hubBaseUrl: _settings?.BaseUrl,
+                storeId: _settings?.StoreId,
+                appVersion: typeof(SettingsPage).Assembly.GetName().Version?.ToString(),
+                maxTailLines: 40);
+            await Clipboard.Default.SetTextAsync(bundle);
+            DiagnosticsStatusLabel.Text = "گزارش عیب‌یابی در حافظه موقت کپی شد.";
+        }
+        catch (Exception exception)
+        {
+            DiagnosticsStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
+        }
+    }
+
+    private async void OnChangeRoleClicked(object? sender, EventArgs e)
+    {
+        var profiles = new PreferencesUserProfileStore();
+        await Navigation.PushModalAsync(new RoleSelectionPage(profiles, profiles.Load()));
+    }
 
     private static string? TryReadRegistryDataDirectory()
     {

@@ -10,16 +10,40 @@ public partial class ReviewQueuePage : ContentPage
     private readonly ReviewQueueCoordinator _coordinator;
     private readonly HttpClient _httpClient = new();
     private readonly HubConnectionSettings? _settings;
+    private readonly string? _initialReviewId;
+    private bool _initialSelectionPending;
     private string? _lastError;
     private ReviewQueueRow? _selectedReview;
+    private IReadOnlyList<ReviewQueueRow> _loadedRows = Array.Empty<ReviewQueueRow>();
 
-    public ReviewQueuePage(ReviewQueueCoordinator coordinator, HubConnectionSettings? settings = null)
+    public ReviewQueuePage(
+        ReviewQueueCoordinator coordinator,
+        HubConnectionSettings? settings = null,
+        string? initialReviewId = null)
     {
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
         _settings = settings;
+        _initialReviewId = initialReviewId;
         InitializeComponent();
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        // Deep-link from the store workspace card: load once and preselect the row.
+        if (!string.IsNullOrWhiteSpace(_initialReviewId) && _loadedRows.Count == 0 && !_initialSelectionPending)
+        {
+            _initialSelectionPending = true;
+            await LoadQueueAsync();
+            var match = _loadedRows.FirstOrDefault(
+                r => string.Equals(r.ReviewId, _initialReviewId, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                OnReviewSelected(match);
+            }
+        }
     }
 
     private void UpdateModePresentation()
@@ -87,6 +111,7 @@ public partial class ReviewQueuePage : ContentPage
             }
 
             var rows = await _coordinator.LoadAsync(settings);
+            _loadedRows = rows;
             BindQueueItems(rows);
             StatusLabel.Text = FormattableString.Invariant($"{rows.Count} مورد بارگذاری شد.");
         }
@@ -104,6 +129,7 @@ public partial class ReviewQueuePage : ContentPage
 
     private void BindQueueItems(IReadOnlyList<ReviewQueueRow> rows)
     {
+        _loadedRows = rows;
         QueueItems.Clear();
         EmptyState.IsVisible = rows.Count == 0;
 
