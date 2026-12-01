@@ -107,4 +107,45 @@
     <Style x:Key="ThemedCheckBoxStyle" TargetType="CheckBox">
         <Setter Property="Color" Value="{AppThemeBinding Light=#2B1D0E, Dark=#F4EBDD}" />
     </Style>
+
+    <!-- ===== Dashboard chrome (owner round 8: DEF-04 contrast, DEF-06 proportions) =====
+         The dashboard has no layout board — docs/design/Main.dc.html is the brand sheet — so the
+         composition follows the owner's ruling (compact tiles, standard 12 px spacing, no
+         full-width buttons) on the same brand tokens. Every pair below is an approved ladder pair
+         and every text pair clears 4.5:1 in BOTH themes; CWinBDashboardTests asserts the numbers. -->
+    <Style x:Key="ThemedMutedCaptionStyle" TargetType="Label" BasedOn="{StaticResource ThemedCaptionStyle}">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#5A4630, Dark=#CDBC9F}" />
+    </Style>
+    <Style x:Key="ThemedBannerStyle" TargetType="Label" BasedOn="{StaticResource ThemedBodyStyle}">
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#FFF8E7, Dark=#FFF8E7}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#9A3B0A, Dark=#9A3B0A}" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="FontFamily" Value="Vazirmatn-Bold" />
+        <Setter Property="HorizontalTextAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="ThemedPanelStyle" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#2A221C}" />
+        <Setter Property="Stroke" Value="{AppThemeBinding Light=#F0E4C2, Dark=#4A3E31}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style x:Key="ThemedTileButtonStyle" TargetType="Button" BasedOn="{StaticResource ThemedPrimaryButtonStyle}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark=#2A221C}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#2B1D0E, Dark=#F4EBDD}" />
+        <Setter Property="BorderColor" Value="{AppThemeBinding Light=#C9B88E, Dark=#8F7653}" />
+        <Setter Property="BorderWidth" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="HeightRequest" Value="52" />
+        <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style x:Key="ThemedAccentTileButtonStyle" TargetType="Button" BasedOn="{StaticResource ThemedTileButtonStyle}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#256B43, Dark=#256B43}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#FFF8E7, Dark=#FFF8E7}" />
+        <Setter Property="BorderColor" Value="{AppThemeBinding Light=#256B43, Dark=#256B43}" />
+    </Style>
+    <Style x:Key="ThemedDangerTileButtonStyle" TargetType="Button" BasedOn="{StaticResource ThemedTileButtonStyle}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#9A3B0A, Dark=#9A3B0A}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=#FFF8E7, Dark=#FFF8E7}" />
+        <Setter Property="BorderColor" Value="{AppThemeBinding Light=#9A3B0A, Dark=#9A3B0A}" />
+    </Style>
 </ResourceDictionary>

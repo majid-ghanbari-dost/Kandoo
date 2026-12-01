@@ -7,6 +7,21 @@
 - Paths you own (PM-32, unchanged): Products, Customers, Return, Settings, Devices, States, Accounting views under `src/Kandoo.App/` (C-96 groups 3-4, C-94 UI).
 - Branches `arena/<agent-name>/<task>` (or the paste-generated `arena/<hash>-<repo>`); tags `o17-<task>`; never move existing tags.
 
+## Round 8 (owner real install test) — DEF-04 / DEF-06 / DEF-03 dashboard half
+- **DEF-04 contrast (owner override of the board's dim values):** the dashboard wore the light-only shared
+  styles while `PageStyle` flips to the dark ladder (`Ink #2B1D0E` on `DarkPage #1F1710` = 1.08:1). It now
+  merges `StoreTheme.xaml` and every text pair clears 4.5:1 in light **and** dark; the changed hexes are
+  listed in decision 100 for the PM.
+- **DEF-06 proportions:** full-width button column replaced by a 1080 px-capped column, two-column primary
+  row, three-column quick-access grid, themed panels with 12 px radius and 52 px tiles. Behaviour unchanged
+  (all `x:Name`s and handlers asserted by `CWinBDashboardTests`).
+- **DEF-03 dashboard half:** the project had no `<MauiFont>` item, so the registered Vazirmatn files were
+  never packaged and WinUI fell back to a system font on every screen — one line fixes it app-wide; C-DESIGN
+  still owns the stack policy.
+- **Evidence:** `KANDOO_START_PAGE=dashboard` + a `Dashboard` entry in `tools/screenshots/cwinb-screens.json`
+  (`start: true`, `env`) let a Windows host capture the dashboard in light and dark into the official
+  `artifacts/design-evidence/screens/` set.
+
 ## Ordered work
 Your section **C-WIN-B** in `docs/BACKLOG.md` on `main`, top to bottom:
 1. Product list/create/edit per the boards and UX spec (plus/minus rows, 3 mandatory fields, auto tag).

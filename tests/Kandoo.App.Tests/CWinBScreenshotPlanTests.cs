@@ -44,7 +44,7 @@ public sealed class CWinBScreenshotPlanTests
         Assert.Equal("Kandoo.App.exe", root.GetProperty("exeName").GetString());
 
         var screens = root.GetProperty("screens").EnumerateArray().ToList();
-        Assert.Equal(9, screens.Count);
+        Assert.Equal(10, screens.Count);
 
         var ids = new List<string>();
         var pages = new List<string>();
@@ -70,7 +70,19 @@ public sealed class CWinBScreenshotPlanTests
                     $"{id} is compared against a board that does not exist: docs/design/{board}");
             }
 
-            Assert.NotEmpty(screen.GetProperty("reach").EnumerateArray());
+            // A 'start' screen is the page the app opens by itself (the dashboard): it has no reach
+            // steps, but it must say how the launched process is put on it.
+            var isStart = screen.TryGetProperty("start", out var startFlag) && startFlag.ValueKind == JsonValueKind.True;
+            if (isStart)
+            {
+                Assert.Empty(screen.GetProperty("reach").EnumerateArray());
+                var env = screen.GetProperty("env");
+                Assert.Equal("dashboard", env.GetProperty("KANDOO_START_PAGE").GetString());
+            }
+            else
+            {
+                Assert.NotEmpty(screen.GetProperty("reach").EnumerateArray());
+            }
         }
 
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
@@ -80,7 +92,8 @@ public sealed class CWinBScreenshotPlanTests
         foreach (var expected in new[]
                  {
                      "ProductsPage.xaml", "ProductEditorPage.xaml", "CustomersPage.xaml", "ReturnsPage.xaml",
-                     "SettingsPage.xaml", "DevicesPage.xaml", "StatesPage.xaml", "AccountingPage.xaml", "ReceivablesPage.xaml"
+                     "SettingsPage.xaml", "DevicesPage.xaml", "StatesPage.xaml", "AccountingPage.xaml", "ReceivablesPage.xaml",
+                     "MainPage.xaml"
                  })
         {
             Assert.Contains(expected, pages);
@@ -128,6 +141,11 @@ public sealed class CWinBScreenshotPlanTests
         }
 
         Assert.True(checkedLabels >= 9, $"only {checkedLabels} reach labels were checked");
+
+        // The start screen must name the harness hook the app actually honours, so a CI machine that
+        // has never completed setup can still photograph the dashboard.
+        var app = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(Path.Combine(AppRelativePath, "App.xaml.cs")));
+        Assert.Contains("KANDOO_START_PAGE", app, StringComparison.Ordinal);
     }
 
     [Fact]

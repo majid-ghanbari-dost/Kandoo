@@ -43,7 +43,10 @@ public sealed class CWinBDarkModeThemeTests
         "DevicesPage.xaml",
         "StatesPage.xaml",
         "AccountingPage.xaml",
-        "ReceivablesPage.xaml"
+        "ReceivablesPage.xaml",
+        // Owner round 8 (DEF-04): the dashboard is themed too — it was the screen the owner
+        // photographed as unreadable, because it still wore the light-only shared styles.
+        "MainPage.xaml"
     };
 
     private static readonly Regex AppThemeBindingPattern = new(

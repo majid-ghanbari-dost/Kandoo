@@ -241,6 +241,7 @@ foreach ($theme in $Themes) {
             page          = $screen.page
             boards        = @($screen.boards)
             reach         = @($screen.reach)
+            env           = if ($null -ne $screen.env) { $screen.env } else { @{} }
             file          = $fileName
             status        = 'NOT_REACHED'
             failedStep    = $null
@@ -253,7 +254,25 @@ foreach ($theme in $Themes) {
 
         $process = $null
         try {
-            $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+            # A 'start' screen (the dashboard) is the page the app opens by itself; its env map tells the
+            # app to boot there (KANDOO_START_PAGE), so a machine with no completed setup can still be
+            # photographed. Every other screen keeps the plain launch it always had.
+            $startInfo = @{ FilePath = $exe; PassThru = $true; WorkingDirectory = $appDir }
+            if ($null -ne $screen.env) {
+                $inherited = @{}
+                foreach ($name in @('KANDOO_THEME', 'KANDOO_FORCE_SETUP', 'KANDOO_START_PAGE')) {
+                    if ($null -ne [Environment]::GetEnvironmentVariable($name)) {
+                        $inherited[$name] = [Environment]::GetEnvironmentVariable($name)
+                    }
+                }
+
+                $merged = @{}
+                foreach ($entryEnv in $inherited.GetEnumerator()) { $merged[$entryEnv.Key] = $entryEnv.Value }
+                foreach ($entryEnv in $screen.env.PSObject.Properties) { $merged[$entryEnv.Name] = [string]$entryEnv.Value }
+                $startInfo.Environment = $merged
+            }
+
+            $process = Start-Process @startInfo
             $hwnd = Wait-AppWindow -process $process -timeoutSeconds $NavigateTimeoutSeconds
             if ($hwnd -eq [IntPtr]::Zero) {
                 $entry.failedStep = 'app-window'

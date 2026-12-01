@@ -51,8 +51,13 @@ public sealed class CWinBBoardDeltaRegisterTests
             "Brand Review token, painted for error/outstanding states the cited board does not draw. Same token the " +
             "boards use where they do show it (Products/Devices/States 9A3B0A). Not a palette invention.",
         ["#F0E4C2"] =
-            "Hairline divider between list rows. Devices.dc.html keeps its rows inside one wax block without " +
-            "dividers; the screen separates rows for readability with the same hairline the other boards use."
+            "Hairline: list-row dividers on Devices (its board keeps the rows inside one wax block) and the " +
+            "panel edge on the dashboard, whose only reference is the brand sheet Main.dc.html and which " +
+            "therefore uses the same hairline the screen boards draw.",
+        ["#C9B88E"] =
+            "BorderStrong control border on the dashboard's tiles and panels. The dashboard has no layout " +
+            "board (Main.dc.html is the brand sheet: palette + typography), so its tile edges use the shared " +
+            "control-border token every screen board draws instead of inventing a value."
     };
 
     private static readonly Regex LightBindingPattern = new(
@@ -100,11 +105,12 @@ public sealed class CWinBBoardDeltaRegisterTests
     public void EveryColorAScreenPaints_IsOnItsBoardOrARegisteredDelta()
     {
         var tokenColors = ReadTokenColors();
+        var themedStyleColors = ReadThemedStyleColors();
         var used = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var screen in ReadPlanScreens())
         {
-            var painted = ReadPaintedColors(screen.Page, tokenColors);
+            var painted = ReadPaintedColors(screen.Page, tokenColors, themedStyleColors);
             Assert.NotEmpty(painted);
 
             var boardColors = screen.Boards
@@ -138,6 +144,7 @@ public sealed class CWinBBoardDeltaRegisterTests
     public void RegisteredDeltas_AreRealAndStillUsed()
     {
         var tokenColors = ReadTokenColors();
+        var themedStyleColors = ReadThemedStyleColors();
         var screens = ReadPlanScreens().ToList();
 
         foreach (var (color, reason) in RegisteredDeltas)
@@ -146,7 +153,7 @@ public sealed class CWinBBoardDeltaRegisterTests
             Assert.True(reason.Length > 40, $"the delta {color} needs a reason a reviewer can act on.");
 
             var paintedBy = screens
-                .Where(screen => ReadPaintedColors(screen.Page, tokenColors).Contains(color, StringComparer.OrdinalIgnoreCase))
+                .Where(screen => ReadPaintedColors(screen.Page, tokenColors, themedStyleColors).Contains(color, StringComparer.OrdinalIgnoreCase))
                 .Select(screen => screen.Id)
                 .ToList();
 
@@ -221,7 +228,70 @@ public sealed class CWinBBoardDeltaRegisterTests
         Assert.Equal(light.ReviewFillHex, dark.ReviewFillHex);
     }
 
-    private static string[] ReadPaintedColors(string page, IReadOnlyDictionary<string, string> tokenColors)
+    private static readonly Regex StyleReferencePattern = new(
+        @"Style=""\{StaticResource (?<key>Themed[A-Za-z]+)\}""",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex StyleBlockPattern = new(
+        @"<Style\s+x:Key=""(?<key>[A-Za-z0-9]+)""(?<attrs>[^>]*)>(?<body>.*?)</Style>",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+
+    /// <summary>
+    /// Light colours a themed style paints, following <c>BasedOn</c> chains. Without this the register
+    /// would only see colours written inline on an element and would silently skip every colour a
+    /// screen inherits from <c>StoreTheme.xaml</c> — which is most of the dashboard.
+    /// </summary>
+    private static Dictionary<string, HashSet<string>> ReadThemedStyleColors()
+    {
+        var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(Path.Combine(AppRelativePath, "StoreTheme.xaml")));
+        var blocks = StyleBlockPattern.Matches(xaml)
+            .ToDictionary(
+                match => match.Groups["key"].Value,
+                match => (Attrs: match.Groups["attrs"].Value, Body: match.Groups["body"].Value));
+
+        var resolved = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        HashSet<string> Resolve(string key, HashSet<string>? visiting = null)
+        {
+            if (resolved.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            visiting ??= new HashSet<string>(StringComparer.Ordinal);
+            if (!visiting.Add(key) || !blocks.TryGetValue(key, out var block))
+            {
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            var colors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match match in LightBindingPattern.Matches(block.Body))
+            {
+                colors.Add(Normalize(match.Groups["hex"].Value));
+            }
+
+            var basedOn = Regex.Match(block.Attrs, @"BasedOn=""\{StaticResource (?<base>[A-Za-z0-9]+)\}""");
+            if (basedOn.Success && !string.Equals(basedOn.Groups["base"].Value, key, StringComparison.Ordinal))
+            {
+                colors.UnionWith(Resolve(basedOn.Groups["base"].Value, visiting));
+            }
+
+            resolved[key] = colors;
+            return colors;
+        }
+
+        foreach (var key in blocks.Keys)
+        {
+            Resolve(key);
+        }
+
+        return resolved;
+    }
+
+    private static string[] ReadPaintedColors(
+        string page,
+        IReadOnlyDictionary<string, string> tokenColors,
+        IReadOnlyDictionary<string, HashSet<string>> themedStyleColors)
     {
         var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(Path.Combine(AppRelativePath, page)));
         var colors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -236,6 +306,14 @@ public sealed class CWinBBoardDeltaRegisterTests
             if (tokenColors.TryGetValue(match.Groups["key"].Value, out var hex))
             {
                 colors.Add(hex);
+            }
+        }
+
+        foreach (Match match in StyleReferencePattern.Matches(xaml))
+        {
+            if (themedStyleColors.TryGetValue(match.Groups["key"].Value, out var styleColors))
+            {
+                colors.UnionWith(styleColors);
             }
         }
 
