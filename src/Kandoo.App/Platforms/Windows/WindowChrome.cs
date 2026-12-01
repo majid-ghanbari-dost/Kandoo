@@ -222,7 +222,8 @@ internal static class WindowChrome
         if (restoreMaximized &&
             appWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter maximizedPresenter)
         {
-            maximizedPresenter.State = Microsoft.UI.Windowing.OverlappedPresenterState.Maximized;
+            // OverlappedPresenter.State is read-only in WinUI 3; maximize via the method.
+            maximizedPresenter.Maximize();
         }
     }
 
