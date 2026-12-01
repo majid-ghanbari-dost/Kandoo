@@ -17,20 +17,18 @@ public static class Program
     {
         // HOTFIX-1 / M-007: the headless smoke runs BEFORE any MAUI or WinUI object exists, so
         // `Kandoo.App.exe --self-check <file>` works on a fresh install with no UI thread.
-        // Capture mode (dispatch 2026-12-01, C-AND-CUST): `--capture-customer-screens [dir]`
-        // (or KANDOO_CAPTURE_SCREENS=1) lets the page-driven tour write REAL light/dark
-        // screenshots to artifacts/screens/customer/. The tour swaps the first window to the
-        // customer screens itself (role policy is untouched — Windows stays Store-only) and
-        // exits the app when done.
-        var captureArg = Array.IndexOf(args, "--capture-customer-screens");
-        if (captureArg >= 0 || Environment.GetEnvironmentVariable("KANDOO_CAPTURE_SCREENS") == "1")
+        // Capture mode (dispatch 2026-12-01, C-AND-CUST; issue #120): the CI-only env var
+        // KANDOO_CAPTURE_SCREENS=1|invoices|detail places the first window on the requested
+        // customer screen so scripts/Capture-CustomerScreens.ps1 can screenshot the REAL app
+        // (same harness pattern as KANDOO_FORCE_SETUP / KANDOO_THEME from PR #100). Role
+        // policy is untouched — Windows stays Store-only.
+        var captureMode = Environment.GetEnvironmentVariable("KANDOO_CAPTURE_SCREENS");
+        if (!string.IsNullOrEmpty(captureMode))
         {
-            var dir = captureArg >= 0 && args.Length > captureArg + 1 && !args[captureArg + 1].StartsWith('-')
-                ? args[captureArg + 1]
-                : null;
-            // Pure state only here — Preferences is WinRT-backed on Windows and must wait for
-            // InitializeComWrappers below; seeding happens right after it.
-            CustomerScreenCaptureContext.Activate(dir);
+            var placement = string.Equals(captureMode, "detail", StringComparison.OrdinalIgnoreCase)
+                ? CustomerCaptureScreen.Detail
+                : CustomerCaptureScreen.Invoices;
+            CustomerScreenCaptureContext.Activate(placement);
         }
 
         if (args.Length >= 1 && args[0] == "--self-check")

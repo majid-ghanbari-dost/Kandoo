@@ -115,39 +115,64 @@ public sealed class CustomerInvoiceDarkModeTests
     }
 
     [Fact]
-    public void Capture_Tour_Plan_File_Names_And_Manifest_Are_Honest()
+    public void Capture_Plan_File_Names_Are_The_Evidence_Names()
     {
         CustomerScreenCaptureTour.ResetForTests();
         try
         {
-            CustomerScreenCaptureTour.Activate(null);
+            CustomerScreenCaptureTour.Activate(CustomerCaptureScreen.Detail);
             Assert.True(CustomerScreenCaptureTour.IsActive);
+            Assert.Equal(CustomerCaptureScreen.Detail, CustomerScreenCaptureTour.Placement);
 
-            // Four real frames: two screens x light/dark.
+            // Four real frames: two screens x light/dark. The names must match what
+            // tools/ci/design-boards/board_manifest.py expects (slug = XAML name minus
+            // "Page.xaml"), so the captures count as M-017 all-screens evidence.
             Assert.Equal(4, CustomerScreenCaptureTour.Plan.Length);
-            Assert.Equal("customer-invoices-light.png",
-                CustomerScreenCaptureTour.FileNameFor(CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Light));
-            Assert.Equal("customer-invoice-detail-dark.png",
-                CustomerScreenCaptureTour.FileNameFor(CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark));
-
-            // The fixtures are labelled as synthetic (Decision 30 pattern) in the code and state.
-            var cards = CustomerScreenCaptureTour.SyntheticCards();
-            Assert.Equal(2, cards.Count);
-            Assert.False(CustomerScreenCaptureTour.SyntheticInvoicesState().IsEmpty);
-            var detail = CustomerScreenCaptureTour.SyntheticDetail();
-            Assert.NotEmpty(detail.Items);
-            Assert.Contains(detail.DataGaps, g => g.Contains("customer_name"));
-
-            // Honesty labels travel with the manifest (checked against the source of truth).
-            var source = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
-                "src/Kandoo.App/Logic/CustomerScreenCaptureTour.cs"));
-            Assert.Contains("Decision 30", source);
-            Assert.Contains("not real data", source);
-            Assert.Contains("board values verbatim", source);
+            Assert.Equal("CustomerInvoices-light.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Light));
+            Assert.Equal("CustomerInvoiceDetail-dark.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark));
         }
         finally
         {
             CustomerScreenCaptureTour.ResetForTests();
         }
+    }
+
+    [Fact]
+    public void Capture_Fixtures_Are_Labelled_Synthetic_Decision_30()
+    {
+        var cards = CustomerScreenCaptureTour.SyntheticCards();
+        Assert.Equal(2, cards.Count);
+        Assert.False(CustomerScreenCaptureTour.SyntheticInvoicesState().IsEmpty);
+        var detail = CustomerScreenCaptureTour.SyntheticDetail();
+        Assert.NotEmpty(detail.Items);
+        Assert.Contains(detail.DataGaps, g => g.Contains("customer_name"));
+
+        var source = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "src/Kandoo.App/Logic/CustomerScreenCaptureTour.cs"));
+        Assert.Contains("Decision 30", source);
+        Assert.Contains("not real data", source);
+        Assert.Contains("board values verbatim", source);
+    }
+
+    [Fact]
+    public void Capture_Script_Is_The_Uia_Pipeline_With_Honesty_Labels()
+    {
+        // The screenshots come from the PR #100 UIA convention: real published exe, real
+        // window bounds, KANDOO_THEME light/dark, app placement via KANDOO_CAPTURE_SCREENS.
+        var script = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "scripts/Capture-CustomerScreens.ps1"));
+        Assert.Contains("UIAutomation", script);
+        Assert.Contains("KANDOO_THEME", script);
+        Assert.Contains("KANDOO_CAPTURE_SCREENS", script);
+        foreach (var (screen, theme) in CustomerScreenCaptureTour.Plan)
+            Assert.Contains(CustomerScreenCaptureTour.EvidenceFileName(screen, theme), script);
+
+        // Honesty labels travel with the capture manifest.
+        Assert.Contains("Decision 30", script);
+        Assert.Contains("not real data", script);
+        Assert.Contains("not compositions", script);
+        Assert.Contains("board values verbatim", script);
     }
 }

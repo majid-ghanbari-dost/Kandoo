@@ -1,8 +1,6 @@
-using System.Text.Json;
-
 namespace Kandoo.App;
 
-/// <summary>Capture-mode screen keys for the customer screens (dispatch 2026-12-01, C-AND-CUST).</summary>
+/// <summary>Capture-mode screen keys for the customer screens (dispatch 2026-12-01, C-AND-CUST; issue #120).</summary>
 public enum CustomerCaptureScreen
 {
     Invoices,
@@ -17,21 +15,26 @@ public enum CustomerCaptureTheme
 }
 
 /// <summary>
-/// Pure plan/state/fixtures for the real-screenshot capture mode of the customer invoice
-/// screens (C-AND-CUST, dispatch 2026-12-01: "Capture real app light/dark screenshots and
-/// attach artifacts; synthetic compositions do not count as app screenshots").
+/// Pure plan/state/fixtures for the real-screenshot capture of the customer invoice screens
+/// (C-AND-CUST, dispatch 2026-12-01: "Capture real app light/dark screenshots and attach
+/// artifacts; synthetic compositions do not count as app screenshots").
 ///
-/// The populated rows used during capture are explicit synthetic fixtures in the Decision 30
-/// pattern ("UI layout preview only") and are labelled as such in the manifest and in this
-/// code. The MAUI-side tour driver lives in CustomerScreenCaptureContext (app root); this
-/// class is plain data/logic so the app-tests project (net8.0, no MAUI) can gate it.
+/// The screenshots are taken by <c>scripts/Capture-CustomerScreens.ps1</c> — a Windows UI
+/// Automation pipeline in the PR #100 convention (real published exe, real window bounds,
+/// UIA-driven navigation). The app's job is only to PLACE the first window on the requested
+/// screen with the labelled synthetic fixtures below, driven by the CI-only
+/// <c>KANDOO_CAPTURE_SCREENS</c> env var (the same harness pattern as C-DESIGN's
+/// <c>KANDOO_FORCE_SETUP</c>). This class is plain data/logic so the net8.0 app-tests can
+/// gate the naming plan and the fixtures.
 /// </summary>
 public static class CustomerScreenCaptureTour
 {
-    public const string DefaultOutputDirectory = "artifacts/screens/customer";
-    public const string ManifestFileName = "customer-screens-manifest.json";
-
-    /// <summary>One step per (screen, theme). Light first so the board comparison starts there.</summary>
+    /// <summary>
+    /// One evidence file per (screen, theme). The names MUST match what
+    /// <c>tools/ci/design-boards/board_manifest.py</c> expects
+    /// (screens/&lt;slug&gt;-&lt;theme&gt;.png, slug = XAML name minus "Page.xaml"), so the
+    /// captures count as evidence in the M-017 all-screens manifest.
+    /// </summary>
     public static readonly (CustomerCaptureScreen Screen, CustomerCaptureTheme Theme)[] Plan =
     {
         (CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Light),
@@ -40,38 +43,40 @@ public static class CustomerScreenCaptureTour
         (CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark),
     };
 
-    internal static int _step;
+    public static string EvidenceFileName(CustomerCaptureScreen screen, CustomerCaptureTheme theme) =>
+        $"{(screen == CustomerCaptureScreen.Invoices ? "CustomerInvoices" : "CustomerInvoiceDetail")}"
+        + $"-{(theme == CustomerCaptureTheme.Dark ? "dark" : "light")}.png";
+
+    // ---- capture-mode placement state (set once from Program.Main before any UI) ----
 
     public static bool IsActive { get; internal set; }
-    public static bool IsFinished { get; internal set; }
-    public static string OutputDirectory { get; internal set; } = DefaultOutputDirectory;
+    public static CustomerCaptureScreen Placement { get; internal set; } = CustomerCaptureScreen.Invoices;
 
-    /// <summary>Turns capture mode on. Called once from Program.Main before any UI exists.</summary>
-    public static void Activate(string? outputDirectory)
+    /// <summary>Turns capture mode on with the requested start screen.</summary>
+    public static void Activate(CustomerCaptureScreen placement = CustomerCaptureScreen.Invoices)
     {
         IsActive = true;
-        _step = 0;
-        IsFinished = false;
-        StepOutcomes.Clear();
-        if (!string.IsNullOrWhiteSpace(outputDirectory))
-            OutputDirectory = outputDirectory;
+        Placement = placement;
     }
 
-    /// <summary>Test seam: resets the tour state.</summary>
+    /// <summary>Test seam: resets the capture state.</summary>
     public static void ResetForTests()
     {
         IsActive = false;
-        IsFinished = false;
-        _step = 0;
-        OutputDirectory = DefaultOutputDirectory;
-        StepOutcomes.Clear();
+        Placement = CustomerCaptureScreen.Invoices;
     }
 
-    public static string FileNameFor(CustomerCaptureScreen screen, CustomerCaptureTheme theme) =>
-        $"customer-{(screen == CustomerCaptureScreen.Invoices ? "invoices" : "invoice-detail")}-{(theme == CustomerCaptureTheme.Dark ? "dark" : "light")}.png";
+    // ---- honesty labels: the capture script and the tests pin these ----
 
-    /// <summary>Per-step capture outcomes for the manifest.</summary>
-    internal static List<((CustomerCaptureScreen Screen, CustomerCaptureTheme Theme) Step, bool Captured)> StepOutcomes { get; } = new();
+    public const string ModeLabel =
+        "real app window driven by Windows UI Automation (scripts/Capture-CustomerScreens.ps1); "
+        + "frames are real renders of the shipped pages, not compositions";
+
+    public const string FixturesLabel =
+        "synthetic/fictional rows for UI layout capture only (Decision 30) — not real data";
+
+    public const string ThemeTokensLabel =
+        "light = board values verbatim (M-016); dark = UiThemePalette.Dark slots (M-017)";
 
     // ---- synthetic fixtures (Decision 30 pattern: explicit, fictional, UI-layout-only) ----
 
@@ -79,6 +84,12 @@ public static class CustomerScreenCaptureTour
     public const string CaptureFixtureStoreName = "فروشگاه نمونهٔ پیش‌نمایش";
     public const string CaptureFixtureInvoiceId = "capture-invoice";
     public const long CaptureFixtureDisplayNumber = 1001;
+
+    /// <summary>UIA marker text: the fixture card title on the invoices list.</summary>
+    public const string ListMarkerText = "فاکتور ۱۰۰۱";
+
+    /// <summary>UIA marker text: the items section label, unique to the detail page.</summary>
+    public const string DetailMarkerText = "اقلام";
 
     /// <summary>Synthetic/fictional rows for UI layout capture only (Decision 30) — never real data.</summary>
     public static IReadOnlyList<CustomerInvoiceCard> SyntheticCards() => new[]
@@ -100,7 +111,7 @@ public static class CustomerScreenCaptureTour
 
     /// <summary>Synthetic/fictional detail state for UI layout capture only (Decision 30).</summary>
     public static CustomerInvoiceDetailViewState SyntheticDetail() => new(
-        HeaderTitle: "فاکتور ۱۰۰۱",
+        HeaderTitle: ListMarkerText,
         StoreName: CaptureFixtureStoreName,
         DateText: "۱۴۰۴/۰۸/۲۴",
         BuyerText: null,
@@ -118,35 +129,4 @@ public static class CustomerScreenCaptureTour
             CustomerInvoiceDetailViewBuilder.GapClosing,
         },
         HasDataGaps: true);
-
-    /// <summary>Writes the honesty-labelled manifest next to the captured frames.</summary>
-    internal static void WriteManifest()
-    {
-        var manifest = new
-        {
-            mode = "app-self-driven real screenshots (the app navigated itself; frames are real renders, not compositions)",
-            fixtures = "synthetic/fictional rows for UI layout capture only (Decision 30) — not real data",
-            theme_tokens = "light = board values verbatim (M-016); dark = UiThemePalette.Dark slots (M-017)",
-            screens = StepOutcomes.Count > 0
-                ? StepOutcomes.Select(o => new
-                {
-                    screen = o.Step.Screen.ToString(),
-                    theme = o.Step.Theme.ToString(),
-                    file = FileNameFor(o.Step.Screen, o.Step.Theme),
-                    captured = (bool?)o.Captured,
-                }).ToArray()
-                : Plan.Select(p => new
-                {
-                    screen = p.Screen.ToString(),
-                    theme = p.Theme.ToString(),
-                    file = FileNameFor(p.Screen, p.Theme),
-                    captured = (bool?)null,
-                }).ToArray(),
-            requested = Plan.Length,
-        };
-        Directory.CreateDirectory(OutputDirectory);
-        File.WriteAllText(
-            Path.Combine(OutputDirectory, ManifestFileName),
-            JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
-    }
 }

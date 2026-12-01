@@ -649,6 +649,28 @@ jobs:
         shell: pwsh
         run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
 
+      # C-AND-CUST (dispatch 2026-12-01, issue #120): the customer invoice screens in LIGHT and
+      # DARK via the same UIA convention as Capture-SetupScreens.ps1 (PR #100). The app carries
+      # a CI-only placement hook (KANDOO_CAPTURE_SCREENS), so these screens can be reached
+      # deterministically - the first screens the M-017 evidence set can capture beyond the
+      # launch frame. PNGs are written at the file names board_manifest.py expects, so the
+      # upload below carries them into the all-screens evidence set as well.
+      - name: Capture customer invoice screens light+dark (C-AND-CUST)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-CustomerScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload customer invoice screens (C-AND-CUST)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-customer-screens-c-and-cust
+          path: |
+            artifacts/customer-screens/*.png
+            artifacts/customer-screens/*-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Upload app design-evidence captures (M-017)
         if: always()
         uses: actions/upload-artifact@v4
@@ -672,72 +694,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      # C-AND-CUST (dispatch 2026-12-01): REAL app screenshots of the customer invoice screens.
-      # The app drives itself (`--capture-customer-screens`): it seeds a customer profile, walks
-      # CustomerInvoicesPage + CustomerInvoiceDetailPage in light AND dark, and writes PNGs plus
-      # an honesty-labelled manifest (synthetic rows, Decision 30). The C-96 script above cannot
-      # drive the app (its own manifest says screens "must be captured by driving the app");
-      # this step is that self-drive run. Appended on the dispatch's explicit capture-and-attach
-      # assignment; flagged for C-PLAT visibility in the PR. continue-on-error: capture is
-      # evidence tooling and must never break CI.
-      - name: Capture customer screen screenshots (C-AND-CUST)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          # Self-diagnosing: every decision is written into the artifact dir so the
-          # evidence survives even when the app produces no frames.
-          $dir = Join-Path $env:GITHUB_WORKSPACE 'artifacts/screens/customer'
-          New-Item -ItemType Directory -Force -Path $dir | Out-Null
-          $log = Join-Path $dir 'step-log.txt'
-          # Also publish each line as a ::notice:: annotation: artifact/blob downloads are
-          # not reachable from every environment, but the annotations API is.
-          function Log([string]$m) {
-            $line = ("{0:HH:mm:ss.fff} {1}" -f (Get-Date), $m)
-            Add-Content -LiteralPath $log -Value $line
-            Write-Host "::notice::CUST-CAPTURE $m"
-          }
-          try {
-            $exe = Join-Path $env:GITHUB_WORKSPACE 'artifacts/Kandoo.App-win-x64/Kandoo.App.exe'
-            Log "exe=$exe exists=$(Test-Path -LiteralPath $exe)"
-            if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
-              Log 'EXE NOT FOUND - aborting'
-              Write-Host "::error::customer screenshots not possible: $exe not found"
-              exit 0
-            }
-            $env:KANDOO_CAPTURE_SCREENS = '1'   # belt and braces next to the explicit flag
-            Log 'starting app with --capture-customer-screens'
-            $p = Start-Process -FilePath $exe -PassThru -WorkingDirectory (Split-Path -Parent $exe) `
-                  -ArgumentList '--capture-customer-screens', $dir
-            Log "started pid=$($p.Id)"
-            $exited = $p.WaitForExit(300000)
-            Log "wait done exited=$exited hasExited=$($p.HasExited) exitcode=$($p.ExitCode)"
-            if (-not $exited) { try { $p.Kill($true); Log 'killed' } catch { Log "kill failed: $_" } }
-          } catch {
-            Log "EXCEPTION: $_"
-          }
-          Get-ChildItem -LiteralPath $dir -ErrorAction SilentlyContinue |
-            ForEach-Object { Log ("file: " + $_.Name + " bytes=" + $_.Length) }
-          foreach ($f in @('customer-screens-progress.txt', 'customer-screens-manifest.json')) {
-            $fp = Join-Path $dir $f
-            if (Test-Path -LiteralPath $fp) {
-              Get-Content -LiteralPath $fp | ForEach-Object { Write-Host ("::notice::CUST-" + $f.Substring(0, [Math]::Min(20, $f.Length)) + " " + $_) }
-            }
-          }
-          Log 'step done'
-          Get-Content -LiteralPath $log
-
-      - name: Upload customer screen screenshots (C-AND-CUST)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kandoo-customer-screens-c-and-cust
-          path: |
-            artifacts/screens/customer/*.png
-            artifacts/screens/customer/customer-screens-manifest.json
-            artifacts/screens/customer/step-log.txt
-            artifacts/screens/customer/customer-screens-progress.txt
-          if-no-files-found: warn
-          retention-days: 7
 
 
       # The installer stages this publish. It travels as an artifact instead of the installer
