@@ -291,9 +291,15 @@ function Wait-DemoCodeInOutbox {
     $log = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'outbox\demo-sms.log'
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        if (Test-Path -LiteralPath $log) {
-            $match = Select-String -LiteralPath $log -Pattern '\d{6}' -AllMatches | Select-Object -Last 1
-            if ($match) { return $match.Matches[$match.Matches.Count - 1].Value }
+        try {
+            if (Test-Path -LiteralPath $log) {
+                $raw = [System.IO.File]::ReadAllText($log)
+                $ms = [regex]::Matches($raw, '\d{6}')
+                if ($ms.Count -gt 0) { return $ms[$ms.Count - 1].Value }
+                Write-Host "::notice::STYLED_CODEPOLL log readable, no 6-digit code yet (chars=$($raw.Length))"
+            }
+        } catch {
+            Write-Host "::notice::STYLED_CODEPOLL read failed: $($_.Exception.Message)"
         }
         Start-Sleep -Seconds 1
     }
@@ -318,6 +324,7 @@ foreach ($theme in @('light', 'dark')) {
     Start-Sleep -Seconds 1
     Reset-LocalSetupState
 
+    Write-Host "::notice::STYLED_THEME $theme start"
     $env:KANDOO_THEME = $theme
     # CI hook from PR #100 (M-016): force the wizard START page so the completing launch
     # is deterministic — MAUI Preferences (the role profile) persist in the Windows
@@ -335,9 +342,23 @@ foreach ($theme in @('light', 'dark')) {
         if (-not $filled) { $record.warnings += 'step-1 fields could not be filled; Main/Review/Products will be missing' }
 
         if (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30) {
-            Start-Sleep -Seconds 2
-            Dump-MarkerTexts -Root (Get-AppRoot -Process $process) -Tag SEND
+            Start-Sleep -Seconds 3
+            $probeLog = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'outbox\demo-sms.log'
+            if (Test-Path -LiteralPath $probeLog) {
+                $probeSize = (Get-Item -LiteralPath $probeLog).Length
+                Write-Host "::notice::STYLED_OUTBOX-$theme exists=true bytes=$probeSize"
+            } else {
+                Write-Host "::notice::STYLED_OUTBOX-$theme exists=false"
+            }
+            Dump-MarkerTexts -Root (Get-AppRoot -Process $process) -Tag "SEND-$theme"
             $code = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
+            if ($null -eq $code) {
+                Write-Host "::notice::STYLED_CODE_RETRY-$theme invoking resend"
+                if (Invoke-Button -Root (Get-AppRoot -Process $process) -Name 'ارسال دوباره کد نمایشی' -TimeoutSeconds 10) {
+                    Start-Sleep -Seconds 2
+                    $code = Wait-DemoCodeInOutbox -TimeoutSeconds 30
+                }
+            }
             if ($null -eq $code) {
                 $record.warnings += "demo code did not appear in the outbox within ${Step2TimeoutSeconds}s"
             } else {
@@ -364,7 +385,7 @@ foreach ($theme in @('light', 'dark')) {
         $preHash = Get-FrameHash -Path $preFile.FullName
         Remove-Item -LiteralPath $preFile.FullName -Force -ErrorAction SilentlyContinue
 
-        Dump-MarkerTexts -Root $root -Tag PREFINISH
+        Dump-MarkerTexts -Root $root -Tag "PREFINISH-$theme"
 
         # Finish: the real completion path (saves config + token + profile, swaps to Main chrome).
         if (Invoke-Button -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30) {
@@ -390,9 +411,9 @@ foreach ($theme in @('light', 'dark')) {
                 } else {
                     $record.warnings += 'Main frame identical to the pre-finish wizard frame; not captured'
                 }
-                Dump-MarkerTexts -Root $root -Tag MAIN
+                Dump-MarkerTexts -Root $root -Tag "MAIN-$theme"
             } else {
-                Dump-MarkerTexts -Root $root -Tag MAIN_MISSING
+                Dump-MarkerTexts -Root $root -Tag "MAIN_MISSING-$theme"
                 $record.warnings += "Main did not load within ${NavigateSeconds}s (marker «صفحهٔ کامل صف بازبینی با اصلاح و صدور» absent — see STYLED_DIAG_MAIN_MISSING_*)"
             }
 
@@ -410,14 +431,14 @@ foreach ($theme in @('light', 'dark')) {
                     } else {
                         $record.warnings += 'Review frame identical to Main after navigation; not captured'
                     }
-                    Dump-MarkerTexts -Root (Get-AppRoot -Process $process) -Tag REVIEW
+                    Dump-MarkerTexts -Root (Get-AppRoot -Process $process) -Tag "REVIEW-$theme"
                 } else {
                     $record.warnings += 'Review button invoke failed'
                 }
             }
         } else {
             $record.warnings += 'Finish button («ذخیره و ورود به برنامه») not found/invoked'
-            Dump-MarkerTexts -Root $root -Tag FINISH_MISSING
+            Dump-MarkerTexts -Root $root -Tag "FINISH_MISSING-$theme"
         }
     }
     catch {
