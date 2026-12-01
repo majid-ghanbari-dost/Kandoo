@@ -158,12 +158,12 @@ public sealed class HolooPhase2MigrationIdempotencyTests
 
                 Assert.Equal(2, durable2.ListProducts().Count);
 
-                var untouched = Assert.Single(durable2.ListProducts().Where(p => p.ProductCode == "0102001"));
+                var untouched = Assert.Single(durable2.ListProducts(), p => p.ProductCode == "0102001");
                 Assert.False(untouched.StockUnverified); // operator verification survived the restart + delta
                 Assert.Equal(6m, untouched.VerifiedStock);
                 Assert.Equal("مدیر", untouched.StockVerifiedBy);
 
-                var added = Assert.Single(durable2.ListProducts().Where(p => p.ProductCode == "A9001"));
+                var added = Assert.Single(durable2.ListProducts(), p => p.ProductCode == "A9001");
                 Assert.True(added.StockUnverified); // fail-closed: new Holoo data is never trusted
             }
         }
