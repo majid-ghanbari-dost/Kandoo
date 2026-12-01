@@ -194,23 +194,41 @@ function Set-EditValueAt {
     return $false
 }
 
-# Retry loop: the MAUI control tree occasionally is not populated right after the window appears.
+# Retry loop: the MAUI control tree is not populated right after the window appears,
+# and UIA ValuePattern.SetValue occasionally reports success but does not stick
+# (observed in CI: fields read back empty and the wizard refused to advance).
+# Re-read every value and retry until all of them stick, or give up honestly.
+function Get-EditValueAt {
+    param($Edit)
+    try {
+        return ($Edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).Value
+    } catch {
+        return $null
+    }
+}
+
 function Fill-Step1Fields {
-    param($Root, [string[]]$Values, [int]$Attempts = 6)
+    param($Root, [string[]]$Values, [int]$Attempts = 8)
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
         $edits = Find-EditElements -Root $Root
         Write-Host "::notice::STYLED_CAPTURE_EDITS attempt=$attempt count=$($edits.Count)"
         if ($edits.Count -ge $Values.Count) {
-            $ok = $true
+            for ($i = 0; $i -lt $Values.Count; $i++) { [void](Set-EditValueAt -Edit $edits[$i] -Value $Values[$i]) }
+            Start-Sleep -Seconds 1
+            $edits = Find-EditElements -Root $Root
+            $stuck = $true
             for ($i = 0; $i -lt $Values.Count; $i++) {
-                $ok = (Set-EditValueAt -Edit $edits[$i] -Value $Values[$i]) -and $ok
+                $actual = Get-EditValueAt -Edit $edits[$i]
+                Write-Host "::notice::STYLED_FILL_EDIT[$i] value='$actual'"
+                if ($actual -ne $Values[$i]) { $stuck = $false }
             }
-            return $ok
+            if ($stuck) { return $true }
+            Write-Host "::notice::STYLED_FILL attempt=$attempt values did not stick; retrying"
         }
         Start-Sleep -Seconds 2
         $Root = Get-AppRoot -Process $script:CurrentProcess
     }
-    Write-Host "::warning::STYLED_CAPTURE expected >= $($Values.Count) edits; never appeared"
+    Write-Host "::warning::STYLED_CAPTURE step-1 fields never stuck after $Attempts attempts"
     return $false
 }
 
@@ -341,7 +359,19 @@ foreach ($theme in @('light', 'dark')) {
         $filled = Fill-Step1Fields -Root $root -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789')
         if (-not $filled) { $record.warnings += 'step-1 fields could not be filled; Main/Review/Products will be missing' }
 
-        if (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30) {
+        $sendOk = Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30
+        if ($sendOk) {
+            # Verify the wizard actually advanced (step 1 still visible = click was lost).
+            for ($retry = 0; $retry -lt 2; $retry++) {
+                Start-Sleep -Seconds 3
+                $rootCheck = Get-AppRoot -Process $process
+                $stillStep1 = Test-ElementExists -Root $rootCheck -Name 'ارسال کد تأیید نمایشی'
+                if (-not $stillStep1) { break }
+                Write-Host "::notice::STYLED_SEND_LOST-$theme step 1 still visible; re-invoking SEND (retry $retry)"
+                [void](Invoke-Button -Root $rootCheck -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 10)
+            }
+        }
+        if ($sendOk) {
             Start-Sleep -Seconds 3
             $probeLog = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'outbox\demo-sms.log'
             if (Test-Path -LiteralPath $probeLog) {
