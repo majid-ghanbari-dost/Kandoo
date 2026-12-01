@@ -23,6 +23,43 @@ public static class CustomerScreenCaptureContext
         try { CustomerScreenCaptureTour.WriteManifest(); }
         catch { /* evidence tooling must never break startup */ }
         NoteProgress("capture mode activated; output=" + CustomerScreenCaptureTour.OutputDirectory);
+        StartWindowHook();
+    }
+
+    /// <summary>
+    /// Waits for the first window and swaps its content to the customer invoice screens, so
+    /// the tour runs regardless of the local role policy (AppRolePolicy normalizes the role
+    /// to Store on Windows; capture mode must not weaken that policy). Capture only — never
+    /// active outside --capture-customer-screens / KANDOO_CAPTURE_SCREENS=1.
+    /// </summary>
+    private static void StartWindowHook()
+    {
+        _ = Task.Run(async () =>
+        {
+            for (var attempt = 0; attempt < 600; attempt++)   // up to ~2 minutes
+            {
+                await Task.Delay(200);
+                try
+                {
+                    var window = Application.Current?.Windows?.FirstOrDefault(w => w.Page is not null);
+                    if (window is null)
+                        continue;
+                    NoteProgress("window ready; swapping to CustomerInvoicesPage");
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        // NavigationPage wrapper: the tour pushes/pops the detail page.
+                        window.Page = new NavigationPage(new CustomerInvoicesPage());
+                    });
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    NoteProgress("window hook: " + ex.GetType().Name + " " + ex.Message);
+                }
+            }
+
+            NoteProgress("window hook timed out");
+        });
     }
 
     /// <summary>Appends a line to the capture progress file (diagnosis when logs are unreachable).</summary>

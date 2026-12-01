@@ -18,10 +18,10 @@ public static class Program
         // HOTFIX-1 / M-007: the headless smoke runs BEFORE any MAUI or WinUI object exists, so
         // `Kandoo.App.exe --self-check <file>` works on a fresh install with no UI thread.
         // Capture mode (dispatch 2026-12-01, C-AND-CUST): `--capture-customer-screens [dir]`
-        // (or KANDOO_CAPTURE_SCREENS=1) starts the app on the customer home page and lets the
-        // page-driven tour write REAL light/dark screenshots to artifacts/screens/customer/.
-        // It intentionally sets the local role to Customer so the start page is deterministic
-        // on a capture machine; the tour exits the app when done.
+        // (or KANDOO_CAPTURE_SCREENS=1) lets the page-driven tour write REAL light/dark
+        // screenshots to artifacts/screens/customer/. The tour swaps the first window to the
+        // customer screens itself (role policy is untouched — Windows stays Store-only) and
+        // exits the app when done.
         var captureArg = Array.IndexOf(args, "--capture-customer-screens");
         if (captureArg >= 0 || Environment.GetEnvironmentVariable("KANDOO_CAPTURE_SCREENS") == "1")
         {
@@ -44,21 +44,6 @@ public static class Program
         // the generated one did — otherwise the host is built and the process exits with no
         // message loop, and the installed app would never show a window.
         global::WinRT.ComWrappersSupport.InitializeComWrappers();
-
-        // Capture mode: seed the customer role now that WinRT is initialised (Preferences
-        // would crash the process if touched before this point).
-        if (CustomerScreenCaptureContext.IsActive)
-        {
-            try
-            {
-                new PreferencesUserProfileStore().Save(new LocalUserProfile(AppUserRole.Customer));
-                CustomerScreenCaptureContext.NoteProgress("profile seeded");
-            }
-            catch (Exception ex)
-            {
-                CustomerScreenCaptureContext.NoteProgress("profile seed FAILED: " + ex.GetType().Name);
-            }
-        }
         global::Microsoft.UI.Xaml.Application.Start(callbackParams =>
         {
             _ = callbackParams; // unused, but required by the callback signature
