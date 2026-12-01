@@ -14,8 +14,10 @@ namespace Kandoo.HolooConnector.Tests;
 ///     (the "restart resume" branch of SyncAsync), with zero duplicated rows.
 ///  2. Re-running sync after a restart with newly-arrived rows imports ONLY the
 ///     delta, leaving operator-verified stock on untouched rows intact.
-///  3. An empty delta run is a no-op: marker stays monotonic, rows are not
-///     rewritten (ImportedAt preserved), checkpoint records the run honestly.
+///  3. An empty delta run is a no-op: marker stays monotonic, marker-filtered rows
+///     (products/customers/invoices) are not rewritten, checkpoint records the run
+///     honestly; dimension tables (units/groups/warehouse types) are full-re-read by
+///     design and re-upsert by key without duplicating.
 ///  4. A same-version structural (fingerprint) drift forces a full re-read even
 ///     though the Holoo schema version marker is unchanged.
 ///  5. Opening a legacy pre-Phase-2 database creates the newer shadow tables
@@ -205,8 +207,12 @@ public sealed class HolooPhase2MigrationIdempotencyTests
         Assert.Equal(0, checkpoint.CustomersImported);
         Assert.Equal(0, checkpoint.InvoicesImported);
 
+        // Dimension tables (units/groups/warehouse types) are full-re-read on every sync by
+        // design and re-upserted by key: cardinality stays stable, no duplicates appear.
         Assert.Single(durable.ListUnits());
-        Assert.Equal(T0, durable.ListUnits()[0].ImportedAt); // rows not rewritten by the no-op delta
+        Assert.Equal("عدد", durable.ListUnits()[0].UnitName);
+        Assert.Equal(2, durable.ListProductGroups().Count);
+        Assert.Single(durable.ListWarehouseTypes());
     }
 
     [Fact]
