@@ -368,7 +368,8 @@ public partial class SettingsPage : ContentPage
             return;
         }
 
-        var firstConfirm = await DisplayAlert(
+        var firstConfirm = await KandooDialog.ShowAsync(
+            this,
             "بازیابی از پشتیبان (تأیید اول)",
             $"آیا مطمئن هستید که اطلاعات فعلی با فایل پشتیبان زیر جایگزین شود؟\n{Path.GetFileName(latestBackup)}\nقبل از جایگزینی، یک پشتیبان ایمنی تازه ساخته می‌شود.",
             "ادامه",
@@ -385,7 +386,8 @@ public partial class SettingsPage : ContentPage
                 HubStatusDataSource.BuildBackupFileName(DateTimeOffset.UtcNow));
             HubLocalBackupOperations.CreateSharedSnapshotCopy(dbPath, safetyBackupPath);
 
-            var secondConfirm = await DisplayAlert(
+            var secondConfirm = await KandooDialog.ShowAsync(
+                this,
                 "تأیید نهایی بازیابی",
                 $"پشتیبان ایمنی در «{Path.GetFileName(safetyBackupPath)}» ذخیره شد. آیا جایگزینی نهایی اجرا شود؟",
                 "بله، بازیابی شود",

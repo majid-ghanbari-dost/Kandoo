@@ -48,6 +48,18 @@ public partial class SetupWizardPage : ContentPage
         SetStep(1);
     }
 
+    /// <summary>Responsive column (PO 2026-12-01 §2 responsive behaviour): the board column is
+    /// 560 px on wide windows and shrinks on narrow ones instead of clipping. The setup window
+    /// enforces 800 x 600 minimum, so this also covers the min frame.</summary>
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (width > 0 && ContentColumn is not null)
+        {
+            ContentColumn.WidthRequest = Math.Max(280, Math.Min(560, width - 64));
+        }
+    }
+
     private static readonly Color HoneyColor = Color.FromArgb("#F2A900");
     private static readonly Color WaxColor = Color.FromArgb("#F5E9C8");
     private static readonly Color GreenColor = Color.FromArgb("#256B43");

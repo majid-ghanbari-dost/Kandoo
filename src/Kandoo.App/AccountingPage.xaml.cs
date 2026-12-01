@@ -101,7 +101,8 @@ public sealed partial class AccountingPage : ContentPage
 
     private async void OnNewManualEntryClicked(object? sender, EventArgs e)
     {
-        await DisplayAlert(
+        await KandooDialog.ShowAsync(
+            this,
             "سند دستی",
             "ثبت سند دستی در هاب (C-94 v0) هنوز مسیر نوشتن ندارد؛ در نسخهٔ فعلی دفتر روزنامه فقط‌خواندنی است و از فاکتورهای صادرشده استخراج می‌شود.",
             "متوجه شدم");
@@ -541,7 +542,7 @@ public sealed partial class AccountingPage : ContentPage
             };
             settleBtn.Clicked += async (_, _) =>
             {
-                await DisplayAlert("ثبت پرداخت", "ثبت تسویهٔ نسیه روی فاکتور در هاب هنوز مسیر اختصاصی ندارد.", "متوجه شدم");
+                await KandooDialog.ShowAsync(this, "ثبت پرداخت", "ثبت تسویهٔ نسیه روی فاکتور در هاب هنوز مسیر اختصاصی ندارد.", "متوجه شدم");
             };
             grid.Add(settleBtn, 4, 0);
             RecRowsStack.Add(grid);

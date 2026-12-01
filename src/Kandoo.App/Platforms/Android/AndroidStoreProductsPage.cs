@@ -275,7 +275,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (_outbox is null)
         {
-            await DisplayAlert("جفت‌سازی لازم است", "شناسهٔ فروشگاه پیدا نشد؛ ابتدا جفت‌سازی را کامل کنید.", "متوجه شدم");
+            await KandooDialog.ShowAsync(this, "جفت‌سازی لازم است", "شناسهٔ فروشگاه پیدا نشد؛ ابتدا جفت‌سازی را کامل کنید.", "متوجه شدم");
             return;
         }
 

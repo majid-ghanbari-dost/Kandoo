@@ -155,7 +155,7 @@ internal static class StoreSidebarHelper
 
         if (destination is null)
         {
-            await current.DisplayAlert("حسابداری", "صفحهٔ حسابداری مدیریتی در حال آماده‌سازی است.", "متوجه شدم");
+            await KandooDialog.ShowAsync(current, "حسابداری", "صفحهٔ حسابداری مدیریتی در حال آماده‌سازی است.", "متوجه شدم");
             return;
         }
 

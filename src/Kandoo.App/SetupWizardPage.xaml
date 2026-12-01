@@ -12,97 +12,14 @@
          card = fields + button only, white, radius 12, padding 20, gap 12, NO border; field =
          14 px semibold label, 44 px input, radius 8, 1 px #C9B88E border, 16 px text; button =
          honey, ink text, 16 px semibold, min height 48, radius 8, padding 0 24, auto width,
-         aligned to start; footer 13 px #5A4630, line height 1.8, start-aligned. -->
-    <ContentPage.Resources>
-        <Style x:Key="BoardPrimaryButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="HeightRequest" Value="48" />
-            <Setter Property="MinimumHeightRequest" Value="48" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="24,0" />
-            <Setter Property="HorizontalOptions" Value="Start" />
-        </Style>
-        <Style x:Key="BoardSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource BoardPrimaryButtonStyle}">
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-            <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-            <Setter Property="BorderWidth" Value="1" />
-        </Style>
-        <!-- Labels above inputs: 14 px semibold (board). Errors: 12 px, review token. -->
-        <Style x:Key="FieldLabelStyle" TargetType="Label">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-        </Style>
-        <Style x:Key="FieldErrorStyle" TargetType="Label" BasedOn="{StaticResource FieldLabelStyle}">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style x:Key="FieldHelperStyle" TargetType="Label" BasedOn="{StaticResource FieldLabelStyle}">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}" />
-        </Style>
-        <!-- Input wrapper (board): white, 1 px #C9B88E border, radius 8, 44 px high,
-             16 px text; stroke swaps to 2 px honey while the inner Entry has focus (code-behind). -->
-        <Style x:Key="FieldBorderStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" />
-            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BorderStrong}, Dark={StaticResource DarkBorder}}" />
-            <Setter Property="StrokeThickness" Value="1" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 8" />
-            <Setter Property="HeightRequest" Value="44" />
-            <Setter Property="Padding" Value="12,0" />
-        </Style>
-        <Style x:Key="FieldEntryStyle" TargetType="Entry">
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="VerticalTextAlignment" Value="Center" />
-        </Style>
-        <!-- Board card: holds only the fields and the button. White, radius 12, padding 20,
-             gap 12; board defines NO border in light; the dark variant keeps a 1 px border
-             for card definition (owner to review). -->
-        <Style x:Key="BoardCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
-            <Setter Property="Stroke" Value="{AppThemeBinding Light=Transparent, Dark={StaticResource DarkBorder}}" />
-            <Setter Property="StrokeThickness" Value="1" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
-            <Setter Property="Padding" Value="20" />
-        </Style>
-        <!-- Stepper (board): one row, gap 20; 32 px circle, label beside it (gap 8). -->
-        <Style x:Key="StepCircleStyle" TargetType="Border">
-            <Setter Property="WidthRequest" Value="32" />
-            <Setter Property="HeightRequest" Value="32" />
-            <Setter Property="StrokeThickness" Value="0" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" />
-            <Setter Property="HorizontalOptions" Value="Center" />
-        </Style>
-        <Style x:Key="StepNumberStyle" TargetType="Label">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
-            <Setter Property="HorizontalOptions" Value="Center" />
-            <Setter Property="VerticalOptions" Value="Center" />
-        </Style>
-        <Style x:Key="StepCaptionStyle" TargetType="Label">
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
-            <Setter Property="VerticalOptions" Value="Center" />
-        </Style>
-    </ContentPage.Resources>
+         aligned to start; footer 13 px #5A4630, line height 1.8, start-aligned.
+         Shared styles (PO 2026-12-01 §3): the board metrics live in Resources/DesignTokens.xaml —
+         FieldBorderStyle/FieldEntryStyle/FieldLabelStyle/BoardCardStyle/StepCircleStyle/
+         PrimaryButtonStyle/OutlinedButtonStyle — do NOT re-declare them locally. -->
 
     <ScrollView>
         <Grid Padding="32" VerticalOptions="Center">
-            <VerticalStackLayout WidthRequest="560"
+            <VerticalStackLayout x:Name="ContentColumn"
                                 HorizontalOptions="Center"
                                 VerticalOptions="Center"
                                 Spacing="20">
@@ -191,7 +108,7 @@
                             </VerticalStackLayout>
 
                             <Button x:Name="StartShopButton"
-                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}" HorizontalOptions="Start"
                                     Text="ارسال کد تأیید نمایشی"
                                     Clicked="OnStartShopClicked" />
                         </VerticalStackLayout>
@@ -248,7 +165,7 @@
                                     </Border>
                                     <Button x:Name="FillDemoCodeButton"
                                             Grid.Column="1"
-                                            Style="{StaticResource BoardSecondaryButtonStyle}"
+                                            Style="{StaticResource OutlinedButtonStyle}"
                                             HeightRequest="44"
                                             MinimumHeightRequest="44"
                                             Padding="16,0"
@@ -269,11 +186,11 @@
                                    IsVisible="False" />
 
                             <Button x:Name="VerifyCodeButton"
-                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}" HorizontalOptions="Start"
                                     Text="تأیید کد"
                                     Clicked="OnVerifyCodeClicked" />
                             <Button x:Name="ResendCodeButton"
-                                    Style="{StaticResource BoardSecondaryButtonStyle}"
+                                    Style="{StaticResource OutlinedButtonStyle}"
                                     Text="ارسال دوباره کد نمایشی"
                                     Clicked="OnResendCodeClicked" />
                         </VerticalStackLayout>
@@ -316,7 +233,7 @@
                                    Text="مسیر و برنامه فقط ذخیره می‌شوند؛ پشتیبان‌گیری خودکار هنوز فعال نیست و فعلاً فایلی ساخته نمی‌شود." />
 
                             <Button x:Name="FinishButton"
-                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}" HorizontalOptions="Start"
                                     Text="ذخیره و ورود به برنامه"
                                     Clicked="OnFinishClicked" />
                         </VerticalStackLayout>
@@ -328,7 +245,7 @@
                                TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
                                IsVisible="False" />
                         <Button x:Name="CopyReportButton"
-                                Style="{StaticResource BoardSecondaryButtonStyle}"
+                                Style="{StaticResource OutlinedButtonStyle}"
                                 HeightRequest="44"
                                 MinimumHeightRequest="44"
                                 Padding="16,0"

@@ -96,7 +96,8 @@ public partial class InvoiceDetailsPage : ContentPage
         if (_settings is null || string.IsNullOrWhiteSpace(_invoiceId))
             return;
 
-        var confirmed = await DisplayAlert(
+        var confirmed = await KandooDialog.ShowAsync(
+            this,
             "ابطال فاکتور",
             "این فاکتور به‌صورت رخداد ابطال شود؟",
             "بله",

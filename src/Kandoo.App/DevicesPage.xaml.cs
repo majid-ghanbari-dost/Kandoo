@@ -341,7 +341,8 @@ public sealed partial class DevicesPage : ContentPage
 
     private async Task ConfirmAndRevokeAsync(DeviceRow device)
     {
-        var confirmed = await DisplayAlert(
+        var confirmed = await KandooDialog.ShowAsync(
+            this,
             "قطع دسترسی دستگاه",
             $"آیا مطمئن هستید که دسترسی دستگاه «{device.Label}» فوراً قطع شود؟ نشست‌های فعال این گوشی بلافاصله باطل می‌شوند.",
             "بله، قطع دسترسی",

@@ -147,7 +147,8 @@ public sealed partial class ReceivablesPage : ContentPage
             };
             settleBtn.Clicked += async (_, _) =>
             {
-                await DisplayAlert(
+                await KandooDialog.ShowAsync(
+                    this,
                     "ثبت پرداخت",
                     $"ثبت رویداد تسویهٔ نسیه برای «{debtor.Name}» در نسخهٔ فعلی هاب (C-94 v0 فقط‌خواندنی) مسیر نوشتن اختصاصی ندارد.",
                     "متوجه شدم");

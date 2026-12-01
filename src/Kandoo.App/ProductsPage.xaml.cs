@@ -67,7 +67,8 @@ public partial class ProductsPage : ContentPage
 
     private async void OnHolooImportClicked(object? sender, EventArgs e)
     {
-        await DisplayAlert(
+        await KandooDialog.ShowAsync(
+            this,
             "ورود از هلو",
             "ورود کالا از هلو کاملاً فقط‌خواندنی است (بدون هیچ تغییری در پایگاه هلو) و کالاهای واردشده با علامت «موجودی تأییدنشده» ثبت می‌شوند تا پس از شمارش فیزیکی انبار تأیید شوند. جایگاه صفحهٔ رضایت اتصال زنده ([؟] Q-C93-01) در انتظار تأیید مالک محصول است و فعلاً کشف کپی بکاپ از طریق Kandoo.HolooDiscovery انجام می‌شود.",
             "متوجه شدم");
