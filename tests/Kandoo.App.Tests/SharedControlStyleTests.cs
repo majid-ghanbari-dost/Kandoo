@@ -107,7 +107,7 @@ public sealed class SharedControlStyleTests
         foreach (var key in new[]
         {
             "InputStyle", "PairingInputStyle", "BoardInputStyle", "FieldBorderStyle", "FieldEntryStyle",
-            "PageStyle", "RowStyle", "CardStyle", "ListRowStyle", "BoardCardStyle", "WhiteCardStyle",
+            "PageStyle", "RowStyle", "CardStyle", "BoardCardStyle", "WhiteCardStyle",
             "ChipBorderNeutralStyle", "StepCircleStyle", "ToastBorderStyle", "DialogScrimStyle", "DialogCardStyle",
         })
         {
@@ -115,6 +115,20 @@ public sealed class SharedControlStyleTests
             Assert.False(string.IsNullOrEmpty(block), $"missing {key}");
             Assert.Contains("AppThemeBinding", block);
         }
+    }
+
+    [Fact]
+    public void ListRowStyle_InheritsThemeBoundRowStyle_AndAddsNoUnboundSurface()
+    {
+        // ListRowStyle carries no color setters of its own (it is BasedOn the theme-bound
+        // RowStyle and only adds padding), so it must stay that way: if a raw surface setter
+        // ever appears here without a theme binding, dark mode forks.
+        var raw = Tokens();
+        var block = Regex.Match(raw, "<Style x:Key=\"ListRowStyle\".*?</Style>", RegexOptions.Singleline).Value;
+        Assert.False(string.IsNullOrEmpty(block), "missing ListRowStyle");
+        Assert.Contains("BasedOn=\"{StaticResource RowStyle}\"", block);
+        Assert.DoesNotContain("BackgroundColor", block);
+        Assert.DoesNotContain("Stroke\"", block);
     }
 
     [Fact]

@@ -1022,7 +1022,7 @@ jobs:
             $zipItem = Get-Item -LiteralPath $zip
             Write-Host "DELIVERY_ZIP_BYTES=$($zipItem.Length)"
             Write-Host "DELIVERY_ZIP_SHA256=$((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
-            "DELIVERY_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            Write-Host "DELIVERY_ZIP_PATH=$zip"
             Write-Host 'DELIVERY_ARCHIVE_BUILT'
           } catch {
             Write-Host "::error::DELIVERY_ZIP_FAILED $($_.Exception.Message)"
@@ -1036,15 +1036,34 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
+          function Fail-Step { param([string]$Where, [string]$Msg) Write-Host "::error::DELIVERY_PUBLISH_FAILED step=$Where message=$Msg"; exit 1 }
           try {
-            $zip = $env:DELIVERY_ZIP
-            if (-not $zip -or -not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw "DELIVERY_ZIP not set or missing: '$zip'" }
             $sha7 = "${{ github.sha }}".Substring(0, 7)
-            scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $zip -AssetName 'Kandoo-Stage2-Delivery.zip' -Notes "Delivery archive for the Stage-2 candidate (PR #123), built from $sha7: exe + sha256 manifest + SHA256SUMS.txt. NOT a released build." -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
+            $dir = Join-Path $env:RUNNER_TEMP 'stage2-verify'
+            $zip = Join-Path $env:RUNNER_TEMP 'Kandoo-Stage2-Delivery.zip'
+            # Self-sufficient: if the build step's zip is missing, rebuild it from the
+            # verify step's outputs (byte-identical inputs, same deterministic shape).
+            if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) {
+              Write-Host "::warning::DELIVERY_ZIP missing at $zip; rebuilding from $dir"
+              $exe = Join-Path $dir 'Kandoo-Setup-x64.exe'
+              $manifest = Join-Path $dir 'Kandoo-Setup-x64.manifest.txt'
+              if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { Fail-Step 'rebuild' "verified exe missing: $exe" }
+              if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { Fail-Step 'rebuild' "verified manifest missing: $manifest" }
+              $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+              Set-Content -LiteralPath (Join-Path $dir 'SHA256SUMS.txt') -Value "$sha  Kandoo-Setup-x64.exe" -Encoding ascii
+              Compress-Archive -Path (Join-Path $dir '*') -DestinationPath $zip -Force -CompressionLevel Optimal
+            }
+            $zipItem = Get-Item -LiteralPath $zip
+            $zipSha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "DELIVERY_ZIP_BYTES=$($zipItem.Length)"
+            Write-Host "DELIVERY_ZIP_SHA256=$zipSha"
+            Write-Host "DELIVERY_ZIP_ENTRIES=$((Get-ChildItem -LiteralPath $dir).Name -join ',')"
+            $notes = "Delivery archive for the Stage-2 candidate (PR #123), built from $sha7`: exe + sha256 manifest + SHA256SUMS.txt. NOT a released build."
+            scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $zip -AssetName 'Kandoo-Stage2-Delivery.zip' -Notes $notes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
+            if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { Fail-Step 'publish-script' "Publish-MainArtifact.ps1 exited with $LASTEXITCODE" }
             Write-Host 'DELIVERY_ARCHIVE_PUBLISHED'
           } catch {
-            Write-Host "::error::DELIVERY_PUBLISH_FAILED $($_.Exception.Message)"
-            throw
+            Fail-Step 'catch' $_.ToString()
           }
 
       - name: Upload C-87 setup.exe (C-87-fix-12)
