@@ -1,7 +1,7 @@
 // C-DESIGN: Applies UI-QUALITY-SPEC §1 chrome to the WinUI window created by MAUI.
 // Title bar allowed pairs: ink #2B1D0E background with cream #FFF8E7 text, or cream
 // background with ink text. White text on cream is forbidden. Contrast >= 4.5:1.
-// Setup window: fixed 760 x 820, not resizable/maximizable, centered.
+// Setup window: about 960 x 800, minimum 800 x 700, resizable, centered (M-016 §2).
 // Main window: default 1280 x 800, minimum 1100 x 720.
 // NOTE: everything is fully qualified — MAUI's implicit usings (Microsoft.Maui.Graphics.Color,
 // Microsoft.Maui.Controls.Window) collide with Windows.UI.Color / Microsoft.UI.Xaml.Window.
@@ -73,14 +73,14 @@ internal static class WindowChrome
             }
         }
 
-        int width = isSetup ? 760 : 1280;
-        int height = isSetup ? 820 : 800;
+        int width = isSetup ? 960 : 1280;
+        int height = isSetup ? 800 : 800;
 
         if (isSetup && appWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
         {
-            // Fixed, centered, not resizable, not maximizable (spec §1).
-            presenter.IsResizable = false;
-            presenter.IsMaximizable = false;
+            // Resizable with a minimum (MAUI Window.MinimumWidth/Height = 800 x 700).
+            presenter.IsResizable = true;
+            presenter.IsMaximizable = true;
         }
 
         appWindow.Resize(new Windows.Graphics.SizeInt32(width, height));

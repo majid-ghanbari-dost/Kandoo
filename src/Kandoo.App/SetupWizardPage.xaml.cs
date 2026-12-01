@@ -38,7 +38,7 @@ public partial class SetupWizardPage : ContentPage
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
         BackupSchedulePicker.SelectedIndex = 0;
 
-        // Spec §2: inputs get a 1 px #D9C9A0 border that becomes 2 px honey while focused.
+        // Board (Setup.dc.html): inputs get a 1 px #C9B88E border that becomes 2 px honey while focused.
         WireFieldFocus(StoreNameEntry, StoreNameBorder);
         WireFieldFocus(ManagerNameEntry, ManagerNameBorder);
         WireFieldFocus(ManagerPhoneEntry, ManagerPhoneBorder);
@@ -54,7 +54,27 @@ public partial class SetupWizardPage : ContentPage
     private static readonly Color InkColor = Color.FromArgb("#2B1D0E");
     private static readonly Color CreamColor = Color.FromArgb("#FFF8E7");
     private static readonly Color MutedColor = Color.FromArgb("#6B5A3E");
-    private static readonly Color BorderColor = Color.FromArgb("#D9C9A0");
+
+    // Dark counterparts (M-016 keeps dark mode). The boards define no dark values;
+    // these mirror the Dark* tokens in DesignTokens.xaml and are contrast-tested.
+    private static readonly Color DarkWaxColor = Color.FromArgb("#3D3225");
+    private static readonly Color DarkTextColor = Color.FromArgb("#F4EBDD");
+    private static readonly Color DarkMutedColor = Color.FromArgb("#B9AC93");
+    private static readonly Color DarkMutedDeepColor = Color.FromArgb("#CDBC9F");
+    private static readonly Color DarkBorderColor = Color.FromArgb("#4A3E31");
+    private static readonly Color DarkReviewColor = Color.FromArgb("#F19B6C");
+    private static readonly Color LightBorderStrongColor = Color.FromArgb("#C9B88E");
+    private static readonly Color ReviewLightColor = Color.FromArgb("#9A3B0A");
+    private static readonly Color MutedDeepLightColor = Color.FromArgb("#5A4630");
+
+    private static bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    private static Color ThemedUpcomingCircle => IsDark ? DarkWaxColor : WaxColor;
+    private static Color ThemedUpcomingText => IsDark ? DarkMutedColor : MutedColor;
+    private static Color ThemedBodyText => IsDark ? DarkTextColor : InkColor;
+    private static Color ThemedRestingStroke => IsDark ? DarkBorderColor : LightBorderStrongColor;
+    private static Color ThemedErrorText => IsDark ? DarkReviewColor : ReviewLightColor;
+    private static Color ThemedStatusMuted => IsDark ? DarkMutedDeepColor : MutedDeepLightColor;
+
     private static readonly string[] PersianDigits = { "۱", "۲", "۳" };
 
     private static void WireFieldFocus(Entry entry, Border border)
@@ -66,7 +86,7 @@ public partial class SetupWizardPage : ContentPage
         };
         entry.Unfocused += (_, _) =>
         {
-            border.Stroke = BorderColor;
+            border.Stroke = ThemedRestingStroke;
             border.StrokeThickness = 1;
         };
     }
@@ -82,8 +102,6 @@ public partial class SetupWizardPage : ContentPage
         var circles = new[] { Step1Circle, Step2Circle, Step3Circle };
         var numbers = new[] { Step1Number, Step2Number, Step3Number };
         var captions = new[] { Step1Caption, Step2Caption, Step3Caption };
-        var lines = new[] { Step1Line, Step2Line };
-
         for (var i = 0; i < 3; i++)
         {
             var n = i + 1;
@@ -94,7 +112,7 @@ public partial class SetupWizardPage : ContentPage
                 numbers[i].Text = "✓";
                 numbers[i].TextColor = CreamColor;
                 numbers[i].FontFamily = "Vazirmatn-Bold";
-                captions[i].TextColor = InkColor;
+                captions[i].TextColor = ThemedBodyText;
                 captions[i].FontFamily = "Vazirmatn-Bold";
             }
             else if (n == step) // active
@@ -104,23 +122,18 @@ public partial class SetupWizardPage : ContentPage
                 numbers[i].Text = PersianDigits[i];
                 numbers[i].TextColor = InkColor;
                 numbers[i].FontFamily = "Vazirmatn-Bold";
-                captions[i].TextColor = InkColor;
+                captions[i].TextColor = ThemedBodyText;
                 captions[i].FontFamily = "Vazirmatn-Bold";
             }
             else // upcoming
             {
-                circles[i].BackgroundColor = WaxColor;
+                circles[i].BackgroundColor = ThemedUpcomingCircle;
                 circles[i].StrokeThickness = 0;
                 numbers[i].Text = PersianDigits[i];
-                numbers[i].TextColor = MutedColor;
+                numbers[i].TextColor = ThemedUpcomingText;
                 numbers[i].FontFamily = "Vazirmatn";
-                captions[i].TextColor = MutedColor;
+                captions[i].TextColor = ThemedUpcomingText;
                 captions[i].FontFamily = "Vazirmatn";
-            }
-
-            if (i < 2)
-            {
-                lines[i].BackgroundColor = n < step ? GreenColor : BorderColor;
             }
         }
     }
@@ -128,18 +141,18 @@ public partial class SetupWizardPage : ContentPage
     private void ShowStatus(string message, bool isError = false)
     {
         StatusLabel.Text = message;
-        StatusLabel.TextColor = isError ? Color.FromArgb("#9A3B0A") : MutedColor;
+        StatusLabel.TextColor = isError ? ThemedErrorText : ThemedStatusMuted;
         StatusLabel.IsVisible = true;
     }
 
-    private static readonly Color WaxDisabledBackground = Color.FromArgb("#F5E9C8");
+    private static Color ThemedDisabledBackground => IsDark ? DarkWaxColor : WaxColor;
 
     /// <summary>Spec §2: disabled state is visibly lighter (wax fill, muted text).</summary>
     private static void ShowButtonDisabledVisual(Button button)
     {
-        button.BackgroundColor = WaxDisabledBackground;
-        button.TextColor = MutedColor;
-        button.BorderColor = WaxDisabledBackground;
+        button.BackgroundColor = ThemedDisabledBackground;
+        button.TextColor = ThemedUpcomingText;
+        button.BorderColor = ThemedDisabledBackground;
         button.BorderWidth = 0;
     }
 
@@ -154,8 +167,8 @@ public partial class SetupWizardPage : ContentPage
         else
         {
             button.BackgroundColor = Colors.Transparent;
-            button.TextColor = InkColor;
-            button.BorderColor = InkColor;
+            button.TextColor = ThemedBodyText;
+            button.BorderColor = ThemedBodyText;
             button.BorderWidth = 1;
         }
     }

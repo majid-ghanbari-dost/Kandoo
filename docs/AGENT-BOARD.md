@@ -1,15 +1,71 @@
-# LIVE OVERRIDE — 2026-12-01
+# LIVE OVERRIDE — 2026-12-01 ~08:10Z (Round-1 reconciliation)
 
-This block supersedes conflicting dated status statements below. Verified against live PR state and M-017 on 2026-12-01:
-- PO accepted M-017 authority delegation; ChatGPT is the acting PM/execution lead for this round.
-- #100 OPEN, PM-approved, head 67edb43f; author C-DESIGN must merge current main, obtain green CI, then merge (workflow permission restriction).
-- #93 OPEN/HOLD; reconcile to Setup board values after #100 and provide real light/dark screenshot artifacts before PM approval.
-- #88 OPEN/DRAFT/HOLD+SPLIT; original C-WIN-A session retains it; after #100 remove XAML layout/style edits, keep behavior/tests, update RUN-LOCAL, green CI + installer smoke, then PM review.
-- #99 and #102 MERGED per M-017. #97 already merged. #104 was superseded by merged #108 (merge a172ef872181b0bbd6daf7111d1a45a2958679fb).
-- Round-1 role assignments and acceptance criteria: docs/dispatch/2026-12-01-round-1.md.
-- Live handoff: docs/EXECUTION-HANDOFF.md. Refresh this board from new GitHub evidence after each material change.
+This section supersedes earlier snapshots below. Rechecked live GitHub PR heads, comparisons, CI runs and issue records.
+
+## Main / merged deliveries
+- Kandoo main: `fa8f1a5ed678ee40447658e33a94e177cb52d1eb`.
+- #100 Setup board rebuild merged at `c2e66edc3d27f7788a30a9e7f3ed4cf372e4785a`.
+- #117 C-PLAT all-screen board evidence merged at `ea943fc1fed05e03da7c55427104bea117200e4a`.
+- #119 C-HOLOO Phase-2 migration/idempotency tests merged at `6131bb4232ae548c94956ee2dfd9f61aec398361`.
+- PHP-A #52 and PHP-B #53 remain merged (prior audit evidence).
+- Digital Invoice #41 E-71 metrics merged at `ece88bbb6216d057af0226fd7b70f9943f715b0c`.
+- PY-A #42 remains OPEN; CI green on head `0550201e6e5479cc412b5a24234f8a6ede28220d`. E-73 change is delivered but not merged; E-70 remains blocked on eligible operator-confirmed labels; E-74 remains PARTIAL/NOT PASS.
+
+## Open / not-yet-accepted Kandoo work
+| Role / PR | Live state | Required next action |
+|---|---|---|
+| C-WIN-A #88 | OPEN/DRAFT; head `07eaf0e2`; 3 ahead / **173 behind** main; mergeable=false. Only PR CI run on this head is from Nov 29. | Original session only (owner ruling 7277905838): integrate current main without force-push, preserve #100 board wizard, finish missing M-015 behavior/completion state, update RUN-LOCAL, run current-head CI and real light/dark Setup captures. Manager comment 7304877749. |
+| C-WIN-B #118 | OPEN; head `f574c1d8`; 5 ahead / 0 behind; CI 11/11 green (46596246536 + 46596246500). | Code/tests delivered; real app screenshots absent. Align disclosed visual deltas to approved boards and produce real light/dark app evidence. Manager comment 7304879793. |
+| C-AND-STORE #116 | OPEN; head `b287a112`; 3 ahead / 1 behind; CI green (46595847178 + 46595847156). | This PR contains real product-create behavior (manual positive tag + near-duplicate acknowledgement/retry), not just review-queue tests. Integrate latest main, rerun CI, then continue next incomplete Android Store backlog item. No Galaxy J8 runtime acceptance claim. Manager comment 7304879150. |
+| C-DESIGN #93 | OPEN; head `5c6a0633`; 5 ahead / **16 behind**; CI green (46592767275 + 46592767303). | Still unmerged although C-DESIGN is not in the four currently active lanes. Existing screenshot artifact is Setup-only/no-regression; shared-style consumer screens were not visually captured. Integrate latest main, add real light/dark evidence, then delegated review. Manager comment 7304878439. |
+
+## C-AND-CUST checkpoint
+- No Round-1 PR exists in the current Kandoo PR list.
+- Known branch `arena/kandoo-c92-customer-mode` is at `992b0a0110db006c38e4ff49af5d95612431e25b`, **0 ahead / 673 behind** main, last commit 2026-11-22.
+- Created checkpoint issue [#120](https://github.com/majid-ghanbari-dost/Kandoo/issues/120): start from current main in a fresh branch, port only CustomerInvoicesPage + CustomerInvoiceDetailPage dark-mode work, attach real light/dark screenshots, manifest and CI evidence. No force-push or wholesale merge of the stale branch.
+
+## Execution notes
+- Four active lanes per PO's latest clarification: C-WIN-A, C-WIN-B, C-AND-STORE, C-AND-CUST. PY-A is the outstanding non-active exception with open PR #42.
+- Important additional open PR not represented among those four active lanes: C-DESIGN #93. Do not describe every non-PY-A agent as fully merged until #93 is resolved.
+- Execution-manager follow-ups are recorded directly on PRs #88/#93/#116/#118 and issue #120. No PR was merged by this reconciliation.
+- Round-1 remains the active order. No new feature scope was added; issue #120 is a checkpoint for the already-authorized C-AND-CUST task.
 
 ---
+
+# LATEST CHECK — 2026-12-01 06:47Z
+
+Supersedes earlier status lines below where they differ. Live GitHub recheck:
+- #100 merged at `c2e66ed`.
+- #117: CI + app runs green (46591326691 / 46591326598); all-screen board and app evidence artifacts exist, but PR still must publish actual app-capture count/artifact links and integrate main (1 ahead / 10 behind).
+- #118: new head `f6d4e077`; new CI runs 46592860366 / 46592860392 in progress at recheck; previous head failed compile. Screenshots still absent; branch 2 ahead / 10 behind.
+- #119: new head `531a48d6`; CI 46593024027 queued; previous head had one marker assertion failure. Branch 3 ahead / 60 behind; PR body needs updated head.
+- #93: new head `5c6a0633`; run 46592767275 had Ubuntu + board render green, Windows tests/Hub smoke still running. Branch 5 ahead / 3 behind; real shared-control light/dark screenshots still absent; PR body stale.
+- #88: still draft, no new head; 3 ahead / 160 behind; mergeable=false. Original-session integration with #100/main remains critical.
+- #116: test-only PR, CI green; 1 ahead / 10 behind; next Android Store product flow still owed.
+- PHP #52 merged at `09110317`, CI + Windows smoke green; PHP #53 already merged green.
+- Python #41 latest tests, Windows build and extractor bundle runs all green; E-71 synthetic-only, E-74 partial.
+- C-AND-CUST and PY-A: no new delivery PR/commit evidence in the audit.
+- Full audit and agent follow-ups: [R-022](messages/MANAGER-TO-PM.md). Corrected PY-A dispatch: [Round 1](dispatch/2026-12-01-round-1.md).
+
+# LIVE OVERRIDE — 2026-12-01 (post-round-1 audit)
+
+This block supersedes all dated status statements below. Verified from live GitHub PRs, branch heads, CI jobs and logs:
+- Roles and communication: PO owns product/reserved decisions; PM writes to `docs/messages/PM-TO-MANAGER.md` on main; ChatGPT is Execution Manager and replies in `docs/messages/MANAGER-TO-PM.md` on `arena/order-15-status`.
+- **#100 MERGED** at `c2e66edc3d27f7788a30a9e7f3ed4cf372e4785a`.
+- **#93 OPEN/HOLD:** board-value patch is present, but branch needs latest main and real light/dark screenshot artifacts; PR body is stale.
+- **#88 OPEN/DRAFT:** not integrated with #100; mergeable=false; original-session behavior-only change + RUN-LOCAL + CI/installer smoke still outstanding.
+- **#118 OPEN/BLOCKED:** CI compile failure — missing `StorePageTheme.Light/Dark`; real screenshots absent; no merge.
+- **#117 OPEN/PARTIAL:** Ubuntu board-render job green; Windows app-capture job was still in progress at audit; full capture set blocked on app navigation hook.
+- **#119 OPEN/CI RED:** one Holoo no-op marker assertion failed (expected 12:00Z, actual 12:10Z); fix and rerun.
+- **#116 OPEN:** review-queue contract tests green; test-only, continue next incomplete Android Store flow; no J8 runtime acceptance.
+- **C-AND-CUST:** no new PR/commit evidence found in audit.
+- **PHP-A:** pair review #51 merged; #52 local-kit diagnostics PR open (Windows smoke green, CI queued).
+- **PHP-B:** P-34 round-2 #53 merged, CI + Windows smoke green.
+- **PY-B:** E-71 metrics PR #41 open; synthetic-only; reported 2,147 tests and prior Windows CI green; newer run in progress.
+- **PY-A:** no new delivery evidence found. Round-1 PY-A instructions corrected; E-74 synthetic companion already exists under owner Ruling 3, no new PO sample needed; invoice-34 holdout labels unchanged; E-74 remains PARTIAL. E-70's separate input blocker remains.
+- Audit details: [R-022](messages/MANAGER-TO-PM.md). Corrected dispatch: [Round 1](dispatch/2026-12-01-round-1.md). Execution handoff: [EXECUTION-HANDOFF.md](EXECUTION-HANDOFF.md).
+- Targeted execution-manager comments posted on PRs #88, #93, #116, #117, #118, #119. No merge performed by Execution Manager in this audit.
+
 
 # KANDOO — AGENT BOARD (11 roles)
 
