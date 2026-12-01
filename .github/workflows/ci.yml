@@ -752,7 +752,7 @@ jobs:
       actions: read
     # M-013 §4: the installer lane runs when the app, the packaging or the scripts moved, and
     # always on main, so the release kit keeps continuous evidence without taxing every PR.
-    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main'
+    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/17c1114d-kandoo'
     runs-on: windows-latest
     steps:
 
@@ -920,6 +920,44 @@ jobs:
             Write-Host '::error::PUBLISH_REHEARSAL_NO_OK the rehearsal exited 0 without confirming the publish path'
             throw 'REHEARSAL_NO_OK'
           }
+
+      # PO executive order 2026-12-01 §11 (7)+(8): the remediation mission requires an actual,
+      # downloadable Kandoo-Setup-x64.exe built from THIS branch before the PR is approved.
+      # Merging to main before PO approval is forbidden, so the candidate build goes to its own
+      # clearly-labeled prerelease tag; main-latest stays the main build. PR #123 unchanged
+      # otherwise. Publish-MainArtifact.ps1 defaults keep main-latest behavior byte-identical.
+      - name: Publish the Stage-2 candidate installer (arena/17c1114d-kandoo only)
+        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $version = "1.1.0.${{ github.run_number }}"
+          $notes = "version=$version. Stage-2 candidate for PO evaluation (PR #123), built from $sha (run ${{ github.run_number }}); NOT a released build — main-latest remains the main build."
+          # PO 2026-12-01 §11: the candidate ships with a manifest + SHA256 so the PO can verify
+          # the download without trusting the link. Written next to the exe, published alongside it.
+          $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifestPath = Join-Path $env:RUNNER_TEMP 'Kandoo-Setup-x64.manifest.txt'
+          $manifest = @(
+            "Kandoo Stage-2 evaluation candidate (PR #123)",
+            "version=$version",
+            "commit=${{ github.sha }}",
+            "branch=${{ github.ref_name }}",
+            "run=${{ github.run_id }} (run_number ${{ github.run_number }})",
+            "built=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))",
+            "asset=Kandoo-Setup-x64.exe",
+            "bytes=$((Get-Item -LiteralPath $setup).Length)",
+            "sha256=$setupHash"
+          ) -join "`n"
+          Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8
+          Write-Host "CANDIDATE_SHA256=$setupHash"
+          scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Notes $notes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
+          $manifestNotes = "sha256 manifest for Kandoo-Setup-x64.exe (Stage-2 candidate, PR #123, commit $sha)."
+          scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $manifestPath -AssetName 'Kandoo-Setup-x64.manifest.txt' -Notes $manifestNotes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
 
       - name: Upload C-87 setup.exe (C-87-fix-12)
         uses: actions/upload-artifact@v4

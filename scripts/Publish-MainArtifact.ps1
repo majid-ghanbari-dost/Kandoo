@@ -27,6 +27,11 @@ param(
     [string]$Token = $env:GITHUB_TOKEN,
     [string]$CommitSha = $env:GITHUB_SHA,
     [string]$ApiBaseUrl = 'https://api.github.com',
+    # Optional overrides so a non-main candidate can publish without masquerading as the
+    # main-latest build (PO 2026-12-01 §11). Defaults keep main-latest behavior byte-identical.
+    [string]$Header = 'Kandoo — latest main build (unsigned moving build, not a released version).',
+    [string]$ReleaseName = 'Kandoo — latest main build',
+    [string]$TargetCommitish = 'main',
     # Rehearsal for branch runs: performs every read, validation and the upload URL construction
     # the real publish does, then stops before the first write. This exists because the publish
     # steps only run on main, so a broken script or a missing permission was discovered only after
@@ -52,8 +57,8 @@ function Get-HttpErrorInfo {
 }
 
 function Merge-ReleaseBody {
-    param([string]$ExistingBody, [string]$Asset, [string]$NoteLine)
-    $header = 'Kandoo — latest main build (unsigned moving build, not a released version).'
+    param([string]$ExistingBody, [string]$Asset, [string]$NoteLine, [string]$Header = 'Kandoo — latest main build (unsigned moving build, not a released version).')
+    $header = $Header
     $effectiveNote = if ([string]::IsNullOrWhiteSpace($NoteLine)) { "Published from $CommitSha" } else { $NoteLine.Trim() }
     $entryPrefix = "- **${Asset}**: "
     $escapedAsset = [regex]::Escape($Asset)
@@ -123,7 +128,7 @@ try {
         $currentStep = 'rehearse-lookup-release'
         $release = Invoke-Api -Method Get -Path "/releases/tags/$Tag" -AllowNotFound
         $existingBody = if ($null -ne $release) { [string]$release.body } else { '' }
-        $mergedPreview = Merge-ReleaseBody -ExistingBody $existingBody -Asset $AssetName -NoteLine $Notes
+        $mergedPreview = Merge-ReleaseBody -ExistingBody $existingBody -Asset $AssetName -NoteLine $Notes -Header $Header
         $uploadPreview = if ($null -ne $release -and -not [string]::IsNullOrWhiteSpace([string]$release.upload_url)) {
             ($release.upload_url -replace '\{.*\}', '') + '?name=' + [uri]::EscapeDataString($AssetName)
         }
@@ -164,12 +169,12 @@ try {
         if ($null -eq $release) {
             $currentStep = "create-release-attempt-$attempt"
             Write-Host "PUBLISH_RELEASE_CREATE $Tag (attempt $attempt)"
-            $initialBody = Merge-ReleaseBody -ExistingBody '' -Asset $AssetName -NoteLine $Notes
+            $initialBody = Merge-ReleaseBody -ExistingBody '' -Asset $AssetName -NoteLine $Notes -Header $Header
             try {
                 $release = Invoke-Api -Method Post -Path '/releases' -Body @{
                     tag_name         = $Tag
-                    target_commitish = 'main'
-                    name             = 'Kandoo — latest main build'
+                    target_commitish = $TargetCommitish
+                    name             = $ReleaseName
                     body             = $initialBody
                     draft            = $false
                     prerelease       = $true
@@ -189,10 +194,10 @@ try {
         else {
             $currentStep = "update-release-attempt-$attempt"
             Write-Host "PUBLISH_RELEASE_UPDATE $Tag (id $($release.id))"
-            $mergedBody = Merge-ReleaseBody -ExistingBody ([string]$release.body) -Asset $AssetName -NoteLine $Notes
+            $mergedBody = Merge-ReleaseBody -ExistingBody ([string]$release.body) -Asset $AssetName -NoteLine $Notes -Header $Header
             try {
                 $release = Invoke-Api -Method Patch -Path "/releases/$($release.id)" -Body @{
-                    name       = 'Kandoo — latest main build'
+                    name       = $ReleaseName
                     body       = $mergedBody
                     prerelease = $true
                 }
