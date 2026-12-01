@@ -161,8 +161,13 @@ internal static class WindowChrome
 
         // C-DESIGN 2026-12-01: the wizard→store swap does not recreate the MAUI window,
         // so the title set for the setup window ("… — راه‌اندازی اولیه") would linger on the
-        // store workspace (found in the installed-app evidence frames). Set the store title.
+        // store workspace (found in the installed-app evidence frames). Window.Title alone
+        // does NOT update the OS caption — the caption is the AppWindow title, so set both.
         window.Title = "فاکتور دیجیتال کندو";
+        if (appWindow is not null)
+        {
+            appWindow.Title = "فاکتور دیجیتال کندو";
+        }
 
         // Re-clamp/resize for the main window; honors the persisted frame as well, but the
         // wizard→store swap always lands sized like the store workspace.

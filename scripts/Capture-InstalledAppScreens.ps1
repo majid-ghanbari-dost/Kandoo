@@ -59,10 +59,10 @@ public static class EvidenceNative
 
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-    [DllImport("user32.dll")] public static extern IntPtr GetConsoleWindow();
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hDC, uint nFlags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
@@ -73,23 +73,10 @@ public static class EvidenceNative
     public const uint SWP_SHOWWINDOW = 0x0040;
     public const int SW_MAXIMIZE = 3;
     public const int SW_RESTORE = 9;
-    public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-    public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+    public const uint PW_RENDERFULLCONTENT = 0x00000002;
     public const uint WM_SETTINGCHANGE = 0x001A;
     public const uint SMTO_ABORTIFHUNG = 0x0002;
     public static readonly IntPtr HWND_BROADCAST = new IntPtr(0xffff);
-
-    /// Raise above every non-topmost window (the CI console, background windows) so the
-    /// captured pixels are the app and nothing else; restore afterwards.
-    public static void RaiseTopmost(IntPtr hWnd)
-    {
-        SetWindowPos(hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-    }
-
-    public static void ClearTopmost(IntPtr hWnd)
-    {
-        SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-    }
 
     public static void BroadcastImmersiveColorSet()
     {
@@ -118,15 +105,6 @@ public static class EvidenceNative
 '@
 [void][EvidenceNative]::SetProcessDPIAware()
 
-# The runner's console window shows this step's own output and must never appear in the
-# window rect/screen copy. Minimize it for the whole capture; restored on every exit path
-# (normal end, missing-frame exit, or a terminating error via trap).
-$script:consoleHwnd = [EvidenceNative]::GetConsoleWindow()
-if ($script:consoleHwnd -ne [IntPtr]::Zero) { [void][EvidenceNative]::ShowWindow($script:consoleHwnd, 6) }
-function Restore-Console {
-    if ($script:consoleHwnd -ne [IntPtr]::Zero) { [void][EvidenceNative]::ShowWindow($script:consoleHwnd, 9); $script:consoleHwnd = [IntPtr]::Zero }
-}
-trap { Restore-Console; Write-Host "::error::EVIDENCE_TRAP $($_.Exception.Message)"; exit 1 }
 
 # ---- silent install of the freshly built candidate ----------------------------------------------
 Remove-Item -Recurse -Force $InstallDir -ErrorAction SilentlyContinue
@@ -184,18 +162,25 @@ function Capture-AppWindow {
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
     if ($width -le 0 -or $height -le 0) { throw "invalid window bounds ${width}x${height}" }
-    [void][EvidenceNative]::RaiseTopmost($handle)
-    Start-Sleep -Milliseconds 500
     $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $captured = $false
     try {
-        $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
+        # PrintWindow renders the window itself (title bar included) — no other window or
+        # desktop pixel can leak into the frame, unlike a GetWindowRect screen copy.
+        $hdc = $graphics.GetHdc()
+        try {
+            $captured = [EvidenceNative]::PrintWindow($handle, $hdc, [EvidenceNative]::PW_RENDERFULLCONTENT)
+        } finally { $graphics.ReleaseHdc($hdc) }
+        if ($captured) {
+            Write-Host "EVIDENCE_CAPTURE_MODE PrintWindow ${width}x${height}"
+        } else {
+            Write-Host "::warning::EVIDENCE PrintWindow returned false; falling back to screen copy (${width}x${height})"
+            $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
+        }
         $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     }
-    finally {
-        $graphics.Dispose(); $bitmap.Dispose()
-        [void][EvidenceNative]::ClearTopmost($handle)
-    }
+    finally { $graphics.Dispose(); $bitmap.Dispose() }
     [pscustomobject]@{ Path = $Path; Width = $width; Height = $height; Bytes = (Get-Item -LiteralPath $Path).Length }
 }
 
@@ -364,7 +349,7 @@ $manifest = [ordered]@{
     working_area = "$($workArea.Width)x$($workArea.Height)"
     images = @()
     notes = @(
-        'Frames are full-window GetWindowRect captures of the silent-INSTALLED app (title bar included), raised topmost during the copy so no other window is sampled.',
+        'Frames are PrintWindow (PW_RENDERFULLCONTENT) captures of the silent-INSTALLED app window (title bar included); no other window or desktop pixel is sampled (CopyFromScreen fallback is logged when PrintWindow fails).',
         'The OS theme was forced to match KANDOO_THEME for the capture (the platform chrome follows the OS), then restored.',
         'windows-latest exposes a single 100% display of 1024x768 (work area 1024x720); 125/150% DPI rows are NOT VERIFIED, not passed.',
         'The main window minimum (1100 x 720) exceeds the CI work area; Main below-min frames document the clamp and MainMax is a real SW_MAXIMIZE frame covering the work area.',
@@ -531,7 +516,6 @@ if ($EvidenceCopyDirectory) {
     Write-Host "EVIDENCE_COPIED_TO $EvidenceCopyDirectory"
 }
 
-Restore-Console
 if ($missing.Count -gt 0) { exit 1 }
 Write-Host 'EVIDENCE_ALL_FRAMES_PRESENT'
 exit 0
