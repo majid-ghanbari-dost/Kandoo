@@ -135,17 +135,28 @@ public static class CustomerScreenCaptureContext
             // The remaining step is on a different screen (the while loop above drains all
             // steps of the current page, light and dark, before we get here).
             var nextScreen = CustomerScreenCaptureTour.Plan[CustomerScreenCaptureTour._step].Screen;
-            if (nextScreen == CustomerCaptureScreen.Detail)
+            try
             {
-                await navigation.PushAsync(new CustomerInvoiceDetailPage(
-                    CustomerScreenCaptureTour.CaptureFixtureStoreId,
-                    CustomerScreenCaptureTour.CaptureFixtureStoreName,
-                    CustomerScreenCaptureTour.CaptureFixtureInvoiceId,
-                    CustomerScreenCaptureTour.CaptureFixtureDisplayNumber));
+                if (nextScreen == CustomerCaptureScreen.Detail)
+                {
+                    NoteProgress("navigating to Detail");
+                    await navigation.PushAsync(new CustomerInvoiceDetailPage(
+                        CustomerScreenCaptureTour.CaptureFixtureStoreId,
+                        CustomerScreenCaptureTour.CaptureFixtureStoreName,
+                        CustomerScreenCaptureTour.CaptureFixtureInvoiceId,
+                        CustomerScreenCaptureTour.CaptureFixtureDisplayNumber));
+                    NoteProgress("detail pushed");
+                }
+                else
+                {
+                    NoteProgress("navigating back to Invoices");
+                    await navigation.PopAsync();
+                    NoteProgress("popped");
+                }
             }
-            else
+            catch (Exception navEx)
             {
-                await navigation.PopAsync();
+                NoteProgress("navigation error: " + navEx.GetType().Name + " " + navEx.Message);
             }
         }
         catch (Exception ex)

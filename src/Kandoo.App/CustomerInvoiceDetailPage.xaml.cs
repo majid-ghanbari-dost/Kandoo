@@ -32,8 +32,16 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         if (CustomerScreenCaptureContext.IsActive)
         {
             // Capture mode (Decision 30 pattern): explicit synthetic state for the real
-            // screenshot tour — no session, no network.
-            Render(CustomerScreenCaptureContext.SyntheticDetail());
+            // screenshot tour — no session, no network. A render failure must not stop
+            // the capture: the manifest stays honest either way.
+            try
+            {
+                Render(CustomerScreenCaptureContext.SyntheticDetail());
+            }
+            catch (Exception ex)
+            {
+                CustomerScreenCaptureContext.NoteProgress("detail render error: " + ex.GetType().Name + " " + ex.Message);
+            }
             await CustomerScreenCaptureContext.OnPageShown(this, Navigation);
             return;
         }

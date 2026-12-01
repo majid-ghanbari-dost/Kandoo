@@ -31,8 +31,16 @@ public partial class CustomerInvoicesPage : ContentPage
         if (CustomerScreenCaptureContext.IsActive)
         {
             // Capture mode (Decision 30 pattern): explicit synthetic rows for the real
-            // screenshot tour — no session, no network.
-            Render(CustomerScreenCaptureContext.SyntheticInvoicesState());
+            // screenshot tour — no session, no network. A render failure must not stop
+            // the capture: the manifest stays honest either way.
+            try
+            {
+                Render(CustomerScreenCaptureContext.SyntheticInvoicesState());
+            }
+            catch (Exception ex)
+            {
+                CustomerScreenCaptureContext.NoteProgress("invoices render error: " + ex.GetType().Name + " " + ex.Message);
+            }
             await CustomerScreenCaptureContext.OnPageShown(this, Navigation);
             return;
         }

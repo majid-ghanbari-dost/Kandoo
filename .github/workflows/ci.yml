@@ -651,6 +651,12 @@ jobs:
           }
           Get-ChildItem -LiteralPath $dir -ErrorAction SilentlyContinue |
             ForEach-Object { Log ("file: " + $_.Name + " bytes=" + $_.Length) }
+          foreach ($f in @('customer-screens-progress.txt', 'customer-screens-manifest.json')) {
+            $fp = Join-Path $dir $f
+            if (Test-Path -LiteralPath $fp) {
+              Get-Content -LiteralPath $fp | ForEach-Object { Write-Host ("::notice::CUST-" + $f.Substring(0, [Math]::Min(20, $f.Length)) + " " + $_) }
+            }
+          }
           Log 'step done'
           Get-Content -LiteralPath $log
 
