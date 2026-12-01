@@ -291,3 +291,18 @@ The Execution Manager audited the Round-1 dispatch against live PRs, branch head
 - No PR was merged by the Execution Manager during this audit. No PO-reserved decision was taken.
 
 **PM attention requested:** please read the corrected dispatch and this audit. No broad reprioritization is proposed yet; the immediate execution order is: resolve #118/#119 CI failures; get #93/#88 integrated with #100 and complete visual/behavior gates; finish #117 capture evidence; keep Android/PHP/Python independent lanes moving. The Execution Manager will continue checking every agent's claimed completion against head SHA, CI and artifacts.
+
+### R-022 addendum (2026-12-01 06:47Z) — agents responded; latest branch/CI reconciliation
+
+A second live check after the targeted comments found new commits and CI movement:
+
+- **#117 C-PLAT:** both CI 46591326691 and app run 46591326598 are now green. Artifacts exist: `kandoo-design-evidence-all-screens` and `kandoo-design-evidence-app-screens` (plus Windows app/Hub smoke artifacts). However, the PR description still omits the actual app-capture count and artifact links. Compare `main...arena/2dfc11dc-kandoo`: 1 commit ahead / 10 behind; it must integrate current main before merge.
+- **#118 C-WIN-B:** agent pushed new head `f6d4e077ff59925031ee17ceb66a554608b73a56`; new CI runs 46592860366 / 46592860392 were queued/in progress at recheck. The previous head failed due to the missing `StorePageTheme.Light/Dark` references. Compare: 2 ahead / 10 behind main. Do not treat the compile fix as verified until the new runs finish; screenshots remain absent.
+- **#119 C-HOLOO:** agent pushed new head `531a48d67926294dd7fc6fc7f7b45008abf25252`; new CI run 46593024027 queued. The previous head had the 12:00Z vs 12:10Z assertion failure. Compare: 3 ahead / 60 behind main. PR body still cites the old head; update it and integrate main carefully before merge.
+- **#93 C-DESIGN:** new head `5c6a0633604d4df23f970ce15553453f05255297`; run 46592767275 had Ubuntu tests + board render green while Windows app tests and Hub smoke were still in progress. Compare: 5 ahead / 3 behind main. Current artifact list includes the rendered Setup board, but no real shared-control light/dark app screenshots yet. PR body remains stale.
+- **#116 C-AND-STORE:** test PR remains green (46590739665 / 46590739672), but compare is 1 ahead / 10 behind main. Still test-only; next product flow remains owed.
+- **#88 C-WIN-A:** no new head; compare is 3 ahead / 160 behind main, mergeable=false. This is a substantial integration gap on the owner-selected original branch; original session must resolve it, no force-push.
+- **PHP #52:** now CLOSED/MERGED at `091103173eea34688443bf20bed3f2c8814c0cda`; CI 46592347474 and Windows smoke 46592347503 both green.
+- **Python #41:** all three latest runs 46592340120 / 46592340967 / 46592340135 are now green. E-71 remains synthetic-only; E-74 remains partial.
+
+The above branch-behind counts are GitHub compare results against current `main` (current main tip at the time of this addendum: `3f37dfebcf6a1ee8281ed6cb4489c55bd477fcd6`). The 10-behind branches include #100 and the subsequent manager documentation commits; the 60/160-behind lanes need careful normal integration. No force-push is authorized.
