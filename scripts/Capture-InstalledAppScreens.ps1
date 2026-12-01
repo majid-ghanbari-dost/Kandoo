@@ -59,6 +59,7 @@ public static class EvidenceNative
 
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll")] public static extern IntPtr GetConsoleWindow();
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -116,6 +117,16 @@ public static class EvidenceNative
 }
 '@
 [void][EvidenceNative]::SetProcessDPIAware()
+
+# The runner's console window shows this step's own output and must never appear in the
+# window rect/screen copy. Minimize it for the whole capture; restored on every exit path
+# (normal end, missing-frame exit, or a terminating error via trap).
+$script:consoleHwnd = [EvidenceNative]::GetConsoleWindow()
+if ($script:consoleHwnd -ne [IntPtr]::Zero) { [void][EvidenceNative]::ShowWindow($script:consoleHwnd, 6) }
+function Restore-Console {
+    if ($script:consoleHwnd -ne [IntPtr]::Zero) { [void][EvidenceNative]::ShowWindow($script:consoleHwnd, 9); $script:consoleHwnd = [IntPtr]::Zero }
+}
+trap { Restore-Console; Write-Host "::error::EVIDENCE_TRAP $($_.Exception.Message)"; exit 1 }
 
 # ---- silent install of the freshly built candidate ----------------------------------------------
 Remove-Item -Recurse -Force $InstallDir -ErrorAction SilentlyContinue
@@ -520,6 +531,7 @@ if ($EvidenceCopyDirectory) {
     Write-Host "EVIDENCE_COPIED_TO $EvidenceCopyDirectory"
 }
 
+Restore-Console
 if ($missing.Count -gt 0) { exit 1 }
 Write-Host 'EVIDENCE_ALL_FRAMES_PRESENT'
 exit 0
