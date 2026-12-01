@@ -94,8 +94,36 @@ public sealed class HolooSchemaVersion
 
     public static HolooSchemaInspection DetectDetailed(string bundleRoot)
     {
-        var structurePath = Path.Combine(bundleRoot, "structure.csv");
-        if (!File.Exists(structurePath))
+        if (string.IsNullOrWhiteSpace(bundleRoot))
+        {
+            return new HolooSchemaInspection(
+                Unknown,
+                string.Empty,
+                0,
+                0,
+                Array.Empty<string>(),
+                false,
+                "missing_bundle_root");
+        }
+
+        var fullRoot = Path.GetFullPath(bundleRoot);
+        var rootInfo = new DirectoryInfo(fullRoot);
+        if (rootInfo.Exists &&
+            ((rootInfo.Attributes & FileAttributes.ReparsePoint) != 0 || rootInfo.LinkTarget is not null))
+        {
+            return new HolooSchemaInspection(
+                Unknown,
+                string.Empty,
+                0,
+                0,
+                Array.Empty<string>(),
+                false,
+                "symlink_or_reparse_point");
+        }
+
+        var structurePath = Path.Combine(fullRoot, "structure.csv");
+        var structureInfo = new FileInfo(structurePath);
+        if (!structureInfo.Exists)
         {
             return new HolooSchemaInspection(
                 Unknown,
@@ -105,6 +133,18 @@ public sealed class HolooSchemaVersion
                 Array.Empty<string>(),
                 false,
                 "missing_structure_csv");
+        }
+
+        if ((structureInfo.Attributes & FileAttributes.ReparsePoint) != 0 || structureInfo.LinkTarget is not null)
+        {
+            return new HolooSchemaInspection(
+                Unknown,
+                string.Empty,
+                0,
+                0,
+                Array.Empty<string>(),
+                false,
+                "symlink_or_reparse_point");
         }
 
         try
@@ -152,7 +192,19 @@ public sealed class HolooSchemaVersion
 
             if (explicitMarker is not null && columns.Count == 0)
             {
-                var explicitVersion = Known(explicitMarker) ?? new HolooSchemaVersion(explicitMarker, true);
+                var explicitVersion = Known(explicitMarker);
+                if (explicitVersion is null)
+                {
+                    return new HolooSchemaInspection(
+                        Unknown,
+                        string.Empty,
+                        0,
+                        0,
+                        Array.Empty<string>(),
+                        false,
+                        "untrusted_explicit_marker");
+                }
+
                 var markerHash = ComputeHash($"schema_version:{explicitVersion.Value}");
                 return new HolooSchemaInspection(
                     explicitVersion,

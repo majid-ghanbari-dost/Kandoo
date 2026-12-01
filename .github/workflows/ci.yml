@@ -498,7 +498,7 @@ jobs:
 
   windows-app:
     name: Windows app and screenshots (windows-latest)
-    needs: changes
+    needs: [changes, windows-hub]
     # Kandoo.App is not in Kandoo.sln and references only Kandoo.Core, so this lane does not
     # wait for (or repeat) the solution build. That keeps it off the critical path, which is what
     # puts the whole run under 8 minutes: changes -> app -> installer -> smoke is the long pole.
@@ -525,6 +525,17 @@ jobs:
 
 
 
+      - name: Download Hub publish (for Setup screenshots, C-DESIGN M-016)
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-hub-c14-win-x64
+          path: .ci-downloads/hub
+
+      - name: Resolve Hub publish layout (for Setup screenshots)
+        shell: pwsh
+        run: |
+          scripts/Invoke-CiStep.ps1 -StepName 'Resolve Hub publish layout (setup screenshots)' -ScriptPath scripts/Resolve-CiArtifactLayout.ps1 -ScriptArguments @('-ExpectedDirectory', 'artifacts/Kandoo.Hub-win-x64', '-ProbeFile', 'Kandoo.Hub.exe', '-DownloadDirectory', '.ci-downloads/hub')
+
       - name: Install MAUI Windows workload (C-87-fix-6)
         working-directory: src/Kandoo.App
         shell: pwsh
@@ -541,11 +552,19 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts" | Out-Null
+          # Stamp the app's OWN version with this run number. The installer published later in this
+          # same run is stamped '1.1.0.<run_number>'; while the app kept the static '1.1.0',
+          # CompareVersions('1.1.0.<run>', '1.1.0') always reported a newer version, so an installed
+          # build was told a phantom update exists forever (same class as PR #98). Both components
+          # must come from the SAME run number or the comparison is meaningless.
+          $appVersion = "1.1.0.${{ github.run_number }}"
           $publishArgs = @(
             'publish', 'Kandoo.App.csproj',
             '-c', 'Release', '-f', 'net8.0-windows10.0.19041.0', '-r', 'win-x64', '--self-contained', 'true',
             '-p:KandooWindowsOnly=true',
             '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true',
+            "-p:ApplicationDisplayVersion=$appVersion",
+            "-p:ApplicationVersion=${{ github.run_number }}",
             '-o', "$env:GITHUB_WORKSPACE\artifacts\Kandoo.App-win-x64",
             "-bl:$env:GITHUB_WORKSPACE\artifacts\maui-publish.binlog",
             '-v:m'
@@ -577,9 +596,43 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # Stage the Hub next to the app (dev layout: .\hub\ under the app folder) so the Setup
+      # wizard can boot it during the screenshot run (C-DESIGN M-016).
+      - name: Stage Hub beside app for Setup screenshots
+        shell: pwsh
+        run: |
+          $hubSource = 'artifacts/Kandoo.Hub-win-x64'
+          $hubDest = Join-Path 'artifacts/Kandoo.App-win-x64' 'hub'
+          if (-not (Test-Path -LiteralPath $hubSource -PathType Container)) { throw "Hub publish not found at $hubSource" }
+          New-Item -ItemType Directory -Force -Path $hubDest | Out-Null
+          Copy-Item -Path "$hubSource/*" -Destination $hubDest -Recurse -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $hubDest 'Kandoo.Hub.exe') -PathType Leaf)) { throw "Staged hub missing Kandoo.Hub.exe" }
+          Write-Host "STAGED_HUB=$hubDest"
+
       # T3 stage 3-6: one screenshot per Windows screen as a CI artifact, so a screen-vs-board
       # comparison is evidence and not a claim. Runs after the MAUI Windows publish above.
 
+
+      - name: Capture Setup wizard screenshots light+dark (C-DESIGN M-016)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-SetupScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload Setup wizard screenshots (C-DESIGN M-016)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-setup-screens-c-design
+          path: artifacts/setup-screens/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Remove staged Hub (the app publish artifact must not contain a Hub)
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -LiteralPath 'artifacts/Kandoo.App-win-x64/hub' -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host "STAGED_HUB_REMOVED"
 
       - name: Capture Windows screen screenshots (C-96)
         continue-on-error: true
@@ -611,7 +664,47 @@ jobs:
           retention-days: 1
 
 
+  design-board-render:
+    name: Render design boards (ubuntu-latest)
+    needs: changes
+    # Board fidelity gate (M-016 §2 step 1): render docs/design/*.dc.html in headless
+    # Chromium with a stub support.js (the canvas runtime is absent from the repo) and
+    # upload the PNG as an artifact. Runs always — the board is small.
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Render Setup.dc.html to PNG (headless Chrome)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/design-boards
+          cp tools/ci/design-boards/support.js docs/design/support.js
+          trap 'rm -f docs/design/support.js' EXIT
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          echo "Using $CHROME"
+          "$CHROME" --version
+          "$CHROME" --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --force-device-scale-factor=1 \
+            --window-size=1280,720 --virtual-time-budget=15000 \
+            --screenshot="$PWD/artifacts/design-boards/Setup.dc.html.png" \
+            "file://$PWD/docs/design/Setup.dc.html"
+          ls -la artifacts/design-boards/
+
+      - name: Upload rendered board
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-design-board-setup
+          path: artifacts/design-boards/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+
   windows-installer:
+
     name: Installer (windows-latest)
     needs: [changes, windows-hub, windows-app]
     # Least privilege: creating a release asset needs write access to contents, and only this job
@@ -747,7 +840,7 @@ jobs:
           # means the tag cannot say which build it holds. The app's version check reads this stamp
           # (Q-REVIEW-PR60 finding 1); without it, 'check for a new version' could never compare.
           $version = "1.1.0.${{ github.run_number }}"
-          $notes = "version=$version`n`nKandoo installer built from main at $sha (run ${{ github.run_number }}). This is a moving build, not a signed release."
+          $notes = "version=$version. Kandoo installer built from main at $sha (run ${{ github.run_number }}); a moving build, not a signed release."
           # The helper replaces its own asset by name, so the link never 404s after a rebuild.
           # Annotated on failure: publishing needs contents:write, and a missing permission failed
           # this main-only step with nothing but 'exit code 1' on every single main run.

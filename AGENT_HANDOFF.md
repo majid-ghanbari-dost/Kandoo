@@ -899,3 +899,50 @@ All PRs #12–#16 are green and conflict-free vs `main`. Ready for PM merge on `
 ### PR #18 / #19 Flags
 
 - **#18** (C-93-fix-2) and **#19** (C-93-fix-3): both GREEN on ubuntu + windows. Flagged as targeting `arena/4bb6cd51-kandoo` for merge consideration. Previous C-93-fix branches (c93fix1/2/3) superseded by PR #16 directive. Agent does NOT merge — PM is merger.
+
+### 2026-11-30 — C-PLAT: section verified complete, three non-UI PRs merged
+
+The lane had been **looping on a stale trigger** (re-running the already-closed Redact bug from
+Q-REVIEW-PR60-2, closed by PR #80). This session started by confirming every C-PLAT finding was
+already resolved, then worked only genuinely open items.
+
+| PR | Merge | What |
+|----|-------|------|
+| #98 | `f24e1e2` | Per-asset version stamp in the update check |
+| #103 | `3601040` | RUN-LOCAL.md verified against the code; stale demo-SMS "GAP" comment corrected |
+| #105 | `8742785` | A stamp only answers for the asset it names (Q-REVIEW-PR98 note 1) |
+
+**#98 — the defect worth knowing about.** The live `main-latest` release carries two assets built
+by *different* workflows with independent counters:
+
+```
+- **Kandoo-Setup-x64.exe**: version=1.1.0.989        (CI run 989)
+- **kandoo-app-android-release.apk**: version=1.1.0.556 (Kandoo App run 556)
+```
+
+`ExtractVersionFromNotes` took the *first* stamp, so an Android app at its own current version
+`1.1.0.556` was told `1.1.0.989` existed — **a permanent phantom update on every check, forever.**
+Windows only worked because the installer is listed first. This was invisible to the unit tests,
+which used a single-stamp fixture; it was found by pulling the **real** release payload.
+**Lesson: verify version/format logic against live data, not a hand-written fixture.**
+
+**#105** closed the door the same bug came through: on a partial publish (installer up, APK not
+rebuilt) the generic fallback still returned the installer's stamp for the APK.
+
+**#103** — ANY AGENT documentation item. Four guide claims (`--self-check`/`KANDOO_SETUP_OK`, the
+outbox path, `kandoo.setup.v1.json`, the CI artifact names) were **already correct** and are now
+pinned by 3 contract tests. One was **wrong**: `scripts/demo-check.ps1` still called the demo-SMS
+point "GAP by design … nothing in Kandoo.Hub constructs it", which stopped being true when
+`SqliteHubStore.SendDemoSms` was wired. Corrected; RUN-LOCAL.md's referral to C-PLAT removed.
+
+**Already fixed before this session (do not redo):** Q-REVIEW-PR60 finding 1 (`cf8677f`), finding 2
+(`631f86d`), Q-REVIEW-PR60-2 all three (`2c65777`/PR #80), Q-REVIEW-PR65 residual (Decision 84).
+
+**Operational notes:** REST `gh api` hit its 5400/h limit mid-session; **GraphQL kept working** and
+is the better fallback. Decision numbers collide constantly — mine were renumbered twice (85/86 →
+90/91 after another lane took 85-89; 92 for the #105 fix). Always re-check numbering after
+merging `origin/main`, never assume the next free number.
+
+**State:** all six C-PLAT backlog items are complete and verified against `main`; the section is
+empty, so per PM-36 the lane moves to ANY AGENT items. M-016 is in force: UI/design PRs wait for
+the owner's explicit approval, so only non-UI work was merged here.

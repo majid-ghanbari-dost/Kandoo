@@ -53,11 +53,21 @@
 - [ ] NOT styleable (documented in PR): platform Picker internals (the dropdown list), CheckBox glyph, DisplayAlert dialog, Toast (no MAUI control; needs CommunityToolkit or custom modal — needs owner decision, not a silent platform control in a Kandoo screen)
 - [ ] Stepper extracted as reusable component — currently wizard-local (working, RTL-tested); extraction deferred to avoid churn; tracked for task 5
 
-### 4. Unit test of token color contrast (spec section 5.2)
-- [ ] Automated contrast test over design-token color pairs
-- [ ] Assert at least 4.5:1 for body text
-- [ ] Assert at least 3:1 for large text and icons
-- [ ] Test all token combinations
+### 4. Unit test of token color contrast (spec section 5.2) — DONE in this PR (light + dark)
+- [x] Automated contrast test over design-token color pairs (tests/Kandoo.App.Tests/DesignTokenThemeContrastTests.cs)
+- [x] Assert at least 4.5:1 for body text (light and dark)
+- [x] Assert at least 3:1 for large text and icons (light and dark)
+- [x] Token values read from DesignTokens.xaml so drift fails the test; forbidden white-on-cream pair guarded
+
+### M-016 (board fidelity ruling, 2026-11-29) — Setup page as ONE independent PR (this PR)
+- [x] Board rendered in CI (design-board-render job, headless Chrome + stub tools/ci/design-boards/support.js) → kandoo-design-board-setup artifact
+- [x] Setup wizard rebuilt to Setup.dc.html board column (light): 560 px column, page padding 32/gap 20, header logo 48 + title 26 + subtitle 14 #5A4630, stepper = one row (32 px circle + label beside, gap 20/8, no connector line), card = fields+button only (white, radius 12, padding 20, gap 12, NO border), field = 14 px semibold label + 44 px input radius 8 border #C9B88E + 16 px text, button = honey/ink 16 px semibold min-height 48 radius 8 padding 0 24 auto width start-aligned, footer 13 px #5A4630 line-height 1.8 start-aligned
+- [x] Dark variant added and corrected (Dark* tokens, AppThemeBinding; dark mode was NOT present before — added for this page and kept)
+- [x] Window: ~960 x 800, minimum 800 x 700, resizable, centered, icon = assets/brand/kandoo.ico, title bar ink/cream (15.44:1); main app window unchanged (1280 x 800 / min 1100 x 720)
+- [x] Screenshots: scripts/Capture-SetupScreens.ps1 drives the REAL app via Windows UI Automation (steps 1-3, light + dark), demo code read from the real outbox log — artifact kandoo-setup-screens-c-design
+- [x] Contrast tests light + dark (see task 4)
+- [x] PR stays OPEN until the owner approves explicitly (PM-31 suspended for UI PRs per M-016)
+- [ ] REMAINING after merge of this PR: boards for steps 2/3 (none exist — same visual language, flagged), app-wide dark mode (Setup only), #93 shared styles to be reconciled to board values (done in #93 branch + comment), full app board-fidelity pass = M-016 §4 after owner approves the sample
 
 ### 5. Screen-by-screen visual pass
 - [ ] Review

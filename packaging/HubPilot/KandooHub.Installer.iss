@@ -31,6 +31,11 @@
 #define MyAppExeName "Kandoo.App.exe"
 #define MyAppVersion "1.1.0"
 #define InstallerName "Kandoo-Setup-x64"
+; M-015 §3: the owner's brand mark is the single source of truth in assets\brand\kandoo.ico,
+; resolved relative to this script's folder (packaging\HubPilot). If the file is missing or not a
+; valid .ico, iscc fails the build — that is the enforcement; Invoke-InstallerSmoke.ps1 then proves
+; the installed shortcuts actually point at the icon.
+#define BrandIcon "..\..\assets\brand\kandoo.ico"
 
 [Setup]
 ; Fixed AppId keeps upgrades replacing the same installation.
@@ -53,6 +58,9 @@ PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=Output
 OutputBaseFilename={#InstallerName}
+; The setup.exe's own icon in Explorer and in the Start Menu's "Uninstall" entry (M-015 §3).
+; Without this the installer shows Inno Setup's default icon, not the owner's brand.
+SetupIconFile={#BrandIcon}
 ; Upgrade discipline. UsePreviousAppDir keeps an installation the owner moved to another drive;
 ; UsePreviousTasks keeps their desktop-icon choice. Without the latter an upgrade silently
 ; re-applies the [Tasks] default (unchecked) and can add or remove a shortcut they did not ask for.
@@ -79,9 +87,16 @@ Source: "README.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 ; The app lives in {app}\app (NOT in {app}). Shortcuts must point there.
-Name: "{group}\{#MyAppName}"; Filename: "{app}\app\{#MyAppExeName}"; WorkingDir: "{app}\app"
-Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\app\{#MyAppExeName}"; WorkingDir: "{app}\app"; Tasks: desktopicon
+; M-015 §3: both shortcuts carry the owner's brand mark. IconFilename is spelled out instead of
+; relying on the exe's embedded icon: the path is then identical on an upgrade, and the smoke test
+; can prove the file the shortcuts point at really is on disk.
+; The icon comes from the app's own publish output on purpose (Kandoo.App.csproj copies
+; assets\brand\kandoo.ico next to the exe) and is NOT copied here separately: WindowChrome.cs reads
+; that same {app}\app\kandoo.ico for the window/title-bar icon, so the smoke test's presence check
+; covers both, and a second copy would hide a publish that stopped shipping it.
+Name: "{group}\{#MyAppName}"; Filename: "{app}\app\{#MyAppExeName}"; WorkingDir: "{app}\app"; IconFilename: "{app}\app\kandoo.ico"
+Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\app\kandoo.ico"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\app\{#MyAppExeName}"; WorkingDir: "{app}\app"; IconFilename: "{app}\app\kandoo.ico"; Tasks: desktopicon
 
 [Run]
 ; Provision the data folder before the app starts. On a fresh install the launcher creates the

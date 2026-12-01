@@ -12,7 +12,12 @@ public static class HolooCsvReader
         if (string.IsNullOrWhiteSpace(csvPath))
             throw new ArgumentException("CSV path is required.", nameof(csvPath));
 
-        using var stream = File.OpenRead(csvPath);
+        var fullPath = Path.GetFullPath(csvPath);
+        var info = new FileInfo(fullPath);
+        if ((info.Exists && (info.Attributes & FileAttributes.ReparsePoint) != 0) || info.LinkTarget is not null)
+            throw new InvalidDataException($"CSV path '{fullPath}' must not be a symbolic link or reparse point.");
+
+        using var stream = File.OpenRead(fullPath);
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         return ReadRows(reader);
     }

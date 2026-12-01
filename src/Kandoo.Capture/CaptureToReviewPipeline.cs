@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -49,7 +50,11 @@ public sealed class CaptureToReviewPipeline
         {
             DateTimeOffset? capturedAt = null;
             if (inspection.Report?.CapturedAtIso is not null &&
-                DateTimeOffset.TryParse(inspection.Report.CapturedAtIso, out var parsedDto))
+                DateTimeOffset.TryParse(
+                    inspection.Report.CapturedAtIso,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind,
+                    out var parsedDto))
             {
                 capturedAt = parsedDto;
             }
@@ -83,7 +88,11 @@ public sealed class CaptureToReviewPipeline
             {
                 DateTimeOffset? capturedAt = null;
                 if (ready.Report?.CapturedAtIso is not null &&
-                    DateTimeOffset.TryParse(ready.Report.CapturedAtIso, out var parsedDto))
+                    DateTimeOffset.TryParse(
+                        ready.Report.CapturedAtIso,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.RoundtripKind,
+                        out var parsedDto))
                 {
                     capturedAt = parsedDto;
                 }

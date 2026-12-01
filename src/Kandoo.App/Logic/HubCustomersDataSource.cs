@@ -48,6 +48,9 @@ public sealed record CustomerDirectoryResult(
 /// <summary>Data source for customer directory operations against the Hub.</summary>
 public sealed class HubCustomersDataSource
 {
+    public const int DefaultPageLimit = 100;
+    public const int MaxPaginationPages = 50;
+
     private readonly HttpClient _client;
     private readonly HubConnectionSettings _settings;
     private readonly string _baseUrl;
@@ -62,74 +65,146 @@ public sealed class HubCustomersDataSource
     public async Task<IReadOnlyList<CustomerRow>> LoadCustomersAsync(
         CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get, $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/customers");
-        HubApiUtilities.Authorize(request, _settings);
-        using var response = await _client.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new InvalidOperationException(
-                $"Hub customers request failed with HTTP {(int)response.StatusCode}.");
-        }
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        return CustomerMapper.Map(document.RootElement);
+        var (rows, found) = await TryLoadAllCustomersPagesAsync(throwOnNotFound: true, cancellationToken);
+        return found ? rows : Array.Empty<CustomerRow>();
     }
 
     /// <summary>
-    /// Queries <c>/customers</c> first; if that route is not registered on the Hub (HTTP 404),
-    /// falls back to aggregating customers from <c>/invoices</c> (C-99). If neither read route
-    /// is available yet, returns <see cref="CustomerDataOrigin.HubEndpointUnavailable"/> honestly
-    /// without inventing data.
+    /// Queries <c>/customers</c> first (following <c>next_cursor</c> pages); if that route is not
+    /// registered on the Hub (HTTP 404), falls back to aggregating customers across all <c>/invoices</c>
+    /// pages (C-99). If neither read route is available yet, returns
+    /// <see cref="CustomerDataOrigin.HubEndpointUnavailable"/> honestly without inventing data.
     /// </summary>
     public async Task<CustomerDirectoryResult> LoadDirectoryAsync(
         CancellationToken cancellationToken = default)
     {
-        using var customersRequest = new HttpRequestMessage(
-            HttpMethod.Get, $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/customers");
-        HubApiUtilities.Authorize(customersRequest, _settings);
-        using var customersResponse = await _client.SendAsync(customersRequest, cancellationToken);
-        if (customersResponse.IsSuccessStatusCode)
+        var (customerRows, customersFound) = await TryLoadAllCustomersPagesAsync(throwOnNotFound: false, cancellationToken);
+        if (customersFound)
         {
-            await using var stream = await customersResponse.Content.ReadAsStreamAsync(cancellationToken);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
             return new CustomerDirectoryResult(
-                CustomerMapper.Map(document.RootElement),
+                customerRows,
                 CustomerDataOrigin.HubCustomersEndpoint);
         }
 
-        if (customersResponse.StatusCode != HttpStatusCode.NotFound)
+        var invoiceDocuments = new List<JsonDocument>();
+        try
         {
-            throw new InvalidOperationException(
-                $"Hub customers request failed with HTTP {(int)customersResponse.StatusCode}.");
-        }
+            var seenCursors = new HashSet<string>(StringComparer.Ordinal);
+            string? cursor = null;
 
-        using var invoicesRequest = new HttpRequestMessage(
-            HttpMethod.Get, $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices?limit=100");
-        HubApiUtilities.Authorize(invoicesRequest, _settings);
-        using var invoicesResponse = await _client.SendAsync(invoicesRequest, cancellationToken);
-        if (invoicesResponse.IsSuccessStatusCode)
-        {
-            await using var stream = await invoicesResponse.Content.ReadAsStreamAsync(cancellationToken);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            var aggregated = CustomerMapper.AggregateFromInvoices(document.RootElement);
+            for (var page = 0; page < MaxPaginationPages; page++)
+            {
+                var query = string.IsNullOrEmpty(cursor)
+                    ? $"?limit={DefaultPageLimit}"
+                    : $"?limit={DefaultPageLimit}&cursor={Uri.EscapeDataString(cursor)}";
+                using var invoicesRequest = new HttpRequestMessage(
+                    HttpMethod.Get, $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices{query}");
+                HubApiUtilities.Authorize(invoicesRequest, _settings);
+                using var invoicesResponse = await _client.SendAsync(invoicesRequest, cancellationToken);
+                if (page == 0 && invoicesResponse.StatusCode == HttpStatusCode.NotFound)
+                {
+                    return new CustomerDirectoryResult(
+                        Array.Empty<CustomerRow>(),
+                        CustomerDataOrigin.HubEndpointUnavailable,
+                        "مسیر خواندن مشتری‌ها در هاب هنوز فعال نیست (HTTP 404). برای بررسی چیدمان می‌توانید پیش‌نمایش داده ساختگی را روشن کنید.");
+                }
+
+                if (!invoicesResponse.IsSuccessStatusCode)
+                {
+                    throw new InvalidOperationException(
+                        $"Hub invoices fallback request failed with HTTP {(int)invoicesResponse.StatusCode}.");
+                }
+
+                await using var stream = await invoicesResponse.Content.ReadAsStreamAsync(cancellationToken);
+                var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+                invoiceDocuments.Add(doc);
+
+                var nextCursor = ReadNextCursor(doc.RootElement);
+                if (string.IsNullOrEmpty(nextCursor) || !seenCursors.Add(nextCursor))
+                {
+                    break;
+                }
+
+                cursor = nextCursor;
+            }
+
+            var aggregated = CustomerMapper.AggregateFromInvoicePages(
+                invoiceDocuments.Select(d => d.RootElement));
             return new CustomerDirectoryResult(
                 aggregated,
                 CustomerDataOrigin.HubInvoicesProjection,
                 "فهرست مشتری‌ها از فاکتورهای ثبت‌شده در هاب استخراج شد.");
         }
-
-        if (invoicesResponse.StatusCode == HttpStatusCode.NotFound)
+        finally
         {
-            return new CustomerDirectoryResult(
-                Array.Empty<CustomerRow>(),
-                CustomerDataOrigin.HubEndpointUnavailable,
-                "مسیر خواندن مشتری‌ها در هاب هنوز فعال نیست (HTTP 404). برای بررسی چیدمان می‌توانید پیش‌نمایش داده ساختگی را روشن کنید.");
+            foreach (var doc in invoiceDocuments)
+            {
+                doc.Dispose();
+            }
+        }
+    }
+
+    private async Task<(IReadOnlyList<CustomerRow> Rows, bool RouteAvailable)> TryLoadAllCustomersPagesAsync(
+        bool throwOnNotFound,
+        CancellationToken cancellationToken)
+    {
+        var allRows = new List<CustomerRow>();
+        var seenCustomerIds = new HashSet<string>(StringComparer.Ordinal);
+        var seenCursors = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+
+        for (var page = 0; page < MaxPaginationPages; page++)
+        {
+            var url = string.IsNullOrEmpty(cursor)
+                ? $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/customers"
+                : $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/customers?limit={DefaultPageLimit}&cursor={Uri.EscapeDataString(cursor)}";
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            HubApiUtilities.Authorize(request, _settings);
+            using var response = await _client.SendAsync(request, cancellationToken);
+            if (page == 0 && response.StatusCode == HttpStatusCode.NotFound && !throwOnNotFound)
+            {
+                return (Array.Empty<CustomerRow>(), false);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(
+                    $"Hub customers request failed with HTTP {(int)response.StatusCode}.");
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            foreach (var row in CustomerMapper.Map(document.RootElement))
+            {
+                if (seenCustomerIds.Add(row.CustomerId))
+                {
+                    allRows.Add(row);
+                }
+            }
+
+            var nextCursor = ReadNextCursor(document.RootElement);
+            if (string.IsNullOrEmpty(nextCursor) || !seenCursors.Add(nextCursor))
+            {
+                break;
+            }
+
+            cursor = nextCursor;
         }
 
-        throw new InvalidOperationException(
-            $"Hub invoices fallback request failed with HTTP {(int)invoicesResponse.StatusCode}.");
+        return (allRows, true);
+    }
+
+    private static string? ReadNextCursor(JsonElement root)
+    {
+        if (root.ValueKind == JsonValueKind.Object &&
+            root.TryGetProperty("next_cursor", out var cursorProp) &&
+            cursorProp.ValueKind == JsonValueKind.String)
+        {
+            var value = cursorProp.GetString()?.Trim();
+            return string.IsNullOrEmpty(value) ? null : value;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -319,66 +394,92 @@ public static class CustomerMapper
         return rows;
     }
 
-    public static IReadOnlyList<CustomerRow> AggregateFromInvoices(JsonElement root)
+    public static IReadOnlyList<CustomerRow> AggregateFromInvoices(JsonElement root) =>
+        AggregateFromInvoicePages(new[] { root });
+
+    public static IReadOnlyList<CustomerRow> AggregateFromInvoicePages(IEnumerable<JsonElement> pageRoots)
     {
-        if (root.ValueKind != JsonValueKind.Object ||
-            !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
-        {
-            throw new JsonException("Hub invoices response must contain an items array.");
-        }
+        ArgumentNullException.ThrowIfNull(pageRoots);
 
         var groups = new Dictionary<string, CustomerAccumulator>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in items.EnumerateArray())
+        var seenInvoiceIds = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var root in pageRoots)
         {
-            if (item.ValueKind != JsonValueKind.Object)
-                continue;
-
-            var status = (OptionalString(item, "status") ?? "ISSUED").ToUpperInvariant();
-            if (status is "CANCELLED" or "CANCELED" or "REVOKED" or "SUPERSEDED" or "DRAFT")
-                continue;
-
-            var (customerKey, customerName, customerPhone) = ExtractCustomerIdentity(item);
-            var amount = OptionalInt64(item, "amount_rials")
-                ?? OptionalInt64(item, "total_rials")
-                ?? OptionalInt64(item, "payable_rials")
-                ?? 0;
-            var remaining = OptionalInt64(item, "remaining_balance_rials")
-                ?? OptionalInt64(item, "remaining_balance")
-                ?? 0;
-            var number = FormatInvoiceNumber(item);
-
-            if (!groups.TryGetValue(customerKey, out var acc))
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
             {
-                acc = new CustomerAccumulator(customerKey, customerName, customerPhone);
-                groups[customerKey] = acc;
-            }
-            else if (acc.Name == "مشتری عمومی بی‌نام" && customerName != "مشتری عمومی بی‌نام")
-            {
-                acc.Name = customerName;
+                throw new JsonException("Hub invoices response must contain an items array.");
             }
 
-            acc.TotalPurchasesRials += Math.Max(0, amount);
-            acc.OutstandingRials += Math.Max(0, remaining);
-            if (remaining > 0)
+            foreach (var item in items.EnumerateArray())
             {
-                var unpaidDate = ExtractInvoiceDateDisplay(item, out var unpaidUtc);
-                if (unpaidUtc is DateTimeOffset dto)
+                if (item.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                var invoiceId = OptionalString(item, "invoice_id");
+                if (!string.IsNullOrEmpty(invoiceId) && !seenInvoiceIds.Add(invoiceId))
+                    continue;
+
+                var status = (OptionalString(item, "status") ?? "ISSUED").ToUpperInvariant();
+                if (status is "CANCELLED" or "CANCELED" or "REVOKED" or "SUPERSEDED" or "DRAFT")
+                    continue;
+
+                var (customerKey, customerName, customerPhone) = ExtractCustomerIdentity(item);
+                var amount = OptionalInt64(item, "amount_rials")
+                    ?? OptionalInt64(item, "total_rials")
+                    ?? OptionalInt64(item, "payable_rials")
+                    ?? 0;
+                var remaining = OptionalInt64(item, "remaining_balance_rials")
+                    ?? OptionalInt64(item, "remaining_balance")
+                    ?? 0;
+                var number = FormatInvoiceNumber(item);
+
+                if (!groups.TryGetValue(customerKey, out var acc))
                 {
-                    if (acc.OldestUnpaidUtc is null || dto < acc.OldestUnpaidUtc.Value)
+                    acc = new CustomerAccumulator(customerKey, customerName, customerPhone);
+                    groups[customerKey] = acc;
+                }
+                else
+                {
+                    if ((acc.Name == "مشتری عمومی بی‌نام" || acc.Name.StartsWith("مشتری (", StringComparison.Ordinal)) &&
+                        customerName != "مشتری عمومی بی‌نام" &&
+                        !customerName.StartsWith("مشتری (", StringComparison.Ordinal))
                     {
-                        acc.OldestUnpaidUtc = dto;
+                        acc.Name = customerName;
+                    }
+
+                    if (acc.Phone.Contains('*', StringComparison.Ordinal) &&
+                        !customerPhone.Contains('*', StringComparison.Ordinal) &&
+                        customerPhone != "—")
+                    {
+                        acc.Phone = customerPhone;
+                    }
+                }
+
+                acc.TotalPurchasesRials = SaturatingAdd(acc.TotalPurchasesRials, Math.Max(0, amount));
+                acc.OutstandingRials = SaturatingAdd(acc.OutstandingRials, Math.Max(0, remaining));
+                if (remaining > 0)
+                {
+                    var unpaidDate = ExtractInvoiceDateDisplay(item, out var unpaidUtc);
+                    if (unpaidUtc is DateTimeOffset dto)
+                    {
+                        if (acc.OldestUnpaidUtc is null || dto < acc.OldestUnpaidUtc.Value)
+                        {
+                            acc.OldestUnpaidUtc = dto;
+                            acc.OldestUnpaidDisplay = unpaidDate;
+                        }
+                    }
+                    else if (acc.OldestUnpaidDisplay is null && unpaidDate is not null)
+                    {
                         acc.OldestUnpaidDisplay = unpaidDate;
                     }
                 }
-                else if (acc.OldestUnpaidDisplay is null && unpaidDate is not null)
-                {
-                    acc.OldestUnpaidDisplay = unpaidDate;
-                }
-            }
 
-            if (acc.RecentInvoices.Count < 5)
-            {
-                acc.RecentInvoices.Add(new CustomerInvoiceSummary(number, Math.Max(0, amount), status));
+                if (acc.RecentInvoices.Count < 5)
+                {
+                    acc.RecentInvoices.Add(new CustomerInvoiceSummary(number, Math.Max(0, amount), status));
+                }
             }
         }
 
@@ -393,6 +494,16 @@ public static class CustomerMapper
                 acc.RecentInvoices.ToArray(),
                 OldestUnpaidDate: acc.OldestUnpaidDisplay))
             .ToArray();
+    }
+
+    private static long SaturatingAdd(long left, long right)
+    {
+        if (right > 0 && left > long.MaxValue - right)
+        {
+            return long.MaxValue;
+        }
+
+        return left + right;
     }
 
     private static (string Key, string Name, string Phone) ExtractCustomerIdentity(JsonElement item)
@@ -423,7 +534,21 @@ public static class CustomerMapper
         var resolvedName = string.IsNullOrWhiteSpace(name)
             ? (resolvedPhone == "—" ? "مشتری عمومی بی‌نام" : $"مشتری ({resolvedPhone})")
             : name.Trim();
-        var key = resolvedPhone != "—" ? $"phone:{resolvedPhone}" : $"name:{resolvedName}";
+
+        string key;
+        if (resolvedPhone != "—")
+        {
+            var canonicalPhone = CustomerDirectoryFilter.NormalizePhoneSearchKey(resolvedPhone);
+            var normalizedFallback = HubConnectionResolver.NormalizeSearchDigits(resolvedPhone);
+            key = !string.IsNullOrEmpty(canonicalPhone)
+                ? $"phone:{canonicalPhone}"
+                : $"phone:{normalizedFallback}";
+        }
+        else
+        {
+            key = $"name:{CustomerDirectoryFilter.NormalizeTextSearchKey(resolvedName)}";
+        }
+
         return (key, resolvedName, resolvedPhone);
     }
 
@@ -522,7 +647,7 @@ public static class CustomerMapper
     {
         public string Key { get; } = key;
         public string Name { get; set; } = name;
-        public string Phone { get; } = phone;
+        public string Phone { get; set; } = phone;
         public long TotalPurchasesRials { get; set; }
         public long OutstandingRials { get; set; }
         public DateTimeOffset? OldestUnpaidUtc { get; set; }

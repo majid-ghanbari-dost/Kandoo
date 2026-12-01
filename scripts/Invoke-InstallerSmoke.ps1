@@ -10,6 +10,8 @@ Checks:
   layout             hub\Kandoo.Hub.exe and app\Kandoo.App.exe exist, each folder has its own hostfxr.dll + coreclr.dll,
                      no exe in the install root, no leftover Kandoo.SetupLauncher.exe
   shortcuts          Start Menu shortcut "Kandoo" exists and its target file exists
+  icon               M-015 §3 brand wiring: app\kandoo.ico is installed as a real .ico, the Start Menu
+                     shortcut carries that icon (not the exe's default), and setup.exe itself embeds it
   app-selfcontained  app\Kandoo.App.runtimeconfig.json declares includedFrameworks (no machine .NET needed)
   first-run-selfcheck  app\Kandoo.App.exe --self-check <file>: the INSTALLED app resolves the installed Hub, starts it,
                      creates the owner session and writes KANDOO_SETUP_OK (catches path/layout/bootstrap bugs)
@@ -120,7 +122,57 @@ Invoke-Check 'shortcuts' {
     "shortcut target = $target"
 }
 
-# 4. The MAUI app must not need a machine-wide .NET -------------------------------------------------
+# 4. M-015 §3: the owner's brand icon must reach the installed shortcuts and the setup.exe ----------
+# This is the check that would have caught the wiring being absent: before it, the installer compiled
+# and installed fine while every shortcut (and setup.exe) showed Inno Setup's default icon.
+Invoke-Check 'icon' {
+    Assert-Installed
+
+    # (a) The icon ships with the app. It is a real .ico (type 1 in the header), not an empty placeholder.
+    $iconPath = Join-Path $InstallDir 'app\kandoo.ico'
+    if (-not (Test-Path -LiteralPath $iconPath -PathType Leaf)) { throw "MISSING app\kandoo.ico (installer never staged the brand icon)" }
+    $bytes = [System.IO.File]::ReadAllBytes($iconPath)
+    if ($bytes.Length -lt 6 -or $bytes[0] -ne 0 -or $bytes[1] -ne 0 -or $bytes[2] -ne 1 -or $bytes[3] -ne 0) {
+        throw "app\kandoo.ico is not an ICO file ($($bytes.Length) bytes)"
+    }
+    $imageCount = [int]$bytes[4] + ([int]$bytes[5] -shl 8)
+    if ($imageCount -lt 1) { throw 'app\kandoo.ico contains no images' }
+
+    # (b) The shortcut we just installed actually points at it. An empty IconLocation means Windows
+    # falls back to the target exe/default icon, which is exactly the state this check exists to stop.
+    $lnk = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Kandoo\Kandoo.lnk'
+    if (-not (Test-Path -LiteralPath $lnk -PathType Leaf)) { throw "Start Menu shortcut not found: $lnk" }
+    $shell = New-Object -ComObject WScript.Shell
+    $iconLocation = $shell.CreateShortcut($lnk).IconLocation
+    if ([string]::IsNullOrWhiteSpace($iconLocation)) { throw 'shortcut has no IconLocation (brand icon not wired into [Icons])' }
+    $iconFile = ($iconLocation -replace ',\s*-?\d+\s*$', '').Trim('"')
+    if ([System.IO.Path]::GetFileName($iconFile) -ne 'kandoo.ico') { throw "shortcut icon is '$iconFile', not the brand kandoo.ico" }
+    if (-not (Test-Path -LiteralPath $iconFile -PathType Leaf)) { throw "shortcut icon file does not exist: $iconFile" }
+
+    # (c) The compiled setup.exe itself carries the brand (SetupIconFile), so Explorer shows it too.
+    # Advisory on purpose: iscc already fails the build when the .ico is missing or invalid, and a
+    # System.Drawing quirk on a future runner must not turn a green main red over an icon read.
+    $setupIconSummary = 'not read'
+    try {
+        Add-Type -AssemblyName System.Drawing
+        $setupIcon = [System.Drawing.Icon]::ExtractAssociatedIcon($setup)
+        if ($null -eq $setupIcon) {
+            Write-Host "::warning::SMOKE icon (advisory) setup.exe has no icon resource; SetupIconFile may be missing"
+            $setupIconSummary = 'absent'
+        }
+        else {
+            $setupIconSummary = "$($setupIcon.Width)x$($setupIcon.Height)"
+            $setupIcon.Dispose()
+        }
+    }
+    catch {
+        Write-Host "::warning::SMOKE icon (advisory) could not read setup.exe's icon: $(($_.Exception.Message -replace '[\r\n]+', ' '))"
+    }
+
+    "app icon $imageCount images ($($bytes.Length) bytes), shortcut icon = $iconFile, setup.exe icon $setupIconSummary"
+}
+
+# 5. The MAUI app must not need a machine-wide .NET -------------------------------------------------
 Invoke-Check 'app-selfcontained' {
     Assert-Installed
     $rc = Join-Path $InstallDir 'app\Kandoo.App.runtimeconfig.json'
@@ -129,7 +181,7 @@ Invoke-Check 'app-selfcontained' {
     'app runtimeconfig declares includedFrameworks'
 }
 
-# 5. First-run flow of the INSTALLED app (headless self-check) ---------------------------------------
+# 6. First-run flow of the INSTALLED app (headless self-check) ---------------------------------------
 Invoke-Check 'first-run-selfcheck' {
     Assert-Installed
     $appDir = Join-Path $InstallDir 'app'
@@ -154,7 +206,7 @@ Invoke-Check 'first-run-selfcheck' {
     }
 }
 
-# 6. Hub from the INSTALLED folder -----------------------------------------------------------------
+# 7. Hub from the INSTALLED folder -----------------------------------------------------------------
 Invoke-Check 'hub-health' {
     Assert-Installed
     $hubDir = Join-Path $InstallDir 'hub'
@@ -181,7 +233,7 @@ Invoke-Check 'hub-health' {
     }
 }
 
-# 7. MAUI app (SOFT: reported as a warning, does not fail the job) ----------------------------------
+# 8. MAUI app (SOFT: reported as a warning, does not fail the job) ----------------------------------
 Invoke-Check 'maui-app' -Soft {
     Assert-Installed
     $appDir = Join-Path $InstallDir 'app'
