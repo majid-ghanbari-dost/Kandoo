@@ -60,9 +60,11 @@ public partial class App : Application
         
         // Set window size based on the starting page (DIPs; the Windows-only lifecycle hook
         // clamps + re-centers to the monitor work area in physical pixels — see WindowChrome).
-        // DEF-02 (round 8): Setup 880 x 720 (owner: "somewhat narrower" than 960 x 800),
-        // minimum 800 x 600; main 1280 x 800, minimum 1100 x 720. Both maximizable;
-        // no bounds are persisted, so an off-screen restore is impossible by construction.
+        // DEF-02 (round 8) + PO 2026-12-01 §2: Setup 880 x 720 (owner: "somewhat narrower"
+        // than 960 x 800), minimum 800 x 600; main 1280 x 800, minimum 1100 x 720. Both
+        // maximizable. Frame size/position persist across runs (kandoo.window.frame) but the
+        // restore is always clamped back into the current monitor work area by WindowChrome,
+        // so an off-screen restore is impossible.
         if (MainPage is NavigationPage navPage && navPage.RootPage is SetupWizardPage)
         {
             window.Width = 880;

@@ -118,8 +118,8 @@ public sealed class CWinCDesignRound8WindowChromeTests
         Assert.Equal(2, CountOccurrences(chrome, "Place(appWindow, windowId, window);"));
 
         // The window must never be created wider than the work area minus the margin.
-        Assert.Contains("workArea.Width - (2 * margin)", chrome, StringComparison.Ordinal);
-        Assert.Contains("workArea.Height - (2 * margin)", chrome, StringComparison.Ordinal);
+        Assert.Contains("workArea.Width - (2 * Margin)", chrome, StringComparison.Ordinal);
+        Assert.Contains("workArea.Height - (2 * Margin)", chrome, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -139,31 +139,48 @@ public sealed class CWinCDesignRound8WindowChromeTests
     }
 
     [Fact]
-    public void Def02_NoWindowBoundsPersistedAnywhere()
+    public void Def02_WindowFrameIsPersistedButAlwaysClampedBackIntoTheWorkArea()
     {
-        // The owner's app once launched HALF-CUT on a monitor change. The durable fix is that
-        // the app never remembers a bounds rectangle at all — assert no such persistence exists.
-        var root = FindRepoRoot();
-        var sources = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.*", SearchOption.AllDirectories)
-            .Where(f => f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
-                     || f.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)
-                     || f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase));
+        // PO executive order 2026-12-01 (§2): window size + position are PERSISTED across
+        // runs, but the restored frame is ALWAYS clamped into the CURRENT monitor work area.
+        // The old "never remember bounds" contract (round 8) is superseded by the PO order.
+        var chrome = File.ReadAllText(
+            Path.Combine(AppDir, "Platforms", "Windows", "WindowChrome.cs"), Encoding.UTF8);
 
-        string[] forbidden = { "kandoo.window.bounds", "kandoo.window.placement", "WindowBounds", "SetWindowPlacement", "SWP_" };
-        foreach (var file in sources)
-        {
-            if (file.Contains("\\obj\\", StringComparison.OrdinalIgnoreCase) ||
-                file.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+        // Persistence exists, via the app frame key in MAUI Preferences.
+        Assert.Contains("kandoo.window.frame", chrome, StringComparison.Ordinal);
+        Assert.Contains("Preferences.Default", chrome, StringComparison.Ordinal);
 
-            var raw = File.ReadAllText(file, Encoding.UTF8);
-            foreach (var token in forbidden)
-            {
-                Assert.DoesNotContain(token, raw, StringComparison.OrdinalIgnoreCase);
-            }
-        }
+        // The restore path goes through the clamp every time — a frame saved on a monitor or
+        // scale that no longer exists lands fully on-screen or is reset to a centered default.
+        Assert.Contains("ClampFrameIntoWorkArea", chrome, StringComparison.Ordinal);
+        Assert.Contains("DisplayAreaFallback.Primary", chrome, StringComparison.Ordinal);
+        Assert.Contains("WorkArea", chrome, StringComparison.Ordinal);
+
+        // The half-cut launch stays impossible: restore re-clamps BOTH size and position.
+        Assert.Contains("workArea.Width - (2 * Margin)", chrome, StringComparison.Ordinal);
+        Assert.Contains("workArea.Height - (2 * Margin)", chrome, StringComparison.Ordinal);
+
+        // A maximized window is stored as a flag only, never as full-work-area bounds.
+        Assert.Contains("OverlappedPresenterState.Maximized", chrome, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Def02_TrueWindowsLevelMinimumSizeIsEnforcedWithWM_GETMINMAXINFO()
+    {
+        // PO executive order 2026-12-01 (§2): the minimum size is a true Windows-level floor,
+        // not just MAUI MinimumWidth/MinimumHeight hints.
+        var chrome = File.ReadAllText(
+            Path.Combine(AppDir, "Platforms", "Windows", "WindowChrome.cs"), Encoding.UTF8);
+
+        Assert.Contains("WM_GETMINMAXINFO", chrome, StringComparison.Ordinal);
+        Assert.Contains("SetWindowSubclass", chrome, StringComparison.Ordinal);
+        Assert.Contains("ptMinTrackSize", chrome, StringComparison.Ordinal);
+        Assert.Contains("MINMAXINFO", chrome, StringComparison.Ordinal);
+        Assert.Contains("MainMinWidthDip = 1100", chrome, StringComparison.Ordinal);
+        Assert.Contains("MainMinHeightDip = 720", chrome, StringComparison.Ordinal);
+        Assert.Contains("SetupMinWidthDip = 800", chrome, StringComparison.Ordinal);
+        Assert.Contains("SetupMinHeightDip = 600", chrome, StringComparison.Ordinal);
     }
 
     // ---------- DEF-03: Persian font stack actually packaged ----------
