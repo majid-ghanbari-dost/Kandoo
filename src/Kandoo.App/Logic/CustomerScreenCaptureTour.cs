@@ -133,7 +133,7 @@ public static class CustomerScreenCaptureTour
                     screen = o.Step.Screen.ToString(),
                     theme = o.Step.Theme.ToString(),
                     file = FileNameFor(o.Step.Screen, o.Step.Theme),
-                    captured = o.Captured,
+                    captured = (bool?)o.Captured,
                 }).ToArray()
                 : Plan.Select(p => new
                 {

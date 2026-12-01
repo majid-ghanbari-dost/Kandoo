@@ -39,7 +39,7 @@ public sealed record CustomerScreenPalette(
         OnReviewHex: "#FFF8E7",
         ChipSurfaceHex: "#2B1D0E",    // filled «جدید» chip (ink surface)
         ChipTextHex: "#FFF8E7",
-        NavSurfaceHex: UiThemePalette.Light.ChromeSurfaceHex); // board nav/footer #FFF8E7
+        NavSurfaceHex: UiThemePalette.Light.PageBackgroundHex); // board nav/footer #FFF8E7 (cream chrome)
 
     /// <summary>Dark palette: approved UiThemePalette.Dark slots, one per semantic role.</summary>
     public static CustomerScreenPalette Dark { get; } = new(
@@ -56,5 +56,5 @@ public sealed record CustomerScreenPalette(
         OnReviewHex: UiThemePalette.Dark.ReviewBadgeTextHex,
         ChipSurfaceHex: UiThemePalette.Dark.TitleBarBackgroundHex,
         ChipTextHex: UiThemePalette.Dark.TitleBarForegroundHex,
-        NavSurfaceHex: UiThemePalette.Dark.ChromeSurfaceHex);
+        NavSurfaceHex: UiThemePalette.Dark.PageBackgroundHex);
 }
