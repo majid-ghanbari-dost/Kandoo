@@ -312,6 +312,12 @@ foreach ($theme in @('light', 'dark')) {
     Reset-LocalSetupState
 
     $env:KANDOO_THEME = $theme
+    # CI hook from PR #100 (M-016): force the wizard START page so the completing launch
+    # is deterministic — MAUI Preferences (the role profile) persist in the Windows
+    # registry and survive file-level resets, which previously booted the dark run
+    # straight into Main with zero edits on screen. Only the START page is forced;
+    # completion (OnFinishClicked) and everything after it run for real.
+    $env:KANDOO_FORCE_SETUP = '1'
     $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
     $script:CurrentProcess = $process
     try {
@@ -360,7 +366,7 @@ foreach ($theme in @('light', 'dark')) {
                 if ($process.HasExited) { break }
                 try {
                     $root = Get-AppRoot -Process $process
-                    if (Test-ElementExists -Root $root -Name 'صف بازبینی (کامل)') { $mainMarker = $true; break }
+                    if (Test-ElementExists -Root $root -Name 'صفحهٔ کامل صف بازبینی با اصلاح و صدور') { $mainMarker = $true; break }
                 } catch { }
                 Start-Sleep -Seconds 1
             }
@@ -378,14 +384,14 @@ foreach ($theme in @('light', 'dark')) {
                 Dump-MarkerTexts -Root $root -Tag MAIN
             } else {
                 Dump-MarkerTexts -Root $root -Tag MAIN_MISSING
-                $record.warnings += "Main did not load within ${NavigateSeconds}s (marker «صف بازبینی (کامل)» absent — see STYLED_DIAG_MAIN_MISSING_*)"
+                $record.warnings += "Main did not load within ${NavigateSeconds}s (marker «صفحهٔ کامل صف بازبینی با اصلاح و صدور» absent — see STYLED_DIAG_MAIN_MISSING_*)"
             }
 
             # Review queue: click the primary «صف بازبینی (کامل)» (InvokePattern, offscreen-tolerant).
             if ($mainMarker) {
                 $root = Get-AppRoot -Process $process
                 $mainHash = if (Test-Path (Join-Path $outDir "Main-$theme.png")) { Get-FrameHash -Path (Join-Path $outDir "Main-$theme.png") } else { $preHash }
-                if (Invoke-Button -Root $root -Name 'صف بازبینی (کامل)' -TimeoutSeconds 15) {
+                if (Invoke-Button -Root $root -Name 'صفحهٔ کامل صف بازبینی با اصلاح و صدور' -TimeoutSeconds 15) {
                     Start-Sleep -Seconds 5
                     $reviewFile = Keep-FrameIfChanged -Process $process -Path (Join-Path $outDir "Review-$theme.png") -BaselineHash $mainHash
                     if ($null -ne $reviewFile) {
@@ -423,7 +429,7 @@ foreach ($theme in @('light', 'dark')) {
         Remove-Item -LiteralPath $baselineFile.FullName -Force -ErrorAction SilentlyContinue
 
         $root = Get-AppRoot -Process $process2
-        if (Invoke-Button -Root $root -Name 'فهرست کالاها (واقعی)' -TimeoutSeconds 15) {
+        if (Invoke-Button -Root $root -Name 'نمایش فهرست کالا از هاب واقعی' -TimeoutSeconds 15) {
             Start-Sleep -Seconds 5
             $productsFile = Keep-FrameIfChanged -Process $process2 -Path (Join-Path $outDir "Products-$theme.png") -BaselineHash $baselineHash
             if ($null -ne $productsFile) {
@@ -445,6 +451,7 @@ foreach ($theme in @('light', 'dark')) {
     }
 
     Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
+    Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
     $record.captured = @($record.screens)
     $recordFile = Join-Path $outDir "manifest-$theme.json"
     $record | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $recordFile -Encoding utf8
