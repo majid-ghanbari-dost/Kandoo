@@ -31,3 +31,7 @@ local.settings.json
 .vs/
 .idea/
 *.code-workspace
+
+# Python bytecode from the CI design-evidence tool (C-PLAT)
+__pycache__/
+*.pyc
