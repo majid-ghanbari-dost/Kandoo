@@ -1,3 +1,23 @@
+# CURRENT OPERATING SNAPSHOT — 2026-12-01
+
+**PM / execution lead:** ChatGPT, by PO delegation in this conversation. The PO accepted M-017 on 2026-12-01: PM owns PR decisions (including UI) after evidence review; product requirements, approved-board changes, strategic scope, spending/hosting/SMS/legal commitments and real-data export remain PO-reserved. Workflow-touching approved PRs are merged by their author because the manager token lacks workflows permission.
+
+**Communication model:** PO relays triggers only. Agents receive short role-specific triggers pointing to [Round 1 dispatch](dispatch/2026-12-01-round-1.md). Agents must report in the PR description in their working repo: task, head SHA, CI run URL, concise result, artifact links. PM updates this handoff and docs/AGENT-BOARD.md from GitHub evidence. No repetitive daily reading requirement for Claude; this handoff is for a new session/model.
+
+**M-017 priority state (live rechecked 2026-12-01):**
+- #100: PM-approved; still OPEN/unmerged at head 67edb43f6ffb67e2d8b2eadff686c7b451f77b19. C-DESIGN author must merge current main into its branch, run green CI, then merge. Manager merge/update-branch blocked by GitHub App 403 on .github/workflows/ci.yml.
+- #93: OPEN/HOLD. Rebuild to board values after #100, preserve dark variants, attach real light/dark screenshots and board comparison; PM reviews.
+- #88: OPEN/DRAFT/HOLD+SPLIT. Original session retains it; after #100, drop XAML layout/style edits and keep behavior/tests only; CI + installer smoke, update RUN-LOCAL, then PM review.
+- #99: MERGED by PM (per M-017); do not rely on stale AGENT-BOARD status.
+- #102: MERGED by PM (per M-017).
+- #104: superseded and resolved by #108, MERGED at a172ef872181b0bbd6daf7111d1a45a2958679fb; no remaining #104 task.
+- #97: already merged; no re-merge.
+- Launch dependencies (real host, SMS provider/key, domain, legal text) remain PO decisions and are not to be purchased or provisioned by agents.
+
+**Round 1 dispatch:** [docs/dispatch/2026-12-01-round-1.md](dispatch/2026-12-01-round-1.md). It contains bounded assignments for all 11 roles and their completion criteria.
+
+---
+
 # KANDOO — EXECUTION HANDOFF (single entry point)
 
 **Purpose:** A new PM, execution manager, or agent must be able to orient itself from this page without asking the PO to repeat project history. This is an index + current verified snapshot, not a replacement for the detailed source documents or task channels.
