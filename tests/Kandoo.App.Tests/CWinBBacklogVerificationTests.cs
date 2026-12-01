@@ -473,6 +473,20 @@ public sealed class CWinBBacklogVerificationTests
             }
         }
 
+        // PM-017 dark mode: the owned screens merge src/Kandoo.App/StoreTheme.xaml as a page-level
+        // dictionary, so the keys they reference live there as well. Both dictionaries are merged
+        // into the page at runtime, which is what "defined" means for this check.
+        var storeThemePath = Path.Combine(appDir, "StoreTheme.xaml");
+        Assert.True(File.Exists(storeThemePath), "Expected src/Kandoo.App/StoreTheme.xaml (C-WIN-B light+dark ladder).");
+        foreach (var el in XDocument.Load(storeThemePath).Root!.Elements())
+        {
+            var key = el.Attribute(xNs + "Key")?.Value;
+            if (!string.IsNullOrEmpty(key) && !definedResources.ContainsKey(key))
+            {
+                definedResources[key] = (el.Name.LocalName, el.Attribute("TargetType")?.Value);
+            }
+        }
+
         // Verify PageStyle enforces RightToLeft page content while App.CreateWindow enforces LeftToRight window chrome (title-bar buttons on right).
         Assert.True(definedResources.TryGetValue("PageStyle", out var pageStyleMeta));
         Assert.Equal("ContentPage", pageStyleMeta.TargetType);

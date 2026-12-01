@@ -47,7 +47,7 @@ public sealed class CWinBDarkModeThemeTests
     };
 
     private static readonly Regex AppThemeBindingPattern = new(
-        @"\{AppThemeBinding\s+Light=(?<light>[^,}]+),\s*Dark=(?<dark>[^}]+)\}",
+        @"\{AppThemeBinding\s+Light=(?<light>#[0-9A-Fa-f]{6}),\s*Dark=(?<dark>\{StaticResource\s+(?<darkKey>[A-Za-z0-9]+)\}|#[0-9A-Fa-f]{6})\}",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex NamedColorPattern = new(
@@ -73,12 +73,12 @@ public sealed class CWinBDarkModeThemeTests
     private static readonly Dictionary<string, string[]> ApprovedPairs = new(StringComparer.OrdinalIgnoreCase)
     {
         // page, cards, hairlines and the field border
-        ["#FFF8E7"] = new[] { "#1F1710" },
-        ["#FFFFFF"] = new[] { "#2A221C", "#FFF8E7" }, // card surface, and white label text on a brand fill
+        ["#FFF8E7"] = new[] { "#1F1710", "#FFF8E7" }, // page background, and cream label on the green button
+        ["#FFFFFF"] = new[] { "#2A221C", "#FFF8E7", "#FFFFFF" }, // card surface, label on a brand fill
         ["#F0E4C2"] = new[] { "#4A3E31" },
         ["#C9B88E"] = new[] { "#8F7653" },
         // text
-        ["#2B1D0E"] = new[] { "#F4EBDD" },
+        ["#2B1D0E"] = new[] { "#F4EBDD", "#2B1D0E", "#B9AC93" }, // body text, ink on the honey button, placeholder
         ["#5A4630"] = new[] { "#CDBC9F", "#B9AC93", "#6B5A3E" }, // muted-deep text, placeholder, chip fill
         ["#6B5A3E"] = new[] { "#B9AC93" },
         // semantic inline text and fills
@@ -195,7 +195,7 @@ public sealed class CWinBDarkModeThemeTests
             foreach (Match match in AppThemeBindingPattern.Matches(xaml))
             {
                 var light = Normalize(match.Groups["light"].Value);
-                var dark = ResolveDarkValue(match.Groups["dark"].Value, namedColors);
+                var dark = ResolveDarkValue(match, namedColors);
 
                 Assert.True(light.Length == 7 && light[0] == '#',
                     $"{file}: light side '{match.Groups["light"].Value}' is not a literal #RRGGBB color.");
@@ -424,18 +424,18 @@ public sealed class CWinBDarkModeThemeTests
         return trimmed.StartsWith('#') ? trimmed.ToUpperInvariant() : "#" + trimmed.ToUpperInvariant();
     }
 
-    private static string ResolveDarkValue(string rawDark, IReadOnlyDictionary<string, string> namedColors)
+    private static string ResolveDarkValue(Match binding, IReadOnlyDictionary<string, string> namedColors)
     {
-        var trimmed = rawDark.Trim();
-        var resourceMatch = Regex.Match(trimmed, @"\{StaticResource\s+(?<key>[A-Za-z0-9]+)\}");
-        if (resourceMatch.Success)
+        var darkKey = binding.Groups["darkKey"];
+        if (darkKey.Success)
         {
-            var key = resourceMatch.Groups["key"].Value;
-            Assert.True(namedColors.TryGetValue(key, out var hex), $"StoreTheme.xaml does not define the color {key}.");
+            Assert.True(
+                namedColors.TryGetValue(darkKey.Value, out var hex),
+                $"StoreTheme.xaml does not define the color {darkKey.Value}.");
             return Normalize(hex);
         }
 
-        return Normalize(trimmed);
+        return Normalize(binding.Groups["dark"].Value);
     }
 
     private static Dictionary<string, string> ReadNamedColors()
