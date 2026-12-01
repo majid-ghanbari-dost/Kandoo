@@ -910,7 +910,10 @@ jobs:
           # print a warning and still look green, which is the blind-merge failure it exists to stop.
           $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
           if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
-          $output = & scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Rehearse 2>&1
+          # *>&1, not 2>&1: the script confirms with Write-Host (information stream), which
+          # 2>&1 never captures in pwsh 7 — the rehearsal then 'exits 0' with no OK line and
+          # this advisory gate failed falsely on every branch run.
+          $output = & scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Rehearse *>&1
           $output | ForEach-Object { Write-Host $_ }
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::PUBLISH_REHEARSAL_EXIT $LASTEXITCODE"
