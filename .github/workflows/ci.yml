@@ -974,7 +974,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $dir = Join-Path $env:RUNNER_TEMP 'stage2-verify'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
-          gh release download stage2-candidate --repo $env:GITHUB_REPOSITORY --dir $dir --clobber
+          # Download ONLY the two assets under verification — never the delivery archive,
+          # otherwise the archive (republished every run) is pulled into $dir and re-archived
+          # into itself on every publish (self-embedding zip).
+          gh release download stage2-candidate --repo $env:GITHUB_REPOSITORY --dir $dir --clobber --pattern 'Kandoo-Setup-x64.exe' --pattern 'Kandoo-Setup-x64.manifest.txt'
+          if (Test-Path -LiteralPath (Join-Path $dir 'Kandoo-Stage2-Delivery.zip')) {
+            throw 'stage2-verify holds Kandoo-Stage2-Delivery.zip — the verify step pulled too much'
+          }
           $exe = Join-Path $dir 'Kandoo-Setup-x64.exe'
           $manifest = Join-Path $dir 'Kandoo-Setup-x64.manifest.txt'
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "downloaded exe missing: $exe" }
@@ -1018,11 +1024,27 @@ jobs:
             Write-Host "DELIVERY_EXE_BYTES=$($exeItem.Length)"
             $zip = Join-Path $env:RUNNER_TEMP 'Kandoo-Stage2-Delivery.zip'
             if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-            Compress-Archive -Path (Join-Path $dir '*') -DestinationPath $zip -Force -CompressionLevel Optimal
+            # Archive exactly the three known files — never a wildcard over $dir.
+            $shaSums = Join-Path $dir 'SHA256SUMS.txt'
+            $entries = @($exe, $manifest, $shaSums)
+            foreach ($entry in $entries) {
+              if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) { throw "delivery entry missing: $entry" }
+            }
+            Compress-Archive -Path $entries -DestinationPath $zip -Force -CompressionLevel Optimal
             $zipItem = Get-Item -LiteralPath $zip
+            $entryTotal = ($entries | Get-Item | Measure-Object -Property Length -Sum).Sum
+            # Hard ceiling: the archive must be within 1 MiB of the sum of its entries
+            # (the exe dominates and barely deflates) — catches accidental extra content.
+            if ($zipItem.Length -gt ($entryTotal + 1MB)) {
+              Write-Host "::error::DELIVERY_ZIP_TOO_BIG zip=$($zipItem.Length) entries=$entryTotal"
+              throw "delivery archive exceeds its entries by more than 1 MiB"
+            }
+            Write-Host "DELIVERY_ZIP_ENTRIES=$(($entries | ForEach-Object { Split-Path $_ -Leaf }) -join ',')"
+            Write-Host "DELIVERY_ZIP_ENTRY_BYTES=$entryTotal"
             Write-Host "DELIVERY_ZIP_BYTES=$($zipItem.Length)"
             Write-Host "DELIVERY_ZIP_SHA256=$((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
-            Write-Host "DELIVERY_ZIP_PATH=$zip"
+            Write-Host "::notice::DELIVERY_ZIP_BYTES=$($zipItem.Length)"
+            Write-Host "::notice::DELIVERY_ZIP_ENTRIES=$(($entries | ForEach-Object { Split-Path $_ -Leaf }) -join ',')"
             Write-Host 'DELIVERY_ARCHIVE_BUILT'
           } catch {
             Write-Host "::error::DELIVERY_ZIP_FAILED $($_.Exception.Message)"
@@ -1050,14 +1072,16 @@ jobs:
               if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { Fail-Step 'rebuild' "verified exe missing: $exe" }
               if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { Fail-Step 'rebuild' "verified manifest missing: $manifest" }
               $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-              Set-Content -LiteralPath (Join-Path $dir 'SHA256SUMS.txt') -Value "$sha  Kandoo-Setup-x64.exe" -Encoding ascii
-              Compress-Archive -Path (Join-Path $dir '*') -DestinationPath $zip -Force -CompressionLevel Optimal
+              $shaSums = Join-Path $dir 'SHA256SUMS.txt'
+              Set-Content -LiteralPath $shaSums -Value "$sha  Kandoo-Setup-x64.exe" -Encoding ascii
+              Compress-Archive -Path @($exe, $manifest, $shaSums) -DestinationPath $zip -Force -CompressionLevel Optimal
             }
             $zipItem = Get-Item -LiteralPath $zip
             $zipSha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
             Write-Host "DELIVERY_ZIP_BYTES=$($zipItem.Length)"
             Write-Host "DELIVERY_ZIP_SHA256=$zipSha"
-            Write-Host "DELIVERY_ZIP_ENTRIES=$((Get-ChildItem -LiteralPath $dir).Name -join ',')"
+            Write-Host "::notice::DELIVERY_ZIP_BYTES=$($zipItem.Length)"
+            Write-Host "::notice::DELIVERY_ZIP_SHA256=$zipSha"
             $notes = "Delivery archive for the Stage-2 candidate (PR #123), built from $sha7`: exe + sha256 manifest + SHA256SUMS.txt. NOT a released build."
             scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $zip -AssetName 'Kandoo-Stage2-Delivery.zip' -Notes $notes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
             if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { Fail-Step 'publish-script' "Publish-MainArtifact.ps1 exited with $LASTEXITCODE" }
