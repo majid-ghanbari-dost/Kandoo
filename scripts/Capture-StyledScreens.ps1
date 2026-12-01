@@ -211,7 +211,7 @@ function Fill-Step1Fields {
     param($Root, [string[]]$Values, [int]$Attempts = 8)
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
         $edits = Find-EditElements -Root $Root
-        Write-Host "::notice::STYLED_CAPTURE_EDITS attempt=$attempt count=$($edits.Count)"
+        Write-Host "STYLED_CAPTURE_EDITS attempt=$attempt count=$($edits.Count)"
         if ($edits.Count -ge $Values.Count) {
             for ($i = 0; $i -lt $Values.Count; $i++) { [void](Set-EditValueAt -Edit $edits[$i] -Value $Values[$i]) }
             Start-Sleep -Seconds 1
@@ -220,7 +220,7 @@ function Fill-Step1Fields {
             $editsAfter = Find-EditElements -Root $Root
             for ($i = 0; $i -lt $Values.Count; $i++) {
                 $actual = Get-EditValueAt -Edit $editsAfter[$i]
-                Write-Host "::notice::STYLED_FILL_EDIT[$i] value='$actual'"
+                Write-Host "STYLED_FILL_EDIT[$i] value='$actual'"
             }
             return $true
         }
@@ -271,7 +271,7 @@ function Dump-MarkerTexts {
         $value = ''
         try { $value = ($edits[$i].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)).Value }
         catch { $value = '<no value pattern>' }
-        Write-Host "::notice::STYLED_DIAG_${Tag}_EDIT[$i] value='$value'"
+        Write-Host "STYLED_DIAG_${Tag}_EDIT[$i] value='$value'"
     }
     $textCondition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
@@ -290,8 +290,8 @@ function Dump-MarkerTexts {
     $buttons = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
     $buttonNames = @()
     foreach ($button in $buttons) { $buttonNames += $button.Current.Name }
-    Write-Host "::notice::STYLED_DIAG_${Tag}_TEXTS: $($interesting -join ' || ')"
-    Write-Host "::notice::STYLED_DIAG_${Tag}_BUTTONS: $(($buttonNames | Select-Object -First 40) -join ' | ')"
+    Write-Host "STYLED_DIAG_${Tag}_TEXTS: $($interesting -join ' || ')"
+    Write-Host "STYLED_DIAG_${Tag}_BUTTONS: $(($buttonNames | Select-Object -First 40) -join ' | ')"
 }
 
 function Reset-LocalSetupState {
@@ -313,10 +313,10 @@ function Wait-DemoCodeInOutbox {
                 $raw = [System.IO.File]::ReadAllText($log)
                 $ms = [regex]::Matches($raw, '\d{6}')
                 if ($ms.Count -gt 0) { return $ms[$ms.Count - 1].Value }
-                Write-Host "::notice::STYLED_CODEPOLL log readable, no 6-digit code yet (chars=$($raw.Length))"
+                Write-Host "STYLED_CODEPOLL log readable, no 6-digit code yet (chars=$($raw.Length))"
             }
         } catch {
-            Write-Host "::notice::STYLED_CODEPOLL read failed: $($_.Exception.Message)"
+            Write-Host "STYLED_CODEPOLL read failed: $($_.Exception.Message)"
         }
         Start-Sleep -Seconds 1
     }
@@ -369,7 +369,7 @@ foreach ($theme in @('light', 'dark')) {
                     if (Test-ElementExists -Root $rootCheck -Name 'پر کردن') { $advanced = $true; break }
                 }
                 if ($advanced) { break }
-                Write-Host "::notice::STYLED_SEND_LOST-$theme step 1 still visible; re-invoking SEND (retry $retry)"
+                Write-Host "STYLED_SEND_LOST-$theme step 1 still visible; re-invoking SEND (retry $retry)"
                 [void](Invoke-Button -Root (Get-AppRoot -Process $process) -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 10)
             }
         }
@@ -378,14 +378,14 @@ foreach ($theme in @('light', 'dark')) {
             $probeLog = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'outbox\demo-sms.log'
             if (Test-Path -LiteralPath $probeLog) {
                 $probeSize = (Get-Item -LiteralPath $probeLog).Length
-                Write-Host "::notice::STYLED_OUTBOX-$theme exists=true bytes=$probeSize"
+                Write-Host "STYLED_OUTBOX-$theme exists=true bytes=$probeSize"
             } else {
-                Write-Host "::notice::STYLED_OUTBOX-$theme exists=false"
+                Write-Host "STYLED_OUTBOX-$theme exists=false"
             }
             Dump-MarkerTexts -Root (Get-AppRoot -Process $process) -Tag "SEND-$theme"
             $code = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
             if ($null -eq $code) {
-                Write-Host "::notice::STYLED_CODE_RETRY-$theme invoking resend"
+                Write-Host "STYLED_CODE_RETRY-$theme invoking resend"
                 if (Invoke-Button -Root (Get-AppRoot -Process $process) -Name 'ارسال دوباره کد نمایشی' -TimeoutSeconds 10) {
                     Start-Sleep -Seconds 2
                     $code = Wait-DemoCodeInOutbox -TimeoutSeconds 30
@@ -439,7 +439,7 @@ foreach ($theme in @('light', 'dark')) {
                 if ($null -ne $mainFile) {
                     $captured += $mainFile
                     $record.screens += 'Main'
-                    Write-Host "::notice::STYLED_SCREEN_CAPTURED Main/$theme bytes=$($mainFile.Length)"
+                    Write-Host "STYLED_CAPTURED Main/$theme bytes=$($mainFile.Length)"
                 } else {
                     $record.warnings += 'Main frame identical to the pre-finish wizard frame; not captured'
                 }
@@ -459,7 +459,7 @@ foreach ($theme in @('light', 'dark')) {
                     if ($null -ne $reviewFile) {
                         $captured += $reviewFile
                         $record.screens += 'Review'
-                        Write-Host "::notice::STYLED_SCREEN_CAPTURED Review/$theme bytes=$($reviewFile.Length)"
+                        Write-Host "STYLED_CAPTURED Review/$theme bytes=$($reviewFile.Length)"
                     } else {
                         $record.warnings += 'Review frame identical to Main after navigation; not captured'
                     }
@@ -499,7 +499,7 @@ foreach ($theme in @('light', 'dark')) {
             if ($null -ne $productsFile) {
                 $captured += $productsFile
                 $record.screens += 'Products'
-                Write-Host "::notice::STYLED_SCREEN_CAPTURED Products/$theme bytes=$($productsFile.Length)"
+                Write-Host "STYLED_CAPTURED Products/$theme bytes=$($productsFile.Length)"
             } else {
                 $record.warnings += 'Products frame identical to the relaunch frame after navigation; not captured'
             }
@@ -519,7 +519,9 @@ foreach ($theme in @('light', 'dark')) {
     $record.captured = @($record.screens)
     $recordFile = Join-Path $outDir "manifest-$theme.json"
     $record | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $recordFile -Encoding utf8
+    $files = (Get-ChildItem -LiteralPath $outDir -Filter "*-$theme.png" | ForEach-Object { "$($_.Name)($($_.Length))" }) -join ','
     if ($record.warnings.Count -gt 0) { Write-Host "::warning::styled-$theme capture warnings: $($record.warnings -join ' | ')" }
+    Write-Host "::notice::STYLED_RESULT-$theme screens=$($record.screens -join '+') files=$files warnings=$($record.warnings.Count)" 
 }
 
 $summary = [pscustomobject]@{
