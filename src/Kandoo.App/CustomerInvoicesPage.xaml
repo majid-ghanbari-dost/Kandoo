@@ -35,7 +35,7 @@
         <Style x:Key="CardDateStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="TextColor" Value="#5A4630" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
         </Style>
         <Style x:Key="BigAmountStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
@@ -45,7 +45,7 @@
         <Style x:Key="NavLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="TextColor" Value="#8C7B5E" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkMuted}}" />
             <Setter Property="HorizontalTextAlignment" Value="Center" />
         </Style>
         <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">
@@ -61,11 +61,11 @@
                 <Label Text="فاکتورهای من"
                        FontFamily="{StaticResource FontFamilyBold}"
                        FontSize="22"
-                       TextColor="{StaticResource Ink}" />
+                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                 <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630">
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}">
                     <!-- Interim identity-chip actions (Q-C97-02; no board has logout copy):
                          tap = switch account (logout), double-tap = demo LAN URL setting. -->
                     <Label.GestureRecognizers>
@@ -101,17 +101,17 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <StackLayout Grid.Column="0" Orientation="Horizontal" Spacing="0">
                             <Label Text="فاکتور جدید" FontAttributes="Bold" FontSize="16" TextColor="{StaticResource Ink}" />
-                            <Label x:Name="BannerStoreName" Text="" FontSize="16" TextColor="{StaticResource Ink}" />
+                            <Label x:Name="BannerStoreName" Text="" FontSize="16" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </StackLayout>
                         <Label Grid.Column="1"
                                Text="‹"
                                FontSize="20"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                     </Grid>
                 </Border>
 
                 <!-- Search -->
-                <Border Padding="14,0" Stroke="#E2D5AE" StrokeThickness="1.5" BackgroundColor="White">
+                <Border Padding="14,0" Stroke="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkBorder}}" StrokeThickness="1.5" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
@@ -125,7 +125,7 @@
                 <Label x:Name="StatusLabel"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630" />
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
 
                 <!-- Store-grouped invoice cards -->
                 <VerticalStackLayout x:Name="InvoicesList" Spacing="12" />
@@ -153,7 +153,7 @@
                         <Label Text="وقتی از یک فروشگاه کندو خرید کنید و شماره‌ی شما را ثبت کنند، فاکتور همین‌جا ظاهر می‌شود."
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="#5A4630"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                LineHeight="1.9"
                                HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
@@ -162,8 +162,8 @@
         </ScrollView>
 
         <!-- Bottom nav (Customer-Invoices-v2): فاکتورها / فروشگاه‌ها (به‌زودی، غیرفعال) / نقش‌ها -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="White">
-            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="#E2D5AE" HeightRequest="1" VerticalOptions="Start" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}">
+            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkWax}}" HeightRequest="1" VerticalOptions="Start" />
 
             <VerticalStackLayout Grid.Column="0" Spacing="2" Padding="0,6,0,0">
                 <Path Data="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h6"
@@ -181,7 +181,7 @@
             <!-- Disabled until after MVP («به‌زودی») -->
             <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
-                      Stroke="#8C7B5E"
+                      Stroke="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkBorder}}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -197,7 +197,7 @@
                     <TapGestureRecognizer Tapped="OnRolesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
-                      Stroke="#8C7B5E"
+                      Stroke="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkBorder}}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"

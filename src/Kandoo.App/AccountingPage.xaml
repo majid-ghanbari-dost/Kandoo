@@ -30,7 +30,7 @@
                         <Label Text="نمای حرفه‌ای (برای حسابدار)"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="15"
-                               TextColor="{StaticResource Ink}"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                VerticalOptions="Center" />
                     </HorizontalStackLayout>
                     <Button Grid.Column="2"
@@ -88,25 +88,25 @@
 
                 <Label x:Name="StatusLabel"
                        Style="{StaticResource CaptionStyle}"
-                       TextColor="#5A4630" />
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
 
                 <!-- Hub offline / unexpected error state card matching States.dc.html -->
                 <Border x:Name="ErrorStateCard"
                         IsVisible="False"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="{StaticResource Review}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                         StrokeThickness="2"
                         Padding="18">
                     <VerticalStackLayout Spacing="8">
                         <Label x:Name="ErrorTitleLabel"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
-                               TextColor="{StaticResource Review}"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                Text="ارتباط با هاب قطع است" />
                         <Label x:Name="ErrorDetailLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <HorizontalStackLayout Spacing="10">
                             <Button x:Name="RetryAccountingButton"
                                     Style="{StaticResource SecondaryButtonStyle}"
@@ -178,43 +178,43 @@
                           RowDefinitions="Auto,Auto"
                           ColumnSpacing="16"
                           RowSpacing="16">
-                        <Border x:Name="SalesKpiCard" Grid.Column="0" Grid.Row="0" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="SalesKpiCard" Grid.Column="0" Grid.Row="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="6">
-                                <Label x:Name="SalesKpiTitleLabel" Text="فروش امروز" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="SalesKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{StaticResource Ink}" />
-                                <Label x:Name="SalesKpiSubLabel" Text="جمع همه‌ی فاکتورهای امروز" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                                <Label x:Name="SalesKpiTitleLabel" Text="فروش امروز" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="SalesKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Label x:Name="SalesKpiSubLabel" Text="جمع همه‌ی فاکتورهای امروز" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                         </Border>
 
-                        <Border x:Name="ProfitKpiCard" Grid.Column="1" Grid.Row="0" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="ProfitKpiCard" Grid.Column="1" Grid.Row="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="6">
-                                <Label x:Name="ProfitKpiTitleLabel" Text="سود امروز" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="ProfitKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{StaticResource Green}" />
-                                <Label Text="فروش منهای قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                                <Label x:Name="ProfitKpiTitleLabel" Text="سود امروز" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="ProfitKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{AppThemeBinding Light={StaticResource Green}, Dark={StaticResource DarkGreen}}" />
+                                <Label Text="فروش منهای قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                         </Border>
 
-                        <Border x:Name="ReceivablesKpiCard" Grid.Column="0" Grid.Row="1" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="ReceivablesKpiCard" Grid.Column="0" Grid.Row="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="6">
-                                <Label Text="طلب از مشتری‌ها" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="ReceivablesKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{StaticResource Review}" />
-                                <Label x:Name="ReceivablesKpiSubLabel" Text="فاکتورهای پرداخت‌نشده" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                                <Label Text="طلب از مشتری‌ها" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="ReceivablesKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+                                <Label x:Name="ReceivablesKpiSubLabel" Text="فاکتورهای پرداخت‌نشده" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                         </Border>
 
-                        <Border x:Name="StockValueKpiCard" Grid.Column="1" Grid.Row="1" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="StockValueKpiCard" Grid.Column="1" Grid.Row="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="6">
-                                <Label Text="ارزش موجودی انبار" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="StockValueKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{StaticResource Ink}" />
-                                <Label Text="بر پایه‌ی قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                                <Label Text="ارزش موجودی انبار" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="StockValueKpiValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Label Text="بر پایه‌ی قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                         </Border>
                     </Grid>
 
                     <!-- Sales by payment method card -->
                     <Border x:Name="PaymentBreakdownCard"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="18">
                         <VerticalStackLayout Spacing="12">
@@ -222,23 +222,23 @@
                                    Text="فروش امروز به تفکیک روش پرداخت"
                                    FontFamily="{StaticResource FontFamilyBold}"
                                    FontSize="16"
-                                   TextColor="{StaticResource Ink}" />
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                             <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
                                 <VerticalStackLayout Grid.Column="0" Spacing="4">
-                                    <Label Text="کارت‌خوان" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                    <Label x:Name="OverviewCardReaderLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                                    <Label Text="کارت‌خوان" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                    <Label x:Name="OverviewCardReaderLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Text="کارت‌به‌کارت" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                    <Label x:Name="OverviewCardToCardLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                                    <Label Text="کارت‌به‌کارت" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                    <Label x:Name="OverviewCardToCardLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="2" Spacing="4">
-                                    <Label Text="نقدی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                    <Label x:Name="OverviewCashLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                                    <Label Text="نقدی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                    <Label x:Name="OverviewCashLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="3" Spacing="4">
-                                    <Label Text="نسیه / ثبت‌نشده" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                    <Label x:Name="OverviewCreditOrUnknownLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                                    <Label Text="نسیه / ثبت‌نشده" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                    <Label x:Name="OverviewCreditOrUnknownLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                 </VerticalStackLayout>
                             </Grid>
                         </VerticalStackLayout>
@@ -274,7 +274,7 @@
                             FontFamily="{StaticResource FontFamilyBold}"
                             FontSize="14"
                             BackgroundColor="Transparent"
-                            TextColor="{StaticResource Ink}"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                             HorizontalOptions="Start"
                             Padding="0"
                             Clicked="OnOpenInvoicesClicked" />
@@ -296,20 +296,20 @@
                     </Border>
 
                     <Border x:Name="ProLedgerTableCard"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
                             <Grid ColumnDefinitions="65,115,2*,145,145,85"
                                   Padding="16,12"
-                                  BackgroundColor="#FAF2DC">
-                                <Label Grid.Column="0" Text="سند" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="1" Text="تاریخ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="2" Text="شرح" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="3" Text="بدهکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="4" Text="بستانکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="5" Text="منبع" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                                  BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                                <Label Grid.Column="0" Text="سند" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="1" Text="تاریخ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="2" Text="شرح" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="3" Text="بدهکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="4" Text="بستانکار" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="5" Text="منبع" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </Grid>
                             <VerticalStackLayout x:Name="ProLedgerRowsStack" Spacing="0" />
                         </VerticalStackLayout>
@@ -327,7 +327,7 @@
                     <Label x:Name="ProNoteLabel"
                            FontFamily="{StaticResource FontFamilyRegular}"
                            FontSize="13"
-                           TextColor="#5A4630"
+                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                            Text="سندهای خودکار قابل ویرایش نیستند. اصلاح فقط با سند برگشت انجام می‌شود. سند دستی علامت «دستی» دارد و برگشت‌پذیر است." />
                 </VerticalStackLayout>
 
@@ -336,35 +336,35 @@
                                      IsVisible="False"
                                      Spacing="14">
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
-                        <Border x:Name="SrTotalSalesCard" Grid.Column="0" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="SrTotalSalesCard" Grid.Column="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="فروش کل" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="SrTotalSalesValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="24" TextColor="{StaticResource Ink}" />
+                                <Label Text="فروش کل" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="SrTotalSalesValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="24" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border x:Name="SrInvoiceCountCard" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="SrInvoiceCountCard" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="تعداد فاکتور" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="SrInvoiceCountValueLabel" Text="۰" FontFamily="{StaticResource FontFamilyBold}" FontSize="24" TextColor="{StaticResource Ink}" />
+                                <Label Text="تعداد فاکتور" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="SrInvoiceCountValueLabel" Text="۰" FontFamily="{StaticResource FontFamilyBold}" FontSize="24" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border x:Name="SrAverageInvoiceCard" Grid.Column="2" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="SrAverageInvoiceCard" Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="میانگین هر فاکتور" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="SrAverageInvoiceValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="24" TextColor="{StaticResource Ink}" />
+                                <Label Text="میانگین هر فاکتور" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="SrAverageInvoiceValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="24" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                             </VerticalStackLayout>
                         </Border>
                     </Grid>
 
                     <Border x:Name="SrMethodsTableCard"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="*,180" Padding="16,12" BackgroundColor="#FAF2DC">
-                                <Label Grid.Column="0" Text="روش پرداخت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="1" Text="مبلغ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Grid ColumnDefinitions="*,180" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                                <Label Grid.Column="0" Text="روش پرداخت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="1" Text="مبلغ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </Grid>
                             <VerticalStackLayout x:Name="SrMethodsRowsStack" Spacing="0" />
                         </VerticalStackLayout>
@@ -373,18 +373,18 @@
                     <Label Text="پرفروش‌ترین کالاها"
                            FontFamily="{StaticResource FontFamilyBold}"
                            FontSize="16"
-                           TextColor="{StaticResource Ink}" />
+                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
                     <Border x:Name="SrTopProductsTableCard"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12" BackgroundColor="#FAF2DC">
-                                <Label Grid.Column="0" Text="کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="1" Text="تعداد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="2" Text="مبلغ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                                <Label Grid.Column="0" Text="کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="1" Text="تعداد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="2" Text="مبلغ" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </Grid>
                             <VerticalStackLayout x:Name="SrTopProductsRowsStack" Spacing="0" />
                         </VerticalStackLayout>
@@ -396,29 +396,29 @@
                                      IsVisible="False"
                                      Spacing="14">
                     <Border x:Name="RecTotalCard"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="18">
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="جمع طلب" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                            <Label x:Name="RecTotalValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="28" TextColor="{StaticResource Review}" />
-                            <Label x:Name="RecSubNoteLabel" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                            <Label Text="جمع طلب" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="RecTotalValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="28" TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+                            <Label x:Name="RecSubNoteLabel" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                         </VerticalStackLayout>
                     </Border>
 
                     <Border x:Name="RecTableCard"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="2*,130,140,140,120" Padding="16,12" BackgroundColor="#FAF2DC">
-                                <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Grid ColumnDefinitions="2*,130,140,140,120" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                                <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </Grid>
                             <VerticalStackLayout x:Name="RecRowsStack" Spacing="0" />
                         </VerticalStackLayout>
@@ -430,32 +430,32 @@
                                      IsVisible="False"
                                      Spacing="14">
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                        <Border x:Name="InvTotalValueCard" Grid.Column="0" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="InvTotalValueCard" Grid.Column="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="ارزش کل موجودی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="InvTotalValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{StaticResource Ink}" />
-                                <Label Text="بر پایه‌ی قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                                <Label Text="ارزش کل موجودی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="InvTotalValueLabel" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Label Text="بر پایه‌ی قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border x:Name="InvUnpricedCountCard" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#F0E4C2" StrokeThickness="1" Padding="16">
+                        <Border x:Name="InvUnpricedCountCard" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="16">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="کالاهای بدون قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="#5A4630" />
-                                <Label x:Name="InvUnpricedCountLabel" Text="۰" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{StaticResource Review}" />
-                                <Label Text="در ارزش نیامده‌اند" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                                <Label Text="کالاهای بدون قیمت خرید" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="InvUnpricedCountLabel" Text="۰" FontFamily="{StaticResource FontFamilyBold}" FontSize="26" TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+                                <Label Text="در ارزش نیامده‌اند" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                         </Border>
                     </Grid>
 
                     <Border x:Name="InvGroupTableCard"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="0">
                         <VerticalStackLayout Spacing="0">
-                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12" BackgroundColor="#FAF2DC">
-                                <Label Grid.Column="0" Text="گروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="1" Text="تعداد کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                                <Label Grid.Column="2" Text="ارزش" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                            <Grid ColumnDefinitions="2*,120,160" Padding="16,12" BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                                <Label Grid.Column="0" Text="گروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="1" Text="تعداد کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label Grid.Column="2" Text="ارزش" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             </Grid>
                             <VerticalStackLayout x:Name="InvGroupRowsStack" Spacing="0" />
                         </VerticalStackLayout>
@@ -463,7 +463,7 @@
 
                     <Label FontFamily="{StaticResource FontFamilyRegular}"
                            FontSize="13"
-                           TextColor="#5A4630"
+                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                            Text="موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید." />
                 </VerticalStackLayout>
             </VerticalStackLayout>

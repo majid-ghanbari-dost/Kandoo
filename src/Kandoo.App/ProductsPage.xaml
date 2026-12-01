@@ -49,14 +49,14 @@
 
                 <!-- Search input matching Products.dc.html -->
                 <Border x:Name="SearchBorder"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#C9B88E"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                        Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="8,2">
                     <Entry x:Name="SearchEntry"
-                           BackgroundColor="#FFFFFF"
-                           TextColor="{StaticResource Ink}"
-                           PlaceholderColor="#5A4630"
+                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                           PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                            FontFamily="{StaticResource FontFamilyRegular}"
                            FontSize="16"
                            MinimumHeightRequest="44"
@@ -112,24 +112,24 @@
 
                 <Label x:Name="StatusLabel"
                        Style="{StaticResource CaptionStyle}"
-                       TextColor="#5A4630" />
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
 
                 <!-- Products table card matching Products.dc.html -->
                 <Border x:Name="TableCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="0">
                     <VerticalStackLayout Spacing="0">
                         <Grid ColumnDefinitions="90,2*,140,100,140,90"
                               Padding="16,12"
-                              BackgroundColor="#FAF2DC">
-                            <Label Grid.Column="0" Text="کد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="1" Text="نام" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="2" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="3" Text="موجودی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="4" Text="وضعیت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="5" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" HorizontalTextAlignment="Center" />
+                              BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                            <Label Grid.Column="0" Text="کد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="1" Text="نام" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="2" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="3" Text="موجودی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="4" Text="وضعیت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="5" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" HorizontalTextAlignment="Center" />
                         </Grid>
                         <VerticalStackLayout x:Name="ProductItems" Spacing="0" />
                     </VerticalStackLayout>
@@ -138,8 +138,8 @@
                 <!-- Empty / Error state card -->
                 <Border x:Name="EmptyState"
                         IsVisible="False"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="28">
                     <VerticalStackLayout HorizontalOptions="Center"
@@ -150,12 +150,12 @@
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptyStateSubtitleLabel"
                                Style="{StaticResource BodyStyle}"
-                               TextColor="#5A4630"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                Text="فهرست کالاها برای این فیلتر خالی است."
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptyStateErrorLabel"
                                Style="{StaticResource CaptionStyle}"
-                               TextColor="{StaticResource Review}"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                HorizontalTextAlignment="Center"
                                MaxLines="4" />
                         <HorizontalStackLayout Spacing="10"
@@ -186,7 +186,7 @@
                 <Label Text="کالای «قیمت ناقص» تا ثبت قیمت قابل فروش نیست."
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630" />
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

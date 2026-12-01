@@ -26,7 +26,7 @@
     <Color x:Key="DarkPage">#1F1710</Color>
     <Color x:Key="DarkCard">#2A221C</Color>
     <Color x:Key="DarkInput">#322820</Color>
-    <Color x:Key="DarkBorder">#4A3E31</Color>
+    <Color x:Key="DarkBorder">#8C7A68</Color>
     <Color x:Key="DarkText">#F4EBDD</Color>
     <Color x:Key="DarkMuted">#B9AC93</Color>
     <Color x:Key="DarkMutedDeep">#CDBC9F</Color>

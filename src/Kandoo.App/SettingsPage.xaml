@@ -29,25 +29,25 @@
 
                 <Label x:Name="StatusLabel"
                        Style="{StaticResource CaptionStyle}"
-                       TextColor="#5A4630" />
+                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
                 <!-- Hub offline / error state card matching States.dc.html -->
                 <Border x:Name="ErrorStateCard"
                         IsVisible="False"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="{StaticResource Review}"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                         StrokeThickness="2"
                         Padding="18">
                     <VerticalStackLayout Spacing="8">
                         <Label x:Name="ErrorTitleLabel"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
-                               TextColor="{StaticResource Review}"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                Text="ارتباط با هاب قطع است" />
                         <Label x:Name="ErrorDetailLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <HorizontalStackLayout Spacing="10">
                             <Button x:Name="RetryStatusButton"
                                     Style="{StaticResource SecondaryButtonStyle}"
@@ -66,56 +66,56 @@
                         </HorizontalStackLayout>
                         <Label x:Name="CopyStatusLabel"
                                Style="{StaticResource CaptionStyle}"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- Card 1: Hub status matching Settings.dc.html -->
                 <Border x:Name="HubStatusCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="وضعیت هاب"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                            <Label x:Name="HubVersionValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                            <Label Grid.Column="0" Text="نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="HubVersionValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="آخرین هماهنگی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                            <Label x:Name="HubLastSyncValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                            <Label Grid.Column="0" Text="آخرین هماهنگی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="HubLastSyncValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="آخرین پشتیبان‌گیری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                            <Label x:Name="HubLastBackupValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                            <Label Grid.Column="0" Text="آخرین پشتیبان‌گیری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="HubLastBackupValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="فضای خالی دیسک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                            <Label x:Name="HubFreeDiskValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                            <Label Grid.Column="0" Text="فضای خالی دیسک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="HubFreeDiskValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="پیامک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                            <Label x:Name="HubSmsStateValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" />
+                            <Label Grid.Column="0" Text="پیامک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="HubSmsStateValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label Text="صف همگام‌سازی ابر" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                                <Label x:Name="SyncDetailValueLabel" Text="پس از اتصال به هاب بررسی می‌شود." FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" />
+                                <Label Text="صف همگام‌سازی ابر" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="SyncDetailValueLabel" Text="پس از اتصال به هاب بررسی می‌شود." FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                             <Border x:Name="SyncChipBadge"
                                     Grid.Column="1"
@@ -130,16 +130,16 @@
                                        TextColor="#FFFFFF" />
                             </Border>
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label Text="دریافت نسخهٔ جدید (بدون ردیابی)" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                                <Label Text="دریافت نسخهٔ جدید (بدون ردیابی)" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                                 <Label x:Name="UpdateDownloadStatusLabel"
                                        Text="کندو هیچ بررسی خودکار یا ردیابی پس‌زمینه ندارد؛ فقط با کلیک شما باز می‌شود."
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="12.5"
-                                       TextColor="#5A4630" />
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
                                     x:Name="OpenLatestReleaseButton"
@@ -154,15 +154,15 @@
                                     Clicked="OnOpenLatestReleaseClicked"
                                     SemanticProperties.Description="باز کردن صفحه دانلود دستی آخرین نسخه بدون ردیابی" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label Text="پوشهٔ گزارش‌های خطا و تشخیصی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                                <Label Text="پوشهٔ گزارش‌های خطا و تشخیصی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                                 <Label x:Name="LogsDirectoryValueLabel"
                                        Style="{StaticResource DeviceIdStyle}"
                                        FontSize="12.5"
-                                       TextColor="#5A4630"
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        SemanticProperties.Description="مسیر پوشه گزارش‌های خطا روی دستگاه" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
@@ -184,12 +184,12 @@
                              half — what version is running and whether a newer one exists. -->
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label Text="بررسی نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
+                                <Label Text="بررسی نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                                 <Label x:Name="AppVersionStatusLabel"
                                        Text="نسخه فعلی: —"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="12.5"
-                                       TextColor="#5A4630" />
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
                                     x:Name="CheckVersionButton"
@@ -209,24 +209,24 @@
 
                 <!-- Card 2: Store Profile (C-WIN-B #3) -->
                 <Border x:Name="StoreProfileCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
                         <Label Text="مشخصات فروشگاه"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                             <VerticalStackLayout Grid.Column="0" Spacing="4">
-                                <Label Text="نام فروشگاه" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                                <Border x:Name="StoreNameBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Label Text="نام فروشگاه" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Border x:Name="StoreNameBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="StoreNameEntry"
-                                           BackgroundColor="#FFFFFF"
-                                           TextColor="{StaticResource Ink}"
-                                           PlaceholderColor="#5A4630"
+                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                           PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="15"
                                            MinimumHeightRequest="44"
@@ -235,12 +235,12 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="نام مدیر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                                <Border x:Name="ManagerNameBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Label Text="نام مدیر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Border x:Name="ManagerNameBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="ManagerNameEntry"
-                                           BackgroundColor="#FFFFFF"
-                                           TextColor="{StaticResource Ink}"
-                                           PlaceholderColor="#5A4630"
+                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                           PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="15"
                                            MinimumHeightRequest="44"
@@ -251,13 +251,13 @@
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                             <VerticalStackLayout Grid.Column="0" Spacing="4">
-                                <Label Text="موبایل مدیر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                                <Border x:Name="ManagerPhoneBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Label Text="موبایل مدیر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Border x:Name="ManagerPhoneBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="ManagerPhoneEntry"
                                            Keyboard="Telephone"
-                                           BackgroundColor="#FFFFFF"
-                                           TextColor="{StaticResource Ink}"
-                                           PlaceholderColor="#5A4630"
+                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                           PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="15"
                                            MinimumHeightRequest="44"
@@ -266,13 +266,13 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="شناسه فروشگاه در هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                                <Border x:Name="StoreIdBorder" BackgroundColor="#FAF5E6" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Label Text="شناسه فروشگاه در هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Border x:Name="StoreIdBorder" BackgroundColor="{AppThemeBinding Light=#FAF5E6, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="StoreIdValueEntry"
                                            IsReadOnly="True"
                                            FlowDirection="LeftToRight"
-                                           BackgroundColor="#FAF5E6"
-                                           TextColor="{StaticResource Ink}"
+                                           BackgroundColor="{AppThemeBinding Light=#FAF5E6, Dark={StaticResource DarkInput}}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="13"
                                            MinimumHeightRequest="44" />
@@ -300,21 +300,21 @@
                         <Label x:Name="StoreProfileStatusLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13.5"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- Card 3: Faraz SMS matching Settings.dc.html -->
                 <Border x:Name="SmsCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
                         <Label Text="پیامک (فراز اس‌ام‌اس)"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
                         <HorizontalStackLayout Spacing="8">
                             <CheckBox x:Name="SmsEnabledCheckBox"
@@ -322,18 +322,18 @@
                             <Label Text="ارسال پیامک فاکتور فعال باشد"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="15"
-                                   TextColor="{StaticResource Ink}"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                    VerticalOptions="Center" />
                         </HorizontalStackLayout>
 
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="کلید دسترسی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                            <Border x:Name="SmsApiKeyBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                            <Label Text="کلید دسترسی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Border x:Name="SmsApiKeyBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                 <Entry x:Name="SmsApiKeyEntry"
                                        IsPassword="True"
-                                       BackgroundColor="#FFFFFF"
-                                       TextColor="{StaticResource Ink}"
-                                       PlaceholderColor="#5A4630"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="15"
                                        MinimumHeightRequest="44"
@@ -342,12 +342,12 @@
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="خط فرستنده" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                            <Border x:Name="SmsSenderLineBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                            <Label Text="خط فرستنده" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Border x:Name="SmsSenderLineBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                 <Entry x:Name="SmsSenderLineEntry"
-                                       BackgroundColor="#FFFFFF"
-                                       TextColor="{StaticResource Ink}"
-                                       PlaceholderColor="#5A4630"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="16"
                                        MinimumHeightRequest="44"
@@ -356,13 +356,13 @@
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="شماره‌ی من برای ارسال آزمایشی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                            <Border x:Name="SmsTestPhoneBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                            <Label Text="شماره‌ی من برای ارسال آزمایشی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Border x:Name="SmsTestPhoneBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                 <Entry x:Name="SmsTestPhoneEntry"
                                        Keyboard="Telephone"
-                                       BackgroundColor="#FFFFFF"
-                                       TextColor="{StaticResource Ink}"
-                                       PlaceholderColor="#5A4630"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="16"
                                        MinimumHeightRequest="44"
@@ -371,10 +371,10 @@
                         </VerticalStackLayout>
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="موجودی پنل" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                            <Label x:Name="SmsBalanceValueLabel" Grid.Column="1" Text="حالت outbox محلی (بدون استعلام شبکه‌ای)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                            <Label Grid.Column="0" Text="موجودی پنل" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="SmsBalanceValueLabel" Grid.Column="1" Text="حالت outbox محلی (بدون استعلام شبکه‌ای)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <HorizontalStackLayout Spacing="12">
                             <Button x:Name="SaveSmsSettingsButton"
@@ -396,30 +396,30 @@
                         <Label x:Name="OutboxValueLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13.5"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- Card 4: Backup & Restore matching Settings.dc.html -->
                 <Border x:Name="BackupCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
                         <Label Text="پشتیبان‌گیری"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="مسیر ذخیره" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                            <Border x:Name="BackupPathBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                            <Label Text="مسیر ذخیره" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Border x:Name="BackupPathBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                 <Entry x:Name="BackupPathEntry"
                                        FlowDirection="LeftToRight"
-                                       BackgroundColor="#FFFFFF"
-                                       TextColor="{StaticResource Ink}"
-                                       PlaceholderColor="#5A4630"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="15"
                                        MinimumHeightRequest="44"
@@ -428,10 +428,10 @@
                         </VerticalStackLayout>
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="زمان‌بندی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="#5A4630" />
-                            <Label x:Name="BackupScheduleValueLabel" Grid.Column="1" Text="هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
+                            <Label Grid.Column="0" Text="زمان‌بندی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="BackupScheduleValueLabel" Grid.Column="1" Text="هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <HorizontalStackLayout Spacing="12">
                             <Button x:Name="BackupNowButton"
@@ -442,13 +442,13 @@
                                     Text="پشتیبان‌گیری الان"
                                     Clicked="OnBackupClicked" />
                             <Border x:Name="RestoreButtonBorder"
-                                    BackgroundColor="#FFFFFF"
-                                    Stroke="{StaticResource Review}"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                    Stroke="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                     StrokeThickness="2"
                                     Padding="0">
                                 <Button x:Name="RestoreBackupButton"
-                                        BackgroundColor="#FFFFFF"
-                                        TextColor="{StaticResource Review}"
+                                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                         FontFamily="{StaticResource FontFamilyBold}"
                                         FontSize="16"
                                         MinimumHeightRequest="48"
@@ -461,27 +461,27 @@
 
                         <Label FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13"
-                               TextColor="{StaticResource Review}"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                Text="بازیابی، اطلاعات فعلی را با نسخه‌ی پشتیبان جایگزین می‌کند. قبل از اجرا یک پشتیبان تازه ساخته می‌شود و تأیید دوباره خواسته می‌شود." />
 
                         <Label x:Name="BackupValueLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13.5"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- Card 5: Printer & Capture Settings (C-WIN-B #3) -->
                 <Border x:Name="PrinterCaptureCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
                         <Label Text="چاپگر و دریافت خودکار چاپ"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
                         <HorizontalStackLayout Spacing="8">
                             <CheckBox x:Name="DefaultPrintCheckBox"
@@ -489,17 +489,17 @@
                             <Label Text="چاپ کاغذی فاکتور مشتری به صورت پیش‌فرض پیشنهاد شود (فاکتور دیجیتال همیشه ارسال می‌شود)"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="14.5"
-                                   TextColor="{StaticResource Ink}"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                    VerticalOptions="Center" />
                         </HorizontalStackLayout>
 
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="نام چاپگر ویندوز (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                            <Border x:Name="PrinterNameBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                            <Label Text="نام چاپگر ویندوز (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Border x:Name="PrinterNameBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                 <Entry x:Name="PrinterNameEntry"
-                                       BackgroundColor="#FFFFFF"
-                                       TextColor="{StaticResource Ink}"
-                                       PlaceholderColor="#5A4630"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="15"
                                        MinimumHeightRequest="44"
@@ -513,19 +513,19 @@
                             <Label Text="دریافت خودکار چاپ به صف بازبینی (Capture) فعال باشد"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="15"
-                                   TextColor="{StaticResource Ink}"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                    VerticalOptions="Center" />
                         </HorizontalStackLayout>
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                             <VerticalStackLayout Grid.Column="0" Spacing="4">
-                                <Label Text="پوشهٔ اسپول چاپگر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                                <Border x:Name="SpoolDirBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Label Text="پوشهٔ اسپول چاپگر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Border x:Name="SpoolDirBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="SpoolDirectoryEntry"
                                            FlowDirection="LeftToRight"
-                                           BackgroundColor="#FFFFFF"
-                                           TextColor="{StaticResource Ink}"
-                                           PlaceholderColor="#5A4630"
+                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                           PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="13.5"
                                            MinimumHeightRequest="44" />
@@ -533,13 +533,13 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="پوشهٔ ذخیرهٔ چاپ‌های دریافتی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{StaticResource Ink}" />
-                                <Border x:Name="CaptureDirBorder" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
+                                <Label Text="پوشهٔ ذخیرهٔ چاپ‌های دریافتی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Border x:Name="CaptureDirBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CaptureDirectoryEntry"
                                            FlowDirection="LeftToRight"
-                                           BackgroundColor="#FFFFFF"
-                                           TextColor="{StaticResource Ink}"
-                                           PlaceholderColor="#5A4630"
+                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                           PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="13.5"
                                            MinimumHeightRequest="44" />
@@ -558,7 +558,7 @@
                             <Label x:Name="CaptureQueueCountLabel"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13.5"
-                                   TextColor="#5A4630"
+                                   TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                    VerticalOptions="Center" />
                         </HorizontalStackLayout>
                     </VerticalStackLayout>
@@ -569,24 +569,24 @@
                      data-mode toggle, states gallery, diagnostic bundle and role switch
                      all live here now. -->
                 <Border x:Name="DiagnosticsCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
                         <Label Text="عیب‌یابی و ابزار توسعه‌دهنده"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <Label Text="این بخش برای اتصال دستی و عیب‌یابی است؛ استفادهٔ روزمره لازم نیست."
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
                         <Label Text="منبع دادهٔ صف بازبینی"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="14"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <HorizontalStackLayout Spacing="8">
                             <Button x:Name="DiagnosticsDemoButton"
                                     Style="{StaticResource SecondaryButtonStyle}"
@@ -603,24 +603,24 @@
                         </HorizontalStackLayout>
                         <Label x:Name="DiagnosticsModeLabel"
                                Style="{StaticResource CaptionStyle}"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Label Text="اتصال دستی به Hub"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="14"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <Border x:Name="DiagnosticsHubUrlBorder"
-                                BackgroundColor="#FFFFFF"
-                                Stroke="#C9B88E"
+                                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                                 StrokeThickness="1"
                                 StrokeShape="RoundRectangle 8"
                                 Padding="12,0">
                             <Entry x:Name="DiagnosticsHubUrlEntry"
-                                   BackgroundColor="#FFFFFF"
-                                   TextColor="{StaticResource Ink}"
-                                   PlaceholderColor="#5A4630"
+                                   BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="15"
                                    MinimumHeightRequest="44"
@@ -628,30 +628,30 @@
                                    Keyboard="Url" />
                         </Border>
                         <Border x:Name="DiagnosticsStoreIdBorder"
-                                BackgroundColor="#FFFFFF"
-                                Stroke="#C9B88E"
+                                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                                 StrokeThickness="1"
                                 StrokeShape="RoundRectangle 8"
                                 Padding="12,0">
                             <Entry x:Name="DiagnosticsStoreIdEntry"
-                                   BackgroundColor="#FFFFFF"
-                                   TextColor="{StaticResource Ink}"
-                                   PlaceholderColor="#5A4630"
+                                   BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="15"
                                    MinimumHeightRequest="44"
                                    Placeholder="شناسهٔ فروشگاه" />
                         </Border>
                         <Border x:Name="DiagnosticsTokenBorder"
-                                BackgroundColor="#FFFFFF"
-                                Stroke="#C9B88E"
+                                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                                 StrokeThickness="1"
                                 StrokeShape="RoundRectangle 8"
                                 Padding="12,0">
                             <Entry x:Name="DiagnosticsTokenEntry"
-                                   BackgroundColor="#FFFFFF"
-                                   TextColor="{StaticResource Ink}"
-                                   PlaceholderColor="#5A4630"
+                                   BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="15"
                                    MinimumHeightRequest="44"
@@ -672,9 +672,9 @@
                         </HorizontalStackLayout>
                         <Label x:Name="DiagnosticsStatusLabel"
                                Style="{StaticResource CaptionStyle}"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <HorizontalStackLayout Spacing="8">
                             <Button x:Name="DiagnosticsStatesButton"
@@ -689,11 +689,11 @@
                                     Clicked="OnDiagnosticsCopyBundleClicked" />
                         </HorizontalStackLayout>
 
-                        <BoxView HeightRequest="1" Color="#F0E4C2" />
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
                         <Label Text="نقش برنامه"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="14"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <Button x:Name="ChangeRoleButton"
                                 Style="{StaticResource SecondaryButtonStyle}"
                                 CornerRadius="8"

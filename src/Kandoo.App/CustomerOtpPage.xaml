@@ -22,7 +22,7 @@
         <Style x:Key="BoardLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="TextColor" Value="#5A4630" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
             <Setter Property="FontAttributes" Value="Bold" />
         </Style>
         <Style x:Key="BoardInputStyle" TargetType="Entry">
@@ -52,7 +52,7 @@
         <Style x:Key="FooterNoteStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="TextColor" Value="#5A4630" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
             <Setter Property="HorizontalTextAlignment" Value="Center" />
             <Setter Property="LineHeight" Value="1.9" />
         </Style>
@@ -67,11 +67,11 @@
                     <Label Text="ورود به کندو"
                            FontFamily="{StaticResource FontFamilyBold}"
                            FontSize="22"
-                           TextColor="{StaticResource Ink}" />
+                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                     <Label Text="فاکتورهای خریدتان یک‌جا"
                            FontFamily="{StaticResource FontFamilyRegular}"
                            FontSize="13"
-                           TextColor="#5A4630" />
+                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                 </VerticalStackLayout>
                 <!-- Board measures the mark at 34 x 34 (Customer-Login-v2 header). -->
                 <Image Grid.Column="1"
@@ -89,7 +89,7 @@
                 </Border.StrokeShape>
                 <VerticalStackLayout Spacing="12">
                     <Label Text="شماره‌ی موبایل" Style="{StaticResource BoardLabelStyle}" />
-                    <Border Padding="14,0" Stroke="#E2D5AE" StrokeThickness="1.5">
+                    <Border Padding="14,0" Stroke="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkBorder}}" StrokeThickness="1.5">
                         <Border.StrokeShape>
                             <RoundRectangle CornerRadius="12" />
                         </Border.StrokeShape>
@@ -105,7 +105,7 @@
                             Clicked="OnSendCodeClicked"
                             SemanticProperties.Description="ارسال کد تأیید به شماره‌ی موبایل" />
                     <Label Text="کد تأیید" Style="{StaticResource BoardLabelStyle}" />
-                    <Border Padding="14,0" Stroke="#E2D5AE" StrokeThickness="1.5">
+                    <Border Padding="14,0" Stroke="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkBorder}}" StrokeThickness="1.5">
                         <Border.StrokeShape>
                             <RoundRectangle CornerRadius="12" />
                         </Border.StrokeShape>
@@ -134,11 +134,11 @@
                     <Label Text="تعداد دفعات دریافت کد تمام شد"
                            FontFamily="{StaticResource FontFamilyBold}"
                            FontSize="18"
-                           TextColor="{StaticResource Review}" />
+                           TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
                     <Label Text="برای این شماره دو بار کد فرستاده شده است. برای ادامه، به پشتیبانی کندو در تلگرام پیام بدهید. نیازی نیست دوباره تلاش کنید."
                            FontFamily="{StaticResource FontFamilyRegular}"
                            FontSize="14"
-                           TextColor="{StaticResource Ink}"
+                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                            LineHeight="1.9" />
                     <Button x:Name="SupportButton"
                             Style="{StaticResource HoneyButtonStyle}"

@@ -93,7 +93,7 @@ public sealed class DesignTokenThemeContrastTests
             ("DarkMutedDeep", "DarkInput"),
             ("DarkReview", "DarkCard"),
             ("DarkReview", "DarkInput"),
-            ("DarkReview", "DarkPage"),
+            ("DarkReview", "DarkPage"),   // border vs page
             ("Ink", "Honey"),        // primary button is identical in both themes
             ("Cream", "Green"),      // done check / success chip
             ("Cream", "Review"),     // danger button / danger chip
@@ -120,6 +120,10 @@ public sealed class DesignTokenThemeContrastTests
             ("Honey", "DarkPage", "dark"),
             ("Honey", "DarkInput", "dark"),
             ("DarkReview", "DarkCard", "dark"),
+            ("DarkBorder", "DarkCard", "dark"),   // card/row border vs surface (WCAG 1.4.11)
+            ("DarkBorder", "DarkInput", "dark"),  // input border vs surface
+            ("DarkBorder", "DarkWax", "dark"),    // border vs shared wax-style dark surface
+            ("DarkBorder", "DarkPage", "dark"),   // border vs page
         })
         {
             var ratio = Contrast(t[fg], t[bg]);

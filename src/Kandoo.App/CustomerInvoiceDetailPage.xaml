@@ -17,7 +17,7 @@
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="14" />
-            <Setter Property="TextColor" Value="#5A4630" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
         </Style>
         <Style x:Key="RowValueStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
@@ -48,7 +48,7 @@
         <Style x:Key="NavLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="TextColor" Value="#8C7B5E" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkMuted}}" />
             <Setter Property="HorizontalTextAlignment" Value="Center" />
         </Style>
         <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">
@@ -67,7 +67,7 @@
                     Padding="4,0"
                     Margin="0,0,8,0"
                     BackgroundColor="Transparent"
-                    TextColor="{StaticResource Ink}"
+                    TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                     Clicked="OnBackClicked"
                     SemanticProperties.Description="بازگشت" />
             <VerticalStackLayout Grid.Column="1" Spacing="2">
@@ -75,11 +75,11 @@
                        Text="فاکتور"
                        FontFamily="{StaticResource FontFamilyBold}"
                        FontSize="22"
-                       TextColor="{StaticResource Ink}" />
+                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                 <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630">
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}">
                     <!-- Interim identity-chip actions (Q-C97-02): tap = switch account,
                          double-tap = demo LAN URL setting. Same as the invoices page. -->
                     <Label.GestureRecognizers>
@@ -97,7 +97,7 @@
                 <Label x:Name="StatusLabel"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630" />
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
 
                 <!-- Store identity -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -114,11 +114,11 @@
                                Text=""
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <Label Text="فاکتور دیجیتال کندو"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                     </VerticalStackLayout>
                 </Grid>
 
@@ -166,7 +166,7 @@
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="8">
-                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" TextColor="{StaticResource Review}" />
+                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
                         <VerticalStackLayout x:Name="GapsList" Spacing="6" />
                     </VerticalStackLayout>
                 </Border>
@@ -186,8 +186,8 @@
         </ScrollView>
 
         <!-- Bottom nav -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="White">
-            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="#E2D5AE" HeightRequest="1" VerticalOptions="Start" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}">
+            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkWax}}" HeightRequest="1" VerticalOptions="Start" />
 
             <VerticalStackLayout Grid.Column="0" Spacing="2" Padding="0,6,0,0">
                 <VerticalStackLayout.GestureRecognizers>
@@ -207,7 +207,7 @@
 
             <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
-                      Stroke="#8C7B5E"
+                      Stroke="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkBorder}}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -223,7 +223,7 @@
                     <TapGestureRecognizer Tapped="OnRolesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
-                      Stroke="#8C7B5E"
+                      Stroke="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkBorder}}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
