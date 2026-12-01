@@ -1,0 +1,143 @@
+{
+  "generated_utc": "2026-12-01T21:59:50Z",
+  "installed_from": "D:\\a\\Kandoo\\Kandoo\\packaging\\HubPilot\\Output\\Kandoo-Setup-x64.exe",
+  "install_dir": "C:\\KandooStage2Evidence",
+  "working_area": "1024x720",
+  "images": [
+    {
+      "file": "Setup-light.png",
+      "theme": "light",
+      "caption": "Setup step 1, default frame",
+      "bounds": "880x656",
+      "bytes": 34173,
+      "sha256": "7069cb26ccc5b3c205d3c1d93bf33d3e4723abc1e42e00224545ab35b3efb41a"
+    },
+    {
+      "file": "SetupMinAttempt-light.png",
+      "theme": "light",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 28482,
+      "sha256": "d31cd9f2d4152995146fdbca3b99dbe6f7d3ff2026db2a756098488c7ad1b565"
+    },
+    {
+      "file": "SetupStep2-light.png",
+      "theme": "light",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 39248,
+      "sha256": "6b5a3dc334327ec47372bb414071466299f04a0509502f36a2da3793226ae961"
+    },
+    {
+      "file": "SetupStep3-light.png",
+      "theme": "light",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 39357,
+      "sha256": "a4f6394504b49ffb9c668ae138104b1368a0f481f19f0847ea73f3deb8d0c470"
+    },
+    {
+      "file": "Main-light.png",
+      "theme": "light",
+      "caption": "Store workspace, default 1280 x 800",
+      "bounds": "1100x720",
+      "bytes": 34547,
+      "sha256": "9260f886906703a4818b7698fe32b595fa3e405e10066e0b1ae4c78a8be17576"
+    },
+    {
+      "file": "MainMin-light.png",
+      "theme": "light",
+      "caption": "Store workspace, minimum 1100 x 720",
+      "bounds": "1100x720",
+      "bytes": 34547,
+      "sha256": "9260f886906703a4818b7698fe32b595fa3e405e10066e0b1ae4c78a8be17576"
+    },
+    {
+      "file": "MainBelowMin-light.png",
+      "theme": "light",
+      "caption": "Main below-min resize (clamped)",
+      "bounds": "1100x720",
+      "bytes": 34547,
+      "sha256": "9260f886906703a4818b7698fe32b595fa3e405e10066e0b1ae4c78a8be17576"
+    },
+    {
+      "file": "MainMax-light.png",
+      "theme": "light",
+      "caption": "Store workspace, maximized (work area)",
+      "bounds": "1040x736",
+      "bytes": 34621,
+      "sha256": "c4108a8026b7d36adda36dc0ab7fd8aa5ea69a4fdcf3b9ef0e59f2d6ce138dda"
+    },
+    {
+      "file": "Setup-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 1, default frame",
+      "bounds": "960x656",
+      "bytes": 32751,
+      "sha256": "ba75b806c6f1ad90198edc554e1e3c2f0b0ac67eff4a9516977604761e197995"
+    },
+    {
+      "file": "SetupMinAttempt-dark.png",
+      "theme": "dark",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 28278,
+      "sha256": "49eb25ac11be948df197658efb698e9ae80eefcd23a7e675c5f1b7dd17740539"
+    },
+    {
+      "file": "SetupStep2-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 38847,
+      "sha256": "2b8947794a38b679b20ffb144a49ffac8a0b7ce558822251a2c40faf9e3ddfa3"
+    },
+    {
+      "file": "SetupStep3-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 39117,
+      "sha256": "a1020152d5aadd237a651f66b987374f473e5e3077272e9f1a090c9cf54860c4"
+    },
+    {
+      "file": "Main-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, default 1280 x 800",
+      "bounds": "1100x720",
+      "bytes": 35429,
+      "sha256": "4a909aa5ba318f9f923633ccb3bc766a3e1928efafc82b81b7053cfca23f6f7a"
+    },
+    {
+      "file": "MainMin-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, minimum 1100 x 720",
+      "bounds": "1100x720",
+      "bytes": 35429,
+      "sha256": "4a909aa5ba318f9f923633ccb3bc766a3e1928efafc82b81b7053cfca23f6f7a"
+    },
+    {
+      "file": "MainBelowMin-dark.png",
+      "theme": "dark",
+      "caption": "Main below-min resize (clamped)",
+      "bounds": "1100x720",
+      "bytes": 35429,
+      "sha256": "4a909aa5ba318f9f923633ccb3bc766a3e1928efafc82b81b7053cfca23f6f7a"
+    },
+    {
+      "file": "MainMax-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, maximized (work area)",
+      "bounds": "1040x736",
+      "bytes": 35530,
+      "sha256": "9c4faf6431fb7e0a576148ac4c8bf1b034d46a783444a9ee13238ef04836ff5b"
+    }
+  ],
+  "notes": [
+    "Frames are PrintWindow (PW_RENDERFULLCONTENT) captures of the silent-INSTALLED app window (title bar included); no other window or desktop pixel is sampled (CopyFromScreen fallback is logged when PrintWindow fails).",
+    "The OS theme was forced to match KANDOO_THEME for the capture (the platform chrome follows the OS), then restored.",
+    "windows-latest exposes a single 100% display of 1024x768 (work area 1024x720); 125/150% DPI rows are NOT VERIFIED, not passed.",
+    "The main window minimum (1100 x 720) exceeds the CI work area; Main below-min frames document the clamp and MainMax is a real SW_MAXIMIZE frame covering the work area.",
+    "Below-min resize attempts document the OS clamp; the observed bounds are logged per frame."
+  ]
+}
