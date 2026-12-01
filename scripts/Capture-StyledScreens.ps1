@@ -5,27 +5,33 @@ styles rebuilt in PR #93 (InputStyle / PairingInputStyle / PrimaryButtonStyle /
 SecondaryButtonStyle / CardStyle) — the Setup wizard does NOT (board-prefixed local styles).
 
 Representative set per theme (light, dark):
-  Main      — store home: InputStyle fields, PrimaryButtonStyle («بارگذاری صف», «صف بازبینی (کامل)», «فهرست کالاها (واقعی)»),
-              SecondaryButtonStyle, CardStyle (devices list once loaded)
-  Review    — ReviewQueuePage, reached by clicking «صف بازبینی (کامل)» on Main
-  Products  — ProductsPage, reached by relaunching the app (setup now persisted) and
-              clicking «فهرست کالاها (واقعی)»
+  Main      — store home (1280 x 800): PrimaryButtonStyle («بارگذاری صف», «صف بازبینی (کامل)»,
+              «فهرست کالاها (واقعی)»), InputStyle fields, SecondaryButtonStyle, CardStyle
+  Review    — ReviewQueuePage, pushed by clicking «صف بازبینی (کامل)» (PrimaryButtonStyle)
+  Products  — ProductsPage, pushed by relaunching after setup persists and clicking
+              «فهرست کالاها (واقعی)»
 
 Flow per theme:
-  1. Reset per-user setup state (fresh wizard), launch the published exe.
-  2. Complete the wizard for real: fill step-1 edits in tree order, click the real
-     «ارسال کد تأیید نمایشی», read the code from the real %LOCALAPPDATA%\outbox\demo-sms.log,
-     click «پر کردن» + «تأیید کد», wait for the backup step, then click
-     «ذخیره و ورود به برنامه» — this is the real completion path (OnFinishClicked).
-  3. App navigates to MainPage (1280 x 800). Capture Main.
-  4. Click «صف بازبینی (کامل)»; wait for a frame change; capture Review.
-  5. Kill the app and relaunch (setup is persisted; app boots straight to Main);
-     click «فهرست کالاها (واقعی)»; wait for a frame change; capture Products.
-  6. A frame identical to the baseline (Main, or the relaunch frame) is deleted and
-     reported — never kept as "evidence" of a screen that was never navigated to.
+  1. Reset per-user setup state, launch the published exe (no CI-force wizard flag — the
+     REAL completion path must run so the app boots into Main afterwards).
+  2. Complete the wizard for real: fill step-1 edits in tree order (with retries), invoke
+     the real «ارسال کد تأیید نمایشی», read the 6-digit code from the real outbox log,
+     click «پر کردن» + «تأیید کد», wait for the backup step, snapshot the pre-finish frame,
+     then click «ذخیره و ورود به برنامه» — the real OnFinishClicked path.
+  3. Wait for the Main marker («صف بازبینی (کامل)» element EXISTS in the tree — MAUI lays
+     the page out in a ScrollView, so below the fold elements are legitimately
+     IsOffscreen=true; visibility is not a load signal). Dump diagnostic markers as
+     ::notice:: annotations so the log shows which screen is really showing.
+  4. Capture Main ONLY if the frame differs from the pre-finish frame (proves navigation)
+     and the Main marker is present. Otherwise delete the file and warn honestly.
+  5. Click «صف بازبینی (کامل)» (InvokePattern — does not require on-screen bounds).
+     Keep Review-<theme>.png only if the frame changed vs Main.
+  6. Kill, relaunch (setup persisted), capture the relaunch frame, click
+     «فهرست کالاها (واقعی)»; keep Products-<theme>.png only if the frame changed.
 
-Advisory only (exit code is always 0): missing captures are reported honestly in
-manifest.json and via ::warning:: annotations instead of failing the lane.
+Advisory only (exit code always 0). Every captured screen is announced with ::notice::
+(name + bytes); deltas identical to their baseline are deleted and reported; nothing is
+drawn, mocked, or renamed. What is NOT captured is listed in manifest.json.
 #>
 param(
     [string]$AppDirectory = 'artifacts/Kandoo.App-win-x64',
@@ -57,7 +63,6 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-using System.Collections.Generic;
 
 public static class StyledCaptureNative
 {
@@ -126,7 +131,7 @@ function Get-AppRoot {
 function Capture-AppWindow {
     param([System.Diagnostics.Process]$Process, [string]$Path)
     $handle = Resolve-AppWindowHandle -Process $Process
-    if ($handle -eq [IntPtr]::Zero) { throw "no window handle to capture" }
+    if ($handle -eq [IntPtr]::Zero) { throw 'no window handle to capture' }
     $rect = New-Object StyledCaptureNative+RECT
     $null = [StyledCaptureNative]::GetWindowRect($handle, [ref]$rect)
     $width = $rect.Right - $rect.Left
@@ -142,7 +147,7 @@ function Capture-AppWindow {
         $graphics.Dispose()
         $bitmap.Dispose()
     }
-    return Get-Item -LiteralPath $Path
+    Get-Item -LiteralPath $Path
 }
 
 function Get-FrameHash {
@@ -150,7 +155,8 @@ function Get-FrameHash {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }
 
-function Capture-IfDifferent {
+# Keep the frame ONLY if it differs from $BaselineHash; otherwise delete it and report.
+function Keep-FrameIfChanged {
     param([System.Diagnostics.Process]$Process, [string]$Path, [string]$BaselineHash)
     $file = Capture-AppWindow -Process $Process -Path $Path
     $hash = Get-FrameHash -Path $file.FullName
@@ -158,7 +164,7 @@ function Capture-IfDifferent {
         Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue
         return $null
     }
-    return ,@($file.FullName, $hash)
+    return $file
 }
 
 function Find-EditElements {
@@ -188,19 +194,24 @@ function Set-EditValueAt {
     return $false
 }
 
+# Retry loop: the MAUI control tree occasionally is not populated right after the window appears.
 function Fill-Step1Fields {
-    param($Root, [string[]]$Values)
-    $edits = Find-EditElements -Root $Root
-    Write-Host "STYLED_CAPTURE_EDITS count=$($edits.Count)"
-    if ($edits.Count -lt $Values.Count) {
-        Write-Host "::warning::STYLED_CAPTURE expected >= $($Values.Count) edits, found $($edits.Count)"
-        return $false
+    param($Root, [string[]]$Values, [int]$Attempts = 6)
+    for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
+        $edits = Find-EditElements -Root $Root
+        Write-Host "::notice::STYLED_CAPTURE_EDITS attempt=$attempt count=$($edits.Count)"
+        if ($edits.Count -ge $Values.Count) {
+            $ok = $true
+            for ($i = 0; $i -lt $Values.Count; $i++) {
+                $ok = (Set-EditValueAt -Edit $edits[$i] -Value $Values[$i]) -and $ok
+            }
+            return $ok
+        }
+        Start-Sleep -Seconds 2
+        $Root = Get-AppRoot -Process $script:CurrentProcess
     }
-    $ok = $true
-    for ($i = 0; $i -lt $Values.Count; $i++) {
-        $ok = (Set-EditValueAt -Edit $edits[$i] -Value $Values[$i]) -and $ok
-    }
-    return $ok
+    Write-Host "::warning::STYLED_CAPTURE expected >= $($Values.Count) edits; never appeared"
+    return $false
 }
 
 function Find-Button {
@@ -210,19 +221,53 @@ function Find-Button {
     $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
+# Offscreen-tolerant existence check: below-the-fold MAUI elements report IsOffscreen=true.
+function Test-ElementExists {
+    param($Root, [string]$Name)
+    return ($null -ne (Find-Button -Root $Root -Name $Name))
+}
+
 function Invoke-Button {
     param($Root, [string]$Name, [int]$TimeoutSeconds = 30)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         $button = Find-Button -Root $Root -Name $Name
-        if ($null -ne $button -and -not $button.Current.IsOffscreen) {
-            $pattern = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-            $pattern.Invoke()
-            return $true
+        if ($null -ne $button) {
+            try {
+                $pattern = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                $pattern.Invoke()
+                return $true
+            } catch {
+                Write-Host "::warning::STYLED_CAPTURE_INVOKE $Name failed: $($_.Exception.Message)"
+                return $false
+            }
         }
         Start-Sleep -Milliseconds 500
     }
     return $false
+}
+
+function Dump-MarkerTexts {
+    param($Root, [string]$Tag)
+    $textCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $texts = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition)
+    $interesting = @()
+    foreach ($text in $texts) {
+        $name = $text.Current.Name
+        if ($name -and ($name -match 'صف بازبینی|فهرست کالاها|فاکتور دیجیتال کندو|ذخیره تنظیمات ناموفق|مرحله|پشتیبان|کار ساخت')) {
+            $interesting += $name
+        }
+    }
+    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    $buttons = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+    $buttonNames = @()
+    foreach ($button in $buttons) { $buttonNames += $button.Current.Name }
+    Write-Host "::notice::STYLED_DIAG_${Tag}_TEXTS: $($interesting -join ' || ')"
+    Write-Host "::notice::STYLED_DIAG_${Tag}_BUTTONS: $(($buttonNames | Select-Object -First 40) -join ' | ')"
 }
 
 function Reset-LocalSetupState {
@@ -257,21 +302,8 @@ function Test-Step3Visible {
     return ($null -ne $combo -and -not $combo.Current.IsOffscreen -and $combo.Current.BoundingRectangle.Height -gt 0)
 }
 
-function Wait-ForButton {
-    param($Process, [string]$Name, [int]$TimeoutSeconds)
-    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    while ((Get-Date) -lt $deadline) {
-        $process.Refresh()
-        if ($process.HasExited) { throw 'app exited while waiting for a screen' }
-        $root = Get-AppRoot -Process $Process
-        $button = Find-Button -Root $root -Name $Name
-        if ($null -ne $button -and -not $button.Current.IsOffscreen) { return }
-        Start-Sleep -Seconds 1
-    }
-    throw "button '$Name' did not become visible within ${TimeoutSeconds}s"
-}
-
 $captured = @()
+$script:CurrentProcess = $null
 foreach ($theme in @('light', 'dark')) {
     $record = [ordered]@{ theme = $theme; screens = @(); warnings = @() }
 
@@ -281,6 +313,7 @@ foreach ($theme in @('light', 'dark')) {
 
     $env:KANDOO_THEME = $theme
     $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+    $script:CurrentProcess = $process
     try {
         [void](Wait-AppWindow -Process $process -TimeoutSeconds 60)
         $root = Get-AppRoot -Process $process
@@ -304,58 +337,72 @@ foreach ($theme in @('light', 'dark')) {
                     if (Test-Step3Visible -Root $root) { $step3 = $true; break }
                     Start-Sleep -Seconds 1
                 }
-                if (-not $step3) {
-                    $record.warnings += 'step 3 (backup) did not become visible'
-                }
+                if (-not $step3) { $record.warnings += 'step 3 (backup) did not become visible' }
             }
         } else {
             $record.warnings += 'SEND button not found/invoked'
         }
 
-        # Finish: real completion path (saves config + profile, switches to Main chrome 1280x800).
+        # Baseline frame right before finishing (the wizard backup step).
         $root = Get-AppRoot -Process $process
+        $preFile = Capture-AppWindow -Process $process -Path (Join-Path $outDir "pre-finish-$theme.tmp.png")
+        $preHash = Get-FrameHash -Path $preFile.FullName
+        Remove-Item -LiteralPath $preFile.FullName -Force -ErrorAction SilentlyContinue
+
+        Dump-MarkerTexts -Root $root -Tag PREFINISH
+
+        # Finish: the real completion path (saves config + token + profile, swaps to Main chrome).
         if (Invoke-Button -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30) {
-            try {
-                Wait-ForButton -Process $process -Name 'صف بازبینی (کامل)' -TimeoutSeconds 45
-            } catch {
-                $record.warnings += "Main did not become visible within 45s: $($_.Exception.Message)"
-            }
-            Start-Sleep -Seconds 2
-
-            # Main
-            $mainFile = Capture-AppWindow -Process $process -Path (Join-Path $outDir "Main-$theme.png")
-            $mainHash = Get-FrameHash -Path $mainFile.FullName
-            $captured += $mainFile
-            $record.screens += 'Main'
-            Write-Host "STYLED_SCREEN_CAPTURED Main/$theme bytes=$($mainFile.Length)"
-
-            # Review (pushed page)
-            $root = Get-AppRoot -Process $process
-            if (Invoke-Button -Root $root -Name 'صف بازبینی (کامل)' -TimeoutSeconds 20) {
+            $deadline = (Get-Date).AddSeconds($NavigateSeconds)
+            $mainMarker = $false
+            while ((Get-Date) -lt $deadline) {
+                $process.Refresh()
+                if ($process.HasExited) { break }
                 try {
-                    $baseline = $mainHash
-                    $review = $null
-                    $retries = 0
-                    while ($null -eq $review -and $retries -lt 3) {
-                        Start-Sleep -Seconds 4
-                        $review = Capture-IfDifferent -Process $process -Path (Join-Path $outDir "Review-$theme.png") -BaselineHash $baseline
-                        $retries++
-                    }
-                    if ($review) {
-                        $captured += (Get-Item -LiteralPath $review[0])
+                    $root = Get-AppRoot -Process $process
+                    if (Test-ElementExists -Root $root -Name 'صف بازبینی (کامل)') { $mainMarker = $true; break }
+                } catch { }
+                Start-Sleep -Seconds 1
+            }
+            $root = Get-AppRoot -Process $process
+            if ($mainMarker) {
+                Start-Sleep -Seconds 2
+                $mainFile = Keep-FrameIfChanged -Process $process -Path (Join-Path $outDir "Main-$theme.png") -BaselineHash $preHash
+                if ($null -ne $mainFile) {
+                    $captured += $mainFile
+                    $record.screens += 'Main'
+                    Write-Host "::notice::STYLED_SCREEN_CAPTURED Main/$theme bytes=$($mainFile.Length)"
+                } else {
+                    $record.warnings += 'Main frame identical to the pre-finish wizard frame; not captured'
+                }
+                Dump-MarkerTexts -Root $root -Tag MAIN
+            } else {
+                Dump-MarkerTexts -Root $root -Tag MAIN_MISSING
+                $record.warnings += "Main did not load within ${NavigateSeconds}s (marker «صف بازبینی (کامل)» absent — see STYLED_DIAG_MAIN_MISSING_*)"
+            }
+
+            # Review queue: click the primary «صف بازبینی (کامل)» (InvokePattern, offscreen-tolerant).
+            if ($mainMarker) {
+                $root = Get-AppRoot -Process $process
+                $mainHash = if (Test-Path (Join-Path $outDir "Main-$theme.png")) { Get-FrameHash -Path (Join-Path $outDir "Main-$theme.png") } else { $preHash }
+                if (Invoke-Button -Root $root -Name 'صف بازبینی (کامل)' -TimeoutSeconds 15) {
+                    Start-Sleep -Seconds 5
+                    $reviewFile = Keep-FrameIfChanged -Process $process -Path (Join-Path $outDir "Review-$theme.png") -BaselineHash $mainHash
+                    if ($null -ne $reviewFile) {
+                        $captured += $reviewFile
                         $record.screens += 'Review'
-                        Write-Host "STYLED_SCREEN_CAPTURED Review/$theme bytes=$((Get-Item -LiteralPath $review[0]).Length)"
+                        Write-Host "::notice::STYLED_SCREEN_CAPTURED Review/$theme bytes=$($reviewFile.Length)"
                     } else {
                         $record.warnings += 'Review frame identical to Main after navigation; not captured'
                     }
-                } catch {
-                    $record.warnings += "Review capture failed: $($_.Exception.Message)"
+                    Dump-MarkerTexts -Root (Get-AppRoot -Process $process) -Tag REVIEW
+                } else {
+                    $record.warnings += 'Review button invoke failed'
                 }
-            } else {
-                $record.warnings += 'Review button not found/invoked'
             }
         } else {
             $record.warnings += 'Finish button («ذخیره و ورود به برنامه») not found/invoked'
+            Dump-MarkerTexts -Root $root -Tag FINISH_MISSING
         }
     }
     catch {
@@ -376,27 +423,18 @@ foreach ($theme in @('light', 'dark')) {
         Remove-Item -LiteralPath $baselineFile.FullName -Force -ErrorAction SilentlyContinue
 
         $root = Get-AppRoot -Process $process2
-        if (Invoke-Button -Root $root -Name 'فهرست کالاها (واقعی)' -TimeoutSeconds 20) {
-            try {
-                $products = $null
-                $retries = 0
-                while ($null -eq $products -and $retries -lt 4) {
-                    Start-Sleep -Seconds 4
-                    $products = Capture-IfDifferent -Process $process2 -Path (Join-Path $outDir "Products-$theme.png") -BaselineHash $baselineHash
-                    $retries++
-                }
-                if ($products) {
-                    $captured += (Get-Item -LiteralPath $products[0])
-                    $record.screens += 'Products'
-                    Write-Host "STYLED_SCREEN_CAPTURED Products/$theme bytes=$((Get-Item -LiteralPath $products[0]).Length)"
-                } else {
-                    $record.warnings += 'Products frame identical to the relaunch frame after navigation; not captured'
-                }
-            } catch {
-                $record.warnings += "Products capture failed: $($_.Exception.Message)"
+        if (Invoke-Button -Root $root -Name 'فهرست کالاها (واقعی)' -TimeoutSeconds 15) {
+            Start-Sleep -Seconds 5
+            $productsFile = Keep-FrameIfChanged -Process $process2 -Path (Join-Path $outDir "Products-$theme.png") -BaselineHash $baselineHash
+            if ($null -ne $productsFile) {
+                $captured += $productsFile
+                $record.screens += 'Products'
+                Write-Host "::notice::STYLED_SCREEN_CAPTURED Products/$theme bytes=$($productsFile.Length)"
+            } else {
+                $record.warnings += 'Products frame identical to the relaunch frame after navigation; not captured'
             }
         } else {
-            $record.warnings += 'Products button not found/invoked'
+            $record.warnings += 'Products button invoke failed'
         }
     }
     catch {
@@ -407,16 +445,17 @@ foreach ($theme in @('light', 'dark')) {
     }
 
     Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
+    $record.captured = @($record.screens)
     $recordFile = Join-Path $outDir "manifest-$theme.json"
     $record | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $recordFile -Encoding utf8
     if ($record.warnings.Count -gt 0) { Write-Host "::warning::styled-$theme capture warnings: $($record.warnings -join ' | ')" }
 }
 
 $summary = [pscustomobject]@{
-    captured = $captured | ForEach-Object { $_.FullName }
+    captured = @($captured | ForEach-Object { $_.Name })
     count    = $captured.Count
     themes   = @('light', 'dark')
-    note     = 'Real published app driven through the REAL completion path (fresh wizard -> demo code from the real outbox -> finish -> Main). Screens kept only when the frame differs from the baseline; identical frames were deleted and reported. No image was drawn or mocked.'
+    note     = 'Real published app driven through the REAL completion path (fresh wizard -> demo code from the real outbox -> finish -> Main). A screen is kept only when its frame differs from the pre-navigation baseline; identical frames are deleted and reported. No image was drawn or mocked.'
 }
 $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outDir 'manifest.json') -Encoding utf8
 Write-Host "::notice::STYLED_SCREENS_CAPTURED=$($captured.Count)/6"
