@@ -255,7 +255,7 @@
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Text="ورود به حساب مشتری"
                                 Clicked="OnCustomerOtpClicked"
-                                SemanticProperties.Description="ورود به حساب مشتری با کد تایید پیامک" />
+                                SemanticProperties.Description="ورود به حساب مشتری با کد تأیید پیامک" />
                         <Button x:Name="CustomerInvoicesButton"
                                 Style="{StaticResource SecondaryButtonStyle}"
                                 Text="فاکتورهای من"

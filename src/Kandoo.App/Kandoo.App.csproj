@@ -10,6 +10,9 @@
     <Nullable>enable</Nullable>
     <LangVersion>12.0</LangVersion>
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- DEF-02 (round 8): PerMonitorV2 DPI awareness for the unpackaged exe, so the window
+         renders identically at 100/125/150% scaling. Windows target only. -->
+    <ApplicationManifest Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(TargetPlatformIdentifier)' == 'Windows'">Platforms\Windows\app.manifest</ApplicationManifest>
     <ApplicationId>ir.kandoo.app</ApplicationId>
     <AndroidManifest>Platforms/Android/AndroidManifest.xml</AndroidManifest>
     <ApplicationTitle>فاکتور دیجیتال کندو</ApplicationTitle>
@@ -43,6 +46,13 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Kandoo.Core/Kandoo.Core.csproj" />
+  </ItemGroup>
+  <!-- DEF-03 (round 8): the embedded Vazirmatn faces were never packaged — the app silently
+       fell back to a system font that does not join Persian glyphs ("فاکتور" rendered as
+       "فانکتور"). MauiFont items register them; MauiProgram registers the same names. -->
+  <ItemGroup>
+    <MauiFont Include="Resources\Fonts\Vazirmatn-Regular.ttf" />
+    <MauiFont Include="Resources\Fonts\Vazirmatn-Bold.ttf" />
   </ItemGroup>
   <!-- M-015 §3/§4: the owner's brand logo, single source of truth in assets/brand/.
        Link keeps a stable MauiImage id (kandoo_logo) without copying the file. -->

@@ -58,15 +58,17 @@ public partial class App : Application
         var window = base.CreateWindow(activationState);
         window.FlowDirection = FlowDirection.LeftToRight;
         
-        // Set window size based on the starting page
-        // Setup wizard: about 960 x 800, minimum 800 x 700, resizable, centered (M-016 §2)
-        // Main app: default 1280 x 800, minimum 1100 x 720
+        // Set window size based on the starting page (DIPs; the Windows-only lifecycle hook
+        // clamps + re-centers to the monitor work area in physical pixels — see WindowChrome).
+        // DEF-02 (round 8): Setup 880 x 720 (owner: "somewhat narrower" than 960 x 800),
+        // minimum 800 x 600; main 1280 x 800, minimum 1100 x 720. Both maximizable;
+        // no bounds are persisted, so an off-screen restore is impossible by construction.
         if (MainPage is NavigationPage navPage && navPage.RootPage is SetupWizardPage)
         {
-            window.Width = 960;
-            window.Height = 800;
+            window.Width = 880;
+            window.Height = 720;
             window.MinimumWidth = 800;
-            window.MinimumHeight = 700;
+            window.MinimumHeight = 600;
             window.Title = "فاکتور دیجیتال کندو — راه‌اندازی اولیه";
         }
         else
@@ -78,8 +80,9 @@ public partial class App : Application
             window.Title = "فاکتور دیجیتال کندو";
         }
         
-        // Title bar colors are configured by the Windows-only lifecycle hook in
-        // MauiProgram/Platforms/Windows/WindowChrome.cs (UI-QUALITY-SPEC §1).
+        // DEF-01 (round 8): caption buttons are the OS-standard, always-visible ones.
+        // The Windows-only lifecycle hook in MauiProgram/Platforms/Windows/WindowChrome.cs
+        // owns icon + work-area placement; it no longer overrides caption button colors.
         return window;
     }
 }

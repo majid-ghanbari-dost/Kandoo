@@ -13,9 +13,10 @@ public static class MauiProgram
             .ConfigureLifecycleEvents(lifecycle =>
             {
 #if WINDOWS
-                // C-DESIGN: apply UI-QUALITY-SPEC §1 chrome (ink title bar, cream text) to the
-                // WinUI window as soon as it is created by MAUI. The Setup wizard gets a fixed,
-                // centered 760 x 820 window; the main window defaults to 1280 x 800.
+                // DEF-01/DEF-02 (round 8): apply the window chrome (icon, clamp to the monitor
+                // work area, centered, OS-standard caption buttons) to the WinUI window as soon
+                // as MAUI creates it. The Setup wizard gets 880 x 720; the main window gets
+                // 1280 x 800; both are re-placed on every launch and on the setup -> main swap.
                 lifecycle.AddWindows(windows =>
                 {
                     windows.OnWindowCreated(window =>

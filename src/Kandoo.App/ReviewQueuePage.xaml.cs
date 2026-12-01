@@ -188,7 +188,7 @@ public partial class ReviewQueuePage : ContentPage
             AttentionCells.Clear();
             AttentionCells.Add(new Label
             {
-                Text = "customer.phone — شماره تماس مشتری نیاز به تایید دارد.",
+                Text = "customer.phone — شماره تماس مشتری نیاز به تأیید دارد.",
                 Style = Resources["BodyStyle"] as Style
             });
             AttentionCells.Add(new Label

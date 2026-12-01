@@ -12,9 +12,32 @@
 - [x] Created TASKS/C-DESIGN.md
 
 ## Current Status
-- **Branch:** arena/071f0474-kandoo
-- **Base Commit:** acba697328fbc2b52384eb1d0a6d8281ccbfe9fd
+- **Branch:** arena/17c1114d-kandoo (round 8 — DEF-01/02/03)
+- **Base Commit:** c3568e9c17c1cea19c180f7216769b8b948fc0b0 (then merged origin/main @ eb90ccf)
 - **Status:** active
+
+### Round 8 — owner real-install DEF-01/02/03 (this branch)
+- [x] DEF-01 (BLOCKER, caption buttons missing): custom title-bar override path removed entirely —
+      `WindowChrome.cs` no longer touches `AppWindowTitleBar`/caption colors; the OS draws the
+      standard always-visible Minimize/Maximize/Close. LTR window kept so chrome places right.
+      Deviation from UI-QUALITY-SPEC §1 (ink title band) is OWNER-ORDERED (DEF-01).
+- [x] DEF-02 (BLOCKER, window standard): Setup 880 x 720 DIPs (min 800 x 600) per owner
+      "کمی عرضش کمتر"; main 1280 x 800 (min 1100 x 720); `app.manifest` (PerMonitorV2 + longPathAware)
+      wired via Windows-only ApplicationManifest; `WindowChrome.Place()` clamps+centers to the
+      CURRENT monitor work area (32 px margin, DIPs→physical via RasterizationScale) on EVERY
+      launch and on the setup→main swap; no bounds persisted anywhere (asserted by test).
+      Maximized view = standard OverlappedPresenter.
+- [x] DEF-03 (HIGH, typography): root cause = Vazirmatn faces never packaged (`<MauiFont>` absent
+      from the csproj since day one) — Persian fell back to a system font without shaping
+      ("فانکتور"). Fixed by packaging both faces; DesignTokens 12/16/20/28 hierarchy unchanged.
+- [x] DEF-08 (LOW, folded into DEF-03): canonical تأیید (U+0654) spelling enforced repo-wide
+      (6 stragglers normalized); step-2 label already matched the board ("تأیید شماره‌ی مدیر").
+- [x] Automated gates: `tests/Kandoo.App.Tests/CWinCDesignRound8WindowChromeTests.cs` (DEF-01/02/03/08)
+- [x] CI: `scripts/Capture-WindowChromeScreens.ps1` — full-window light+dark captures (Setup +
+      post-completion dashboard, title bar/caption row in frame) wired into ci.yml as an advisory
+      step (before staged-Hub removal) + kandoo-chrome-screens-c-design artifact
+- [ ] Light+dark screenshots from CI reviewed (blob egress blocked — inferred until artifact seen)
+- [ ] PR open → STOP; PM board comparison mandatory; deviations marked OWNER-ORDERED
 
 ## Task Order (from M-015 §1)
 
