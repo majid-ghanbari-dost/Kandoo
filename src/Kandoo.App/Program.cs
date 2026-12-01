@@ -17,6 +17,21 @@ public static class Program
     {
         // HOTFIX-1 / M-007: the headless smoke runs BEFORE any MAUI or WinUI object exists, so
         // `Kandoo.App.exe --self-check <file>` works on a fresh install with no UI thread.
+        // Capture mode (dispatch 2026-12-01, C-AND-CUST): `--capture-customer-screens [dir]`
+        // (or KANDOO_CAPTURE_SCREENS=1) starts the app on the customer home page and lets the
+        // page-driven tour write REAL light/dark screenshots to artifacts/screens/customer/.
+        // It intentionally sets the local role to Customer so the start page is deterministic
+        // on a capture machine; the tour exits the app when done.
+        var captureArg = Array.IndexOf(args, "--capture-customer-screens");
+        if (captureArg >= 0 || Environment.GetEnvironmentVariable("KANDOO_CAPTURE_SCREENS") == "1")
+        {
+            var dir = captureArg >= 0 && args.Length > captureArg + 1 && !args[captureArg + 1].StartsWith('-')
+                ? args[captureArg + 1]
+                : null;
+            CustomerScreenCaptureContext.Activate(dir);
+            new PreferencesUserProfileStore().Save(new LocalUserProfile(AppUserRole.Customer));
+        }
+
         if (args.Length >= 1 && args[0] == "--self-check")
         {
             return RunSelfCheck(args.Length >= 2 ? args[1] : null);

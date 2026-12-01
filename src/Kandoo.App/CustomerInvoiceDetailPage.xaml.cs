@@ -18,6 +18,7 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         _storeId = storeId;
         _invoiceId = invoiceId;
         InitializeComponent();
+        CustomerScreenTheme.ApplyCurrent(this);
         HeaderTitle.Text = CustomerInvoicesViewBuilder.CardTitle(displayNumber);
         StoreNameLabel.Text = storeName;
     }
@@ -25,6 +26,17 @@ public partial class CustomerInvoiceDetailPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        CustomerScreenTheme.ApplyCurrent(this);
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged += OnRequestedThemeChanged;
+        if (CustomerScreenCaptureContext.IsActive)
+        {
+            // Capture mode (Decision 30 pattern): explicit synthetic state for the real
+            // screenshot tour — no session, no network.
+            Render(CustomerScreenCaptureContext.SyntheticDetail());
+            await CustomerScreenCaptureContext.OnPageShown(this, Navigation);
+            return;
+        }
         await LoadAsync();
     }
 
@@ -292,4 +304,14 @@ public partial class CustomerInvoiceDetailPage : ContentPage
             return new CustomerApiClient(CustomerApiClient.DefaultBaseUrl, device.DeviceId);
         }
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged -= OnRequestedThemeChanged;
+    }
+
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        CustomerScreenTheme.ApplyCurrent(this);
 }

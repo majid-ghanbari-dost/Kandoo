@@ -7,39 +7,40 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.CustomerInvoiceDetailPage"
              Title="فاکتور"
-             BackgroundColor="{StaticResource Wax}">
+             BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
         <Style x:Key="WhiteCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="White" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Stroke" Value="Transparent" />
         </Style>
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="14" />
-            <Setter Property="TextColor" Value="#5A4630" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Muted}" />
         </Style>
         <Style x:Key="RowValueStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="15" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="SectionTitleStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="BoardButtonCreamStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <!-- Board «cream» button = wax surface slot (both themes, palette-verified). -->
+            <Setter Property="BackgroundColor" Value="{DynamicResource CS.PageBackground}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="MinimumHeightRequest" Value="50" />
         </Style>
         <Style x:Key="BoardButtonHoneyStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Honey}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="CornerRadius" Value="12" />
@@ -48,12 +49,12 @@
         <Style x:Key="NavLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="TextColor" Value="#8C7B5E" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.NavLabel}" />
             <Setter Property="HorizontalTextAlignment" Value="Center" />
         </Style>
         <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
     </ContentPage.Resources>
 
@@ -67,7 +68,7 @@
                     Padding="4,0"
                     Margin="0,0,8,0"
                     BackgroundColor="Transparent"
-                    TextColor="{StaticResource Ink}"
+                    TextColor="{DynamicResource CS.Text}"
                     Clicked="OnBackClicked"
                     SemanticProperties.Description="بازگشت" />
             <VerticalStackLayout Grid.Column="1" Spacing="2">
@@ -75,11 +76,11 @@
                        Text="فاکتور"
                        FontFamily="{StaticResource FontFamilyBold}"
                        FontSize="22"
-                       TextColor="{StaticResource Ink}" />
+                       TextColor="{DynamicResource CS.Text}" />
                 <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630">
+                       TextColor="{DynamicResource CS.Muted}">
                     <!-- Interim identity-chip actions (Q-C97-02): tap = switch account,
                          double-tap = demo LAN URL setting. Same as the invoices page. -->
                     <Label.GestureRecognizers>
@@ -97,7 +98,7 @@
                 <Label x:Name="StatusLabel"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630" />
+                       TextColor="{DynamicResource CS.Muted}" />
 
                 <!-- Store identity -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -114,11 +115,11 @@
                                Text=""
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{DynamicResource CS.Text}" />
                         <Label Text="فاکتور دیجیتال کندو"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13"
-                               TextColor="#5A4630" />
+                               TextColor="{DynamicResource CS.Muted}" />
                     </VerticalStackLayout>
                 </Grid>
 
@@ -166,7 +167,7 @@
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="8">
-                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" TextColor="{StaticResource Review}" />
+                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" TextColor="{DynamicResource CS.Review}" />
                         <VerticalStackLayout x:Name="GapsList" Spacing="6" />
                     </VerticalStackLayout>
                 </Border>
@@ -186,15 +187,15 @@
         </ScrollView>
 
         <!-- Bottom nav -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="White">
-            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="#E2D5AE" HeightRequest="1" VerticalOptions="Start" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="{DynamicResource CS.NavSurface}">
+            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="{DynamicResource CS.CardStroke}" HeightRequest="1" VerticalOptions="Start" />
 
             <VerticalStackLayout Grid.Column="0" Spacing="2" Padding="0,6,0,0">
                 <VerticalStackLayout.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnInvoicesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h6"
-                      Stroke="{StaticResource Honey}"
+                      Stroke="{DynamicResource CS.Honey}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -207,7 +208,7 @@
 
             <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
-                      Stroke="#8C7B5E"
+                      Stroke="{DynamicResource CS.NavLabel}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -223,7 +224,7 @@
                     <TapGestureRecognizer Tapped="OnRolesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
-                      Stroke="#8C7B5E"
+                      Stroke="{DynamicResource CS.NavLabel}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"

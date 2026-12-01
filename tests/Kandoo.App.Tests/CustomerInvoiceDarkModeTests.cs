@@ -1,0 +1,145 @@
+using Kandoo.App;
+using Kandoo.App.Logic;
+using Xunit;
+
+namespace Kandoo.App.Tests;
+
+/// <summary>
+/// Dark-mode and capture-evidence gates for the customer invoice screens
+/// (dispatch 2026-12-01, C-AND-CUST). Precedence (M-016): where a board is explicit,
+/// the BOARD value is used verbatim even below 4.5:1 (the nav gray #8C7B5E); the dark
+/// values come from the approved UiThemePalette.Dark slots (M-017) — nothing invented.
+/// </summary>
+public sealed class CustomerInvoiceDarkModeTests
+{
+    private static string Board(string name) =>
+        File.ReadAllText(P31VectorReplayTests.FindRepositoryFile($"docs/design/{name}.dc.html"));
+
+    private static string Page(string name) =>
+        File.ReadAllText(P31VectorReplayTests.FindRepositoryFile($"src/Kandoo.App/{name}.xaml"));
+
+    [Fact]
+    public void Light_Palette_Is_Board_Verbatim()
+    {
+        var invoices = Board("Customer-Invoices-v2");
+        var detail = Board("Customer-Invoice-Detail");
+        var light = CustomerScreenPalette.Light;
+
+        // Every light hex must literally appear in the approved boards (board wins, M-016).
+        foreach (var (hex, label) in new[]
+                 {
+                     (light.PageBackgroundHex, "page surface"),
+                     (light.CardHex, "cards"),
+                     (light.TextHex, "primary text"),
+                     (light.MutedHex, "muted text"),
+                     (light.NavLabelHex, "nav label"),
+                     (light.StrokeHex, "strokes"),
+                     (light.HoneyHex, "honey accent"),
+                     (light.ReviewHex, "review accent"),
+                 })
+        {
+            Assert.True(
+                invoices.Contains(hex, StringComparison.OrdinalIgnoreCase)
+                || detail.Contains(hex, StringComparison.OrdinalIgnoreCase),
+                $"{label} {hex} is not on the Customer-Invoices-v2 / Customer-Invoice-Detail boards");
+        }
+
+        Assert.Equal("#8C7B5E", light.NavLabelHex); // board nav gray, verbatim (never #756348)
+        Assert.Equal("#E2D5AE", light.StrokeHex);
+    }
+
+    [Fact]
+    public void Dark_Palette_Pairs_Meet_4_5_Body_Contrast()
+    {
+        var dark = CustomerScreenPalette.Dark;
+        var ratio = UiColorContrast.ComputeContrastRatio;
+
+        Assert.True(ratio(dark.TextHex, dark.CardHex) >= 4.5, "dark primary text on card");
+        Assert.True(ratio(dark.TextHex, dark.PageBackgroundHex) >= 4.5, "dark primary text on page");
+        Assert.True(ratio(dark.MutedHex, dark.CardHex) >= 4.5, "dark muted text on card");
+        Assert.True(ratio(dark.MutedHex, dark.PageBackgroundHex) >= 4.5, "dark muted text on page");
+        Assert.True(ratio(dark.NavLabelHex, dark.NavSurfaceHex) >= 4.5, "dark nav label on nav bar");
+        Assert.True(ratio(dark.ChipTextHex, dark.ChipSurfaceHex) >= 4.5, "dark chip text on chip");
+        Assert.True(ratio(dark.OnHoneyHex, dark.HoneyHex) >= 4.5, "honey button text");
+        Assert.True(ratio(dark.OnReviewHex, dark.ReviewHex) >= 4.5, "review badge text");
+
+        // Light pairs keep the board values; the ones that pass 4.5 stay pinned:
+        var light = CustomerScreenPalette.Light;
+        Assert.True(ratio(light.TextHex, light.CardHex) >= 4.5, "light primary text on card");
+        Assert.True(ratio(light.MutedHex, light.CardHex) >= 4.5, "light muted text on card");
+        Assert.True(ratio(light.OnHoneyHex, light.HoneyHex) >= 4.5, "light honey button text");
+        // Light nav labels are #8C7B5E on the cream nav bar — board-verbatim at 3.76:1
+        // (below 4.5 but board wins where explicit, M-016); pinned at the 3.0 large-text bar:
+        Assert.True(ratio(light.NavLabelHex, light.NavSurfaceHex) >= 3.0, "light nav label (board-accepted)");
+    }
+
+    [Fact]
+    public void Invoice_Pages_Consume_Theme_Keys_Not_Hardcoded_Colors()
+    {
+        foreach (var pageName in new[] { "CustomerInvoicesPage", "CustomerInvoiceDetailPage" })
+        {
+            var xaml = Page(pageName);
+            Assert.Contains("{DynamicResource CS.PageBackground}", xaml);
+            Assert.Contains("{DynamicResource CS.Card}", xaml);
+            Assert.Contains("{DynamicResource CS.Text}", xaml);
+            Assert.Contains("{DynamicResource CS.Muted}", xaml);
+
+            // No stray board-color literals may remain in the XAML — they live in the palette.
+            foreach (var literal in new[] { "#8C7B5E", "#5A4630", "#E2D5AE", "#2B1D0E", "#F5E9C8" })
+                Assert.DoesNotContain(literal, xaml);
+        }
+    }
+
+    [Fact]
+    public void Theme_Switch_Reapplies_Without_Recreating_The_Page()
+    {
+        // Both pages subscribe to RequestedThemeChanged and re-apply the palette.
+        foreach (var codeName in new[] { "CustomerInvoicesPage.xaml.cs", "CustomerInvoiceDetailPage.xaml.cs" })
+        {
+            var code = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile($"src/Kandoo.App/{codeName}"));
+            Assert.Contains("RequestedThemeChanged", code);
+            Assert.Contains("CustomerScreenTheme.ApplyCurrent(this)", code);
+        }
+
+        // The palette swaps by theme without new values:
+        Assert.NotEqual(CustomerScreenPalette.Light.TextHex, CustomerScreenPalette.Dark.TextHex);
+        Assert.Equal(CustomerScreenPalette.Light.HoneyHex, CustomerScreenPalette.Dark.HoneyHex);
+    }
+
+    [Fact]
+    public void Capture_Tour_Plan_File_Names_And_Manifest_Are_Honest()
+    {
+        CustomerScreenCaptureContext.ResetForTests();
+        try
+        {
+            CustomerScreenCaptureContext.Activate(null);
+            Assert.True(CustomerScreenCaptureContext.IsActive);
+
+            // Four real frames: two screens x light/dark.
+            Assert.Equal(4, CustomerScreenCaptureContext.Plan.Length);
+            Assert.Equal("customer-invoices-light.png",
+                CustomerScreenCaptureContext.FileNameFor(CustomerCaptureScreen.Invoices, AppTheme.Light));
+            Assert.Equal("customer-invoice-detail-dark.png",
+                CustomerScreenCaptureContext.FileNameFor(CustomerCaptureScreen.Detail, AppTheme.Dark));
+
+            // The fixtures are labelled as synthetic (Decision 30 pattern) in the code and state.
+            var cards = CustomerScreenCaptureContext.SyntheticCards();
+            Assert.Equal(2, cards.Count);
+            Assert.False(CustomerScreenCaptureContext.SyntheticInvoicesState().IsEmpty);
+            var detail = CustomerScreenCaptureContext.SyntheticDetail();
+            Assert.NotEmpty(detail.Items);
+            Assert.Contains(detail.DataGaps, g => g.Contains("customer_name"));
+
+            // Honesty labels travel with the manifest (checked against the source of truth).
+            var source = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+                "src/Kandoo.App/Logic/CustomerScreenCaptureContext.cs"));
+            Assert.Contains("Decision 30", source);
+            Assert.Contains("not real data", source);
+            Assert.Contains("board values verbatim", source);
+        }
+        finally
+        {
+            CustomerScreenCaptureContext.ResetForTests();
+        }
+    }
+}

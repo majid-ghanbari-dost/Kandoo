@@ -66,7 +66,9 @@ public sealed class CustomerLoginLogoAndContrastTests
 
         // M-016 precedence: the BOARD is the design. The Customer-Invoices-v2 / Detail boards
         // specify #8C7B5E for inactive nav labels (3.40:1 on Wax — below the spec's 4.5 text
-        // bar, but board wins where the board is explicit). Fidelity pins:
+        // bar, but board wins where the board is explicit). Fidelity now lives in
+        // CustomerScreenPalette.Light (the pages consume theme keys):
+        Assert.Equal("#8C7B5E", CustomerScreenPalette.Light.NavLabelHex);
         foreach (var screen in new[]
                  {
                      "src/Kandoo.App/CustomerInvoicesPage.xaml",
@@ -74,7 +76,7 @@ public sealed class CustomerLoginLogoAndContrastTests
                  })
         {
             var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen));
-            Assert.Contains("#8C7B5E", xaml); // board nav color, verbatim
+            Assert.Contains("{DynamicResource CS.NavLabel}", xaml); // theme-driven, board value in palette
             Assert.DoesNotContain("#756348", xaml); // the spec-driven darkening must not come back
         }
     }

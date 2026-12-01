@@ -606,6 +606,39 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # C-AND-CUST (dispatch 2026-12-01): REAL app screenshots of the customer invoice screens.
+      # The app drives itself (`--capture-customer-screens`): it seeds a customer profile, walks
+      # CustomerInvoicesPage + CustomerInvoiceDetailPage in light AND dark, and writes PNGs plus
+      # an honesty-labelled manifest (synthetic rows, Decision 30). The C-96 script above cannot
+      # drive the app (its own manifest says screens "must be captured by driving the app");
+      # this step is that self-drive run. Appended on the dispatch's explicit capture-and-attach
+      # assignment; flagged for C-PLAT visibility in the PR. continue-on-error: capture is
+      # evidence tooling and must never break CI.
+      - name: Capture customer screen screenshots (C-AND-CUST)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = 'artifacts/Kandoo.App-win-x64/Kandoo.App.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+            Write-Host "::error::customer screenshots not possible: $exe not found"
+            exit 0
+          }
+          $p = Start-Process -FilePath $exe -PassThru -WorkingDirectory 'artifacts/Kandoo.App-win-x64' `
+                -ArgumentList '--capture-customer-screens', (Join-Path $env:GITHUB_WORKSPACE 'artifacts/screens/customer')
+          if (-not $p.WaitForExit(240000)) { $p.Kill() }
+          Get-ChildItem -LiteralPath 'artifacts/screens/customer' -ErrorAction SilentlyContinue | Select-Object Name, Length
+
+      - name: Upload customer screen screenshots (C-AND-CUST)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-customer-screens-c-and-cust
+          path: |
+            artifacts/screens/customer/*.png
+            artifacts/screens/customer/customer-screens-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
 
       # The installer stages this publish. It travels as an artifact instead of the installer
       # job republishing the app, so on main the MAUI publish runs once, not twice.
