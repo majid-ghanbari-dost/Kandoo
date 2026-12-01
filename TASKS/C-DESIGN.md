@@ -12,6 +12,7 @@
 - [x] Created TASKS/C-DESIGN.md
 
 ## Current Status
+<<<<<<< HEAD
 - **Branch:** arena/17c1114d-kandoo (round 8 — DEF-01/02/03)
 - **Base Commit:** c3568e9c17c1cea19c180f7216769b8b948fc0b0 (then merged origin/main @ eb90ccf)
 - **Status:** active
@@ -40,6 +41,12 @@
 - [ ] Light+dark screenshots from CI reviewed (blob egress blocked — artifact NOT downloadable from sandbox; frames remain "inferred"; PM/owner eyeball pending)
 - [ ] PR #123 open → STOP; PM board comparison mandatory; deviations marked OWNER-ORDERED; do NOT self-merge
 
+=======
+- **Branch:** arena/071f0474-kandoo
+- **Base Commit:** acba697328fbc2b52384eb1d0a6d8281ccbfe9fd
+- **Status:** active
+
+>>>>>>> origin/main
 ## Task Order (from M-015 §1)
 
 ### 1. TODAY: Title bar colors + window sizes per spec section 1 — DONE (PR #86, merged 8da34aa)
