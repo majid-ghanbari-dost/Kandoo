@@ -1,3 +1,20 @@
+# LIVE OVERRIDE — 2026-12-01 ~08:10Z
+
+Refresh this before any further work. This snapshot supersedes older dated status sections below; it does not replace the source PRs, CI runs, or Round-1 dispatch.
+
+- Kandoo main: `fa8f1a5ed678ee40447658e33a94e177cb52d1eb`.
+- Merged: #100 `c2e66edc` (Setup board), #117 `ea943fc1` (C-PLAT evidence pipeline), #119 `6131bb42` (C-HOLOO Phase-2 tests). Digital Invoice #41 (PY-B E-71) merged at `ece88bbb`.
+- #88 C-WIN-A: OPEN/DRAFT, 3 ahead / 173 behind main; old CI only. Original-session rule applies. Must integrate current main preserving #100 wizard, finish behavior/completion state, update RUN-LOCAL and produce current CI + real light/dark Setup evidence. Manager comment: https://github.com/majid-ghanbari-dost/Kandoo/pull/88#issuecomment-7304877749
+- #118 C-WIN-B: OPEN, 5 ahead / 0 behind; CI 11/11 green on `f574c1d8`, but no real app screenshots. Align unapproved visual deltas to approved boards and provide actual light/dark app artifacts. Manager comment: https://github.com/majid-ghanbari-dost/Kandoo/pull/118#issuecomment-7304879793
+- #116 C-AND-STORE: OPEN, 3 ahead / 1 behind; CI green on `b287a112`. Delivers product-create numeric tag + near-duplicate acknowledgement/retry. Integrate latest main, rerun CI, continue next incomplete Android Store item. No Galaxy J8 runtime claim. Manager comment: https://github.com/majid-ghanbari-dost/Kandoo/pull/116#issuecomment-7304879150
+- #93 C-DESIGN: OPEN, 5 ahead / 16 behind; CI green, but only Setup screenshot evidence exists; shared-style consumer screens not visually verified. This is an extra unmerged PR even though C-DESIGN is not one of the four active lanes. Manager comment: https://github.com/majid-ghanbari-dost/Kandoo/pull/93#issuecomment-7304878439
+- C-AND-CUST: no Round-1 PR; known branch `arena/kandoo-c92-customer-mode` is 0 ahead / 673 behind, last commit Nov 22. Checkpoint issue #120 requires fresh branch from current main, scoped to CustomerInvoicesPage + CustomerInvoiceDetailPage dark mode, tests and real screenshots: https://github.com/majid-ghanbari-dost/Kandoo/issues/120
+- PY-A: Digital Invoice PR #42 OPEN, E-73 CI green on `0550201e`; not merged. E-70 still blocked on eligible operator-confirmed labels; E-74 remains PARTIAL/NOT PASS. PY-B #41 is now merged.
+- Active lanes per PO: C-WIN-A, C-WIN-B, C-AND-STORE, C-AND-CUST. PY-A is the outstanding exception. Round 1 remains active; #120 is a checkpoint, not a new feature scope.
+- No merge was performed by the Execution Manager in this reconciliation.
+
+---
+
 # LATEST CHECK — 2026-12-01 06:47Z
 
 Supersedes earlier status lines below where they differ. Live GitHub recheck:
