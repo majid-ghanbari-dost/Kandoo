@@ -9,12 +9,12 @@
              BackgroundColor="{StaticResource Wax}">
     <ContentPage.Resources>
         <Style x:Key="LoginCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark={StaticResource DarkCard}}" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Stroke" Value="Transparent" />
         </Style>
         <Style x:Key="LockedCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark={StaticResource DarkCard}}" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
             <Setter Property="StrokeThickness" Value="2" />
@@ -26,7 +26,7 @@
             <Setter Property="FontAttributes" Value="Bold" />
         </Style>
         <Style x:Key="BoardInputStyle" TargetType="Entry">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark={StaticResource DarkInput}}" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" />
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
             <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkMuted}}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
