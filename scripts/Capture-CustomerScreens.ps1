@@ -42,6 +42,18 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Write-Host '::notice::CUST_CAPTURE_START script entered'
+
+trap {
+    Write-Host "::error::CUST_CAPTURE_FATAL $($_.Exception.Message)"
+    Write-Host "::error::CUST_CAPTURE_FATAL_AT $($_.InvocationInfo.PositionMessage -replace '[\r\n]+', ' | ')"
+    try {
+        New-Item -ItemType Directory -Force -Path (Join-Path (Get-Location) 'artifacts/customer-screens') | Out-Null
+        [ordered]@{ error = $_.Exception.Message; at = "$($_.InvocationInfo.PositionMessage)" } |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path (Get-Location) 'artifacts/customer-screens/customer-screens-manifest.json') -Encoding utf8
+    } catch { }
+    exit 0
+}
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -65,6 +77,7 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
+using System.Collections.Generic;
 
 public static class CustomerCaptureNative
 {
@@ -76,8 +89,6 @@ public static class CustomerCaptureNative
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-    [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
-    [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, IntPtr dwExtraInfo);
 
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -95,13 +106,6 @@ public static class CustomerCaptureNative
             return true;
         }, IntPtr.Zero);
         return found;
-    }
-
-    public static void ClickAt(int x, int y)
-    {
-        SetCursorPos(x, y);
-        mouse_event(0x0002, 0, 0, 0, IntPtr.Zero); // MOUSEEVENTF_LEFTDOWN
-        mouse_event(0x0004, 0, 0, 0, IntPtr.Zero); // MOUSEEVENTF_LEFTUP
     }
 }
 '@
@@ -194,15 +198,7 @@ function Click-Element {
         Write-Host "CUST_CAPTURE_CLICK $Tag via LegacyIAccessible"
         return $true
     } catch { }
-    try {
-        $rect = $Element.Current.BoundingRectangle
-        if ($rect.Width -gt 0 -and $rect.Height -gt 0) {
-            [CustomerCaptureNative]::ClickAt([int]($rect.Left + $rect.Width / 2), [int]($rect.Top + $rect.Height / 2))
-            Write-Host "CUST_CAPTURE_CLICK $Tag via physical click at center"
-            return $true
-        }
-    } catch { }
-    Write-Host "::warning::CUST_CAPTURE_CLICK $Tag failed on every pattern"
+    Write-Host "::warning::CUST_CAPTURE_CLICK $Tag failed on both patterns; detail falls back to direct placement"
     return $false
 }
 
@@ -228,14 +224,15 @@ foreach ($theme in @('light', 'dark')) {
         warnings   = @()
     }
 
-    Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 1
-    Remove-Item -LiteralPath $progressFile -Force -ErrorAction SilentlyContinue
-
-    $env:KANDOO_THEME = $theme
-    $env:KANDOO_CAPTURE_SCREENS = 'invoices'
-    $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+    $process = $null
     try {
+        Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+        Remove-Item -LiteralPath $progressFile -Force -ErrorAction SilentlyContinue
+
+        $env:KANDOO_THEME = $theme
+        $env:KANDOO_CAPTURE_SCREENS = 'invoices'
+        $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
         $null = Wait-AppWindow -Process $process -TimeoutSeconds 60
         if (-not (Wait-TextVisible -Process $process -Name 'فاکتور ۱۰۰۱' -TimeoutSeconds $MarkerTimeoutSeconds)) {
             $record.warnings += 'list marker (فاکتور ۱۰۰۱) not visible; the list capture may show the wrong screen'
@@ -260,6 +257,7 @@ foreach ($theme in @('light', 'dark')) {
         } else {
             $record.navigation = 'UIA tap on the invoice card did not reach the detail page; falling back to direct placement (still the real app window)'
             $record.warnings += 'detail reached via KANDOO_CAPTURE_SCREENS=detail placement, not via the card tap'
+            if ($null -ne $process -and -not $process.HasExited) { try { $process.Kill($true) } catch { } }
             Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 1
             $env:KANDOO_CAPTURE_SCREENS = 'detail'
