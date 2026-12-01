@@ -194,10 +194,10 @@ function Set-EditValueAt {
     return $false
 }
 
-# Retry loop: the MAUI control tree is not populated right after the window appears,
-# and UIA ValuePattern.SetValue occasionally reports success but does not stick
-# (observed in CI: fields read back empty and the wizard refused to advance).
-# Re-read every value and retry until all of them stick, or give up honestly.
+# Retry loop: the MAUI control tree is not populated right after the window appears.
+# Note: MAUI Entry does not reliably round-trip ValuePattern.Value (reads come back
+# empty even when the app state has the text), so advancement SEND -> step 2 is the
+# arbiter, not read-back. Read-backs are logged as STYLED_FILL_EDIT[i] diagnostics.
 function Get-EditValueAt {
     param($Edit)
     try {
@@ -215,20 +215,19 @@ function Fill-Step1Fields {
         if ($edits.Count -ge $Values.Count) {
             for ($i = 0; $i -lt $Values.Count; $i++) { [void](Set-EditValueAt -Edit $edits[$i] -Value $Values[$i]) }
             Start-Sleep -Seconds 1
-            $edits = Find-EditElements -Root $Root
-            $stuck = $true
+            # Diagnostics only — MAUI Entry does not reliably round-trip ValuePattern.Value,
+            # so read-back is NOT a gate; wizard advancement (SEND -> step 2) is the arbiter.
+            $editsAfter = Find-EditElements -Root $Root
             for ($i = 0; $i -lt $Values.Count; $i++) {
-                $actual = Get-EditValueAt -Edit $edits[$i]
+                $actual = Get-EditValueAt -Edit $editsAfter[$i]
                 Write-Host "::notice::STYLED_FILL_EDIT[$i] value='$actual'"
-                if ($actual -ne $Values[$i]) { $stuck = $false }
             }
-            if ($stuck) { return $true }
-            Write-Host "::notice::STYLED_FILL attempt=$attempt values did not stick; retrying"
+            return $true
         }
         Start-Sleep -Seconds 2
         $Root = Get-AppRoot -Process $script:CurrentProcess
     }
-    Write-Host "::warning::STYLED_CAPTURE step-1 fields never stuck after $Attempts attempts"
+    Write-Host "::warning::STYLED_CAPTURE expected >= $($Values.Count) edits; never appeared"
     return $false
 }
 
@@ -362,13 +361,16 @@ foreach ($theme in @('light', 'dark')) {
         $sendOk = Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30
         if ($sendOk) {
             # Verify the wizard actually advanced (step 1 still visible = click was lost).
-            for ($retry = 0; $retry -lt 2; $retry++) {
-                Start-Sleep -Seconds 3
-                $rootCheck = Get-AppRoot -Process $process
-                $stillStep1 = Test-ElementExists -Root $rootCheck -Name 'ارسال کد تأیید نمایشی'
-                if (-not $stillStep1) { break }
+            for ($retry = 0; $retry -lt 3; $retry++) {
+                $advanced = $false
+                for ($wait = 0; $wait -lt 5; $wait++) {
+                    Start-Sleep -Seconds 3
+                    $rootCheck = Get-AppRoot -Process $process
+                    if (Test-ElementExists -Root $rootCheck -Name 'پر کردن') { $advanced = $true; break }
+                }
+                if ($advanced) { break }
                 Write-Host "::notice::STYLED_SEND_LOST-$theme step 1 still visible; re-invoking SEND (retry $retry)"
-                [void](Invoke-Button -Root $rootCheck -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 10)
+                [void](Invoke-Button -Root (Get-AppRoot -Process $process) -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 10)
             }
         }
         if ($sendOk) {
