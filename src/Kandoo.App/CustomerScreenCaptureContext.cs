@@ -15,7 +15,28 @@ public static class CustomerScreenCaptureContext
     // ---- facade onto the pure tour (kept so pages/Program use one name) ----
     public static bool IsActive => CustomerScreenCaptureTour.IsActive;
     public static string OutputDirectory => CustomerScreenCaptureTour.OutputDirectory;
-    public static void Activate(string? outputDirectory) => CustomerScreenCaptureTour.Activate(outputDirectory);
+    public static void Activate(string? outputDirectory)
+    {
+        CustomerScreenCaptureTour.Activate(outputDirectory);
+        // Write an initial manifest immediately: if the process dies before the tour ends,
+        // the artifact still proves the mode activated (and how far it got).
+        try { CustomerScreenCaptureTour.WriteManifest(); }
+        catch { /* evidence tooling must never break startup */ }
+        NoteProgress("capture mode activated; output=" + CustomerScreenCaptureTour.OutputDirectory);
+    }
+
+    /// <summary>Appends a line to the capture progress file (diagnosis when logs are unreachable).</summary>
+    public static void NoteProgress(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(CustomerScreenCaptureTour.OutputDirectory);
+            File.AppendAllText(
+                Path.Combine(CustomerScreenCaptureTour.OutputDirectory, "customer-screens-progress.txt"),
+                DateTimeOffset.Now.ToString("HH:mm:ss.fff") + " " + message + Environment.NewLine);
+        }
+        catch { /* evidence tooling must never break the app */ }
+    }
     public static void ResetForTests() => CustomerScreenCaptureTour.ResetForTests();
     public static IReadOnlyList<CustomerInvoiceCard> SyntheticCards() => CustomerScreenCaptureTour.SyntheticCards();
     public static CustomerInvoicesViewState SyntheticInvoicesState() => CustomerScreenCaptureTour.SyntheticInvoicesState();
@@ -43,6 +64,7 @@ public static class CustomerScreenCaptureContext
             return;
 
         _driving = true;
+        NoteProgress("page shown: " + shown);
         try
         {
             while (CustomerScreenCaptureTour._step < CustomerScreenCaptureTour.Plan.Length
@@ -57,15 +79,17 @@ public static class CustomerScreenCaptureContext
                 var path = Path.Combine(CustomerScreenCaptureTour.OutputDirectory,
                     CustomerScreenCaptureTour.FileNameFor(screen, theme));
                 CustomerScreenCapture.TryCapture(page, theme, path);
+                var wrote = File.Exists(path);
                 CustomerScreenCaptureTour.StepOutcomes.Add(
-                    (CustomerScreenCaptureTour.Plan[CustomerScreenCaptureTour._step], File.Exists(path)));
+                    (CustomerScreenCaptureTour.Plan[CustomerScreenCaptureTour._step], wrote));
+                NoteProgress("step " + screen + "/" + theme + " captured=" + wrote);
                 CustomerScreenCaptureTour._step++;
             }
 
             if (CustomerScreenCaptureTour._step >= CustomerScreenCaptureTour.Plan.Length)
             {
                 CustomerScreenCaptureTour.IsFinished = true;
-                CustomerScreenCaptureTour.WriteManifest();
+                NoteProgress("tour complete; quitting");
                 if (Application.Current is { } appQuit)
                     appQuit.Quit();
                 return;
@@ -87,9 +111,16 @@ public static class CustomerScreenCaptureContext
                 await navigation.PopAsync();
             }
         }
+        catch (Exception ex)
+        {
+            // The tour is evidence tooling: never let it break the app.
+            NoteProgress("tour error: " + ex);
+        }
         finally
         {
             _driving = false;
+            try { CustomerScreenCaptureTour.WriteManifest(); }
+            catch { /* manifest is best-effort */ }
         }
     }
 }

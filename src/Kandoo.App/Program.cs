@@ -28,8 +28,9 @@ public static class Program
             var dir = captureArg >= 0 && args.Length > captureArg + 1 && !args[captureArg + 1].StartsWith('-')
                 ? args[captureArg + 1]
                 : null;
+            // Pure state only here — Preferences is WinRT-backed on Windows and must wait for
+            // InitializeComWrappers below; seeding happens right after it.
             CustomerScreenCaptureContext.Activate(dir);
-            new PreferencesUserProfileStore().Save(new LocalUserProfile(AppUserRole.Customer));
         }
 
         if (args.Length >= 1 && args[0] == "--self-check")
@@ -43,6 +44,21 @@ public static class Program
         // the generated one did — otherwise the host is built and the process exits with no
         // message loop, and the installed app would never show a window.
         global::WinRT.ComWrappersSupport.InitializeComWrappers();
+
+        // Capture mode: seed the customer role now that WinRT is initialised (Preferences
+        // would crash the process if touched before this point).
+        if (CustomerScreenCaptureContext.IsActive)
+        {
+            try
+            {
+                new PreferencesUserProfileStore().Save(new LocalUserProfile(AppUserRole.Customer));
+                CustomerScreenCaptureContext.NoteProgress("profile seeded");
+            }
+            catch (Exception ex)
+            {
+                CustomerScreenCaptureContext.NoteProgress("profile seed FAILED: " + ex.GetType().Name);
+            }
+        }
         global::Microsoft.UI.Xaml.Application.Start(callbackParams =>
         {
             _ = callbackParams; // unused, but required by the callback signature
