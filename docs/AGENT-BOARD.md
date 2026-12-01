@@ -1,3 +1,16 @@
+# LIVE OVERRIDE — 2026-12-01
+
+This block supersedes conflicting dated status statements below. Verified against live PR state and M-017 on 2026-12-01:
+- PO accepted M-017 authority delegation; ChatGPT is the acting PM/execution lead for this round.
+- #100 OPEN, PM-approved, head 67edb43f; author C-DESIGN must merge current main, obtain green CI, then merge (workflow permission restriction).
+- #93 OPEN/HOLD; reconcile to Setup board values after #100 and provide real light/dark screenshot artifacts before PM approval.
+- #88 OPEN/DRAFT/HOLD+SPLIT; original C-WIN-A session retains it; after #100 remove XAML layout/style edits, keep behavior/tests, update RUN-LOCAL, green CI + installer smoke, then PM review.
+- #99 and #102 MERGED per M-017. #97 already merged. #104 was superseded by merged #108 (merge a172ef872181b0bbd6daf7111d1a45a2958679fb).
+- Round-1 role assignments and acceptance criteria: docs/dispatch/2026-12-01-round-1.md.
+- Live handoff: docs/EXECUTION-HANDOFF.md. Refresh this board from new GitHub evidence after each material change.
+
+---
+
 # KANDOO — AGENT BOARD (11 roles)
 
 Per-role live board, maintained by the exec-manager. Complements the machine truth `docs/STATUS.md` (PM-33). Owned paths follow PM-32 (`TASKS/MVP1-TEAM.md`, mirrored in `TASKS/<ROLE>.md`, commit `e4bc8eb9`); the work queue is each role's section in `docs/BACKLOG.md`. C-DESIGN is the 11th role, created by M-015 §1 (2026-11-29).
