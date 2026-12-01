@@ -618,15 +618,35 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = 'artifacts/Kandoo.App-win-x64/Kandoo.App.exe'
-          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
-            Write-Host "::error::customer screenshots not possible: $exe not found"
-            exit 0
+          # Self-diagnosing: every decision is written into the artifact dir so the
+          # evidence survives even when the app produces no frames.
+          $dir = Join-Path $env:GITHUB_WORKSPACE 'artifacts/screens/customer'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $log = Join-Path $dir 'step-log.txt'
+          function Log([string]$m) { Add-Content -LiteralPath $log -Value ("{0:HH:mm:ss.fff} {1}" -f (Get-Date), $m) }
+          try {
+            $exe = Join-Path $env:GITHUB_WORKSPACE 'artifacts/Kandoo.App-win-x64/Kandoo.App.exe'
+            Log "exe=$exe exists=$(Test-Path -LiteralPath $exe)"
+            if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+              Log 'EXE NOT FOUND - aborting'
+              Write-Host "::error::customer screenshots not possible: $exe not found"
+              exit 0
+            }
+            $env:KANDOO_CAPTURE_SCREENS = '1'   # belt and braces next to the explicit flag
+            Log 'starting app with --capture-customer-screens'
+            $p = Start-Process -FilePath $exe -PassThru -WorkingDirectory (Split-Path -Parent $exe) `
+                  -ArgumentList '--capture-customer-screens', $dir
+            Log "started pid=$($p.Id)"
+            $exited = $p.WaitForExit(300000)
+            Log "wait done exited=$exited hasExited=$($p.HasExited) exitcode=$($p.ExitCode)"
+            if (-not $exited) { try { $p.Kill($true); Log 'killed' } catch { Log "kill failed: $_" } }
+          } catch {
+            Log "EXCEPTION: $_"
           }
-          $p = Start-Process -FilePath $exe -PassThru -WorkingDirectory 'artifacts/Kandoo.App-win-x64' `
-                -ArgumentList '--capture-customer-screens', (Join-Path $env:GITHUB_WORKSPACE 'artifacts/screens/customer')
-          if (-not $p.WaitForExit(240000)) { $p.Kill() }
-          Get-ChildItem -LiteralPath 'artifacts/screens/customer' -ErrorAction SilentlyContinue | Select-Object Name, Length
+          Get-ChildItem -LiteralPath $dir -ErrorAction SilentlyContinue |
+            ForEach-Object { Log ("file: " + $_.Name + " bytes=" + $_.Length) }
+          Log 'step done'
+          Get-Content -LiteralPath $log
 
       - name: Upload customer screen screenshots (C-AND-CUST)
         if: always()
@@ -636,6 +656,8 @@ jobs:
           path: |
             artifacts/screens/customer/*.png
             artifacts/screens/customer/customer-screens-manifest.json
+            artifacts/screens/customer/step-log.txt
+            artifacts/screens/customer/customer-screens-progress.txt
           if-no-files-found: warn
           retention-days: 7
 
