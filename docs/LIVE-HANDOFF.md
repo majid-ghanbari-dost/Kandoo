@@ -16,7 +16,6 @@ Update rule: refresh at every round start, after every processed PM message, and
 
 Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refreshes this file periodically; automated snapshots are titled "automated live refresh" and follow the same evidence rules.
 
-<<<<<<< HEAD
 ## Snapshot 2026-12-01 (round-8 C-DESIGN lane — DEF-01/02/03 implemented, PR pending PM gate)
 
 - **DEF-01 (BLOCKER, caption buttons missing) — FIXED (PR open).** Root cause: the #100-rebuild `WindowChrome` customization path (ink title band + caption-button color overrides) rendered NO caption buttons on the owner's machine. The custom title-bar code is REMOVED entirely; the OS now draws the standard always-visible Minimize/Maximize/Close buttons (LTR window FlowDirection retained so chrome sits on the right). No custom buttons reintroduced. Deviation from UI-QUALITY-SPEC §1 (ink title band) is **OWNER-ORDERED (DEF-01)**, marked for the PM.
@@ -29,8 +28,6 @@ Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refre
 - PR remains PM-gated (UI PR; no self-merge). Screenshots stay "inferred" until the artifacts are eyeballed (blob egress blocked); boards remain the acceptance source.
 - CI at head `55c12d9` (after a compile fix for `XamlRoot.RasterizationScale` being `double` on WinUI 3, CS0266): **all four suites green** (push + pull_request × CI/Kandoo App), incl. Windows publish + installer smoke. Advisory capture at that head: `CHROME_SCREENS_CAPTURED=4/4`, zero warnings — `Setup-light.png` 47,402 B, `Setup-dark.png` 46,336 B, `Main-light.png` 50,451 B, `Main-dark.png` 50,065 B. Frames **not eyeballed** (artifact egress blocked from sandbox); they are corroboration, not verification. Opened as **PR #123** (PM-gated).
 
-=======
->>>>>>> origin/main
 ## Snapshot 2026-12-01 ~10:00Z (owner round 8: REAL INSTALL TEST — 5 screenshots; defect register DEF-01..DEF-07; build under test = main-latest exe 07:05:28Z from `6131bb4`, i.e. the #100-rebuild build) — recorded verbatim from the owner, stored here so it never needs re-stating
 
 > **Authority note (owner = PO, highest gate):** these findings come from the owner's real Windows machine, real install, real run. Where they conflict with the approved board's values (dim text colors, window proportions), the OWNER'S FINDINGS WIN; the PM must reconcile the board accordingly. "Board wins" (M-016) applies only where the owner has not spoken. Per the owner's explicit instruction, this defect register is the permanent record — agents must read this snapshot, not ask the owner to repeat the issues.
@@ -50,11 +47,7 @@ Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refre
 1. **C-PLAT** — DEF-07, non-UI, self-merge when green.
 2. **C-DESIGN** — DEF-01/02/03, ONE PR, PM gate, owner-override deviations marked for the PM.
 3. **C-WIN-B** — DEF-04/06, ONE PR, PM gate, contrast hexes changed vs board listed for the PM.
-<<<<<<< HEAD
-4. **C-WIN-A addendum** — DEF-05 appended to the standing #88 rebase trigger.
-=======
 4. **C-WIN-A** — superseded 11:41Z by ONE COMPLETE copy-ready trigger (owner found the addendum form ambiguous and ordered the full block): standing #88 rebase task + DEF-05 preselect "روزانه" + defect-register pointer + PM-gate STOP in a single block, delivered in owner chat; see journal 11:41Z.
->>>>>>> origin/main
 - None of these triggers authorizes merging held PRs (#93/#118/#116) — those still follow the PM gate; the defect fixes ride as new PRs on top of current main.
 
 ## Snapshot 2026-12-01 ~09:20Z (owner round 7: "why did PY-B/PHP-A/PHP-B/C-PLAT/C-WIN-A/C-HOLOO stop right after the tasks, mostly without merging?" — stop-reason audit) — verified from GitHub
@@ -77,11 +70,7 @@ Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refre
 
 ### Next actions (ordered)
 1. **Owner: install the current main-latest exe NOW** (built 07:05:28Z from `6131bb4`, contains the #100 Setup rebuild), photograph the Setup page, send it for the PM board comparison — this is the first real visual check of #100. → DONE 2026-12-01: owner installed, tested end-to-end (steps 1–3 + dashboard), and returned 5 screenshots = the round-8 defect register.
-<<<<<<< HEAD
-2. **C-WIN-A wake trigger** (delivered to the owner as a copy-ready block): rebase/merge post-#100 main into #88's branch, behavior-only port (demo chip + step feedback + outbox per §3/PM-25), real light+dark CI screenshots, green CI, then STOP for the manager merge gate. → round 8 addendum: DEF-05.
-=======
 2. **C-WIN-A wake trigger** (delivered to the owner as a copy-ready block): rebase/merge post-#100 main into #88's branch, behavior-only port (demo chip + step feedback + outbox per §3/PM-25), real light+dark CI screenshots, green CI, then STOP for the manager merge gate. → round 8 addendum: DEF-05. → superseded 11:41Z by the complete one-block trigger (journal 11:41Z).
->>>>>>> origin/main
 3. #116 / #118 / #93: PM board comparison + manager gate → merge what passes; each merge refreshes main-latest automatically.
 
 ## Snapshot 2026-11-30 ~12:10Z (owner round 6: UI PR decisions DELEGATED to the manager; #88=(a); evidence gate defined; PY-B 403 resolved; installer delivered from main) — verified from GitHub
@@ -133,11 +122,8 @@ Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refre
 3. Re-wake C-AND-CUST / PHP-A if still silent after the round-3 triggers.
 
 ## Journal (newest first)
-<<<<<<< HEAD
-=======
 ### 2026-12-01 ~11:41Z — C-WIN-A trigger re-delivered as ONE COMPLETE block (owner: "provide the full trigger here")
 - Owner could not parse "addendum to the previous trigger" → the COMPLETE C-WIN-A block was delivered in owner chat, self-contained, replacing the addendum form: (1) read-first pointers — LIVE-HANDOFF DEF register (snapshot 2026-12-01 ~10:00Z, DEF-01..DEF-08; DEF-05 is C-WIN-A's), `docs/design/UI-QUALITY-SPEC.md`, PR #88 + comment 7277905838 (option (a)); (2) rebase/merge post-#100 main into head `arena/2ff4abe8-kandoo`; (3) behavior-only port per §3/PM-25 (demo chip, step feedback, outbox) onto the rebuilt wizard; (4) DEF-05: Setup step-3 "برنامه پشتیبان‌گیری" dropdown must preselect "روزانه" (ships empty today); (5) real light+dark CI screenshots of steps 1–3 via the CI screenshot pipeline; (6) DEF-02 standing acceptance criterion (standard well-formed rectangle, nothing clipped, identical at every resolution/DPI); (7) PM gate — no self-merge, STOP after green CI + linked evidence, report via PR body, PM-36 no idle work afterward. PR #88 verified unchanged at trigger time: open draft, head `07eaf0e2` on `arena/2ff4abe8-kandoo`, base main, 4 files, 3 commits. No other GitHub change; this entry + the trigger-list note above are the whole commit.
->>>>>>> origin/main
 ### 2026-12-01 ~10:00Z — owner round 8: REAL INSTALL TEST executed; 5 screenshots; defect register DEF-01..DEF-08 recorded permanently per owner order
 - Build under test: main-latest exe uploaded 07:05:28Z from `6131bb4` (includes #100 `c2e66ed`) — so the owner's findings are the first human visual verdict on the #100 rebuild. Owner went through the FULL wizard (steps 1–3) + dashboard + clean reinstall. Register: **DEF-01** caption buttons missing everywhere (blocker); **DEF-02** window proportions broken (square, top-border overflow, bottom text clipped in step 2, half-cut launch in img 4) + standing acceptance criterion: identical across resolutions/DPI; **DEF-03** typography failure (Setup font worst-rated; dashboard title shaping broken "فاکتور"→"فانکتور"); **DEF-04** dashboard texts nearly invisible (contrast, owner override of board dim values); **DEF-05** backup-schedule dropdown must preselect "روزانه"; **DEF-06** dashboard full-width giant buttons rejected — modern compact layout required; **DEF-07** Control-Panel uninstall entry has no icon (root cause verified: repo-wide `DisplayIcon` search = 0 hits; #114 wired only exe+shortcuts); **DEF-08** minor label inconsistencies folded into DEF-03. Authority note recorded: owner findings WIN over board values where they conflict; PM must reconcile. Trigger round 8 issued: C-PLAT (DEF-07, self-merge), C-DESIGN (DEF-01/02/03, one PR, PM gate), C-WIN-B (DEF-04/06, one PR, PM gate), C-WIN-A addendum (DEF-05). Serial write 1 = this handoff commit.
 ### 2026-12-01 ~09:20Z — round-7 correction of record: #100 merged 06:40:38Z (`c2e66ed`), not 07:01:09Z; owner install path verified
@@ -173,11 +159,7 @@ Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refre
 ### 2026-11-29 ~11:35Z — owner session-state correction + dispatch round
 - Owner correction (screenshot of the 10 session lanes): only C-AND-CUST, C-AND-STORE, PY-A hold unmerged work; all other lanes merged and idle. Re-verified GitHub ~11:33Z: Kandoo open PRs #54 + NEW #75 (head `af06ffca`, opened 11:31:32Z); kandoo-cloud-php #10 + #21; Kandoo-Digital-Invoice #24. Dispatch triggers for all 10 roles issued in owner chat (merge-first ×3, standard ×7). AGENT-BOARD.md refreshed in a serial second commit.
 ### 2026-11-29 ~11:15Z — full refresh (exec-manager, GitHub-plugin session)
-<<<<<<< HEAD
 - Re-verified from GitHub: main head `121ba52f` / substantive `a9c8604`; STATUS blob `402286fa` (CI #872 + Kandoo App #447 green on `5d9bb2c`); `main-latest` release published; open PRs Kandoo #54, kandoo-cloud-php #10 + #21, Kandoo-Digital-Invoice #24; 13 PRs merged 10:06–11:07Z (merge commits listed in snapshot); `docs/messages/` on main still ends at M-014; R-017 filed on `arena/order-15-status` (blob `6f718ae2`).
-=======
-- Re-verified from GitHub: main head `121ba52f` / substantive `a9c8604`; STATUS blob `402286fa` (CI #872 + Kandoo App #447 green on `5d9bb2c`); `main-latest` release published; open PRs Kandoo #54, kandoo-cloud-php #10 + #21, Kandoo-Digital-Invoice #24; 13 PRs merged 10:06–11:07Z (merge commits listed in snapshot); `docs/messages/` on main still ends at M-014; R-17 filed on `arena/order-15-status` (blob `6f718ae2`).
->>>>>>> origin/main
 - Access note: this session authenticated as `majid-ghanbari-dost` via the GitHub plugin; handoff updates are committed directly to `main`, one commit per update per the update rule.
 ### 2026-11-29 — live handoff system created
 - Created `docs/LIVE-HANDOFF.md`, `docs/MANAGER-RULES.md`, `docs/AGENT-BOARD.md` on branch `arena/live-handoff-system` (from main @ `d5aa79ca`). Correction 2026-11-29 (PO-ordered): no PR was open at that write time — PR `arena/live-handoff-system` → `main` opened immediately after this correction commit; merge only on explicit PO approval.

@@ -613,7 +613,6 @@ jobs:
       # comparison is evidence and not a claim. Runs after the MAUI Windows publish above.
 
 
-<<<<<<< HEAD
       # DEF-01/02/03 (round 8): full-window light+dark captures (Setup step 1, then the
       # dashboard after the real completion path); title bar and caption row included in the
       # frame. Needs the staged Hub, so it runs BEFORE the Hub removal step. Advisory only.
@@ -631,8 +630,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-=======
->>>>>>> origin/main
       - name: Capture Setup wizard screenshots light+dark (C-DESIGN M-016)
         continue-on-error: true
         shell: pwsh
