@@ -155,8 +155,8 @@ public sealed class SharedControlStyleTests
             .Select(m => m.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 
-        var appDir = P31VectorReplayTests.FindRepositoryFile(AppRoot + "/Kandoo.App.csproj");
-        var repoRoot = Path.GetDirectoryName(Path.GetDirectoryName(appDir))!;
+        var projectDir = Path.GetDirectoryName(P31VectorReplayTests.FindRepositoryFile(AppRoot + "/Kandoo.App.csproj"))!;
+        var repoRoot = Path.GetFullPath(Path.Combine(projectDir, "..", ".."));
         foreach (var xaml in Directory.EnumerateFiles(Path.Combine(repoRoot, AppRoot), "*.xaml", SearchOption.AllDirectories))
         {
             if (Path.GetFileName(xaml) == "DesignTokens.xaml") continue;
