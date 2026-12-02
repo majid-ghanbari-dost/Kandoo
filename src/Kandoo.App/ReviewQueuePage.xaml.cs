@@ -138,31 +138,31 @@ public partial class ReviewQueuePage : ContentPage
         {
             var border = new Border
             {
-                Style = Resources["CardStyle"] as Style
+                Style = KandooStyles.Find(this, "CardStyle")
             };
             var layout = new VerticalStackLayout
             {
-                Style = Resources["RowStackStyle"] as Style
+                Style = KandooStyles.Find(this, "RowStackStyle")
             };
             layout.Add(new Label
             {
                 Text = row.InvoiceNumber,
-                Style = Resources["SectionTitleStyle"] as Style
+                Style = KandooStyles.Find(this, "SectionTitleStyle")
             });
             layout.Add(new Label
             {
                 Text = $"{row.JalaliDate} — {row.QueueStatus}",
-                Style = Resources["BodyStyle"] as Style
+                Style = KandooStyles.Find(this, "BodyStyle")
             });
             layout.Add(new Label
             {
                 Text = row.AmountDisplay,
-                Style = Resources["AmountStyle"] as Style
+                Style = KandooStyles.Find(this, "AmountStyle")
             });
             var selectButton = new Button
             {
                 Text = "انتخاب و بازبینی",
-                Style = Resources["SecondaryButtonStyle"] as Style
+                Style = KandooStyles.Find(this, "SecondaryButtonStyle")
             };
             selectButton.Clicked += (_, _) => OnReviewSelected(row);
             layout.Add(selectButton);
@@ -216,12 +216,12 @@ public partial class ReviewQueuePage : ContentPage
             AttentionCells.Add(new Label
             {
                 Text = "customer.phone — شماره تماس مشتری نیاز به تأیید دارد.",
-                Style = Resources["BodyStyle"] as Style
+                Style = KandooStyles.Find(this, "BodyStyle")
             });
             AttentionCells.Add(new Label
             {
                 Text = "summary.payable — مجموع پرداختی نیاز به بازبینی دارد.",
-                Style = Resources["BodyStyle"] as Style
+                Style = KandooStyles.Find(this, "BodyStyle")
             });
         }
     }
@@ -260,7 +260,7 @@ public partial class ReviewQueuePage : ContentPage
                 AttentionCells.Add(new Label
                 {
                     Text = $"{field}: {rawValue} ({reason})",
-                    Style = Resources["BodyStyle"] as Style
+                    Style = KandooStyles.Find(this, "BodyStyle")
                 });
             }
         }

@@ -58,7 +58,7 @@ public partial class CreateInvoicePage : ContentPage
         var label = new Label
         {
             Text = $"{ProductIdEntry.Text} × {quantity} = {item.TotalDisplay}",
-            Style = Resources["BodyStyle"] as Style
+            Style = KandooStyles.Find(this, "BodyStyle")
         };
         ItemsList.Add(label);
 

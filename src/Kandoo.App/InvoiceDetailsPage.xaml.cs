@@ -59,7 +59,7 @@ public partial class InvoiceDetailsPage : ContentPage
                     var rowLabel = new Label
                     {
                         Text = $"{name} × {qty} = {total:N0} ریال",
-                        Style = Resources["BodyStyle"] as Style
+                        Style = KandooStyles.Find(this, "BodyStyle")
                     };
                     ItemsList.Add(rowLabel);
                 }
