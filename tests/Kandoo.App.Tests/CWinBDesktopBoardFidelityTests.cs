@@ -126,11 +126,12 @@ public sealed class CWinBDesktopBoardFidelityTests
 
         foreach (var phrase in boardPhrases)
         {
-            // Stage-2 PO copy supersedes these two board phrases; continue to enforce
+            // Stage-2 PO copy supersedes these board phrases; continue to enforce
             // the approved replacement rather than silently exempting them.
             var expected = (boardFileName, phrase) switch
             {
                 ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
+                ("Settings.dc.html", "پیامک (فراز اس‌ام‌اس)") => "<Label Text=\"پیامک\"",
                 ("Inventory-Value.dc.html", "موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.") =>
                     "موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.",
                 _ => phrase
