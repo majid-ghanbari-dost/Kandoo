@@ -908,12 +908,13 @@ foreach ($theme in @('light', 'dark')) {
                     $process = Ensure-AppAlive -Process $process -Theme $theme
                     # Review/Invoices carry no sidebar and every nav PUSHES, so always walk the
                     # stack back to the workspace root before clicking the next rail item.
-                    for ($pop = 0; $pop -lt 6; $pop++) {
+                    for ($pop = 0; $pop -lt 8; $pop++) {
                         try {
                             $rootCheck = Get-AppRoot -Process $process
                             if (Test-ElementExistsAny -Root $rootCheck -Name 'ساخت فاکتور جدید') { break }
                             if (-not (Invoke-NamedElement -Root $rootCheck -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 8)) { break }
                             [void](Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15)
+                            Start-Sleep -Seconds 2
                         } catch { break }
                     }
                     Start-Sleep -Seconds 1
@@ -956,6 +957,10 @@ foreach ($theme in @('light', 'dark')) {
                     $titleOk = Wait-ForAnyNamedElement -Process $process -Names $page.Markers -TimeoutSeconds 30
                     if (-not ($navOk -and $titleOk)) {
                         Write-Host ("::error::EVIDENCE_NAV_DETAIL $($page.Key)-${theme}: navOk=$navOk markerFound=$titleOk")
+                        try {
+                            $crashTail = Get-Content -LiteralPath (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Kandoo\logs\kandoo-' + (Get-Date -Format 'yyyy-MM-dd') + '.log') -Tail 3 -ErrorAction SilentlyContinue
+                            foreach ($line in $crashTail) { Write-Host ("EVIDENCE_CRASH_TAIL " + $line) }
+                        } catch { }
                         try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-$($page.Key)-$theme.png")) "Window content at nav failure $($page.Key)" } catch { }
                         try { Add-Image (Capture-WindowScreenState -Process $process -Path (Join-Path $outDir "NavFailScreen-$($page.Key)-$theme.png")) "Actual screen at nav failure $($page.Key)" } catch { }
                         try { Dump-ElementNames -Root (Get-AppRoot -Process $process) } catch { }
@@ -1128,6 +1133,7 @@ foreach ($theme in @('light', 'dark')) {
                                 # presence means the PopToRoot landed on the workspace root.
                                 $homeReached = Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15
                                 if (-not $homeReached -and $attempt -lt 2) {
+                                    Start-Sleep -Seconds 3
                                     try {
                                         $rootNow = Get-AppRoot -Process $process
                                         [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
