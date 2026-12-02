@@ -110,6 +110,8 @@ public static class EvidenceNative
     public const uint MOUSEEVENTF_LEFTUP = 0x0004;
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr hWnd, System.Text.StringBuilder text, int count);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder text, int count);
 
     public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOZORDER = 0x0004;
@@ -145,6 +147,32 @@ public static class EvidenceNative
         }, IntPtr.Zero);
         return found;
     }
+
+    // A WinUI PopupHost window stays visible-but-empty after a ComboBox dropdown or dialog
+    // closes; EnumWindows returns it FIRST (topmost), hijacking every UIA lookup and real
+    // click. The main window is the visible window of the process that is NOT a popup host:
+    // it carries the app title and a non-popup class.
+    public static IntPtr FindMainWindowForProcess(int processId)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hWnd, lParam) =>
+        {
+            GetWindowThreadProcessId(hWnd, out uint pid);
+            if ((int)pid != processId || !IsWindowVisible(hWnd)) return true;
+            var cls = new System.Text.StringBuilder(128);
+            GetClassNameW(hWnd, cls, cls.Capacity);
+            var title = new System.Text.StringBuilder(256);
+            GetWindowTextW(hWnd, title, title.Capacity);
+            bool isPopupHost = cls.ToString().IndexOf("Popup", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!isPopupHost && title.Length > 0)
+            {
+                found = hWnd;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
 }
 '@
 [void][EvidenceNative]::SetProcessDPIAware()
@@ -164,7 +192,11 @@ Write-Host "EVIDENCE_INSTALL ok dir=$InstallDir"
 
 function Resolve-AppWindowHandle {
     param([System.Diagnostics.Process]$Process)
-    $handle = $Process.MainWindowHandle
+    # Prefer the non-popup main window: after a Picker/ComboBox interaction an empty WinUI
+    # PopupHost stays topmost and Process.MainWindowHandle / EnumWindows can point at it,
+    # which makes every subsequent UIA lookup see a one-element tree and swallows clicks.
+    $handle = [EvidenceNative]::FindMainWindowForProcess($Process.Id)
+    if ($handle -eq [IntPtr]::Zero) { $handle = $Process.MainWindowHandle }
     if ($handle -eq [IntPtr]::Zero) { $handle = [EvidenceNative]::FindVisibleWindowForProcess($Process.Id) }
     return $handle
 }
@@ -1096,6 +1128,18 @@ foreach ($theme in @('light', 'dark')) {
                                 } catch { }
                             }
                         }
+                        # Collapse the Picker dropdown if it is still open: a programmatic
+                        # SelectionItem.Select can leave the WinUI popup (and its topmost
+                        # PopupHost window) alive, which hijacks later UIA lookups and clicks.
+                        try {
+                            if ($null -ne $picker) {
+                                $ec = $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                                if ($ec.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+                                    $ec.Collapse()
+                                }
+                            }
+                        } catch { }
+                        try { Enter-AppForeground -Process $process; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') } catch { }
                         Start-Sleep -Seconds 2
                         $settingsFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'kandoo.store-settings.v1.json'
                         $savedWeekly = $false
