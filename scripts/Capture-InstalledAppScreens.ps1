@@ -1111,53 +1111,58 @@ foreach ($theme in @('light', 'dark')) {
                             Write-Host "EVIDENCE_BACKUP_DETAIL picker=$($null -ne $picker) selected=$backupOk savedWeekly=$savedWeekly file=$settingsFile"
                             Record-InteractionFailure "backup-weekly-$theme"
                         }
-                        # Home: sidebar Home returns to the workspace root. Click the VISIBLE
-                        # rail item by real mouse first: an Invoke can land on a stale rail
-                        # instance left in the UIA tree by a popped page, whose handler no-ops
-                        # (its NavigationStack is empty). The UIA Name is the semantic
-                        # description (it replaces the button text), so search by that.
-                        $homeOk = Click-RailItemByLabel -Process $process -Label 'رفتن به خانهٔ فروشگاه'
-                        if (-not $homeOk) {
+                        # Home: sidebar Home returns to the workspace root. ESC first (an open
+                        # Picker dropdown from the backup step is a separate WinUI popup window:
+                        # invisible in PrintWindow, but it eats real clicks). Then enumerate
+                        # EVERY 'رفتن به خانهٔ فروشگاه' candidate: popped pages can leave stale
+                        # rail instances in the UIA tree whose Invoke throws, so FindFirst alone
+                        # is not enough - try each candidate by real click AND by Invoke, and
+                        # verify the root marker after each attempt.
+                        try { Enter-AppForeground -Process $process; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 800 } catch { }
+                        $homeReached = $false
+                        try {
+                            $rootNow = Get-AppRoot -Process $process
+                            $homeCond = New-Object System.Windows.Automation.PropertyCondition(
+                                [System.Windows.Automation.AutomationElement]::NameProperty, 'رفتن به خانهٔ فروشگاه')
+                            $homeCands = $rootNow.FindAll([System.Windows.Automation.TreeScope]::Descendants, $homeCond)
+                            $boundsNow = Get-WindowBounds -Process $process
+                            Write-Host "EVIDENCE_HOME_CANDIDATES $theme count=$($homeCands.Count)"
+                            foreach ($cand in $homeCands) {
+                                if ($homeReached) { break }
+                                try {
+                                    $cr = $cand.Current.BoundingRectangle
+                                    Write-Host ("EVIDENCE_HOME_CANDIDATE {0} offscreen={1} rect={2},{3} {4}x{5}" -f $theme, $cand.Current.IsOffscreen, [int]$cr.Left, [int]$cr.Top, [int]$cr.Width, [int]$cr.Height)
+                                    if ($cand.Current.IsOffscreen -or $cr.Width -le 0 -or $cr.Height -le 0) { continue }
+                                    $cx = [int]($cr.Left + $cr.Width / 2)
+                                    $cy = [int]($cr.Top + $cr.Height / 2)
+                                    if ($cx -lt ($boundsNow.Right - 220) -or $cx -gt $boundsNow.Right) { continue }
+                                    Click-ScreenPoint -X $cx -Y $cy
+                                    if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 10) { $homeReached = $true; break }
+                                    [void](Invoke-Element -Element $cand)
+                                    Start-Sleep -Seconds 1
+                                    if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 10) { $homeReached = $true; break }
+                                } catch { Write-Host "EVIDENCE_HOME_CANDIDATE error: $($_.Exception.Message)" }
+                            }
+                        } catch { Write-Host "EVIDENCE_HOME_ENUM failed: $($_.Exception.Message)" }
+                        if (-not $homeReached) {
                             try {
                                 Enter-AppForeground -Process $process
                                 $boundsNow = Get-WindowBounds -Process $process
                                 Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 178)
-                                $homeOk = $true
                                 Write-Host "EVIDENCE_NAV_COORD home-$theme"
+                                $homeReached = Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 12
                             } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
                         }
-                        if (-not $homeOk) {
-                            $rootNow = Get-AppRoot -Process $process
-                            $homeOk = Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15
+                        if ($homeReached) {
+                            Start-Sleep -Seconds 1
+                            Write-Host "EVIDENCE_INTERACTION_OK home-$theme"
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Home-$theme.png")) 'After sidebar Home (workspace root)'
+                        } else {
+                            try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-Home-$theme.png")) "State at home failure $theme" } catch { }
+                            try { Add-Image (Capture-WindowScreenState -Process $process -Path (Join-Path $outDir "NavFailScreen-Home-$theme.png")) "Actual screen at home failure $theme" } catch { }
+                            try { Dump-ElementNames -Root (Get-AppRoot -Process $process) } catch { }
+                            Record-InteractionFailure "home-$theme"
                         }
-                        if ($homeOk) {
-                            $homeReached = $false
-                            for ($attempt = 0; $attempt -lt 3 -and -not $homeReached; $attempt++) {
-                                # 'فاکتورهای منتظر تأیید' is a plain MAUI Label (UIA-invisible, the
-                                # review caption proves it); 'ساخت فاکتور جدید' is a real Button
-                                # with a semantic description on the MainPage root (MainPage.xaml:97), so its
-                                # presence means the PopToRoot landed on the workspace root.
-                                $homeReached = Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15
-                                if (-not $homeReached -and $attempt -lt 2) {
-                                    Start-Sleep -Seconds 3
-                                    try {
-                                        [void](Click-RailItemByLabel -Process $process -Label 'رفتن به خانهٔ فروشگاه')
-                                        if ($attempt -eq 1) {
-                                            $rootNow = Get-AppRoot -Process $process
-                                            [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
-                                        }
-                                    } catch { }
-                                }
-                            }
-                            if ($homeReached) {
-                                Start-Sleep -Seconds 1
-                                Write-Host "EVIDENCE_INTERACTION_OK home-$theme"
-                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Home-$theme.png")) 'After sidebar Home (workspace root)'
-                            } else {
-                                try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-Home-$theme.png")) "State at home failure $theme" } catch { }
-                                Record-InteractionFailure "home-$theme"
-                            }
-                        } else { Record-InteractionFailure "home-$theme" }
                     }
                 }
             } else {
