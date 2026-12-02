@@ -150,28 +150,27 @@ public static class EvidenceNative
 
     // A WinUI PopupHost window stays visible-but-empty after a ComboBox dropdown or dialog
     // closes; EnumWindows returns it FIRST (topmost), hijacking every UIA lookup and real
-    // click. The main window is the visible window of the process that is NOT a popup host:
-    // it carries the app title and a non-popup class.
+    // click. Pick the LARGEST visible window whose class is not a popup host: the main window
+    // (1024x720) is bigger than the popup overlay (1008x712), and the MAUI custom title bar
+    // means the Win32 window text cannot be relied on.
     public static IntPtr FindMainWindowForProcess(int processId)
     {
-        IntPtr found = IntPtr.Zero;
+        IntPtr best = IntPtr.Zero;
+        long bestArea = 0;
         EnumWindows((hWnd, lParam) =>
         {
             GetWindowThreadProcessId(hWnd, out uint pid);
             if ((int)pid != processId || !IsWindowVisible(hWnd)) return true;
             var cls = new System.Text.StringBuilder(128);
             GetClassNameW(hWnd, cls, cls.Capacity);
-            var title = new System.Text.StringBuilder(256);
-            GetWindowTextW(hWnd, title, title.Capacity);
-            bool isPopupHost = cls.ToString().IndexOf("Popup", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (!isPopupHost && title.Length > 0)
-            {
-                found = hWnd;
-                return false;
-            }
+            if (cls.ToString().IndexOf("Popup", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            RECT r;
+            GetWindowRect(hWnd, out r);
+            long area = (long)(r.Right - r.Left) * (r.Bottom - r.Top);
+            if (area > bestArea) { bestArea = area; best = hWnd; }
             return true;
         }, IntPtr.Zero);
-        return found;
+        return best;
     }
 }
 '@
@@ -1140,6 +1139,12 @@ foreach ($theme in @('light', 'dark')) {
                             }
                         } catch { }
                         try { Enter-AppForeground -Process $process; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') } catch { }
+                        try {
+                            # Neutral top-bar click: closes the ComboBox light-dismiss layer if
+                            # the dropdown stayed open; harmless empty space otherwise.
+                            $nb = Get-WindowBounds -Process $process
+                            Click-ScreenPoint -X ($nb.Left + 400) -Y ($nb.Top + 55)
+                        } catch { }
                         Start-Sleep -Seconds 2
                         $settingsFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'kandoo.store-settings.v1.json'
                         $savedWeekly = $false
@@ -1163,6 +1168,11 @@ foreach ($theme in @('light', 'dark')) {
                         # is not enough - try each candidate by real click AND by Invoke, and
                         # verify the root marker after each attempt.
                         try { Enter-AppForeground -Process $process; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 800 } catch { }
+                        try {
+                            $nb2 = Get-WindowBounds -Process $process
+                            Click-ScreenPoint -X ($nb2.Left + 400) -Y ($nb2.Top + 55)
+                            Start-Sleep -Milliseconds 800
+                        } catch { }
                         $homeReached = $false
                         $homeDebug = Join-Path $outDir "home-debug-$theme.txt"
                         try {
