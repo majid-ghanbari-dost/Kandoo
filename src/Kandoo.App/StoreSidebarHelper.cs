@@ -99,26 +99,27 @@ internal static class StoreSidebarHelper
             var isHome = section == StoreSidebarSection.Home;
             var isActive = !isHome && section == activeSection;
 
-            var text = new Label
+            // Accessibility fix (PO 2026-12-02 closure order §5): the rail item must be a REAL
+            // Button. A Border+TapGestureRecognizer exposes no UIA automation peer, so screen
+            // readers, keyboards and UI Automation could never invoke the rail; the resting
+            // visual is unchanged (same colors, typography, padding, 8px corners).
+            var item = new Button
             {
                 Text = label,
                 FontFamily = isActive ? "Vazirmatn-Bold" : "Vazirmatn",
                 FontSize = 15,
                 TextColor = isActive ? Ink : Cream,
-                Padding = new Thickness(12, 10),
-                VerticalOptions = LayoutOptions.Center
-            };
-
-            var item = new Border
-            {
                 BackgroundColor = isActive ? Honey : Colors.Transparent,
-                StrokeThickness = 0,
+                BorderWidth = 0,
+                CornerRadius = 8,
+                Padding = new Thickness(12, 10),
+                MinimumWidthRequest = 0,
                 MinimumHeightRequest = 44,
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center,
-                Content = text
+                HorizontalTextAlignment = TextAlignment.Start,
+                LineBreakMode = LineBreakMode.NoWrap
             };
-            StoreSidebarHelper.ApplyRoundedCorners(item, 8);
             SemanticProperties.SetDescription(item, isHome ? "رفتن به خانهٔ فروشگاه" : $"رفتن به {label}");
 
             void SetHover(bool hovering)
@@ -129,7 +130,7 @@ internal static class StoreSidebarHelper
                 }
 
                 item.BackgroundColor = hovering ? hoverFill : Colors.Transparent;
-                text.TextColor = Cream;
+                item.TextColor = Cream;
             }
 
             var pointer = new PointerGestureRecognizer();
@@ -137,8 +138,7 @@ internal static class StoreSidebarHelper
             pointer.PointerExited += (_, _) => SetHover(false);
             item.GestureRecognizers.Add(pointer);
 
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += async (_, _) =>
+            item.Clicked += async (_, _) =>
             {
                 if (isHome)
                 {
@@ -164,7 +164,6 @@ internal static class StoreSidebarHelper
 
                 await NavigateAsync(hostPage, section, settingsAccessor());
             };
-            item.GestureRecognizers.Add(tap);
             sidebarContainer.Add(item);
         }
 

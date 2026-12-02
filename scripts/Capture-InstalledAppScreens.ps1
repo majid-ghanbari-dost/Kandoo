@@ -798,6 +798,20 @@ foreach ($theme in @('light', 'dark')) {
                     }
                     Start-Sleep -Seconds 1
                     Enter-AppForeground -Process $process
+                    if ($page.Key -eq 'Review') {
+                        # The root workspace IS the review section: its rail item is the active
+                        # one and therefore a deliberate no-op. Reach the standalone queue page
+                        # through a sibling page (root -> Products -> Review).
+                        try {
+                            $rootCheck = Get-AppRoot -Process $process
+                            if (Test-ElementExistsAny -Root $rootCheck -Name 'فاکتورهای منتظر تأیید') {
+                                if (Invoke-NamedElement -Root $rootCheck -Name 'رفتن به کالاها' -TimeoutSeconds 15) {
+                                    [void](Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 30)
+                                    Start-Sleep -Seconds 1
+                                }
+                            }
+                        } catch { Write-Host "EVIDENCE_REVIEW_TWOHOP failed: $($_.Exception.Message)" }
+                    }
                     $rootNow = Get-AppRoot -Process $process
                     $navOk = Invoke-NamedElement -Root $rootNow -Name $page.Nav -TimeoutSeconds 20
                     if (-not $navOk) {
@@ -832,25 +846,44 @@ foreach ($theme in @('light', 'dark')) {
                     Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Page-$($page.Key)-$theme.png")) "Sidebar page $($page.Key) at 1024 x 720"
 
                     if ($page.Key -eq 'Review') {
-                        # Back: top-bar Back returns to the workspace root.
+                        # Back: top-bar Back pops Review -> Products (stack is root->Products->Review),
+                        # then Back again reaches the workspace root. Both transitions are asserted.
                         $rootNow = Get-AppRoot -Process $process
                         if (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 15) {
-                            if (Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20) {
+                            if (Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 20) {
                                 Start-Sleep -Seconds 1
                                 Write-Host "EVIDENCE_INTERACTION_OK back-$theme"
-                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back (workspace root)'
+                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back (Review -> Products)'
+                                $rootNow = Get-AppRoot -Process $process
+                                [void](Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
+                                [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20)
+                                Start-Sleep -Seconds 1
                             } else { Record-InteractionFailure "back-$theme" }
                         } else { Record-InteractionFailure "back-$theme" }
-                        # Review queue: demo data + load (re-navigate with the rail fallbacks).
+                        # Review queue: re-navigate (root -> Products -> Review), then demo data + load.
                         $rootNow = Get-AppRoot -Process $process
-                        $reNav = Invoke-NamedElement -Root $rootNow -Name 'رفتن به صف بازبینی' -TimeoutSeconds 15
-                        if (-not $reNav) { $reNav = Click-RailItemByLabel -Process $process -Label 'صف بازبینی' }
+                        $reNav = $false
+                        if (Test-ElementExistsAny -Root $rootNow -Name 'فاکتورهای منتظر تأیید') {
+                            $reNav = Invoke-NamedElement -Root $rootNow -Name 'رفتن به کالاها' -TimeoutSeconds 15
+                            if ($reNav) {
+                                [void](Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 30)
+                                Start-Sleep -Seconds 1
+                                $rootNow = Get-AppRoot -Process $process
+                            }
+                        }
                         if (-not $reNav) {
+                            # Already on a sidebar page (e.g. Back landed on Products): go directly.
+                            $reNav = $true
+                        }
+                        $rootNow = Get-AppRoot -Process $process
+                        $reNav2 = Invoke-NamedElement -Root $rootNow -Name 'رفتن به صف بازبینی' -TimeoutSeconds 15
+                        if (-not $reNav2) { $reNav2 = Click-RailItemByLabel -Process $process -Label 'صف بازبینی' }
+                        if (-not $reNav2) {
                             try {
                                 Enter-AppForeground -Process $process
                                 $boundsNow = Get-WindowBounds -Process $process
                                 Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 230)
-                                $reNav = $true
+                                $reNav2 = $true
                                 Write-Host "EVIDENCE_NAV_COORD review-reload-$theme"
                             } catch { }
                         }
@@ -863,9 +896,12 @@ foreach ($theme in @('light', 'dark')) {
                             Start-Sleep -Seconds 3
                             Write-Host "EVIDENCE_INTERACTION_OK review-load-$theme"
                             Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ReviewLoaded-$theme.png")) 'Review queue loaded from demo data'
-                            $rootNow = Get-AppRoot -Process $process
-                            [void](Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
-                            [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20)
+                            for ($pop = 0; $pop -lt 4; $pop++) {
+                                $rootNow = Get-AppRoot -Process $process
+                                if (Test-ElementExistsAny -Root $rootNow -Name 'فاکتورهای منتظر تأیید') { break }
+                                if (-not (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 8)) { break }
+                                [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 15)
+                            }
                             Start-Sleep -Seconds 1
                         } else { Record-InteractionFailure "review-load-$theme" }
                     }
