@@ -832,6 +832,11 @@ foreach ($theme in @('light', 'dark')) {
                 } catch { }
                 Start-Sleep -Seconds 1
             }
+            if (-not $mainMarker) {
+                Write-Host "::error::EVIDENCE_MAIN_TIMEOUT ${theme}: main marker not found in ${NavigateSeconds}s; dumping UIA tree"
+                try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-Main-$theme.png")) "Window content at main timeout $theme" } catch { }
+                try { Dump-ElementNames -Root (Get-AppRoot -Process $process) } catch { }
+            }
             if ($mainMarker) {
                 Start-Sleep -Seconds 2
                 # Debug the deep dark-capture black frames: which root child chain covers the
