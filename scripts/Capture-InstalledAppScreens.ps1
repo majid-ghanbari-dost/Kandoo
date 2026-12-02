@@ -13,6 +13,19 @@ caption row included), written to -ArtifactDirectory\stage2-evidence:
   MainMin-<theme>.png        SetWindowPos 1024 x 720 (exact minimum)
   MainBelowMin-<theme>.png   SetWindowPos 1000 x 650 -> OS clamps to >= 1024 x 720
   MainMax-<theme>.png        SetWindowPos to the primary work area (maximum possible here)
+  Page-<Section>-<theme>.png every sidebar section at 1024 x 720 (Review/Invoices/Products/
+                             Customers/Accounting/Devices/Settings), reached by real UIA clicks
+  AccountingPro-<theme>.png  professional (journal) view toggled on in Accounting
+  ImportDialog-<theme>.png   "import from other software" dialog on Products
+  SettingsBackup-<theme>.png Settings after the backup-schedule Picker is set to weekly
+  ReviewLoaded-<theme>.png   review queue loaded from demo data
+  Back-<theme>.png           after the top-bar Back button returns to the workspace
+  Home-<theme>.png           after the sidebar Home item returns to the workspace
+  Theme-Default-Light.png    first launch without override, pixel-verified Light
+  Theme-Persist-*.png        interactive Moon/Sun toggle + relaunch persistence (no KANDOO_THEME,
+                             pixel-verified luminance; Moon/Sun are gesture Borders outside UIA)
+  Icon-*.png                 real icon evidence: setup exe, app exe, window title bar, taskbar,
+                             Start-Menu shortcut (extracted + screen captures)
 
 A manifest.json with per-file bytes+sha256 and the OBSERVED GetWindowRect bounds is written
 next to them; the CI step reports those bounds as the resolution/min/max evidence. DPI is NOT
@@ -64,6 +77,11 @@ public static class EvidenceNative
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hDC, uint nFlags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+    public const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+    public const uint MOUSEEVENTF_LEFTUP = 0x0004;
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
@@ -273,6 +291,227 @@ function Invoke-Button {
     return $false
 }
 
+
+function Find-ElementByName {
+    param($Root, [string]$Name)
+    if ($null -eq $Root) { return $null }
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    return $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+}
+
+function Test-ElementExistsAny {
+    param($Root, [string]$Name)
+    return ($null -ne (Find-ElementByName -Root $Root -Name $Name))
+}
+
+function Invoke-Element {
+    param($Element)
+    if ($null -eq $Element) { return $false }
+    try {
+        $pattern = $Element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $pattern.Invoke()
+        return $true
+    } catch { }
+    try {
+        # ComboBox (MAUI Picker) expands via ExpandCollapse, not Invoke.
+        $expand = $Element.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        if ($expand.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+            $expand.Expand()
+        } else {
+            $expand.Collapse()
+            $expand.Expand()
+        }
+        return $true
+    } catch { }
+    try {
+        $toggle = $Element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $toggle.Toggle()
+        return $true
+    } catch { }
+    try {
+        $legacy = $Element.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
+        $legacy.DoDefaultAction()
+        return $true
+    } catch { }
+    try {
+        $select = $Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        $select.Select()
+        return $true
+    } catch { }
+    return $false
+}
+
+function Invoke-NamedElement {
+    param($Root, [string]$Name, [int]$TimeoutSeconds = 20)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $element = Find-ElementByName -Root $Root -Name $Name
+        if ($null -ne $element) {
+            try {
+                if ($element.Current.IsOffscreen) {
+                    try {
+                        $scroll = $element.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
+                        $scroll.ScrollIntoView()
+                        Start-Sleep -Milliseconds 400
+                    } catch { }
+                }
+            } catch { }
+            if (Invoke-Element -Element $element) { return $true }
+            return $false
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Wait-ForNamedElement {
+    param([System.Diagnostics.Process]$Process, [string]$Name, [int]$TimeoutSeconds = 30)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $Process.Refresh()
+        if ($Process.HasExited) { return $false }
+        try {
+            $root = Get-AppRoot -Process $Process
+            if (Test-ElementExistsAny -Root $root -Name $Name) { return $true }
+        } catch { }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Wait-ForAnyNamedElement {
+    param([System.Diagnostics.Process]$Process, [string[]]$Names, [int]$TimeoutSeconds = 30)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $Process.Refresh()
+        if ($Process.HasExited) { return $false }
+        try {
+            $root = Get-AppRoot -Process $Process
+            foreach ($name in $Names) {
+                if (Test-ElementExistsAny -Root $root -Name $name) { return $true }
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Invoke-NamedElementGlobal {
+    # Popups (MAUI DisplayAlert ContentDialog, Picker/ComboBox dropdowns) can live OUTSIDE the
+    # window's UIA subtree, so fall back to a process-scoped search from the desktop root.
+    param([System.Diagnostics.Process]$Process, [string]$Name, [int]$TimeoutSeconds = 20)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $nameCondition = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+            $pidCondition = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id)
+            $both = New-Object System.Windows.Automation.AndCondition($nameCondition, $pidCondition)
+            $element = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+                [System.Windows.Automation.TreeScope]::Descendants, $both)
+            if ($null -ne $element) { return (Invoke-Element -Element $element) }
+        } catch { }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Click-RailItemByLabel {
+    # Rail items are Border+TapGestureRecognizer (no UIA peer), but their Label text IS a UIA
+    # Text element. Click the center of the label whose center lies inside the right-hand rail
+    # (220 px wide in the RTL layout), so a same-named page title can never be hit instead.
+    param([System.Diagnostics.Process]$Process, [string]$Label)
+    try {
+        $bounds = Get-WindowBounds -Process $Process
+        $root = Get-AppRoot -Process $Process
+        $condition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $Label)
+        $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        $railMinX = $bounds.Right - 220
+        foreach ($element in $all) {
+            try {
+                $rect = $element.Current.BoundingRectangle
+                $cx = $rect.Left + ($rect.Width / 2)
+                $cy = $rect.Top + ($rect.Height / 2)
+                if ($cx -ge $railMinX -and $cx -le $bounds.Right -and $cy -gt $bounds.Top) {
+                    Click-ScreenPoint -X ([int]$cx) -Y ([int]$cy)
+                    Write-Host "EVIDENCE_NAV_LABEL $Label at $([int]$cx),$([int]$cy)"
+                    return $true
+                }
+            } catch { }
+        }
+    } catch { Write-Host "EVIDENCE_NAV_LABEL failed: $($_.Exception.Message)" }
+    return $false
+}
+
+function Capture-ScreenRegion {
+    param([string]$Path, [int]$Left, [int]$Top, [int]$Width, [int]$Height)
+    if ($Width -le 0 -or $Height -le 0) { throw "invalid region ${Width}x${Height}" }
+    $bitmap = New-Object System.Drawing.Bitmap $Width, $Height
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $graphics.CopyFromScreen($Left, $Top, 0, 0, $bitmap.Size)
+        $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally { $graphics.Dispose(); $bitmap.Dispose() }
+    [pscustomobject]@{ Path = $Path; Width = $Width; Height = $Height; Bytes = (Get-Item -LiteralPath $Path).Length }
+}
+
+function Save-AssociatedIconPng {
+    param([string]$ExePath, [string]$OutPath)
+    $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($ExePath)
+    if ($null -eq $icon) { throw "no associated icon for $ExePath" }
+    $bitmap = $icon.ToBitmap()
+    $iconWidth = $bitmap.Width
+    $iconHeight = $bitmap.Height
+    try { $bitmap.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png) }
+    finally { $bitmap.Dispose(); $icon.Dispose() }
+    [pscustomobject]@{ Path = $OutPath; Width = $iconWidth; Height = $iconHeight; Bytes = (Get-Item -LiteralPath $OutPath).Length }
+}
+
+function Crop-TopLeft {
+    param([string]$SourcePath, [string]$DestPath, [int]$Size = 64)
+    $source = [System.Drawing.Bitmap]::FromFile($SourcePath)
+    try {
+        $w = [Math]::Min($Size, $source.Width)
+        $h = [Math]::Min($Size, $source.Height)
+        $crop = $source.Clone((New-Object System.Drawing.Rectangle 0, 0, $w, $h), $source.PixelFormat)
+        try { $crop.Save($DestPath, [System.Drawing.Imaging.ImageFormat]::Png) }
+        finally { $crop.Dispose() }
+    } finally { $source.Dispose() }
+    [pscustomobject]@{ Path = $DestPath; Bytes = (Get-Item -LiteralPath $DestPath).Length }
+}
+
+function Click-ScreenPoint {
+    param([int]$X, [int]$Y)
+    [void][EvidenceNative]::SetCursorPos($X, $Y)
+    Start-Sleep -Milliseconds 150
+    [EvidenceNative]::mouse_event([EvidenceNative]::MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 80
+    [EvidenceNative]::mouse_event([EvidenceNative]::MOUSEEVENTF_LEFTUP, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 600
+}
+
+function Dump-ElementNames {
+    param($Root, [int]$Max = 120)
+    try {
+        $all = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition)
+        $count = 0
+        foreach ($element in $all) {
+            if ($count -ge $Max) { break }
+            try {
+                $name = $element.Current.Name
+                if (-not [string]::IsNullOrWhiteSpace($name)) {
+                    Write-Host "EVIDENCE_ELEMENT $($element.Current.ControlType.ProgrammaticName) name=$name"
+                    $count++
+                }
+            } catch { }
+        }
+    } catch { Write-Host "EVIDENCE_DUMP failed: $($_.Exception.Message)" }
+}
+
 function Reset-LocalSetupState {
     $localAppData = [Environment]::GetFolderPath('LocalApplicationData')
     foreach ($file in 'kandoo.setup.v1.json', 'kandoo.device-token.v1.json', 'kandoo.hub-url.v1.txt', 'kandoo.local-profile.role.v1', 'kandoo.local-profile.role.v1.json') {
@@ -359,6 +598,8 @@ $manifest = [ordered]@{
 
 $script:CurrentProcess = $null
 $missing = New-Object System.Collections.Generic.List[string]
+$interactionFailures = New-Object System.Collections.Generic.List[string]
+function Record-InteractionFailure { param([string]$Name) $script:interactionFailures.Add($Name); Write-Host "::error::EVIDENCE_INTERACTION_FAIL $Name" }
 
 foreach ($theme in @('light', 'dark')) {
     Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -476,6 +717,200 @@ foreach ($theme in @('light', 'dark')) {
                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "MainMax-$theme.png")) 'Store workspace, maximized (work area)'
                 [void][EvidenceNative]::ShowWindow($maxHandle, [EvidenceNative]::SW_RESTORE)
                 Start-Sleep -Milliseconds 400
+
+                # ---- real UIA navigation + interaction evidence at 1024 x 720 -------------------
+                [void](Resize-AppWindow -Process $process -Width 1024 -Height 720)
+                Start-Sleep -Seconds 1
+                $pages = @(
+                    @{ Key = 'Review'; Nav = 'رفتن به صف بازبینی'; Label = 'صف بازبینی'; Index = 1; Markers = @('صف بازبینی فاکتورها') },
+                    @{ Key = 'Invoices'; Nav = 'رفتن به فاکتورها'; Label = 'فاکتورها'; Index = 2; Markers = @('بارگذاری فهرست فاکتورها از هاب') },
+                    @{ Key = 'Products'; Nav = 'رفتن به کالاها'; Label = 'کالاها'; Index = 3; Markers = @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') },
+                    @{ Key = 'Customers'; Nav = 'رفتن به مشتری‌ها'; Label = 'مشتری‌ها'; Index = 4; Markers = @('بارگذاری فهرست مشتری‌ها از هاب') },
+                    @{ Key = 'Accounting'; Nav = 'رفتن به حسابداری'; Label = 'حسابداری'; Index = 5; Markers = @('روشن/خاموش‌کردن نمای حرفه‌ای حسابداری', 'نمای حرفه‌ای خاموش است؛ برای روشن‌کردن بزنید') },
+                    @{ Key = 'Devices'; Nav = 'رفتن به دستگاه‌ها و دسترسی'; Label = 'دستگاه‌ها و دسترسی'; Index = 6; Markers = @('ساخت کد جفت‌سازی کوتاه‌مدت برای دستگاه جدید') },
+                    @{ Key = 'Settings'; Nav = 'رفتن به تنظیمات'; Label = 'تنظیمات'; Index = 7; Markers = @('پیامک') }
+                )
+                foreach ($page in $pages) {
+                    # Review/Invoices carry no sidebar and every nav PUSHES, so always walk the
+                    # stack back to the workspace root before clicking the next rail item.
+                    for ($pop = 0; $pop -lt 6; $pop++) {
+                        try {
+                            $rootCheck = Get-AppRoot -Process $process
+                            if (Test-ElementExistsAny -Root $rootCheck -Name 'فاکتورهای منتظر تأیید') { break }
+                            if (-not (Invoke-NamedElement -Root $rootCheck -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 8)) { break }
+                            [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 15)
+                        } catch { break }
+                    }
+                    Start-Sleep -Seconds 1
+                    $rootNow = Get-AppRoot -Process $process
+                    $navOk = Invoke-NamedElement -Root $rootNow -Name $page.Nav -TimeoutSeconds 20
+                    if (-not $navOk) {
+                        # Fallback 1: click the rail item's visible label (UIA Text in the rail band).
+                        $navOk = Click-RailItemByLabel -Process $process -Label $page.Label
+                    }
+                    if (-not $navOk) {
+                        # Fallback 2: coordinate click on the right-hand rail (RTL right column).
+                        # Item pitch 52 px from a first-item center of caption(~31)+topbar(47)+
+                        # rail padding(24)+brand header(~54)+half item(22) = Top + 178.
+                        try {
+                            $boundsNow = Get-WindowBounds -Process $process
+                            $clickX = $boundsNow.Right - 110
+                            $clickY = $boundsNow.Top + 178 + ($page.Index * 52)
+                            Click-ScreenPoint -X $clickX -Y $clickY
+                            $navOk = $true
+                            Write-Host "EVIDENCE_NAV_COORD $($page.Key)-$theme at $clickX,$clickY"
+                        } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
+                    }
+                    $titleOk = Wait-ForAnyNamedElement -Process $process -Names $page.Markers -TimeoutSeconds 30
+                    if (-not ($navOk -and $titleOk)) {
+                        Dump-ElementNames -Root (Get-AppRoot -Process $process)
+                        Record-InteractionFailure "nav-$($page.Key)-$theme"
+                        continue
+                    }
+                    Start-Sleep -Seconds 2
+                    Write-Host "EVIDENCE_INTERACTION_OK nav-$($page.Key)-$theme"
+                    Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Page-$($page.Key)-$theme.png")) "Sidebar page $($page.Key) at 1024 x 720"
+
+                    if ($page.Key -eq 'Review') {
+                        # Back: top-bar Back returns to the workspace root.
+                        $rootNow = Get-AppRoot -Process $process
+                        if (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 15) {
+                            if (Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20) {
+                                Start-Sleep -Seconds 1
+                                Write-Host "EVIDENCE_INTERACTION_OK back-$theme"
+                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back (workspace root)'
+                            } else { Record-InteractionFailure "back-$theme" }
+                        } else { Record-InteractionFailure "back-$theme" }
+                        # Review queue: demo data + load (re-navigate with the rail fallbacks).
+                        $rootNow = Get-AppRoot -Process $process
+                        $reNav = Invoke-NamedElement -Root $rootNow -Name 'رفتن به صف بازبینی' -TimeoutSeconds 15
+                        if (-not $reNav) { $reNav = Click-RailItemByLabel -Process $process -Label 'صف بازبینی' }
+                        if (-not $reNav) {
+                            try {
+                                $boundsNow = Get-WindowBounds -Process $process
+                                Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 230)
+                                $reNav = $true
+                                Write-Host "EVIDENCE_NAV_COORD review-reload-$theme"
+                            } catch { }
+                        }
+                        [void](Wait-ForNamedElement -Process $process -Name 'صف بازبینی فاکتورها' -TimeoutSeconds 30)
+                        $rootNow = Get-AppRoot -Process $process
+                        [void](Invoke-NamedElement -Root $rootNow -Name 'انتخاب داده نمایشی' -TimeoutSeconds 15)
+                        Start-Sleep -Seconds 1
+                        $rootNow = Get-AppRoot -Process $process
+                        if (Invoke-NamedElement -Root $rootNow -Name 'بارگذاری فهرست بازبینی از هاب' -TimeoutSeconds 15) {
+                            Start-Sleep -Seconds 3
+                            Write-Host "EVIDENCE_INTERACTION_OK review-load-$theme"
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ReviewLoaded-$theme.png")) 'Review queue loaded from demo data'
+                            $rootNow = Get-AppRoot -Process $process
+                            [void](Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
+                            [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20)
+                            Start-Sleep -Seconds 1
+                        } else { Record-InteractionFailure "review-load-$theme" }
+                    }
+
+                    if ($page.Key -eq 'Products') {
+                        $rootNow = Get-AppRoot -Process $process
+                        $importOk = Invoke-NamedElement -Root $rootNow -Name 'دریافت اطلاعات کالا از نرم‌افزار دیگر' -TimeoutSeconds 15
+                        if (-not $importOk) { $importOk = Invoke-NamedElement -Root $rootNow -Name 'دریافت اطلاعات از نرم‌افزار دیگر' -TimeoutSeconds 10 }
+                        if ($importOk) {
+                            Start-Sleep -Seconds 2
+                            Write-Host "EVIDENCE_INTERACTION_OK import-dialog-$theme"
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ImportDialog-$theme.png")) 'Import-from-other-software dialog'
+                            $rootNow = Get-AppRoot -Process $process
+                            if (-not (Invoke-NamedElement -Root $rootNow -Name 'متوجه شدم' -TimeoutSeconds 8)) {
+                                [void](Invoke-NamedElementGlobal -Process $process -Name 'متوجه شدم' -TimeoutSeconds 8)
+                            }
+                            Start-Sleep -Seconds 1
+                        } else { Record-InteractionFailure "import-dialog-$theme" }
+                    }
+
+                    if ($page.Key -eq 'Accounting') {
+                        $rootNow = Get-AppRoot -Process $process
+                        $proToggle = Invoke-NamedElement -Root $rootNow -Name 'روشن/خاموش‌کردن نمای حرفه‌ای حسابداری' -TimeoutSeconds 15
+                        if (-not $proToggle) { $proToggle = Invoke-NamedElement -Root $rootNow -Name 'نمای حرفه‌ای خاموش است؛ برای روشن‌کردن بزنید' -TimeoutSeconds 10 }
+                        if ($proToggle) {
+                            if (Wait-ForNamedElement -Process $process -Name 'دفتر روزنامه (نمای حرفه‌ای)' -TimeoutSeconds 20) {
+                                Start-Sleep -Seconds 1
+                                Write-Host "EVIDENCE_INTERACTION_OK pro-view-$theme"
+                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "AccountingPro-$theme.png")) 'Professional (journal) view on'
+                                $rootNow = Get-AppRoot -Process $process
+                                [void](Invoke-NamedElement -Root $rootNow -Name 'نمای حرفه‌ای روشن است؛ برای خاموش‌کردن بزنید' -TimeoutSeconds 10)
+                                Start-Sleep -Seconds 1
+                            } else { Record-InteractionFailure "pro-view-$theme" }
+                        } else { Record-InteractionFailure "pro-view-$theme" }
+                    }
+
+                    if ($page.Key -eq 'Settings') {
+                        $rootNow = Get-AppRoot -Process $process
+                        $smsOk = Test-ElementExistsAny -Root $rootNow -Name 'پیامک'
+                        if ($smsOk) { Write-Host "EVIDENCE_INTERACTION_OK sms-heading-$theme" } else { Record-InteractionFailure "sms-heading-$theme" }
+                        # Backup schedule Picker -> weekly, then verify the saved JSON.
+                        $picker = $null
+                        $comboCondition = New-Object System.Windows.Automation.PropertyCondition(
+                            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                            [System.Windows.Automation.ControlType]::ComboBox)
+                        $picker = $rootNow.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $comboCondition)
+                        $backupOk = $false
+                        if ($null -ne $picker) {
+                            try {
+                                $scroll = $picker.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
+                                $scroll.ScrollIntoView()
+                                Start-Sleep -Milliseconds 500
+                            } catch { }
+                            try {
+                                # Expand the ComboBox, then select the "هفتگی" list item.
+                                [void](Invoke-Element -Element $picker)
+                                Start-Sleep -Seconds 1
+                                $rootNow = Get-AppRoot -Process $process
+                                $weekly = Find-ElementByName -Root $rootNow -Name 'هفتگی'
+                                if ($null -ne $weekly -and (Invoke-Element -Element $weekly)) { $backupOk = $true }
+                                if (-not $backupOk) { $backupOk = Invoke-NamedElementGlobal -Process $process -Name 'هفتگی' -TimeoutSeconds 8 }
+                            } catch { Write-Host "EVIDENCE_PICKER_SELECT failed: $($_.Exception.Message)" }
+                            if (-not $backupOk) {
+                                try {
+                                    $legacy = $picker.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
+                                    $legacy.SetValue('هفتگی')
+                                    $backupOk = $true
+                                } catch { }
+                            }
+                        }
+                        Start-Sleep -Seconds 2
+                        $settingsFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'kandoo.store-settings.v1.json'
+                        $savedWeekly = $false
+                        try {
+                            if (Test-Path -LiteralPath $settingsFile) {
+                                $savedWeekly = (Get-Content -LiteralPath $settingsFile -Raw) -match 'هفتگی'
+                            }
+                        } catch { }
+                        if ($backupOk -and $savedWeekly) {
+                            Write-Host "EVIDENCE_INTERACTION_OK backup-weekly-$theme"
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackup-$theme.png")) 'Settings after backup schedule set to weekly (saved)'
+                        } else {
+                            Write-Host "EVIDENCE_BACKUP_DETAIL picker=$($null -ne $picker) selected=$backupOk savedWeekly=$savedWeekly file=$settingsFile"
+                            Record-InteractionFailure "backup-weekly-$theme"
+                        }
+                        # Home: sidebar Home returns to the workspace root (Border -> label/coordinate fallbacks).
+                        $rootNow = Get-AppRoot -Process $process
+                        $homeOk = Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15
+                        if (-not $homeOk) { $homeOk = Click-RailItemByLabel -Process $process -Label 'خانه' }
+                        if (-not $homeOk) {
+                            try {
+                                $boundsNow = Get-WindowBounds -Process $process
+                                Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 178)
+                                $homeOk = $true
+                                Write-Host "EVIDENCE_NAV_COORD home-$theme"
+                            } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
+                        }
+                        if ($homeOk) {
+                            if (Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20) {
+                                Start-Sleep -Seconds 1
+                                Write-Host "EVIDENCE_INTERACTION_OK home-$theme"
+                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Home-$theme.png")) 'After sidebar Home (workspace root)'
+                            } else { Record-InteractionFailure "home-$theme" }
+                        } else { Record-InteractionFailure "home-$theme" }
+                    }
+                }
             } else {
                 Write-Host "::warning::EVIDENCE main window did not load ($theme)"
             }
@@ -493,6 +928,202 @@ foreach ($theme in @('light', 'dark')) {
     }
 }
 
+# ---- interactive theme toggle + persistence (NO KANDOO_THEME) --------------------------------
+# Proves with PIXEL assertions (the Moon/Sun controls are Border+gesture and do not surface in
+# UIA, so a name lookup cannot prove anything): first launch defaults to Light, Moon selects
+# Dark, the choice survives relaunch, Sun selects Light, and that survives relaunch too.
+# Content background is sampled in the page area left of the rail: PageLight #FFF8E7 (~0.96
+# luminance) vs PageDark #2A221C (~0.14), threshold 0.5.
+function Get-WindowContentLuminance {
+    param([System.Diagnostics.Process]$Process)
+    $bounds = Get-WindowBounds -Process $Process
+    $tempPath = Join-Path $env:TEMP ("kandoo-theme-sample-" + [Guid]::NewGuid().ToString('N') + ".png")
+    try {
+        [void](Capture-AppWindow -Process $Process -Path $tempPath)
+        $bitmap = [System.Drawing.Bitmap]::FromFile($tempPath)
+        try {
+            # Sample the page-content area: rail occupies the rightmost 220 px, the caption +
+            # top bar the top ~80 px. A 3x3 grid across the remaining area is robust to cards.
+            $x0 = [Math]::Max(8, [int]($bitmap.Width * 0.15))
+            $x1 = [Math]::Min($bitmap.Width - 8, $bitmap.Width - 260)
+            $y0 = [Math]::Min($bitmap.Height - 8, 100)
+            $y1 = [Math]::Max($y0 + 1, $bitmap.Height - 40)
+            $sum = 0.0; $n = 0
+            foreach ($fx in 0.25, 0.5, 0.75) {
+                foreach ($fy in 0.25, 0.5, 0.75) {
+                    $px = $bitmap.GetPixel([int]($x0 + ($x1 - $x0) * $fx), [int]($y0 + ($y1 - $y0) * $fy))
+                    $sum += (0.2126 * $px.R + 0.7152 * $px.G + 0.0722 * $px.B) / 255.0
+                    $n++
+                }
+            }
+            return ($sum / $n)
+        } finally { $bitmap.Dispose() }
+    } finally { Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue }
+}
+
+function Click-ThemeToggle {
+    param([System.Diagnostics.Process]$Process, [string]$ExpectedName)
+    $rootNow = Get-AppRoot -Process $Process
+    if (Invoke-NamedElement -Root $rootNow -Name $ExpectedName -TimeoutSeconds 8) { return $true }
+    # Border+gesture fallback: column 2 of the RTL top bar renders at the far LEFT;
+    # the icon button is 38 px wide, bar padding 10, caption+frame ~31 px, bar height 46.
+    try {
+        $boundsNow = Get-WindowBounds -Process $Process
+        Click-ScreenPoint -X ($boundsNow.Left + 29) -Y ($boundsNow.Top + 55)
+        return $true
+    } catch {
+        Write-Host "EVIDENCE_THEME_COORD failed: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+try {
+    Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+    Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
+    Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
+    Set-OsTheme -Light $true
+
+    function Add-ThemeImage {
+        param([pscustomobject]$Capture, [string]$Caption)
+        $hash = (Get-FileHash -LiteralPath $Capture.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        $script:manifest.images += [ordered]@{
+            file = (Split-Path $Capture.Path -Leaf); theme = 'interactive'; caption = $Caption
+            bounds = "$($Capture.Width)x$($Capture.Height)"; bytes = $Capture.Bytes; sha256 = $hash
+        }
+        Write-Host "EVIDENCE_CAPTURED $(Split-Path $Capture.Path -Leaf) bounds=$($Capture.Width)x$($Capture.Height) bytes=$($Capture.Bytes) sha256=$hash"
+    }
+
+    # 1) First launch without any override: the workspace must load AND render Light.
+    $themeProcess = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+    $script:CurrentProcess = $themeProcess
+    [void](Wait-AppWindow -Process $themeProcess -TimeoutSeconds 60)
+    $loadedOk = Wait-ForNamedElement -Process $themeProcess -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45
+    if (-not $loadedOk) {
+        Record-InteractionFailure 'theme-default-main'
+    } else {
+        Start-Sleep -Seconds 2
+        $lum = Get-WindowContentLuminance -Process $themeProcess
+        Write-Host "EVIDENCE_THEME_LUMINANCE default=$lum"
+        if ($lum -gt 0.5) {
+            Write-Host 'EVIDENCE_INTERACTION_OK theme-default-light'
+            Add-ThemeImage (Capture-AppWindow -Process $themeProcess -Path (Join-Path $outDir 'Theme-Default-Light.png')) 'First launch without override renders Light (pixel-verified)'
+        } else {
+            Record-InteractionFailure 'theme-default-light'
+        }
+
+        # 2) Moon -> Dark, pixel-verified while the app keeps running.
+        if (Click-ThemeToggle -Process $themeProcess -ExpectedName 'رفتن به تم تاریک') {
+            Start-Sleep -Seconds 2
+            $lum = Get-WindowContentLuminance -Process $themeProcess
+            Write-Host "EVIDENCE_THEME_LUMINANCE after-moon=$lum"
+            if ($lum -lt 0.5) {
+                Write-Host 'EVIDENCE_INTERACTION_OK theme-select-dark'
+                Add-ThemeImage (Capture-AppWindow -Process $themeProcess -Path (Join-Path $outDir 'Theme-Persist-DarkSelected.png')) 'Dark selected via Moon toggle (pixel-verified)'
+
+                # Taskbar icon evidence while the app is running (screen capture of the strip).
+                try {
+                    $tray = [EvidenceNative]::FindWindow('Shell_TrayWnd', $null)
+                    if ($tray -ne [IntPtr]::Zero) {
+                        $trayRect = New-Object EvidenceNative+RECT
+                        [void][EvidenceNative]::GetWindowRect($tray, [ref]$trayRect)
+                        $taskbar = Capture-ScreenRegion -Path (Join-Path $outDir 'Icon-Taskbar.png') -Left $trayRect.Left -Top $trayRect.Top -Width ($trayRect.Right - $trayRect.Left) -Height ($trayRect.Bottom - $trayRect.Top)
+                        $hash = (Get-FileHash -LiteralPath $taskbar.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+                        $script:manifest.images += [ordered]@{ file = 'Icon-Taskbar.png'; theme = 'interactive'; caption = 'Windows taskbar strip while Kandoo is running'; bounds = "$($taskbar.Width)x$($taskbar.Height)"; bytes = $taskbar.Bytes; sha256 = $hash }
+                        Write-Host "EVIDENCE_CAPTURED Icon-Taskbar.png bounds=$($taskbar.Width)x$($taskbar.Height) bytes=$($taskbar.Bytes) sha256=$hash"
+                    } else { Write-Host '::warning::EVIDENCE taskbar window not found' }
+                } catch { Write-Host "::warning::EVIDENCE taskbar capture failed: $($_.Exception.Message)" }
+            } else { Record-InteractionFailure 'theme-select-dark' }
+        } else { Record-InteractionFailure 'theme-select-dark' }
+    }
+    if (-not $themeProcess.HasExited) { try { $themeProcess.Kill($true) } catch { } }
+    Start-Sleep -Seconds 2
+
+    # 3) Relaunch without override: Dark must persist (proves the choice was saved).
+    $themeProcess = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+    $script:CurrentProcess = $themeProcess
+    [void](Wait-AppWindow -Process $themeProcess -TimeoutSeconds 60)
+    if (Wait-ForNamedElement -Process $themeProcess -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45) {
+        Start-Sleep -Seconds 2
+        $lum = Get-WindowContentLuminance -Process $themeProcess
+        Write-Host "EVIDENCE_THEME_LUMINANCE relaunch-dark=$lum"
+        if ($lum -lt 0.5) {
+            Write-Host 'EVIDENCE_INTERACTION_OK theme-persisted-dark'
+            Add-ThemeImage (Capture-AppWindow -Process $themeProcess -Path (Join-Path $outDir 'Theme-Persisted-Dark.png')) 'Dark persisted after relaunch, no env override (pixel-verified)'
+
+            # 4) Sun -> Light, pixel-verified.
+            if (Click-ThemeToggle -Process $themeProcess -ExpectedName 'بازگشت به تم روشن') {
+                Start-Sleep -Seconds 2
+                $lum = Get-WindowContentLuminance -Process $themeProcess
+                Write-Host "EVIDENCE_THEME_LUMINANCE after-sun=$lum"
+                if ($lum -gt 0.5) { Write-Host 'EVIDENCE_INTERACTION_OK theme-select-light' }
+                else { Record-InteractionFailure 'theme-select-light' }
+            } else { Record-InteractionFailure 'theme-select-light' }
+        } else { Record-InteractionFailure 'theme-persisted-dark' }
+    } else { Record-InteractionFailure 'theme-persisted-dark' }
+    if (-not $themeProcess.HasExited) { try { $themeProcess.Kill($true) } catch { } }
+    Start-Sleep -Seconds 2
+
+    # 5) Relaunch again: Light must persist.
+    $themeProcess = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+    $script:CurrentProcess = $themeProcess
+    [void](Wait-AppWindow -Process $themeProcess -TimeoutSeconds 60)
+    if (Wait-ForNamedElement -Process $themeProcess -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45) {
+        Start-Sleep -Seconds 2
+        $lum = Get-WindowContentLuminance -Process $themeProcess
+        Write-Host "EVIDENCE_THEME_LUMINANCE relaunch-light=$lum"
+        if ($lum -gt 0.5) {
+            Write-Host 'EVIDENCE_INTERACTION_OK theme-persisted-light'
+            Add-ThemeImage (Capture-AppWindow -Process $themeProcess -Path (Join-Path $outDir 'Theme-Persisted-Light.png')) 'Light persisted after relaunch, no env override (pixel-verified)'
+        } else { Record-InteractionFailure 'theme-persisted-light' }
+    } else { Record-InteractionFailure 'theme-persisted-light' }
+    if (-not $themeProcess.HasExited) { try { $themeProcess.Kill($true) } catch { } }
+}
+catch {
+    Write-Host "::error::EVIDENCE theme persistence phase failed: $($_.Exception.Message)"
+    Record-InteractionFailure 'theme-persistence-phase'
+}
+
+
+# ---- icon evidence (real installed files + window title bar) -----------------------------------
+try {
+    $iconSetup = Save-AssociatedIconPng -ExePath $setup -OutPath (Join-Path $outDir 'Icon-SetupExe.png')
+    $hash = (Get-FileHash -LiteralPath $iconSetup.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $script:manifest.images += [ordered]@{ file = 'Icon-SetupExe.png'; theme = 'icon'; caption = 'Setup exe associated icon (extracted from the built installer)'; bounds = "$($iconSetup.Width)x$($iconSetup.Height)"; bytes = $iconSetup.Bytes; sha256 = $hash }
+    Write-Host "EVIDENCE_CAPTURED Icon-SetupExe.png bounds=$($iconSetup.Width)x$($iconSetup.Height) bytes=$($iconSetup.Bytes) sha256=$hash"
+} catch { Write-Host "::warning::EVIDENCE setup icon extract failed: $($_.Exception.Message)" }
+try {
+    $iconApp = Save-AssociatedIconPng -ExePath $exe -OutPath (Join-Path $outDir 'Icon-AppExe.png')
+    $hash = (Get-FileHash -LiteralPath $iconApp.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $script:manifest.images += [ordered]@{ file = 'Icon-AppExe.png'; theme = 'icon'; caption = 'Installed Kandoo.App.exe associated icon (taskbar/shortcut source)'; bounds = "$($iconApp.Width)x$($iconApp.Height)"; bytes = $iconApp.Bytes; sha256 = $hash }
+    Write-Host "EVIDENCE_CAPTURED Icon-AppExe.png bounds=$($iconApp.Width)x$($iconApp.Height) bytes=$($iconApp.Bytes) sha256=$hash"
+} catch { Write-Host "::warning::EVIDENCE app icon extract failed: $($_.Exception.Message)" }
+try {
+    $shortcutRoots = @(
+        (Join-Path ([Environment]::GetFolderPath('CommonStartMenu')) 'Programs\Kandoo\Kandoo.lnk'),
+        (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Kandoo\Kandoo.lnk')
+    )
+    $shortcutPath = $shortcutRoots | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($shortcutPath) {
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        Write-Host "EVIDENCE_SHORTCUT path=$shortcutPath target=$($shortcut.TargetPath) icon=$($shortcut.IconLocation)"
+        $iconShortcut = Save-AssociatedIconPng -ExePath $shortcut.TargetPath -OutPath (Join-Path $outDir 'Icon-Shortcut.png')
+        $hash = (Get-FileHash -LiteralPath $iconShortcut.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        $script:manifest.images += [ordered]@{ file = 'Icon-Shortcut.png'; theme = 'icon'; caption = 'Start-Menu shortcut target icon (extracted via the real .lnk)'; bounds = "$($iconShortcut.Width)x$($iconShortcut.Height)"; bytes = $iconShortcut.Bytes; sha256 = $hash }
+        Write-Host "EVIDENCE_CAPTURED Icon-Shortcut.png bounds=$($iconShortcut.Width)x$($iconShortcut.Height) bytes=$($iconShortcut.Bytes) sha256=$hash"
+    } else { Write-Host '::warning::EVIDENCE Start-Menu shortcut not found' }
+} catch { Write-Host "::warning::EVIDENCE shortcut icon failed: $($_.Exception.Message)" }
+try {
+    $mainMinLight = Join-Path $outDir 'MainMin-light.png'
+    if (Test-Path -LiteralPath $mainMinLight) {
+        $crop = Crop-TopLeft -SourcePath $mainMinLight -DestPath (Join-Path $outDir 'Icon-WindowTitleBar.png') -Size 64
+        $hash = (Get-FileHash -LiteralPath $crop.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        $script:manifest.images += [ordered]@{ file = 'Icon-WindowTitleBar.png'; theme = 'icon'; caption = 'Top-left crop of the real main-window capture (title-bar icon)'; bounds = '64x64'; bytes = $crop.Bytes; sha256 = $hash }
+        Write-Host "EVIDENCE_CAPTURED Icon-WindowTitleBar.png bytes=$($crop.Bytes) sha256=$hash"
+    }
+} catch { Write-Host "::warning::EVIDENCE title-bar crop failed: $($_.Exception.Message)" }
+
 Restore-OsTheme
 
 $manifestPath = Join-Path $outDir 'manifest.json'
@@ -503,7 +1134,14 @@ $expected = @()
 foreach ($theme in @('light', 'dark')) {
     $expected += "Setup-$theme.png", "SetupMinAttempt-$theme.png", "SetupStep2-$theme.png", "SetupStep3-$theme.png"
     $expected += "Main-$theme.png", "MainMin-$theme.png", "MainBelowMin-$theme.png", "MainMax-$theme.png"
+    foreach ($section in @('Review', 'Invoices', 'Products', 'Customers', 'Accounting', 'Devices', 'Settings')) {
+        $expected += "Page-$section-$theme.png"
+    }
+    $expected += "AccountingPro-$theme.png", "ImportDialog-$theme.png", "SettingsBackup-$theme.png"
+    $expected += "ReviewLoaded-$theme.png", "Back-$theme.png", "Home-$theme.png"
 }
+$expected += 'Theme-Default-Light.png', 'Theme-Persist-DarkSelected.png', 'Theme-Persisted-Dark.png', 'Theme-Persisted-Light.png'
+$expected += 'Icon-SetupExe.png', 'Icon-AppExe.png', 'Icon-Shortcut.png', 'Icon-WindowTitleBar.png', 'Icon-Taskbar.png'
 foreach ($name in $expected) {
     if (-not (Test-Path -LiteralPath (Join-Path $outDir $name) -PathType Leaf)) { $missing.Add($name) }
 }
@@ -516,6 +1154,10 @@ if ($EvidenceCopyDirectory) {
     Write-Host "EVIDENCE_COPIED_TO $EvidenceCopyDirectory"
 }
 
-if ($missing.Count -gt 0) { exit 1 }
+if ($interactionFailures.Count -gt 0) {
+    foreach ($failure in $interactionFailures) { Write-Host "::error::EVIDENCE_INTERACTION_MISSING $failure" }
+    Write-Host "EVIDENCE_INTERACTION_FAILURES $($interactionFailures.Count)"
+}
+if ($missing.Count -gt 0 -or $interactionFailures.Count -gt 0) { exit 1 }
 Write-Host 'EVIDENCE_ALL_FRAMES_PRESENT'
 exit 0

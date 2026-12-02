@@ -1138,8 +1138,11 @@ jobs:
 
   # PO 2026-12-01 §3/§4/§5 evidence: SILENT-INSTALL the freshly built candidate and capture the
   # REAL installed app through the REAL setup path (light+dark, title bar included), including
-  # below-minimum resize attempts (OS clamp) and the work-area maximum. Frames are uploaded
-  # as a run artifact without changing the branch after the installer is built. Branch-only.
+  # below-minimum resize attempts (OS clamp), the work-area maximum, every sidebar page, and the
+  # interaction/theme/icon phases. Frames are uploaded as a run artifact AND committed to this
+  # branch under docs/evidence/<sha7>/ (docs/** is paths-ignored, so this never re-triggers CI or
+  # moves the stage2-candidate tag): the audit sandbox cannot reach the artifact blob storage,
+  # so the branch copy is the only reviewable channel. Branch-only.
   stage2-evidence:
     name: Stage-2 evidence captures (windows-latest)
     needs: [windows-installer]
@@ -1149,6 +1152,8 @@ jobs:
       actions: read
     runs-on: windows-latest
     steps:
+      # Detached at the exact commit: the captures and the installer stay tied to github.sha even
+      # if a later evidence commit has advanced the branch in the meantime.
       - name: Check out repository
         uses: actions/checkout@v4
         with:
@@ -1164,7 +1169,34 @@ jobs:
       - name: Silent-install the candidate and capture the installed app (light+dark)
         shell: pwsh
         run: |
-          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts -EvidenceCopyDirectory "docs/evidence/$sha7"
+
+      - name: Record installer hash and the published manifest as evidence
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          $evidence = "docs/evidence/$sha7"
+          New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+          $setupFile = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          $hash = (Get-FileHash -LiteralPath $setupFile -Algorithm SHA256).Hash.ToLowerInvariant()
+          # The release asset was published + SHA256-verified by the installer job of THIS run.
+          gh release download stage2-candidate --pattern 'Kandoo-Setup-x64.manifest.txt' --dir $evidence --clobber
+          $manifestText = Get-Content -LiteralPath (Join-Path $evidence 'Kandoo-Setup-x64.manifest.txt') -Raw
+          $match = $manifestText -match "sha256=$([regex]::Escape($hash))"
+          $verification = @(
+            "commit=${{ github.sha }}",
+            "run=${{ github.run_id }} (run_number ${{ github.run_number }})",
+            "installer_artifact_sha256=$hash",
+            "installer_artifact_bytes=$((Get-Item -LiteralPath $setupFile).Length)",
+            "manifest_matches_artifact=$match"
+          ) -join "`n"
+          Set-Content -LiteralPath (Join-Path $evidence 'verification.txt') -Value $verification -Encoding utf8
+          if (-not $match) { throw "artifact SHA256 $hash does not match the published manifest" }
+          Write-Host "EVIDENCE_VERIFIED sha256=$hash"
 
       - name: Upload evidence artifact
         if: always()
@@ -1174,6 +1206,33 @@ jobs:
           path: artifacts/stage2-evidence/*
           if-no-files-found: warn
           retention-days: 30
+
+      # The branch head may already carry a previous run's evidence commit, so the commit is
+      # rebased onto the CURRENT head; the folder name (docs/evidence/<sha7>) keeps the frames
+      # tied to the exact commit that produced them.
+      - name: Commit the evidence frames to the branch
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          $evidence = "docs/evidence/$sha7"
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "no evidence at $evidence" }
+          git config user.name 'Kandoo C-DESIGN'
+          git config user.email 'c-design@kandoo.local'
+          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          # The evidence folder is untracked, so switching from the detached capture commit onto
+          # the current branch head keeps it in place; the folder name carries the source sha.
+          git fetch origin ${{ github.ref_name }}
+          git checkout -B evidence-commit FETCH_HEAD
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "evidence lost across checkout: $evidence" }
+          git add -f "$evidence"
+          $status = git status --porcelain
+          if (-not $status) { Write-Host 'EVIDENCE_NOTHING_TO_COMMIT'; exit 0 }
+          git commit -m "docs(evidence): stage-2 installed-app captures for $sha7 [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+          Write-Host "EVIDENCE_PUSHED docs/evidence/$sha7"
 
   installer-smoke:
     name: Installer smoke (windows-latest)
