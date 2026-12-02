@@ -521,13 +521,15 @@ function Click-RailItemByLabel {
         $condition = New-Object System.Windows.Automation.PropertyCondition(
             [System.Windows.Automation.AutomationElement]::NameProperty, $Label)
         $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
-        $railMinX = $bounds.Right - 220
+        # Get-WindowBounds has no .Right: derive the rail band from Left + Width.
+        $railMinX = $bounds.Left + $bounds.Width - 220
+        $railMaxX = $bounds.Left + $bounds.Width
         foreach ($element in $all) {
             try {
                 $rect = $element.Current.BoundingRectangle
                 $cx = $rect.Left + ($rect.Width / 2)
                 $cy = $rect.Top + ($rect.Height / 2)
-                if ($cx -ge $railMinX -and $cx -le $bounds.Right -and $cy -gt $bounds.Top) {
+                if ($cx -ge $railMinX -and $cx -le $railMaxX -and $cy -gt $bounds.Top) {
                     Click-ScreenPoint -X ([int]$cx) -Y ([int]$cy)
                     Write-Host "EVIDENCE_NAV_LABEL $Label at $([int]$cx),$([int]$cy)"
                     return $true
@@ -977,7 +979,7 @@ foreach ($theme in @('light', 'dark')) {
                         try {
                             Enter-AppForeground -Process $process
                             $boundsNow = Get-WindowBounds -Process $process
-                            $clickX = $boundsNow.Right - 110
+                            $clickX = $boundsNow.Left + $boundsNow.Width - 110
                             $clickY = $boundsNow.Top + 178 + ($page.Index * 52)
                             Click-ScreenPoint -X $clickX -Y $clickY
                             $navOk = $true
@@ -1039,7 +1041,7 @@ foreach ($theme in @('light', 'dark')) {
                             try {
                                 Enter-AppForeground -Process $process
                                 $boundsNow = Get-WindowBounds -Process $process
-                                Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 230)
+                                Click-ScreenPoint -X ($boundsNow.Left + $boundsNow.Width - 110) -Y ($boundsNow.Top + 230)
                                 $reNav2 = $true
                                 Write-Host "EVIDENCE_NAV_COORD review-reload-$theme"
                             } catch { }
@@ -1129,7 +1131,9 @@ foreach ($theme in @('light', 'dark')) {
                                     if ($cand.Current.IsOffscreen -or $cr.Width -le 0 -or $cr.Height -le 0) { continue }
                                     $cx = [int]($cr.Left + $cr.Width / 2)
                                     $cy = [int]($cr.Top + $cr.Height / 2)
-                                    if ($cx -lt ($boundsNow.Right - 220) -or $cx -gt $boundsNow.Right) { continue }
+                                    $railMinX2 = $boundsNow.Left + $boundsNow.Width - 220
+                                    $railMaxX2 = $boundsNow.Left + $boundsNow.Width
+                                    if ($cx -lt $railMinX2 -or $cx -gt $railMaxX2) { continue }
                                     ("enabled={0} -> click {1},{2}" -f $cand.Current.IsEnabled, $cx, $cy) | Add-Content -LiteralPath $homeDebug -Encoding utf8
                                     Enter-AppForeground -Process $process
                                     Click-ScreenPoint -X $cx -Y $cy
@@ -1149,7 +1153,7 @@ foreach ($theme in @('light', 'dark')) {
                             try {
                                 Enter-AppForeground -Process $process
                                 $boundsNow = Get-WindowBounds -Process $process
-                                Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 178)
+                                Click-ScreenPoint -X ($boundsNow.Left + $boundsNow.Width - 110) -Y ($boundsNow.Top + 178)
                                 Write-Host "EVIDENCE_NAV_COORD home-$theme"
                                 $homeReached = Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 12
                                 "coord marker=$homeReached" | Add-Content -LiteralPath $homeDebug -Encoding utf8
