@@ -1192,6 +1192,7 @@ foreach ($theme in @('light', 'dark')) {
                                 }
                             } catch { }
                             Record-InteractionFailure "home-$theme"
+                        }
                         # Back to Settings for the backup evidence: the Picker popup can
                         # disconnect the page from UIA (empty PopupHost tree), so the Picker
                         # interaction must be the LAST UIA step of the iteration.
@@ -1262,7 +1263,6 @@ foreach ($theme in @('light', 'dark')) {
                         } else {
                             Write-Host "EVIDENCE_BACKUP_DETAIL picker=$($null -ne $picker) selected=$backupOk savedWeekly=$savedWeekly file=$settingsFile"
                             Record-InteractionFailure "backup-weekly-$theme"
-                        }
                         }
                     }
                 }
