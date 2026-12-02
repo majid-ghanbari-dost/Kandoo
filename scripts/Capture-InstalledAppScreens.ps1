@@ -732,6 +732,10 @@ $missing = New-Object System.Collections.Generic.List[string]
 $interactionFailures = New-Object System.Collections.Generic.List[string]
 function Record-InteractionFailure { param([string]$Name) $script:interactionFailures.Add($Name); Write-Host "::error::EVIDENCE_INTERACTION_FAIL $Name" }
 
+# Stale Hubs from a previous script run hold their ports; sweep them once up front (the
+# per-iteration cleanup below kills only the Hub THIS run started).
+Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
 foreach ($theme in @('light', 'dark')) {
     Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 1
@@ -1149,6 +1153,14 @@ foreach ($theme in @('light', 'dark')) {
     }
     finally {
         if (-not $process.HasExited) { try { $process.Kill($true) } catch { } }
+        # Kill only THIS iteration's Hub: it was started (by the setup) AFTER this iteration's
+        # app launch. A name-wide sweep would also kill the NEXT iteration's freshly started
+        # Hub, which is exactly how the dark pass ended up talking to a dead port.
+        try {
+            $iterationHubs = Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue |
+                Where-Object { $_.StartTime -ge $process.StartTime } | Select-Object -ExpandProperty Id
+            foreach ($hubPid in $iterationHubs) { try { Stop-Process -Id $hubPid -Force -ErrorAction Stop } catch { } }
+        } catch { }
         Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
         Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
     }
