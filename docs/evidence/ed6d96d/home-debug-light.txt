@@ -1,0 +1,44 @@
+window=0,0 1024x720 candidates=1
+offscreen=False rect=812,164 188x44 class=Button
+--- all elements (110) ---
+ControlType.Pane name='Non Client Input Sink Window' offscreen=False rect=8,0 1008x32
+ControlType.Pane name='' offscreen=False rect=8,0 1008x712
+ControlType.Text name='فاکتور دیجیتال کندو' offscreen=False rect=56,8 95x16
+ControlType.Custom name='' offscreen=False rect=8,0 1008x1967
+ControlType.Button name='Back' offscreen=False rect=8,0 36x32
+ControlType.Button name='بازگشت به صفحهٔ قبلی' offscreen=False rect=938,35 68x40
+ControlType.Group name='رفتن به تم تاریک' offscreen=False rect=18,36 38x38
+ControlType.Text name='کندو' offscreen=False rect=816,102 180x38
+ControlType.Button name='رفتن به خانهٔ فروشگاه' offscreen=False rect=812,164 188x44
+ControlType.Button name='رفتن به صف بازبینی' offscreen=False rect=812,216 188x44
+ControlType.Button name='رفتن به فاکتورها' offscreen=False rect=812,268 188x44
+ControlType.Button name='رفتن به کالاها' offscreen=False rect=812,320 188x44
+ControlType.Button name='رفتن به مشتری‌ها' offscreen=False rect=812,372 188x44
+ControlType.Button name='رفتن به حسابداری' offscreen=False rect=812,424 188x44
+ControlType.Button name='رفتن به دستگاه‌ها و دسترسی' offscreen=False rect=812,476 188x44
+ControlType.Button name='رفتن به تنظیمات' offscreen=False rect=812,528 188x44
+ControlType.Pane name='' offscreen=False rect=8,78 788x1889
+ControlType.Text name='تنظیمات' offscreen=False rect=228,108 536x44
+ControlType.Button name='بررسی وضعیت هاب' offscreen=False rect=40,106 178x48
+ControlType.Text name='وضعیت هاب بارگذاری شد · امروز: 0 فاکتور (0 ریال).' offscreen=False rect=40,170 724x19
+ControlType.Text name='وضعیت هاب' offscreen=False rect=61,226 682x29
+ControlType.Text name='نسخه' offscreen=False rect=441,269 302x24
+ControlType.Text name='1.0.0+ed6d96ddfd8985bbb8ab58b555c90d7d6b40eb88' offscreen=False rect=61,269 380x24
+ControlType.Text name='آخرین هماهنگی' offscreen=False rect=214,322 529x24
+ControlType.Text name='هنوز هماهنگی ثبت نشده' offscreen=False rect=61,322 153x24
+ControlType.Text name='آخرین پشتیبان‌گیری' offscreen=False rect=191,375 552x24
+ControlType.Text name='پشتیبان‌گیری غیرفعال' offscreen=False rect=61,375 130x24
+ControlType.Text name='فضای خالی دیسک' offscreen=False rect=147,428 596x24
+ControlType.Text name='28.8 گیگابایت' offscreen=False rect=61,428 86x24
+ControlType.Text name='پیامک' offscreen=False rect=109,481 634x24
+ControlType.Text name='خاموش' offscreen=False rect=61,481 48x24
+ControlType.Text name='صف همگام‌سازی ابر' offscreen=False rect=181,534 562x24
+ControlType.Text name='صف ارسال خالی است.' offscreen=False rect=181,560 562x21
+ControlType.Text name='محلی (اجرانشده)' offscreen=False rect=71,547 90x21
+ControlType.Text name='دریافت نسخهٔ جدید (بدون ردیابی)' offscreen=False rect=268,610 475x24
+ControlType.Text name='کندو هیچ بررسی خودکار یا ردیابی پس‌زمینه ندارد؛ فقط با کلیک شما باز می‌شود.' offscreen=False rect=268,636 475x20
+ControlType.Button name='باز کردن صفحه دانلود دستی آخرین نسخه بدون ردیابی' offscreen=False rect=61,613 197x40
+ControlType.Text name='پوشهٔ گزارش‌های خطا و تشخیصی' offscreen=False rect=230,685 513x24
+ControlType.Text name='مسیر پوشه گزارش‌های خطا روی دستگاه' offscreen=False rect=230,711 513x1
+ControlType.Button name='باز کردن صفحه گزارش تشخیصی و خطاها' offscreen=False rect=61,688 159x24
+ControlType.ComboBox name='زمان‌بندی پشتیبان را انتخاب کنید' offscreen=False rect=70,1931 664x36
