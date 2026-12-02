@@ -1097,69 +1097,6 @@ foreach ($theme in @('light', 'dark')) {
                         $rootNow = Get-AppRoot -Process $process
                         $smsOk = Test-ElementExistsAny -Root $rootNow -Name 'پیامک'
                         if ($smsOk) { Write-Host "EVIDENCE_INTERACTION_OK sms-heading-$theme" } else { Record-InteractionFailure "sms-heading-$theme" }
-                        # Backup schedule Picker -> weekly, then verify the saved JSON.
-                        $picker = $null
-                        $comboCondition = New-Object System.Windows.Automation.PropertyCondition(
-                            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                            [System.Windows.Automation.ControlType]::ComboBox)
-                        $picker = $rootNow.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $comboCondition)
-                        $backupOk = $false
-                        if ($null -ne $picker) {
-                            try {
-                                $scroll = $picker.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
-                                $scroll.ScrollIntoView()
-                                Start-Sleep -Milliseconds 500
-                            } catch { }
-                            try {
-                                # Expand the ComboBox, then select the "هفتگی" list item.
-                                [void](Invoke-Element -Element $picker)
-                                Start-Sleep -Seconds 1
-                                $rootNow = Get-AppRoot -Process $process
-                                $weekly = Find-ElementByName -Root $rootNow -Name 'هفتگی'
-                                if ($null -ne $weekly -and (Invoke-Element -Element $weekly)) { $backupOk = $true }
-                                if (-not $backupOk) { $backupOk = Invoke-NamedElementGlobal -Process $process -Name 'هفتگی' -TimeoutSeconds 8 }
-                            } catch { Write-Host "EVIDENCE_PICKER_SELECT failed: $($_.Exception.Message)" }
-                            if (-not $backupOk) {
-                                try {
-                                    $legacy = $picker.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
-                                    $legacy.SetValue('هفتگی')
-                                    $backupOk = $true
-                                } catch { }
-                            }
-                        }
-                        # Collapse the Picker dropdown if it is still open: a programmatic
-                        # SelectionItem.Select can leave the WinUI popup (and its topmost
-                        # PopupHost window) alive, which hijacks later UIA lookups and clicks.
-                        try {
-                            if ($null -ne $picker) {
-                                $ec = $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-                                if ($ec.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
-                                    $ec.Collapse()
-                                }
-                            }
-                        } catch { }
-                        try { Enter-AppForeground -Process $process; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') } catch { }
-                        try {
-                            # Neutral top-bar click: closes the ComboBox light-dismiss layer if
-                            # the dropdown stayed open; harmless empty space otherwise.
-                            $nb = Get-WindowBounds -Process $process
-                            Click-ScreenPoint -X ($nb.Left + 400) -Y ($nb.Top + 55)
-                        } catch { }
-                        Start-Sleep -Seconds 2
-                        $settingsFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'kandoo.store-settings.v1.json'
-                        $savedWeekly = $false
-                        try {
-                            if (Test-Path -LiteralPath $settingsFile) {
-                                $savedWeekly = (Get-Content -LiteralPath $settingsFile -Raw) -match 'هفتگی'
-                            }
-                        } catch { }
-                        if ($backupOk -and $savedWeekly) {
-                            Write-Host "EVIDENCE_INTERACTION_OK backup-weekly-$theme"
-                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackup-$theme.png")) 'Settings after backup schedule set to weekly (saved)'
-                        } else {
-                            Write-Host "EVIDENCE_BACKUP_DETAIL picker=$($null -ne $picker) selected=$backupOk savedWeekly=$savedWeekly file=$settingsFile"
-                            Record-InteractionFailure "backup-weekly-$theme"
-                        }
                         # Home: sidebar Home returns to the workspace root. ESC first (an open
                         # Picker dropdown from the backup step is a separate WinUI popup window:
                         # invisible in PrintWindow, but it eats real clicks). Then enumerate
@@ -1229,6 +1166,77 @@ foreach ($theme in @('light', 'dark')) {
                                 }
                             } catch { }
                             Record-InteractionFailure "home-$theme"
+                        # Back to Settings for the backup evidence: the Picker popup can
+                        # disconnect the page from UIA (empty PopupHost tree), so the Picker
+                        # interaction must be the LAST UIA step of the iteration.
+                        $rootNow = Get-AppRoot -Process $process
+                        if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به تنظیمات' -TimeoutSeconds 15) {
+                            [void](Wait-ForNamedElement -Process $process -Name 'پیامک' -TimeoutSeconds 20)
+                            Start-Sleep -Seconds 2
+                        } else { Write-Host "::warning::EVIDENCE re-nav to Settings failed ($theme)" }
+                        # Backup schedule Picker -> weekly, then verify the saved JSON.
+                        $picker = $null
+                        $comboCondition = New-Object System.Windows.Automation.PropertyCondition(
+                            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                            [System.Windows.Automation.ControlType]::ComboBox)
+                        $picker = $rootNow.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $comboCondition)
+                        $backupOk = $false
+                        if ($null -ne $picker) {
+                            try {
+                                $scroll = $picker.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
+                                $scroll.ScrollIntoView()
+                                Start-Sleep -Milliseconds 500
+                            } catch { }
+                            try {
+                                # Expand the ComboBox, then select the "هفتگی" list item.
+                                [void](Invoke-Element -Element $picker)
+                                Start-Sleep -Seconds 1
+                                $rootNow = Get-AppRoot -Process $process
+                                $weekly = Find-ElementByName -Root $rootNow -Name 'هفتگی'
+                                if ($null -ne $weekly -and (Invoke-Element -Element $weekly)) { $backupOk = $true }
+                                if (-not $backupOk) { $backupOk = Invoke-NamedElementGlobal -Process $process -Name 'هفتگی' -TimeoutSeconds 8 }
+                            } catch { Write-Host "EVIDENCE_PICKER_SELECT failed: $($_.Exception.Message)" }
+                            if (-not $backupOk) {
+                                try {
+                                    $legacy = $picker.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
+                                    $legacy.SetValue('هفتگی')
+                                    $backupOk = $true
+                                } catch { }
+                            }
+                        }
+                        # Collapse the Picker dropdown if it is still open: a programmatic
+                        # SelectionItem.Select can leave the WinUI popup (and its topmost
+                        # PopupHost window) alive, which hijacks later UIA lookups and clicks.
+                        try {
+                            if ($null -ne $picker) {
+                                $ec = $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                                if ($ec.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+                                    $ec.Collapse()
+                                }
+                            }
+                        } catch { }
+                        try { Enter-AppForeground -Process $process; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') } catch { }
+                        try {
+                            # Neutral top-bar click: closes the ComboBox light-dismiss layer if
+                            # the dropdown stayed open; harmless empty space otherwise.
+                            $nb = Get-WindowBounds -Process $process
+                            Click-ScreenPoint -X ($nb.Left + 400) -Y ($nb.Top + 55)
+                        } catch { }
+                        Start-Sleep -Seconds 2
+                        $settingsFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'kandoo.store-settings.v1.json'
+                        $savedWeekly = $false
+                        try {
+                            if (Test-Path -LiteralPath $settingsFile) {
+                                $savedWeekly = (Get-Content -LiteralPath $settingsFile -Raw) -match 'هفتگی'
+                            }
+                        } catch { }
+                        if ($backupOk -and $savedWeekly) {
+                            Write-Host "EVIDENCE_INTERACTION_OK backup-weekly-$theme"
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackup-$theme.png")) 'Settings after backup schedule set to weekly (saved)'
+                        } else {
+                            Write-Host "EVIDENCE_BACKUP_DETAIL picker=$($null -ne $picker) selected=$backupOk savedWeekly=$savedWeekly file=$settingsFile"
+                            Record-InteractionFailure "backup-weekly-$theme"
+                        }
                         }
                     }
                 }
