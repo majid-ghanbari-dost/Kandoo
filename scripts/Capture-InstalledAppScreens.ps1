@@ -10,8 +10,8 @@ caption row included), written to -ArtifactDirectory\stage2-evidence:
   SetupStep2-<theme>.png     after the real send (step 2, code-entry panel)
   SetupStep3-<theme>.png     after the real verify (step 3, backup panel)
   Main-<theme>.png           the store workspace after the real finish (1280 x 800)
-  MainMin-<theme>.png        SetWindowPos 1100 x 720 (exact minimum)
-  MainBelowMin-<theme>.png   SetWindowPos 1000 x 650 -> OS clamps to >= 1100 x 720
+  MainMin-<theme>.png        SetWindowPos 1024 x 720 (exact minimum)
+  MainBelowMin-<theme>.png   SetWindowPos 1000 x 650 -> OS clamps to >= 1024 x 720
   MainMax-<theme>.png        SetWindowPos to the primary work area (maximum possible here)
 
 A manifest.json with per-file bytes+sha256 and the OBSERVED GetWindowRect bounds is written
@@ -352,7 +352,7 @@ $manifest = [ordered]@{
         'Frames are PrintWindow (PW_RENDERFULLCONTENT) captures of the silent-INSTALLED app window (title bar included); no other window or desktop pixel is sampled (CopyFromScreen fallback is logged when PrintWindow fails).',
         'The OS theme was forced to match KANDOO_THEME for the capture (the platform chrome follows the OS), then restored.',
         'windows-latest exposes a single 100% display of 1024x768 (work area 1024x720); 125/150% DPI rows are NOT VERIFIED, not passed.',
-        'The main window minimum (1100 x 720) exceeds the CI work area; Main below-min frames document the clamp and MainMax is a real SW_MAXIMIZE frame covering the work area.',
+        'Main minimum is 1024 x 720 DIPs; frames show observed bounds at the runner display scale. MainMax is a real SW_MAXIMIZE frame.',
         'Below-min resize attempts document the OS clamp; the observed bounds are logged per frame.'
     )
 }
@@ -460,9 +460,9 @@ foreach ($theme in @('light', 'dark')) {
                 Start-Sleep -Seconds 2
                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Main-$theme.png")) 'Store workspace, default 1280 x 800'
 
-                $min = Resize-AppWindow -Process $process -Width 1100 -Height 720
-                Write-Host "EVIDENCE_MAIN_MIN requested=1100x720 observed=$($min.Width)x$($min.Height)"
-                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "MainMin-$theme.png")) 'Store workspace, minimum 1100 x 720'
+                $min = Resize-AppWindow -Process $process -Width 1024 -Height 720
+                Write-Host "EVIDENCE_MAIN_MIN requested=1024x720 observed=$($min.Width)x$($min.Height)"
+                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "MainMin-$theme.png")) 'Store workspace, minimum 1024 x 720'
 
                 $belowMin = Resize-AppWindow -Process $process -Width 1000 -Height 650
                 Write-Host "EVIDENCE_MAIN_BELOWMIN requested=1000x650 observed=$($belowMin.Width)x$($belowMin.Height)"

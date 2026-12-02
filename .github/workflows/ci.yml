@@ -897,14 +897,14 @@ jobs:
 
       # Branch rehearsal of the publish step above. That step is main-only, so without this a broken
       # helper or a missing permission passes every PR and fails only on main, after the merge.
-      # Non-fatal by design: the branch cannot write a release, and a rehearsal must never block a PR.
+      # Fail the branch check if the read-only rehearsal fails or does not emit its success marker.
       - name: Rehearse the release publish (branches only)
         if: github.ref != 'refs/heads/main'
-        continue-on-error: true
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $ErrorActionPreference = 'Stop'
           # Q-C-PLAT-03 pair review asked for a real assertion rather than "the step did not
           # crash": capture the output and require the OK line. Without this the rehearsal could
           # print a warning and still look green, which is the blind-merge failure it exists to stop.
@@ -1138,9 +1138,8 @@ jobs:
 
   # PO 2026-12-01 §3/§4/§5 evidence: SILENT-INSTALL the freshly built candidate and capture the
   # REAL installed app through the REAL setup path (light+dark, title bar included), including
-  # below-minimum resize attempts (OS clamp) and the work-area maximum. The frames are committed
-  # to this branch under docs/evidence/<sha7>/ (docs/** is paths-ignored, so this never re-triggers
-  # CI or moves the stage2-candidate tag) and uploaded as an artifact. Branch-only.
+  # below-minimum resize attempts (OS clamp) and the work-area maximum. Frames are uploaded
+  # as a run artifact without changing the branch after the installer is built. Branch-only.
   stage2-evidence:
     name: Stage-2 evidence captures (windows-latest)
     needs: [windows-installer]
@@ -1153,8 +1152,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
-          persist-credentials: true
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Download the built installer
         uses: actions/download-artifact@v4
@@ -1165,8 +1164,7 @@ jobs:
       - name: Silent-install the candidate and capture the installed app (light+dark)
         shell: pwsh
         run: |
-          $sha7 = "${{ github.sha }}".Substring(0, 7)
-          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts -EvidenceCopyDirectory "docs/evidence/$sha7"
+          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts
 
       - name: Upload evidence artifact
         if: always()
@@ -1176,22 +1174,6 @@ jobs:
           path: artifacts/stage2-evidence/*
           if-no-files-found: warn
           retention-days: 30
-
-      - name: Commit the evidence frames to the branch
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $sha7 = "${{ github.sha }}".Substring(0, 7)
-          $evidence = "docs/evidence/$sha7"
-          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "no evidence at $evidence" }
-          git config user.name 'Kandoo C-DESIGN'
-          git config user.email 'c-design@kandoo.local'
-          git add -f "$evidence"
-          $status = git status --porcelain
-          if (-not $status) { Write-Host 'EVIDENCE_NOTHING_TO_COMMIT'; exit 0 }
-          git commit -m "docs(evidence): stage-2 installed-app captures for $sha7 [skip ci]"
-          git push origin "HEAD:${{ github.ref_name }}"
-          Write-Host "EVIDENCE_PUSHED docs/evidence/$sha7"
 
   installer-smoke:
     name: Installer smoke (windows-latest)

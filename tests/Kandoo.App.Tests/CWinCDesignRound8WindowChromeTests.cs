@@ -86,7 +86,7 @@ public sealed class CWinCDesignRound8WindowChromeTests
     }
 
     [Fact]
-    public void Def02_MainWindow_1280x800_Min1100x720()
+    public void Def02_MainWindow_1280x800_Min1024x720()
     {
         var chrome = File.ReadAllText(
             Path.Combine(AppDir, "Platforms", "Windows", "WindowChrome.cs"), Encoding.UTF8);
@@ -96,7 +96,7 @@ public sealed class CWinCDesignRound8WindowChromeTests
         var appCs = File.ReadAllText(Path.Combine(AppDir, "App.xaml.cs"), Encoding.UTF8);
         Assert.Contains("window.Width = 1280;", appCs, StringComparison.Ordinal);
         Assert.Contains("window.Height = 800;", appCs, StringComparison.Ordinal);
-        Assert.Contains("window.MinimumWidth = 1100;", appCs, StringComparison.Ordinal);
+        Assert.Contains("window.MinimumWidth = 1024;", appCs, StringComparison.Ordinal);
         Assert.Contains("window.MinimumHeight = 720;", appCs, StringComparison.Ordinal);
     }
 
@@ -177,7 +177,7 @@ public sealed class CWinCDesignRound8WindowChromeTests
         Assert.Contains("SetWindowSubclass", chrome, StringComparison.Ordinal);
         Assert.Contains("ptMinTrackSize", chrome, StringComparison.Ordinal);
         Assert.Contains("MINMAXINFO", chrome, StringComparison.Ordinal);
-        Assert.Contains("MainMinWidthDip = 1100", chrome, StringComparison.Ordinal);
+        Assert.Contains("MainMinWidthDip = 1024", chrome, StringComparison.Ordinal);
         Assert.Contains("MainMinHeightDip = 720", chrome, StringComparison.Ordinal);
         Assert.Contains("SetupMinWidthDip = 800", chrome, StringComparison.Ordinal);
         Assert.Contains("SetupMinHeightDip = 600", chrome, StringComparison.Ordinal);

@@ -13,7 +13,7 @@
 //   DEF-02 (BLOCKER): the app window ALWAYS fits the current monitor work area — clamped and
 //     centered on every launch, on every restore, and on the setup → main swap. Sizes are
 //     device-independent units and the process is PerMonitorV2 DPI aware (app.manifest), so
-//     rendering is identical at 100/125/150% scaling. Maximizing is standard
+//     layout is intended to adapt at different scaling factors (real-device DPI verification remains required). Maximizing is standard
 //     (OverlappedPresenter).
 //   PO 2026-12-01 §2: window size + position are PERSISTED across runs (a size the user
 //     chose comes back), but the restored frame is ALWAYS clamped back into the CURRENT
@@ -24,7 +24,7 @@
 //     drags honor the same floor on every monitor. Scale is re-read on the setup → main
 //     swap, so the floor tracks PerMonitorV2 changes.
 // Setup window: 880 x 720 DIPs (owner: "کمی عرضش کمتر"), minimum 800 x 600, resizable,
-//   maximizable. Main window: default 1280 x 800 DIPs, minimum 1100 x 720 DIPs, maximizable.
+//   maximizable. Main window: default 1280 x 800 DIPs, minimum 1024 x 720 DIPs, maximizable.
 //
 // NOTE: everything is fully qualified — MAUI's implicit usings (Microsoft.Maui.Graphics.Color,
 // Microsoft.Maui.Controls.Window) collide with Windows.UI.Color / Microsoft.UI.Xaml.Window.
@@ -45,7 +45,7 @@ internal static class WindowChrome
     private static WinUIWindow? _current;
     private static int _desiredWidthDip = 1280;
     private static int _desiredHeightDip = 800;
-    private static int _minWidthPx = 1100;
+    private static int _minWidthPx = 1024;
     private static int _minHeightPx = 720;
     private static long _lastSaveTicks;
     private static bool _subclassInstalled;
@@ -58,7 +58,7 @@ internal static class WindowChrome
     // Main dashboard.
     public const int MainWidthDip = 1280;
     public const int MainHeightDip = 800;
-    public const int MainMinWidthDip = 1100;
+    public const int MainMinWidthDip = 1024;
     public const int MainMinHeightDip = 720;
 
     // Keep the delegate and subclass identity alive for the lifetime of the process/window.

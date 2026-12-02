@@ -448,6 +448,10 @@
                                 </Picker>
                             </Border>
                         </VerticalStackLayout>
+                        <Label Text="این انتخاب فقط ذخیره می‌شود و پشتیبان‌گیری خودکار زمان‌بندی‌شده را فعال نمی‌کند."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13"
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <HorizontalStackLayout Spacing="12">

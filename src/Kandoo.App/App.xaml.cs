@@ -52,8 +52,8 @@ public partial class App : Application
         // Set window size based on the starting page (DIPs; the Windows-only lifecycle hook
         // clamps + re-centers to the monitor work area in physical pixels — see WindowChrome).
         // DEF-02 (round 8) + PO 2026-12-01 §2: Setup 880 x 720 (owner: "somewhat narrower"
-        // than 960 x 800), minimum 800 x 600; main 1280 x 800, minimum 1100 x 720 (owner
-        // decision, kept). Both maximizable. Frame size/position persist across runs
+        // than 960 x 800), minimum 800 x 600; main 1280 x 800, minimum 1024 x 720
+        // (Stage-2 final closure order). Both maximizable. Frame size/position persist across runs
         // (kandoo.window.frame) but the restore is always clamped back into the current
         // monitor work area by WindowChrome, so an off-screen restore is impossible and the
         // window never renders below the work area even at 100% DPI on 1024-wide screens.
@@ -69,7 +69,7 @@ public partial class App : Application
         {
             window.Width = 1280;
             window.Height = 800;
-            window.MinimumWidth = 1100;
+            window.MinimumWidth = 1024;
             window.MinimumHeight = 720;
             window.Title = "فاکتور دیجیتال کندو";
         }
