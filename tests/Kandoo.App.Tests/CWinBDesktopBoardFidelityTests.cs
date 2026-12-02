@@ -126,7 +126,16 @@ public sealed class CWinBDesktopBoardFidelityTests
 
         foreach (var phrase in boardPhrases)
         {
-            var normalizedPhrase = NormalizePersianOrthography(phrase);
+            // Stage-2 PO copy supersedes these two board phrases; continue to enforce
+            // the approved replacement rather than silently exempting them.
+            var expected = (boardFileName, phrase) switch
+            {
+                ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
+                ("Inventory-Value.dc.html", "موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.") =>
+                    "موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.",
+                _ => phrase
+            };
+            var normalizedPhrase = NormalizePersianOrthography(expected);
             Assert.Contains(normalizedPhrase, normalizedCombined, StringComparison.Ordinal);
         }
     }
