@@ -597,7 +597,7 @@ function Ensure-AppAlive {
     $relaunch = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
     $script:CurrentProcess = $relaunch
     [void](Wait-AppWindow -Process $relaunch -TimeoutSeconds 60)
-    [void](Wait-ForNamedElement -Process $relaunch -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45)
+    [void](Wait-ForNamedElement -Process $relaunch -Name 'انتخاب داده نمایشی' -TimeoutSeconds 45)
     [void](Resize-AppWindow -Process $relaunch -Width 1024 -Height 720)
     Start-Sleep -Seconds 1
     return $relaunch
@@ -824,7 +824,7 @@ foreach ($theme in @('light', 'dark')) {
                     $root = Get-AppRoot -Process $process
                     if ((Test-ElementExists -Root $root -Name 'صف بازبینی (کامل)') -or
                         (Test-ElementExists -Root $root -Name 'صفحهٔ کامل صف بازبینی با اصلاح و صدور') -or
-                        (Test-ElementExists -Root $root -Name 'فاکتورهای منتظر تأیید')) { $mainMarker = $true; break }
+                        (Test-ElementExists -Root $root -Name 'انتخاب داده نمایشی')) { $mainMarker = $true; break }
                 } catch { }
                 Start-Sleep -Seconds 1
             }
@@ -902,9 +902,9 @@ foreach ($theme in @('light', 'dark')) {
                     for ($pop = 0; $pop -lt 6; $pop++) {
                         try {
                             $rootCheck = Get-AppRoot -Process $process
-                            if (Test-ElementExistsAny -Root $rootCheck -Name 'فاکتورهای منتظر تأیید') { break }
+                            if (Test-ElementExistsAny -Root $rootCheck -Name 'انتخاب داده نمایشی') { break }
                             if (-not (Invoke-NamedElement -Root $rootCheck -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 8)) { break }
-                            [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 15)
+                            [void](Wait-ForNamedElement -Process $process -Name 'انتخاب داده نمایشی' -TimeoutSeconds 15)
                         } catch { break }
                     }
                     Start-Sleep -Seconds 1
@@ -915,7 +915,7 @@ foreach ($theme in @('light', 'dark')) {
                         # through a sibling page (root -> Products -> Review).
                         try {
                             $rootCheck = Get-AppRoot -Process $process
-                            if (Test-ElementExistsAny -Root $rootCheck -Name 'فاکتورهای منتظر تأیید') {
+                            if (Test-ElementExistsAny -Root $rootCheck -Name 'انتخاب داده نمایشی') {
                                 if (Invoke-NamedElement -Root $rootCheck -Name 'رفتن به کالاها' -TimeoutSeconds 15) {
                                     [void](Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 30)
                                     Start-Sleep -Seconds 1
@@ -968,14 +968,14 @@ foreach ($theme in @('light', 'dark')) {
                                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back (Review -> Products)'
                                 $rootNow = Get-AppRoot -Process $process
                                 [void](Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
-                                [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20)
+                                [void](Wait-ForNamedElement -Process $process -Name 'انتخاب داده نمایشی' -TimeoutSeconds 20)
                                 Start-Sleep -Seconds 1
                             } else { Record-InteractionFailure "back-$theme" }
                         } else { Record-InteractionFailure "back-$theme" }
                         # Review queue: re-navigate (root -> Products -> Review), then demo data + load.
                         $rootNow = Get-AppRoot -Process $process
                         $reNav = $false
-                        if (Test-ElementExistsAny -Root $rootNow -Name 'فاکتورهای منتظر تأیید') {
+                        if (Test-ElementExistsAny -Root $rootNow -Name 'انتخاب داده نمایشی') {
                             $reNav = Invoke-NamedElement -Root $rootNow -Name 'رفتن به کالاها' -TimeoutSeconds 15
                             if ($reNav) {
                                 [void](Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 30)
@@ -1010,9 +1010,9 @@ foreach ($theme in @('light', 'dark')) {
                             Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ReviewLoaded-$theme.png")) 'Review queue loaded from demo data'
                             for ($pop = 0; $pop -lt 4; $pop++) {
                                 $rootNow = Get-AppRoot -Process $process
-                                if (Test-ElementExistsAny -Root $rootNow -Name 'فاکتورهای منتظر تأیید') { break }
+                                if (Test-ElementExistsAny -Root $rootNow -Name 'انتخاب داده نمایشی') { break }
                                 if (-not (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 8)) { break }
-                                [void](Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 15)
+                                [void](Wait-ForNamedElement -Process $process -Name 'انتخاب داده نمایشی' -TimeoutSeconds 15)
                             }
                             Start-Sleep -Seconds 1
                         } else { Record-InteractionFailure "review-load-$theme" }
@@ -1113,22 +1113,17 @@ foreach ($theme in @('light', 'dark')) {
                         if ($homeOk) {
                             $homeReached = $false
                             for ($attempt = 0; $attempt -lt 3 -and -not $homeReached; $attempt++) {
-                                # 'فاکتورهای منتظر تأیید' is a plain MAUI Label (not UIA-visible,
-                                # the review caption proves it). Wait until the رفتن-to-پیشخوان
-                                # automation id is gone from the rail: StoreSidebarHelper hides the
-                                # Home affordance only while the rail section IS Home, i.e. at the
-                                # workspace root.
-                                $deadlineHome = (Get-Date).AddSeconds(15)
-                                while ((Get-Date) -lt $deadlineHome) {
+                                # 'فاکتورهای منتظر تأیید' is a plain MAUI Label (UIA-invisible, the
+                                # review caption proves it); 'انتخاب داده نمایشی' is a real Button
+                                # with a semantic description on the ROOT review page only, so its
+                                # presence means the PopToRoot landed on the workspace root.
+                                $homeReached = Wait-ForNamedElement -Process $process -Name 'انتخاب داده نمایشی' -TimeoutSeconds 15
+                                if (-not $homeReached -and $attempt -lt 2) {
                                     try {
                                         $rootNow = Get-AppRoot -Process $process
-                                        if (-not (Test-ElementExistsAny -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه')) { $homeReached = $true; break }
+                                        [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
+                                        if ($attempt -eq 1) { [void](Click-RailItemByLabel -Process $process -Label 'خانه') }
                                     } catch { }
-                                    Start-Sleep -Milliseconds 700
-                                }
-                                if (-not $homeReached -and $attempt -lt 2) {
-                                    [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
-                                    if ($attempt -eq 1) { [void](Click-RailItemByLabel -Process $process -Label 'خانه') }
                                 }
                             }
                             if ($homeReached) {
@@ -1231,7 +1226,7 @@ try {
     $themeProcess = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
     $script:CurrentProcess = $themeProcess
     [void](Wait-AppWindow -Process $themeProcess -TimeoutSeconds 60)
-    $loadedOk = Wait-ForNamedElement -Process $themeProcess -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45
+    $loadedOk = Wait-ForNamedElement -Process $themeProcess -Name 'انتخاب داده نمایشی' -TimeoutSeconds 45
     if (-not $loadedOk) {
         Record-InteractionFailure 'theme-default-main'
     } else {
@@ -1276,7 +1271,7 @@ try {
     $themeProcess = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
     $script:CurrentProcess = $themeProcess
     [void](Wait-AppWindow -Process $themeProcess -TimeoutSeconds 60)
-    if (Wait-ForNamedElement -Process $themeProcess -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45) {
+    if (Wait-ForNamedElement -Process $themeProcess -Name 'انتخاب داده نمایشی' -TimeoutSeconds 45) {
         Start-Sleep -Seconds 2
         $lum = Get-WindowContentLuminance -Process $themeProcess
         Write-Host "EVIDENCE_THEME_LUMINANCE relaunch-dark=$lum"
@@ -1301,7 +1296,7 @@ try {
     $themeProcess = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
     $script:CurrentProcess = $themeProcess
     [void](Wait-AppWindow -Process $themeProcess -TimeoutSeconds 60)
-    if (Wait-ForNamedElement -Process $themeProcess -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45) {
+    if (Wait-ForNamedElement -Process $themeProcess -Name 'انتخاب داده نمایشی' -TimeoutSeconds 45) {
         Start-Sleep -Seconds 2
         $lum = Get-WindowContentLuminance -Process $themeProcess
         Write-Host "EVIDENCE_THEME_LUMINANCE relaunch-light=$lum"
