@@ -1173,6 +1173,7 @@ jobs:
           scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts -EvidenceCopyDirectory "docs/evidence/$sha7"
 
       - name: Record installer hash and the published manifest as evidence
+        if: always()
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1210,7 +1211,10 @@ jobs:
       # The branch head may already carry a previous run's evidence commit, so the commit is
       # rebased onto the CURRENT head; the folder name (docs/evidence/<sha7>) keeps the frames
       # tied to the exact commit that produced them.
+      # Runs even when a capture phase failed, so the partial frames (incl. NavFail* diagnostics)
+      # stay reviewable; a job with interaction failures still ends red on its own.
       - name: Commit the evidence frames to the branch
+        if: always()
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1218,7 +1222,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $sha7 = "${{ github.sha }}".Substring(0, 7)
           $evidence = "docs/evidence/$sha7"
-          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "no evidence at $evidence" }
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { Write-Host "EVIDENCE_NOTHING_TO_COMMIT no capture output at $evidence"; exit 0 }
           git config user.name 'Kandoo C-DESIGN'
           git config user.email 'c-design@kandoo.local'
           git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"

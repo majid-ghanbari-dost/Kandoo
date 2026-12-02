@@ -80,6 +80,32 @@ public static class EvidenceNative
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+
+    // Injected clicks only land on the window that is topmost at the click point; a background
+    // process may not set the foreground window without first attaching to the foreground thread.
+    public static void BringToForeground(IntPtr hWnd)
+    {
+        if (IsIconic(hWnd)) ShowWindow(hWnd, SW_RESTORE);
+        IntPtr foreground = GetForegroundWindow();
+        uint ignored;
+        uint foregroundThread = GetWindowThreadProcessId(foreground, out ignored);
+        uint currentThread = GetCurrentThreadId();
+        if (foregroundThread != 0 && foregroundThread != currentThread)
+        {
+            AttachThreadInput(currentThread, foregroundThread, true);
+            SetForegroundWindow(hWnd);
+            AttachThreadInput(currentThread, foregroundThread, false);
+        }
+        else
+        {
+            SetForegroundWindow(hWnd);
+        }
+    }
     public const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
     public const uint MOUSEEVENTF_LEFTUP = 0x0004;
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
@@ -426,6 +452,7 @@ function Click-RailItemByLabel {
     try {
         $bounds = Get-WindowBounds -Process $Process
         $root = Get-AppRoot -Process $Process
+        Enter-AppForeground -Process $Process
         $condition = New-Object System.Windows.Automation.PropertyCondition(
             [System.Windows.Automation.AutomationElement]::NameProperty, $Label)
         $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
@@ -444,6 +471,14 @@ function Click-RailItemByLabel {
         }
     } catch { Write-Host "EVIDENCE_NAV_LABEL failed: $($_.Exception.Message)" }
     return $false
+}
+
+function Capture-WindowScreenState {
+    # CopyFromScreen over the window rect: unlike PrintWindow this shows what is ACTUALLY on
+    # screen at the window's position, so an occluding or stolen-focus window becomes visible.
+    param([System.Diagnostics.Process]$Process, [string]$Path)
+    $bounds = Get-WindowBounds -Process $Process
+    return (Capture-ScreenRegion -Path $Path -Left $bounds.Left -Top $bounds.Top -Width $bounds.Width -Height $bounds.Height)
 }
 
 function Capture-ScreenRegion {
@@ -481,6 +516,17 @@ function Crop-TopLeft {
         finally { $crop.Dispose() }
     } finally { $source.Dispose() }
     [pscustomobject]@{ Path = $DestPath; Bytes = (Get-Item -LiteralPath $DestPath).Length }
+}
+
+function Enter-AppForeground {
+    param([System.Diagnostics.Process]$Process)
+    try {
+        $handle = Resolve-AppWindowHandle -Process $Process
+        if ($handle -ne [IntPtr]::Zero) {
+            [EvidenceNative]::BringToForeground($handle)
+            Start-Sleep -Milliseconds 400
+        }
+    } catch { Write-Host "EVIDENCE_FOREGROUND failed: $($_.Exception.Message)" }
 }
 
 function Click-ScreenPoint {
@@ -731,6 +777,15 @@ foreach ($theme in @('light', 'dark')) {
                     @{ Key = 'Settings'; Nav = 'رفتن به تنظیمات'; Label = 'تنظیمات'; Index = 7; Markers = @('پیامک') }
                 )
                 foreach ($page in $pages) {
+                    # One broken page must never kill the whole evidence pass: capture the state
+                    # and continue with the next section.
+                    trap {
+                        Record-InteractionFailure "nav-$($page.Key)-$theme-exception"
+                        Write-Host ("::error::EVIDENCE_NAV_EXCEPTION $($page.Key)-${theme}: " + ($_.Exception.Message -replace "`r?`n", ' '))
+                        try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-$($page.Key)-$theme.png")) "Window content at nav failure $($page.Key)" } catch { }
+                        try { Add-Image (Capture-WindowScreenState -Process $process -Path (Join-Path $outDir "NavFailScreen-$($page.Key)-$theme.png")) "Actual screen at nav failure $($page.Key)" } catch { }
+                        continue
+                    }
                     # Review/Invoices carry no sidebar and every nav PUSHES, so always walk the
                     # stack back to the workspace root before clicking the next rail item.
                     for ($pop = 0; $pop -lt 6; $pop++) {
@@ -742,6 +797,7 @@ foreach ($theme in @('light', 'dark')) {
                         } catch { break }
                     }
                     Start-Sleep -Seconds 1
+                    Enter-AppForeground -Process $process
                     $rootNow = Get-AppRoot -Process $process
                     $navOk = Invoke-NamedElement -Root $rootNow -Name $page.Nav -TimeoutSeconds 20
                     if (-not $navOk) {
@@ -753,6 +809,7 @@ foreach ($theme in @('light', 'dark')) {
                         # Item pitch 52 px from a first-item center of caption(~31)+topbar(47)+
                         # rail padding(24)+brand header(~54)+half item(22) = Top + 178.
                         try {
+                            Enter-AppForeground -Process $process
                             $boundsNow = Get-WindowBounds -Process $process
                             $clickX = $boundsNow.Right - 110
                             $clickY = $boundsNow.Top + 178 + ($page.Index * 52)
@@ -763,7 +820,10 @@ foreach ($theme in @('light', 'dark')) {
                     }
                     $titleOk = Wait-ForAnyNamedElement -Process $process -Names $page.Markers -TimeoutSeconds 30
                     if (-not ($navOk -and $titleOk)) {
-                        Dump-ElementNames -Root (Get-AppRoot -Process $process)
+                        Write-Host ("::error::EVIDENCE_NAV_DETAIL $($page.Key)-${theme}: navOk=$navOk markerFound=$titleOk")
+                        try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-$($page.Key)-$theme.png")) "Window content at nav failure $($page.Key)" } catch { }
+                        try { Add-Image (Capture-WindowScreenState -Process $process -Path (Join-Path $outDir "NavFailScreen-$($page.Key)-$theme.png")) "Actual screen at nav failure $($page.Key)" } catch { }
+                        try { Dump-ElementNames -Root (Get-AppRoot -Process $process) } catch { }
                         Record-InteractionFailure "nav-$($page.Key)-$theme"
                         continue
                     }
@@ -787,6 +847,7 @@ foreach ($theme in @('light', 'dark')) {
                         if (-not $reNav) { $reNav = Click-RailItemByLabel -Process $process -Label 'صف بازبینی' }
                         if (-not $reNav) {
                             try {
+                                Enter-AppForeground -Process $process
                                 $boundsNow = Get-WindowBounds -Process $process
                                 Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 230)
                                 $reNav = $true
@@ -896,6 +957,7 @@ foreach ($theme in @('light', 'dark')) {
                         if (-not $homeOk) { $homeOk = Click-RailItemByLabel -Process $process -Label 'خانه' }
                         if (-not $homeOk) {
                             try {
+                                Enter-AppForeground -Process $process
                                 $boundsNow = Get-WindowBounds -Process $process
                                 Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 178)
                                 $homeOk = $true
@@ -968,6 +1030,7 @@ function Click-ThemeToggle {
     # Border+gesture fallback: column 2 of the RTL top bar renders at the far LEFT;
     # the icon button is 38 px wide, bar padding 10, caption+frame ~31 px, bar height 46.
     try {
+        Enter-AppForeground -Process $Process
         $boundsNow = Get-WindowBounds -Process $Process
         Click-ScreenPoint -X ($boundsNow.Left + 29) -Y ($boundsNow.Top + 55)
         return $true
