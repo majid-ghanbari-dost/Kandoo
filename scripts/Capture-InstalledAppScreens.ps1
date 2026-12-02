@@ -1111,10 +1111,12 @@ foreach ($theme in @('light', 'dark')) {
                             Write-Host "EVIDENCE_BACKUP_DETAIL picker=$($null -ne $picker) selected=$backupOk savedWeekly=$savedWeekly file=$settingsFile"
                             Record-InteractionFailure "backup-weekly-$theme"
                         }
-                        # Home: sidebar Home returns to the workspace root (Border -> label/coordinate fallbacks).
-                        $rootNow = Get-AppRoot -Process $process
-                        $homeOk = Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15
-                        if (-not $homeOk) { $homeOk = Click-RailItemByLabel -Process $process -Label 'خانه' }
+                        # Home: sidebar Home returns to the workspace root. Click the VISIBLE
+                        # rail item by real mouse first: an Invoke can land on a stale rail
+                        # instance left in the UIA tree by a popped page, whose handler no-ops
+                        # (its NavigationStack is empty). The UIA Name is the semantic
+                        # description (it replaces the button text), so search by that.
+                        $homeOk = Click-RailItemByLabel -Process $process -Label 'رفتن به خانهٔ فروشگاه'
                         if (-not $homeOk) {
                             try {
                                 Enter-AppForeground -Process $process
@@ -1123,6 +1125,10 @@ foreach ($theme in @('light', 'dark')) {
                                 $homeOk = $true
                                 Write-Host "EVIDENCE_NAV_COORD home-$theme"
                             } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
+                        }
+                        if (-not $homeOk) {
+                            $rootNow = Get-AppRoot -Process $process
+                            $homeOk = Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15
                         }
                         if ($homeOk) {
                             $homeReached = $false
@@ -1135,9 +1141,11 @@ foreach ($theme in @('light', 'dark')) {
                                 if (-not $homeReached -and $attempt -lt 2) {
                                     Start-Sleep -Seconds 3
                                     try {
-                                        $rootNow = Get-AppRoot -Process $process
-                                        [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
-                                        if ($attempt -eq 1) { [void](Click-RailItemByLabel -Process $process -Label 'خانه') }
+                                        [void](Click-RailItemByLabel -Process $process -Label 'رفتن به خانهٔ فروشگاه')
+                                        if ($attempt -eq 1) {
+                                            $rootNow = Get-AppRoot -Process $process
+                                            [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
+                                        }
                                     } catch { }
                                 }
                             }

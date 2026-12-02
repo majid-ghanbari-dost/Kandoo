@@ -155,9 +155,16 @@ internal static class StoreSidebarHelper
                 {
                     try
                     {
-                        if (hostPage.Navigation?.NavigationStack?.Count > 1)
+                        // Stage-2 evidence: the installed app must show WHY a Home tap did or
+                        // did not reach the workspace root (a silent no-op here failed the
+                        // evidence pass with zero diagnostics).
+                        var stackCount = hostPage.Navigation?.NavigationStack?.Count ?? 0;
+                        AppCrashReports.Log?.Write("INFO", "Sidebar", $"home clicked, stackCount={stackCount}");
+                        if (stackCount > 1)
                         {
                             await hostPage.Navigation.PopToRootAsync();
+                            AppCrashReports.Log?.Write("INFO", "Sidebar",
+                                $"home PopToRoot done, stackCount={hostPage.Navigation?.NavigationStack?.Count ?? 0}");
                         }
                     }
                     catch (Exception exception)
