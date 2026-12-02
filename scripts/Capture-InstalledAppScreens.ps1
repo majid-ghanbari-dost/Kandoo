@@ -518,6 +518,57 @@ function Crop-TopLeft {
     [pscustomobject]@{ Path = $DestPath; Bytes = (Get-Item -LiteralPath $DestPath).Length }
 }
 
+function Save-AppDiagnostics {
+    # The app writes UI diagnostics to <KandooDataRoot>\logs and unhandled crashes to
+    # last-crash.txt; the Windows Application log captures hard WER faults. Collecting these
+    # is the difference between "interaction failed" and knowing WHY the window vanished.
+    param([string]$DestinationDir, [string]$Phase)
+    try {
+        New-Item -ItemType Directory -Force -Path $DestinationDir | Out-Null
+        $localAppData = [Environment]::GetFolderPath('LocalApplicationData')
+        $logsDir = Join-Path $localAppData 'Kandoo\logs'
+        if (Test-Path -LiteralPath $logsDir -PathType Container) {
+            Copy-Item -Path (Join-Path $logsDir '*') -Destination $DestinationDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        foreach ($candidate in @('Kandoo', 'Kandoo.App')) {
+            $crashFile = Join-Path (Join-Path $localAppData $candidate) 'last-crash.txt'
+            if (Test-Path -LiteralPath $crashFile -PathType Leaf) {
+                Copy-Item -LiteralPath $crashFile -Destination (Join-Path $DestinationDir "last-crash-$candidate.txt") -Force
+            }
+        }
+        $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 200 -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'Kandoo' } |
+            Select-Object -First 10
+        if ($events) {
+            $lines = foreach ($evt in $events) { "[$($evt.TimeCreated.ToString('u'))] $($evt.ProviderName): $($evt.Id)"; ($evt.Message -split "`n" | Select-Object -First 12); '---' }
+            Set-Content -LiteralPath (Join-Path $DestinationDir "wer-events-$Phase.txt") -Value ($lines -join "`n") -Encoding utf8
+        }
+        Write-Host "EVIDENCE_DIAGNOSTICS collected for $Phase"
+    } catch { Write-Host "::warning::EVIDENCE diagnostics collection failed: $($_.Exception.Message)" }
+}
+
+function Ensure-AppAlive {
+    # One crash must not void the whole pass: relaunch the installed app (same env) and land
+    # on the workspace root so the remaining pages still get captured.
+    param([System.Diagnostics.Process]$Process, [string]$Theme)
+    $Process.Refresh()
+    if (-not $Process.HasExited) {
+        $handle = Resolve-AppWindowHandle -Process $Process
+        if ($handle -ne [IntPtr]::Zero) { return $Process }
+    }
+    Write-Host "::warning::EVIDENCE app window lost during $Theme; relaunching for the remaining pages"
+    Save-AppDiagnostics -DestinationDir (Join-Path $outDir "diagnostics") -Phase "crash-$Theme"
+    Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    $relaunch = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+    $script:CurrentProcess = $relaunch
+    [void](Wait-AppWindow -Process $relaunch -TimeoutSeconds 60)
+    [void](Wait-ForNamedElement -Process $relaunch -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 45)
+    [void](Resize-AppWindow -Process $relaunch -Width 1024 -Height 720)
+    Start-Sleep -Seconds 1
+    return $relaunch
+}
+
 function Enter-AppForeground {
     param([System.Diagnostics.Process]$Process)
     try {
@@ -777,8 +828,9 @@ foreach ($theme in @('light', 'dark')) {
                     @{ Key = 'Settings'; Nav = 'رفتن به تنظیمات'; Label = 'تنظیمات'; Index = 7; Markers = @('پیامک') }
                 )
                 foreach ($page in $pages) {
-                    # One broken page must never kill the whole evidence pass: capture the state
-                    # and continue with the next section.
+                    # One broken page must never kill the whole evidence pass: the trap arms
+                    # FIRST so a failing relaunch below is also caught; a crashed app is
+                    # relaunched in place before the next attempt.
                     trap {
                         Record-InteractionFailure "nav-$($page.Key)-$theme-exception"
                         Write-Host ("::error::EVIDENCE_NAV_EXCEPTION $($page.Key)-${theme}: " + ($_.Exception.Message -replace "`r?`n", ' '))
@@ -786,6 +838,7 @@ foreach ($theme in @('light', 'dark')) {
                         try { Add-Image (Capture-WindowScreenState -Process $process -Path (Join-Path $outDir "NavFailScreen-$($page.Key)-$theme.png")) "Actual screen at nav failure $($page.Key)" } catch { }
                         continue
                     }
+                    $process = Ensure-AppAlive -Process $process -Theme $theme
                     # Review/Invoices carry no sidebar and every nav PUSHES, so always walk the
                     # stack back to the workspace root before clicking the next rail item.
                     for ($pop = 0; $pop -lt 6; $pop++) {
@@ -1024,6 +1077,7 @@ foreach ($theme in @('light', 'dark')) {
         Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
         Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
     }
+    Save-AppDiagnostics -DestinationDir (Join-Path $outDir 'diagnostics') -Phase $theme
 }
 
 # ---- interactive theme toggle + persistence (NO KANDOO_THEME) --------------------------------
@@ -1222,6 +1276,8 @@ try {
         Write-Host "EVIDENCE_CAPTURED Icon-WindowTitleBar.png bytes=$($crop.Bytes) sha256=$hash"
     }
 } catch { Write-Host "::warning::EVIDENCE title-bar crop failed: $($_.Exception.Message)" }
+
+Save-AppDiagnostics -DestinationDir (Join-Path $outDir 'diagnostics') -Phase 'final'
 
 Restore-OsTheme
 
