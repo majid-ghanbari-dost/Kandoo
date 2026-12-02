@@ -444,6 +444,40 @@ function Invoke-NamedElementGlobal {
     return $false
 }
 
+function Test-NamedElementGlobal {
+    param([System.Diagnostics.Process]$Process, [string]$Name)
+    try {
+        $nameCondition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+        $pidCondition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id)
+        $both = New-Object System.Windows.Automation.AndCondition($nameCondition, $pidCondition)
+        return ($null -ne [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants, $both))
+    } catch { return $false }
+}
+
+function Close-DialogAndWait {
+    # WinUI crashes (0xc000027b / COMException, see the ddf82a4 evidence crash log) when a page
+    # is popped while a ContentDialog is still dismissing, so the dialog must be GONE - not
+    # just clicked - before the harness navigates on.
+    param([System.Diagnostics.Process]$Process, [string]$CloseName)
+    if (-not (Invoke-NamedElementGlobal -Process $Process -Name $CloseName -TimeoutSeconds 10)) {
+        try {
+            Enter-AppForeground -Process $Process
+            [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+        } catch { }
+    }
+    for ($i = 0; $i -lt 10; $i++) {
+        Start-Sleep -Milliseconds 700
+        if (-not (Test-NamedElementGlobal -Process $Process -Name $CloseName)) {
+            Start-Sleep -Seconds 2
+            return $true
+        }
+    }
+    return $false
+}
+
 function Click-RailItemByLabel {
     # Rail items are Border+TapGestureRecognizer (no UIA peer), but their Label text IS a UIA
     # Text element. Click the center of the label whose center lies inside the right-hand rail
@@ -967,11 +1001,9 @@ foreach ($theme in @('light', 'dark')) {
                             Start-Sleep -Seconds 2
                             Write-Host "EVIDENCE_INTERACTION_OK import-dialog-$theme"
                             Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ImportDialog-$theme.png")) 'Import-from-other-software dialog'
-                            $rootNow = Get-AppRoot -Process $process
-                            if (-not (Invoke-NamedElement -Root $rootNow -Name 'متوجه شدم' -TimeoutSeconds 8)) {
-                                [void](Invoke-NamedElementGlobal -Process $process -Name 'متوجه شدم' -TimeoutSeconds 8)
+                            if (-not (Close-DialogAndWait -Process $process -CloseName 'متوجه شدم')) {
+                                Write-Host "::warning::EVIDENCE import dialog still visible after close attempt ($theme)"
                             }
-                            Start-Sleep -Seconds 1
                         } else { Record-InteractionFailure "import-dialog-$theme" }
                     }
 
@@ -1054,11 +1086,21 @@ foreach ($theme in @('light', 'dark')) {
                             } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
                         }
                         if ($homeOk) {
-                            if (Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20) {
+                            $homeReached = Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20
+                            if (-not $homeReached) {
+                                # Retry once: a single PopToRoot may lose a race with a closing page.
+                                $rootNow = Get-AppRoot -Process $process
+                                [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
+                                $homeReached = Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 15
+                            }
+                            if ($homeReached) {
                                 Start-Sleep -Seconds 1
                                 Write-Host "EVIDENCE_INTERACTION_OK home-$theme"
                                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Home-$theme.png")) 'After sidebar Home (workspace root)'
-                            } else { Record-InteractionFailure "home-$theme" }
+                            } else {
+                                try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-Home-$theme.png")) "State at home failure $theme" } catch { }
+                                Record-InteractionFailure "home-$theme"
+                            }
                         } else { Record-InteractionFailure "home-$theme" }
                     }
                 }
