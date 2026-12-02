@@ -1,0 +1,247 @@
+{
+  "generated_utc": "2026-12-02T11:53:00Z",
+  "installed_from": "D:\\a\\Kandoo\\Kandoo\\packaging\\HubPilot\\Output\\Kandoo-Setup-x64.exe",
+  "install_dir": "C:\\KandooStage2Evidence",
+  "working_area": "1024x720",
+  "images": [
+    {
+      "file": "Setup-light.png",
+      "theme": "light",
+      "caption": "Setup step 1, default frame",
+      "bounds": "880x656",
+      "bytes": 29850,
+      "sha256": "c0f2c81af83c4f0457793b99e7c180a79a49d87f3cf815271d85766fb556222c"
+    },
+    {
+      "file": "SetupMinAttempt-light.png",
+      "theme": "light",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 28312,
+      "sha256": "4aca093a3e19646878be91181f779685d3cdde1dbe3383bfad59f354361bc922"
+    },
+    {
+      "file": "SetupStep2-light.png",
+      "theme": "light",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 36196,
+      "sha256": "9f570ed6abc68310e2526b34c20cd1e159e12adc5ff6219ffad0efbb74ee5ac1"
+    },
+    {
+      "file": "SetupStep3-light.png",
+      "theme": "light",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 36422,
+      "sha256": "741634b33d2e6146e0acfb7323c45fc2482266fa1c46af80c65bc0e53f959410"
+    },
+    {
+      "file": "Main-light.png",
+      "theme": "light",
+      "caption": "Store workspace, default 1280 x 800",
+      "bounds": "1024x720",
+      "bytes": 31735,
+      "sha256": "6f32171d6b64f8b06fcac87b237522fbf4c143f84c89cda3d48d886359f305da"
+    },
+    {
+      "file": "MainMin-light.png",
+      "theme": "light",
+      "caption": "Store workspace, minimum 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 31735,
+      "sha256": "6f32171d6b64f8b06fcac87b237522fbf4c143f84c89cda3d48d886359f305da"
+    },
+    {
+      "file": "MainBelowMin-light.png",
+      "theme": "light",
+      "caption": "Main below-min resize (clamped)",
+      "bounds": "1024x720",
+      "bytes": 31735,
+      "sha256": "6f32171d6b64f8b06fcac87b237522fbf4c143f84c89cda3d48d886359f305da"
+    },
+    {
+      "file": "MainMax-light.png",
+      "theme": "light",
+      "caption": "Store workspace, maximized (work area)",
+      "bounds": "1040x736",
+      "bytes": 32223,
+      "sha256": "8584adc01dc4bc8e42e3249185a103c01423d95640302b48621fd4e65a9fcf64"
+    },
+    {
+      "file": "Page-Review-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Review at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 21905,
+      "sha256": "97a55f93c2717d8adcfdcced250c56cc7efc48a34e5bbdfbb7309cc65ed9aa4f"
+    },
+    {
+      "file": "Back-light.png",
+      "theme": "light",
+      "caption": "After top-bar Back (Review -> Products)",
+      "bounds": "1024x720",
+      "bytes": 39292,
+      "sha256": "577e9e54f6f507c1a70f7dfc35ad687fc65b27907da0a72b5a1ad732a6a20768"
+    },
+    {
+      "file": "Setup-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 1, default frame",
+      "bounds": "960x656",
+      "bytes": 28356,
+      "sha256": "ef6b321d2d450afac38c70005e663b65cd0a193439cda9ae565ad60b7aecac61"
+    },
+    {
+      "file": "SetupMinAttempt-dark.png",
+      "theme": "dark",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 28003,
+      "sha256": "49fde8272070270e3b22d798ae04a8db55d16ac90d2c27ad1a24efa417782e4a"
+    },
+    {
+      "file": "SetupStep2-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 35623,
+      "sha256": "e359c27bca0c127cf6cac37c74c491a3d67a254c9e1de4b07e75ab4a507427a9"
+    },
+    {
+      "file": "SetupStep3-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 39629,
+      "sha256": "bde0ff7e57d0b18816d3bcf7531c321bb5359b9dace575006ff43406cea2c24c"
+    },
+    {
+      "file": "Main-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, default 1280 x 800",
+      "bounds": "1024x720",
+      "bytes": 31869,
+      "sha256": "5ff0b69bc63a246038dee018ff8fce8651d42a67bf49401b6394e5761d5e7410"
+    },
+    {
+      "file": "MainMin-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, minimum 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 31869,
+      "sha256": "5ff0b69bc63a246038dee018ff8fce8651d42a67bf49401b6394e5761d5e7410"
+    },
+    {
+      "file": "MainBelowMin-dark.png",
+      "theme": "dark",
+      "caption": "Main below-min resize (clamped)",
+      "bounds": "1024x720",
+      "bytes": 31869,
+      "sha256": "5ff0b69bc63a246038dee018ff8fce8651d42a67bf49401b6394e5761d5e7410"
+    },
+    {
+      "file": "MainMax-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, maximized (work area)",
+      "bounds": "1040x736",
+      "bytes": 32378,
+      "sha256": "be277196d40223a5cfd303b333ec4c7fc1bb480c7b41729764e2f3e1ea818609"
+    },
+    {
+      "file": "Page-Review-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Review at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 22182,
+      "sha256": "7638929272c38240301736a80db8a1e019001ee58e75ab81b54878b02518f8b4"
+    },
+    {
+      "file": "Back-dark.png",
+      "theme": "dark",
+      "caption": "After top-bar Back (Review -> Products)",
+      "bounds": "1024x720",
+      "bytes": 39144,
+      "sha256": "96ed94c361be58b3387132131bcefe39e2df5b9cd66fd067926b42f1667200ef"
+    },
+    {
+      "file": "Theme-Default-Light.png",
+      "theme": "interactive",
+      "caption": "First launch without override renders Light (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 31734,
+      "sha256": "1dfad0dea7edd7df7399790270a83c0d37250eb043f18eee110a59438eb10de5"
+    },
+    {
+      "file": "Theme-Persist-DarkSelected.png",
+      "theme": "interactive",
+      "caption": "Dark selected via Moon toggle (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 31809,
+      "sha256": "57e4afeedd85f9d337c0d29b700756145937dab65b1a9b01dfd1107ac18d42ce"
+    },
+    {
+      "file": "Icon-Taskbar.png",
+      "theme": "interactive",
+      "caption": "Windows taskbar strip while Kandoo is running",
+      "bounds": "1024x48",
+      "bytes": 10936,
+      "sha256": "8466120df948f13abbd9b93f90f7cb307840de276ea5fc3b4876b6b4f5326718"
+    },
+    {
+      "file": "Theme-Persisted-Dark.png",
+      "theme": "interactive",
+      "caption": "Dark persisted after relaunch, no env override (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 31796,
+      "sha256": "e99bfb3338c18791fb5f31b6fd2c289cd1038da830b1b759fe499c33ebb3ed84"
+    },
+    {
+      "file": "Theme-Persisted-Light.png",
+      "theme": "interactive",
+      "caption": "Light persisted after relaunch, no env override (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 31734,
+      "sha256": "1dfad0dea7edd7df7399790270a83c0d37250eb043f18eee110a59438eb10de5"
+    },
+    {
+      "file": "Icon-SetupExe.png",
+      "theme": "icon",
+      "caption": "Setup exe associated icon (extracted from the built installer)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-AppExe.png",
+      "theme": "icon",
+      "caption": "Installed Kandoo.App.exe associated icon (taskbar/shortcut source)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-Shortcut.png",
+      "theme": "icon",
+      "caption": "Start-Menu shortcut target icon (extracted via the real .lnk)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-WindowTitleBar.png",
+      "theme": "icon",
+      "caption": "Top-left crop of the real main-window capture (title-bar icon)",
+      "bounds": "64x64",
+      "bytes": 832,
+      "sha256": "22e22c77c38df4b32399b3a3ee1d51002a66913be248d975fddca2b0e646957a"
+    }
+  ],
+  "notes": [
+    "Frames are PrintWindow (PW_RENDERFULLCONTENT) captures of the silent-INSTALLED app window (title bar included); no other window or desktop pixel is sampled (CopyFromScreen fallback is logged when PrintWindow fails).",
+    "The OS theme was forced to match KANDOO_THEME for the capture (the platform chrome follows the OS), then restored.",
+    "windows-latest exposes a single 100% display of 1024x768 (work area 1024x720); 125/150% DPI rows are NOT VERIFIED, not passed.",
+    "Main minimum is 1024 x 720 DIPs; frames show observed bounds at the runner display scale. MainMax is a real SW_MAXIMIZE frame.",
+    "Below-min resize attempts document the OS clamp; the observed bounds are logged per frame."
+  ]
+}
