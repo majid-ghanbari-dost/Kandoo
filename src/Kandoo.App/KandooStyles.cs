@@ -11,7 +11,7 @@ namespace Kandoo.App;
 /// </summary>
 internal static class KandooStyles
 {
-    public static Style? Find(Element element, string key)
+    public static Style? Find(VisualElement element, string key)
     {
         ArgumentNullException.ThrowIfNull(element);
         if (element.Resources.TryGetValue(key, out object? local) && local is Style localStyle)
