@@ -141,6 +141,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             }
         };
         Content = new ScrollView { Content = content };
+        KandooTopBar.Attach(this);
         AndroidStoreOfflineBanner.Attach(this);
     }
 

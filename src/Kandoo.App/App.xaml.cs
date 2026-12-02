@@ -5,19 +5,12 @@ namespace Kandoo.App;
 
 public partial class App : Application
 {
-    // M-016: screenshot/CI harness hook. KANDOO_THEME=dark|light forces UserAppTheme;
-    // unset means "follow the system theme" (MAUI default). No user-facing setting.
+    // Stage-2 PO 2026-12-01 §4: default LIGHT on first install, the user's choice
+    // persisted (kandoo.theme.v1) and re-applied on every launch. KANDOO_THEME wins
+    // for the CI/screenshot harness only. Light is never imposed on a dark preference.
     public App()
     {
-        var forcedTheme = Environment.GetEnvironmentVariable("KANDOO_THEME");
-        if (string.Equals(forcedTheme, "dark", StringComparison.OrdinalIgnoreCase))
-        {
-            UserAppTheme = AppTheme.Dark;
-        }
-        else if (string.Equals(forcedTheme, "light", StringComparison.OrdinalIgnoreCase))
-        {
-            UserAppTheme = AppTheme.Light;
-        }
+        UserAppTheme = KandooTheme.ResolveStartup();
 
         InitializeComponent();
         IUserProfileStore profiles = new PreferencesUserProfileStore();
@@ -59,10 +52,11 @@ public partial class App : Application
         // Set window size based on the starting page (DIPs; the Windows-only lifecycle hook
         // clamps + re-centers to the monitor work area in physical pixels — see WindowChrome).
         // DEF-02 (round 8) + PO 2026-12-01 §2: Setup 880 x 720 (owner: "somewhat narrower"
-        // than 960 x 800), minimum 800 x 600; main 1280 x 800, minimum 1100 x 720. Both
-        // maximizable. Frame size/position persist across runs (kandoo.window.frame) but the
-        // restore is always clamped back into the current monitor work area by WindowChrome,
-        // so an off-screen restore is impossible.
+        // than 960 x 800), minimum 800 x 600; main 1280 x 800, minimum 1100 x 720 (owner
+        // decision, kept). Both maximizable. Frame size/position persist across runs
+        // (kandoo.window.frame) but the restore is always clamped back into the current
+        // monitor work area by WindowChrome, so an off-screen restore is impossible and the
+        // window never renders below the work area even at 100% DPI on 1024-wide screens.
         if (MainPage is NavigationPage navPage && navPage.RootPage is SetupWizardPage)
         {
             window.Width = 880;

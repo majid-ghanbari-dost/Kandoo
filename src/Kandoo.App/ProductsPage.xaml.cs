@@ -65,12 +65,12 @@ public partial class ProductsPage : ContentPage
         await Navigation.PushAsync(new ProductEditorPage(_settings));
     }
 
-    private async void OnHolooImportClicked(object? sender, EventArgs e)
+    private async void OnImportFromOtherSoftwareClicked(object? sender, EventArgs e)
     {
         await KandooDialog.ShowAsync(
             this,
-            "ورود از هلو",
-            "ورود کالا از هلو کاملاً فقط‌خواندنی است (بدون هیچ تغییری در پایگاه هلو) و کالاهای واردشده با علامت «موجودی تأییدنشده» ثبت می‌شوند تا پس از شمارش فیزیکی انبار تأیید شوند. جایگاه صفحهٔ رضایت اتصال زنده ([؟] Q-C93-01) در انتظار تأیید مالک محصول است و فعلاً کشف کپی بکاپ از طریق Kandoo.HolooDiscovery انجام می‌شود.",
+            "دریافت اطلاعات از نرم‌افزار دیگر",
+            "دریافت اطلاعات کالا از نرم‌افزار دیگر کاملاً فقط‌خواندنی است (بدون هیچ تغییری در پایگاه آن نرم‌افزار) و کالاهای دریافتی با علامت «موجودی تأییدنشده» ثبت می‌شوند تا پس از شمارش فیزیکی انبار تأیید شوند. جایگاه صفحهٔ رضایت اتصال زنده ([؟] Q-C93-01) در انتظار تأیید مالک محصول است و فعلاً کشف کپی بکاپ از طریق Kandoo.HolooDiscovery انجام می‌شود.",
             "متوجه شدم");
     }
 
@@ -306,7 +306,11 @@ public partial class ProductsPage : ContentPage
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
-        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.Stroke = hasError
+            ? StoreSidebarHelper.Review
+            : (KandooTheme.Current() == AppTheme.Dark
+                ? Color.FromArgb("#3D3225")
+                : StoreSidebarHelper.DividerCream);
         EmptyState.StrokeThickness = hasError ? 2 : 1;
         RetryLoadButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
@@ -314,7 +318,9 @@ public partial class ProductsPage : ContentPage
         EmptyStateTitleLabel.Text = hasError
             ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
             : "هیچ کالایی یافت نشد";
-        EmptyStateTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
+        EmptyStateTitleLabel.TextColor = hasError
+            ? StoreSidebarHelper.Review
+            : ThemeColor("#2B1D0E", "#F4EBDD");
         EmptyStateSubtitleLabel.Text = hasError
             ? (isHubOffline
                 ? "ارتباط شبکه با هاب فروشگاه برقرار نشد. پس از بررسی اجرای هاب، «تلاش دوباره» را بزنید."
@@ -323,6 +329,11 @@ public partial class ProductsPage : ContentPage
         EmptyStateErrorLabel.Text = errorMessage ?? string.Empty;
         EmptyStateErrorLabel.IsVisible = hasError;
     }
+
+    private static Color ThemeColor(string light, string dark) =>
+        KandooTheme.Current() == AppTheme.Dark
+            ? Color.FromArgb(dark)
+            : Color.FromArgb(light);
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null &&

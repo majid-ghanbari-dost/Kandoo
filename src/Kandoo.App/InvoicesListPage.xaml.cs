@@ -12,6 +12,7 @@ public partial class InvoicesListPage : ContentPage
     {
         _settings = settings;
         InitializeComponent();
+        KandooTopBar.Attach(this);
         LoadButton.IsEnabled = _settings is not null;
         StatusLabel.Text = _settings is null
             ? "تنظیمات هاب فراهم نشده است."

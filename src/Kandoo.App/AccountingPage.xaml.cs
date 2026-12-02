@@ -71,7 +71,23 @@ public sealed partial class AccountingPage : ContentPage
 
     private async void OnRefreshClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
 
-    private void OnProViewToggled(object? sender, CheckedChangedEventArgs e) => UpdateTabVisibility();
+    private bool _isProView;
+
+    private void OnProViewToggleClicked(object? sender, EventArgs e)
+    {
+        SetProView(!_isProView);
+        UpdateTabVisibility();
+    }
+
+    private void SetProView(bool enabled)
+    {
+        _isProView = enabled;
+        ProViewToggleButton.BackgroundColor = enabled ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        ProViewToggleButton.Text = enabled ? "نمای حرفه‌ای روشن است" : "نمای حرفه‌ای (برای حسابدار)";
+        SemanticProperties.SetDescription(
+            ProViewToggleButton,
+            enabled ? "نمای حرفه‌ای روشن است؛ برای خاموش‌کردن بزنید" : "نمای حرفه‌ای خاموش است؛ برای روشن‌کردن بزنید");
+    }
 
     private void OnTabOverviewClicked(object? sender, EventArgs e) => SelectTab(AccountingTab.Overview);
 
@@ -129,9 +145,9 @@ public sealed partial class AccountingPage : ContentPage
     private void SelectTab(AccountingTab tab)
     {
         _activeTab = tab;
-        if (ProViewCheckBox.IsChecked)
+        if (_isProView)
         {
-            ProViewCheckBox.IsChecked = false;
+            SetProView(false);
         }
 
         UpdateTabVisibility();
@@ -146,7 +162,7 @@ public sealed partial class AccountingPage : ContentPage
 
     private void UpdateTabVisibility()
     {
-        var isPro = ProViewCheckBox.IsChecked;
+        var isPro = _isProView;
         SubViewChipsRow.IsVisible = !isPro;
 
         if (isPro)

@@ -304,14 +304,14 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Card 3: Faraz SMS matching Settings.dc.html -->
+                <!-- Card 3: SMS matching Settings.dc.html -->
                 <Border x:Name="SmsCard"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
                         Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
-                        <Label Text="پیامک (فراز اس‌ام‌اس)"
+                        <Label Text="پیامک"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
@@ -427,10 +427,27 @@
                             </Border>
                         </VerticalStackLayout>
 
-                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="زمان‌بندی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
-                            <Label x:Name="BackupScheduleValueLabel" Grid.Column="1" Text="هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-                        </Grid>
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="زمان‌بندی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Border x:Name="BackupScheduleBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
+                                <Picker x:Name="BackupSchedulePicker"
+                                        Title="زمان‌بندی پشتیبان را انتخاب کنید"
+                                        FlowDirection="RightToLeft"
+                                        BackgroundColor="Transparent"
+                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                        TitleColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
+                                        FontFamily="{StaticResource FontFamilyRegular}"
+                                        FontSize="15"
+                                        MinimumHeightRequest="44"
+                                        VerticalTextAlignment="Center"
+                                        SelectedIndexChanged="OnBackupScheduleChanged">
+                                    <Picker.Items>
+                                        <x:String>روزانه</x:String>
+                                        <x:String>هفتگی</x:String>
+                                    </Picker.Items>
+                                </Picker>
+                            </Border>
+                        </VerticalStackLayout>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <HorizontalStackLayout Spacing="12">

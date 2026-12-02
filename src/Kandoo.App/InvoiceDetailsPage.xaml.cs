@@ -14,6 +14,7 @@ public partial class InvoiceDetailsPage : ContentPage
         _settings = settings;
         _invoiceId = invoiceId ?? string.Empty;
         InitializeComponent();
+        KandooTopBar.Attach(this);
         InvoiceIdLabel.Text = string.IsNullOrWhiteSpace(_invoiceId)
             ? "شناسه فاکتور مشخص نشده است."
             : $"شناسه: {_invoiceId}";
@@ -133,11 +134,6 @@ public partial class InvoiceDetailsPage : ContentPage
         {
             CopyStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
         }
-    }
-
-    private async void OnBackClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PopAsync();
     }
 
     private static string? OptionalString(JsonElement parent, string name)

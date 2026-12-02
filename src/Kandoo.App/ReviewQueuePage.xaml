@@ -124,10 +124,7 @@
                                 IsVisible="False"
                                 SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
                         <Label x:Name="CopyStatusLabel" Style="{StaticResource BodyStyle}" />
-                        <Button Style="{StaticResource SecondaryButtonStyle}"
-                                Text="بازگشت"
-                                Clicked="OnBackClicked"
-                                SemanticProperties.Description="بازگشت به صفحه قبلی" />
+                        <!-- Back affordance lives in the shared top bar (real history) — PO §6 -->
                     </VerticalStackLayout>
                 </Border>
 

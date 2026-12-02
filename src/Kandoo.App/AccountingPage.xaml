@@ -21,18 +21,21 @@
                            Style="{StaticResource TitleStyle}"
                            Text="حسابداری"
                            VerticalOptions="Center" />
-                    <HorizontalStackLayout Grid.Column="1"
-                                           Spacing="6"
-                                           VerticalOptions="Center">
-                        <CheckBox x:Name="ProViewCheckBox"
-                                  Color="{StaticResource Honey}"
-                                  CheckedChanged="OnProViewToggled" />
-                        <Label Text="نمای حرفه‌ای (برای حسابدار)"
-                               FontFamily="{StaticResource FontFamilyRegular}"
-                               FontSize="15"
-                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                               VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                    <!-- One control, not two pieces: a single toggle chip with tight hit target -->
+                    <Button Grid.Column="1"
+                            x:Name="ProViewToggleButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            CornerRadius="8"
+                            HeightRequest="44"
+                            Padding="16,0"
+                            FontFamily="{StaticResource FontFamilyBold}"
+                            FontSize="14"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
+                            Text="نمای حرفه‌ای (برای حسابدار)"
+                            Clicked="OnProViewToggleClicked"
+                            SemanticProperties.Description="روشن/خاموش‌کردن نمای حرفه‌ای حسابداری"
+                            VerticalOptions="Center" />
                     <Button Grid.Column="2"
                             x:Name="RefreshButton"
                             Style="{StaticResource SecondaryButtonStyle}"
@@ -464,7 +467,7 @@
                     <Label FontFamily="{StaticResource FontFamilyRegular}"
                            FontSize="13"
                            TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
-                           Text="موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید." />
+                           Text="موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید." />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

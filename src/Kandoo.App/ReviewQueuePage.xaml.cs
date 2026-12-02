@@ -25,6 +25,7 @@ public partial class ReviewQueuePage : ContentPage
         _settings = settings;
         _initialReviewId = initialReviewId;
         InitializeComponent();
+        KandooTopBar.Attach(this);
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
     }
@@ -480,11 +481,6 @@ public partial class ReviewQueuePage : ContentPage
     private async void OnListCopyReportClicked(object? sender, EventArgs e)
     {
         await CopyReportAsync();
-    }
-
-    private async void OnBackClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PopAsync();
     }
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or

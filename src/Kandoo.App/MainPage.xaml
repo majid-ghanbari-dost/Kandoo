@@ -63,6 +63,13 @@
                             HorizontalOptions="Center"
                             IsVisible="False"
                             SemanticProperties.Description="تلاش دوباره برای بارگذاری صف بازبینی" />
+                    <Button x:Name="CreateFirstInvoiceButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Text="ساخت فاکتور"
+                            Clicked="OnCreateInvoiceClicked"
+                            HorizontalOptions="Center"
+                            IsVisible="False"
+                            SemanticProperties.Description="ساخت اولین فاکتور فروشگاه" />
                 </VerticalStackLayout>
 
                 <Label x:Name="StatusLabel"

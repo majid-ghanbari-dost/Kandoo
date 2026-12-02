@@ -5,6 +5,7 @@ namespace Kandoo.App;
 public enum StoreSidebarSection
 {
     None,
+    Home,
     Review,
     Invoices,
     Products,
@@ -61,6 +62,8 @@ internal static class StoreSidebarHelper
         ArgumentNullException.ThrowIfNull(sidebarContainer);
         ArgumentNullException.ThrowIfNull(settingsAccessor);
 
+        KandooTopBar.Attach(hostPage);
+
         sidebarContainer.Children.Clear();
         sidebarContainer.BackgroundColor = Ink;
         sidebarContainer.WidthRequest = 220;
@@ -76,8 +79,11 @@ internal static class StoreSidebarHelper
             Margin = new Thickness(4, 0, 4, 16)
         });
 
+        // PO 2026-12-01 Stage-2 §6: nav carries «خانه» (back to the store workspace),
+        // and Active vs Hover must be visually distinct.
         var items = new (StoreSidebarSection Section, string Label)[]
         {
+            (StoreSidebarSection.Home, "خانه"),
             (StoreSidebarSection.Review, "صف بازبینی"),
             (StoreSidebarSection.Invoices, "فاکتورها"),
             (StoreSidebarSection.Products, "کالاها"),
@@ -87,24 +93,70 @@ internal static class StoreSidebarHelper
             (StoreSidebarSection.Settings, "تنظیمات"),
         };
 
+        var hoverFill = Color.FromArgb("#3B2F22");
         foreach (var (section, label) in items)
         {
-            var isActive = section == activeSection;
-            var navButton = new Button
+            var isHome = section == StoreSidebarSection.Home;
+            var isActive = !isHome && section == activeSection;
+
+            var text = new Label
             {
                 Text = label,
                 FontFamily = isActive ? "Vazirmatn-Bold" : "Vazirmatn",
                 FontSize = 15,
-                BackgroundColor = isActive ? Honey : Colors.Transparent,
                 TextColor = isActive ? Ink : Cream,
-                CornerRadius = 8,
-                MinimumHeightRequest = 44,
-                Padding = new Thickness(12, 8),
-                HorizontalOptions = LayoutOptions.Fill
+                Padding = new Thickness(12, 10),
+                VerticalOptions = LayoutOptions.Center
             };
-            SemanticProperties.SetDescription(navButton, $"رفتن به {label}");
-            navButton.Clicked += async (_, _) =>
+
+            var item = new Border
             {
+                BackgroundColor = isActive ? Honey : Colors.Transparent,
+                StrokeThickness = 0,
+                MinimumHeightRequest = 44,
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Center,
+                Content = text
+            };
+            StoreSidebarHelper.ApplyRoundedCorners(item, 8);
+            SemanticProperties.SetDescription(item, isHome ? "رفتن به خانهٔ فروشگاه" : $"رفتن به {label}");
+
+            void SetHover(bool hovering)
+            {
+                if (isActive)
+                {
+                    return;
+                }
+
+                item.BackgroundColor = hovering ? hoverFill : Colors.Transparent;
+                text.TextColor = Cream;
+            }
+
+            var pointer = new PointerGestureRecognizer();
+            pointer.PointerEntered += (_, _) => SetHover(true);
+            pointer.PointerExited += (_, _) => SetHover(false);
+            item.GestureRecognizers.Add(pointer);
+
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) =>
+            {
+                if (isHome)
+                {
+                    try
+                    {
+                        if (hostPage.Navigation?.NavigationStack?.Count > 1)
+                        {
+                            await hostPage.Navigation.PopToRootAsync();
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"sidebar home failed: {exception.Message}");
+                    }
+
+                    return;
+                }
+
                 if (section == activeSection)
                 {
                     return;
@@ -112,7 +164,8 @@ internal static class StoreSidebarHelper
 
                 await NavigateAsync(hostPage, section, settingsAccessor());
             };
-            sidebarContainer.Add(navButton);
+            item.GestureRecognizers.Add(tap);
+            sidebarContainer.Add(item);
         }
 
 #if ANDROID
@@ -139,6 +192,7 @@ internal static class StoreSidebarHelper
         var settings = HubConnectionResolver.Resolve(rawSettings) ?? rawSettings;
         Page? destination = target switch
         {
+            StoreSidebarSection.Home => null,
             StoreSidebarSection.Review => new ReviewQueuePage(
                 new ReviewQueueCoordinator(
                     new FakeReviewQueueDataSource(),
@@ -155,7 +209,7 @@ internal static class StoreSidebarHelper
 
         if (destination is null)
         {
-            await KandooDialog.ShowAsync(current, "حسابداری", "صفحهٔ حسابداری مدیریتی در حال آماده‌سازی است.", "متوجه شدم");
+            await KandooDialog.ShowAsync(current, "کندو", "این بخش هنوز در دسترس نیست.", "متوجه شدم");
             return;
         }
 

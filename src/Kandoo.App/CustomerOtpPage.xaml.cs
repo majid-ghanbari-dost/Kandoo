@@ -23,6 +23,7 @@ public partial class CustomerOtpPage : ContentPage
     public CustomerOtpPage()
     {
         InitializeComponent();
+        KandooTopBar.Attach(this);
     }
 
     protected override async void OnAppearing()

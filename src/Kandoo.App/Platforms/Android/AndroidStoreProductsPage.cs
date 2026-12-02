@@ -153,6 +153,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         root.Add(listHost, 0, 1);
         root.Add(AndroidStorePhoneChrome.CreateBottomNavigation(this, () => _settings, AndroidStoreTab.Products), 0, 2);
         Content = root;
+        KandooTopBar.Attach(this);
         UpdateFilterButtons();
         AndroidStoreOfflineBanner.Attach(this);
     }

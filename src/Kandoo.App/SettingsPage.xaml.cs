@@ -67,7 +67,7 @@ public partial class SettingsPage : ContentPage
         {
             RestoreButtonBorder, StoreNameBorder, ManagerNameBorder, ManagerPhoneBorder,
             StoreIdBorder, SmsApiKeyBorder, SmsSenderLineBorder, SmsTestPhoneBorder,
-            BackupPathBorder, PrinterNameBorder, SpoolDirBorder, CaptureDirBorder,
+            BackupPathBorder, BackupScheduleBorder, PrinterNameBorder, SpoolDirBorder, CaptureDirBorder,
             DiagnosticsHubUrlBorder, DiagnosticsStoreIdBorder, DiagnosticsTokenBorder
         };
         foreach (var border in inputs)
@@ -77,6 +77,8 @@ public partial class SettingsPage : ContentPage
 
         StoreSidebarHelper.ApplyRoundedCorners(SyncChipBadge, 6);
     }
+
+    private bool _backupScheduleLoaded;
 
     private void LoadLocalSettings()
     {
@@ -94,13 +96,65 @@ public partial class SettingsPage : ContentPage
         SmsTestPhoneEntry.Text = record.SmsTestPhone;
 
         BackupPathEntry.Text = record.BackupDirectory;
-        BackupScheduleValueLabel.Text = record.BackupSchedule;
+        _backupScheduleLoaded = false;
+        BackupSchedulePicker.SelectedIndex = record.BackupSchedule.Contains("هفتگی", StringComparison.Ordinal) ? 1 : 0;
+        _backupScheduleLoaded = true;
 
         DefaultPrintCheckBox.IsChecked = record.DefaultPrintCustomerInvoice;
         PrinterNameEntry.Text = record.PrinterName;
         CaptureEnabledCheckBox.IsChecked = record.CaptureEnabled;
         SpoolDirectoryEntry.Text = record.SpoolDirectory;
         CaptureDirectoryEntry.Text = record.CaptureDirectory;
+    }
+
+    private string BackupScheduleCode() =>
+        BackupSchedulePicker.SelectedIndex == 1 ? "weekly" : "daily";
+
+    private void OnBackupScheduleChanged(object? sender, EventArgs e)
+    {
+        if (!_backupScheduleLoaded)
+        {
+            return;
+        }
+
+        // Persist the choice right away (this card has no separate save button) so the
+        // setting survives an app restart; keep the first-run wizard config in sync too.
+        var code = BackupScheduleCode();
+        try
+        {
+            _localSettingsStore.Save(BuildCurrentRecord());
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = $"ذخیرهٔ زمان‌بندی پشتیبان ناموفق بود: {exception.Message}";
+            return;
+        }
+
+        try
+        {
+            var setupStore = new SetupConfigurationStore(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+            var current = setupStore.Load();
+            if (current is not null && current.BackupSchedule != code)
+            {
+                setupStore.Save(SetupConfiguration.Create(
+                    current.StoreName, current.ManagerName, current.ManagerPhone,
+                    current.BackupDirectory, code));
+            }
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            // Best effort only; the local store already holds the choice.
+            BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+            BackupValueLabel.Text = "زمان‌بندی در تنظیمات این دستگاه ذخیره شد؛ همگام‌سازی با راه‌اندازی اولیه ناموفق بود.";
+            return;
+        }
+
+        BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+        BackupValueLabel.Text = code == "weekly"
+            ? "زمان‌بندی پشتیبان: هفتگی (ذخیره شد)."
+            : "زمان‌بندی پشتیبان: روزانه (ذخیره شد).";
     }
 
     private StoreLocalSettingsRecord BuildCurrentRecord() => new(
@@ -111,7 +165,7 @@ public partial class SettingsPage : ContentPage
         SmsSenderLine: SmsSenderLineEntry.Text ?? string.Empty,
         SmsTestPhone: SmsTestPhoneEntry.Text ?? string.Empty,
         BackupDirectory: BackupPathEntry.Text ?? string.Empty,
-        BackupSchedule: BackupScheduleValueLabel.Text ?? "هر شب ساعت ۲۳:۰۰ + پشتیبان دوره‌ای هاب",
+        BackupSchedule: StoreLocalSettingsStore.FormatSetupScheduleLabel(BackupScheduleCode()),
         DefaultPrintCustomerInvoice: DefaultPrintCheckBox.IsChecked,
         PrinterName: PrinterNameEntry.Text ?? string.Empty,
         CaptureEnabled: CaptureEnabledCheckBox.IsChecked,

@@ -21,7 +21,7 @@ public partial class MainPage : ContentPage
     private static readonly Color AmountLight = Color.FromArgb("#256B43");
     private static readonly Color AmountDark = Color.FromArgb("#6FD096");
 
-    private static bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    private static bool IsDark => KandooTheme.Current() == AppTheme.Dark;
     private static Color CardBackground => IsDark ? DarkCard : CardWhite;
     private static Color CardText => IsDark ? DarkTextColor : InkColor;
     private static Color CardMuted => IsDark ? DarkMutedColor : MutedDeepColor;
@@ -129,9 +129,9 @@ public partial class MainPage : ContentPage
 #if ANDROID
             AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
 #endif
-            BindQueueItems(rows);
+            BindQueueItems(rows, LocalInvoiceHistory.HasHistory());
             StatusLabel.Text = FormattableString.Invariant($"{rows.Count} مورد در صف بازبینی است.");
-            StatusLabel.IsVisible = true;
+            StatusLabel.IsVisible = rows.Count > 0;
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -142,15 +142,16 @@ public partial class MainPage : ContentPage
             }
 #endif
             _lastError = StorePageDiagnostics.RecordPageError(nameof(MainPage), exception, ResolveStoreSettings());
-            BindQueueItems(Array.Empty<ReviewQueueRow>());
+            QueueItems.Children.Clear();
             EmptyTitleLabel.Text = "ارتباط با هاب برقرار نشد";
             EmptySubtitleLabel.Text = "اتصال به هاب کندو یا اینترنت را بررسی کنید و دوباره تلاش کنید.";
             RetryButton.IsVisible = true;
+            CreateFirstInvoiceButton.IsVisible = false;
             EmptyState.IsVisible = true;
         }
     }
 
-    private void BindQueueItems(IReadOnlyList<ReviewQueueRow> rows)
+    private void BindQueueItems(IReadOnlyList<ReviewQueueRow> rows, bool hasInvoiceHistory)
     {
         QueueItems.Children.Clear();
 
@@ -158,8 +159,22 @@ public partial class MainPage : ContentPage
         {
             if (string.IsNullOrEmpty(_lastError))
             {
-                EmptyTitleLabel.Text = "هیچ فاکتور منتظری نیست";
-                EmptySubtitleLabel.Text = "همهٔ فاکتورها بررسی و ارسال شده‌اند.";
+                if (hasInvoiceHistory)
+                {
+                    // State C — invoices were received/issued before; nothing is waiting now.
+                    EmptyTitleLabel.Text = "هیچ فاکتور منتظری نیست";
+                    EmptySubtitleLabel.Text = "همهٔ فاکتورهای دریافت‌شده بررسی و ارسال شده‌اند.";
+                    CreateFirstInvoiceButton.IsVisible = false;
+                }
+                else
+                {
+                    // State A — first-run store; no invoice exists yet.
+                    EmptyTitleLabel.Text = "هنوز فاکتوری ثبت نشده است";
+                    EmptySubtitleLabel.Text = "با دکمهٔ «ساخت فاکتور» اولین فاکتور را ثبت کنید. کندو فاکتورهایی را که از صحت آن‌ها مطمئن نیست، برای بازبینی شما نگه می‌دارد.";
+                    CreateFirstInvoiceButton.IsVisible = true;
+                    CreateFirstInvoiceButton.IsEnabled = ResolveStoreSettings() is not null;
+                }
+
                 RetryButton.IsVisible = false;
                 EmptyState.IsVisible = true;
             }
@@ -168,6 +183,7 @@ public partial class MainPage : ContentPage
         }
 
         EmptyState.IsVisible = false;
+        CreateFirstInvoiceButton.IsVisible = false;
         foreach (var row in rows)
         {
             QueueItems.Add(BuildReviewCard(row));
@@ -242,11 +258,11 @@ public partial class MainPage : ContentPage
                 BackgroundColor = HoneyColor,
                 TextColor = InkColor,
                 FontFamily = "Vazirmatn-Bold",
-                FontSize = 16,
+                FontSize = 15,
                 CornerRadius = 8,
-                HeightRequest = 48,
-                MinimumWidthRequest = 160,
-                Padding = new Thickness(20, 0)
+                HeightRequest = 44,
+                MinimumWidthRequest = 0,
+                Padding = new Thickness(16, 0)
             };
             approve.Clicked += async (_, _) => await OpenReviewAsync(row);
             SemanticProperties.SetDescription(approve, "بازبینی و ارسال پیامک این فاکتور");
@@ -258,11 +274,11 @@ public partial class MainPage : ContentPage
                 BackgroundColor = WaxColor,
                 TextColor = InkColor,
                 FontFamily = "Vazirmatn",
-                FontSize = 16,
+                FontSize = 15,
                 CornerRadius = 8,
-                HeightRequest = 48,
-                MinimumWidthRequest = 112,
-                Padding = new Thickness(20, 0)
+                HeightRequest = 44,
+                MinimumWidthRequest = 0,
+                Padding = new Thickness(16, 0)
             };
             edit.Clicked += async (_, _) => await OpenReviewAsync(row);
             SemanticProperties.SetDescription(edit, "ویرایش اطلاعات این فاکتور");
@@ -276,11 +292,11 @@ public partial class MainPage : ContentPage
                 BackgroundColor = WaxColor,
                 TextColor = InkColor,
                 FontFamily = "Vazirmatn",
-                FontSize = 16,
+                FontSize = 15,
                 CornerRadius = 8,
-                HeightRequest = 48,
-                MinimumWidthRequest = 160,
-                Padding = new Thickness(20, 0)
+                HeightRequest = 44,
+                MinimumWidthRequest = 0,
+                Padding = new Thickness(16, 0)
             };
             resend.Clicked += async (_, _) => await OpenReviewAsync(row);
             SemanticProperties.SetDescription(resend, "ارسال دوباره پیامک فاکتور");

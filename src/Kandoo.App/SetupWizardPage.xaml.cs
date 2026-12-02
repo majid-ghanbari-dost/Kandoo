@@ -34,6 +34,7 @@ public partial class SetupWizardPage : ContentPage
         // _http.BaseAddress is set dynamically in ConfigureShopAsync after a
         // free port is chosen for this run.
         InitializeComponent();
+        KandooTopBar.Attach(this);
         BackupPathEntry.Text = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
         BackupSchedulePicker.SelectedIndex = 0;
@@ -79,7 +80,7 @@ public partial class SetupWizardPage : ContentPage
     private static readonly Color ReviewLightColor = Color.FromArgb("#9A3B0A");
     private static readonly Color MutedDeepLightColor = Color.FromArgb("#5A4630");
 
-    private static bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    private static bool IsDark => KandooTheme.Current() == AppTheme.Dark;
     private static Color ThemedUpcomingCircle => IsDark ? DarkWaxColor : WaxColor;
     private static Color ThemedUpcomingText => IsDark ? DarkMutedColor : MutedColor;
     private static Color ThemedBodyText => IsDark ? DarkTextColor : InkColor;
