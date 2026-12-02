@@ -1120,18 +1120,21 @@ foreach ($theme in @('light', 'dark')) {
                         # verify the root marker after each attempt.
                         try { Enter-AppForeground -Process $process; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 800 } catch { }
                         $homeReached = $false
+                        $homeDebug = Join-Path $outDir "home-debug-$theme.txt"
                         try {
                             $rootNow = Get-AppRoot -Process $process
                             $homeCond = New-Object System.Windows.Automation.PropertyCondition(
                                 [System.Windows.Automation.AutomationElement]::NameProperty, 'رفتن به خانهٔ فروشگاه')
                             $homeCands = $rootNow.FindAll([System.Windows.Automation.TreeScope]::Descendants, $homeCond)
                             $boundsNow = Get-WindowBounds -Process $process
+                            "window=$($boundsNow.Left),$($boundsNow.Top) $($boundsNow.Width)x$($boundsNow.Height) candidates=$($homeCands.Count)" | Set-Content -LiteralPath $homeDebug -Encoding utf8
                             Write-Host "EVIDENCE_HOME_CANDIDATES $theme count=$($homeCands.Count)"
                             foreach ($cand in $homeCands) {
                                 if ($homeReached) { break }
                                 try {
                                     $cr = $cand.Current.BoundingRectangle
                                     Write-Host ("EVIDENCE_HOME_CANDIDATE {0} offscreen={1} rect={2},{3} {4}x{5}" -f $theme, $cand.Current.IsOffscreen, [int]$cr.Left, [int]$cr.Top, [int]$cr.Width, [int]$cr.Height)
+                                    ("offscreen={0} rect={1},{2} {3}x{4} class={5}" -f $cand.Current.IsOffscreen, [int]$cr.Left, [int]$cr.Top, [int]$cr.Width, [int]$cr.Height, $cand.Current.ClassName) | Add-Content -LiteralPath $homeDebug -Encoding utf8
                                     if ($cand.Current.IsOffscreen -or $cr.Width -le 0 -or $cr.Height -le 0) { continue }
                                     $cx = [int]($cr.Left + $cr.Width / 2)
                                     $cy = [int]($cr.Top + $cr.Height / 2)
@@ -1143,7 +1146,7 @@ foreach ($theme in @('light', 'dark')) {
                                     if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 10) { $homeReached = $true; break }
                                 } catch { Write-Host "EVIDENCE_HOME_CANDIDATE error: $($_.Exception.Message)" }
                             }
-                        } catch { Write-Host "EVIDENCE_HOME_ENUM failed: $($_.Exception.Message)" }
+                        } catch { Write-Host "EVIDENCE_HOME_ENUM failed: $($_.Exception.Message)"; "ENUM ERROR: $($_.Exception.Message)" | Add-Content -LiteralPath $homeDebug -Encoding utf8 }
                         if (-not $homeReached) {
                             try {
                                 Enter-AppForeground -Process $process
@@ -1160,7 +1163,17 @@ foreach ($theme in @('light', 'dark')) {
                         } else {
                             try { Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "NavFail-Home-$theme.png")) "State at home failure $theme" } catch { }
                             try { Add-Image (Capture-WindowScreenState -Process $process -Path (Join-Path $outDir "NavFailScreen-Home-$theme.png")) "Actual screen at home failure $theme" } catch { }
-                            try { Dump-ElementNames -Root (Get-AppRoot -Process $process) } catch { }
+                            try {
+                                $allNamed = (Get-AppRoot -Process $process).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+                                "--- all elements ($($allNamed.Count)) ---" | Add-Content -LiteralPath $homeDebug -Encoding utf8
+                                foreach ($el in $allNamed) {
+                                    try {
+                                        $nm = $el.Current.Name
+                                        $er = $el.Current.BoundingRectangle
+                                        ("{0} name='{1}' offscreen={2} rect={3},{4} {5}x{6}" -f $el.Current.ControlType.ProgrammaticName, $nm, $el.Current.IsOffscreen, [int]$er.Left, [int]$er.Top, [int]$er.Width, [int]$er.Height) | Add-Content -LiteralPath $homeDebug -Encoding utf8
+                                    } catch { }
+                                }
+                            } catch { }
                             Record-InteractionFailure "home-$theme"
                         }
                     }
