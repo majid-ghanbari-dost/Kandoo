@@ -1130,11 +1130,18 @@ foreach ($theme in @('light', 'dark')) {
                                     $cx = [int]($cr.Left + $cr.Width / 2)
                                     $cy = [int]($cr.Top + $cr.Height / 2)
                                     if ($cx -lt ($boundsNow.Right - 220) -or $cx -gt $boundsNow.Right) { continue }
+                                    ("enabled={0} -> click {1},{2}" -f $cand.Current.IsEnabled, $cx, $cy) | Add-Content -LiteralPath $homeDebug -Encoding utf8
+                                    Enter-AppForeground -Process $process
                                     Click-ScreenPoint -X $cx -Y $cy
-                                    if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 10) { $homeReached = $true; break }
-                                    [void](Invoke-Element -Element $cand)
+                                    $clickHit = Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 10
+                                    "click marker=$clickHit" | Add-Content -LiteralPath $homeDebug -Encoding utf8
+                                    if ($clickHit) { $homeReached = $true; break }
+                                    $invokeOk = Invoke-Element -Element $cand
+                                    "invoke=$invokeOk" | Add-Content -LiteralPath $homeDebug -Encoding utf8
                                     Start-Sleep -Seconds 1
-                                    if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 10) { $homeReached = $true; break }
+                                    $invokeHit = Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 10
+                                    "invoke marker=$invokeHit" | Add-Content -LiteralPath $homeDebug -Encoding utf8
+                                    if ($invokeHit) { $homeReached = $true; break }
                                 } catch { Write-Host "EVIDENCE_HOME_CANDIDATE error: $($_.Exception.Message)" }
                             }
                         } catch { Write-Host "EVIDENCE_HOME_ENUM failed: $($_.Exception.Message)"; "ENUM ERROR: $($_.Exception.Message)" | Add-Content -LiteralPath $homeDebug -Encoding utf8 }
@@ -1145,7 +1152,22 @@ foreach ($theme in @('light', 'dark')) {
                                 Click-ScreenPoint -X ($boundsNow.Right - 110) -Y ($boundsNow.Top + 178)
                                 Write-Host "EVIDENCE_NAV_COORD home-$theme"
                                 $homeReached = Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 12
+                                "coord marker=$homeReached" | Add-Content -LiteralPath $homeDebug -Encoding utf8
                             } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
+                        }
+                        if (-not $homeReached) {
+                            # Control experiment: does ANY rail Invoke from this same page
+                            # navigate? Decides between "Home handler broken" (product bug) and
+                            # "this page's rail receives no input at all" (harness/host issue).
+                            try {
+                                $ctrlRoot = Get-AppRoot -Process $process
+                                $ctrlOk = Invoke-NamedElement -Root $ctrlRoot -Name 'رفتن به کالاها' -TimeoutSeconds 8
+                                "CONTROL products invoke=$ctrlOk" | Add-Content -LiteralPath $homeDebug -Encoding utf8
+                                if ($ctrlOk) {
+                                    $ctrlNav = Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 12
+                                    "CONTROL products marker=$ctrlNav" | Add-Content -LiteralPath $homeDebug -Encoding utf8
+                                }
+                            } catch { "CONTROL error: $($_.Exception.Message)" | Add-Content -LiteralPath $homeDebug -Encoding utf8 }
                         }
                         if ($homeReached) {
                             Start-Sleep -Seconds 1
