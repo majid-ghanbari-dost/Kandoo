@@ -117,9 +117,20 @@ internal static class StoreSidebarHelper
                 MinimumHeightRequest = 44,
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Center,
-                HorizontalTextAlignment = TextAlignment.Start,
                 LineBreakMode = LineBreakMode.NoWrap
             };
+#if WINDOWS
+            // WinUI buttons center their content and this MAUI version has no Button text
+            // alignment API; the board rail is start-aligned (right in RTL), so align the
+            // native content once the handler exists.
+            item.HandlerChanged += (_, _) =>
+            {
+                if (item.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Button nativeButton)
+                {
+                    nativeButton.HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Right;
+                }
+            };
+#endif
             SemanticProperties.SetDescription(item, isHome ? "رفتن به خانهٔ فروشگاه" : $"رفتن به {label}");
 
             void SetHover(bool hovering)
