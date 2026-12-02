@@ -1,0 +1,119 @@
+{
+  "generated_utc": "2026-12-02T15:13:19Z",
+  "installed_from": "D:\\a\\Kandoo\\Kandoo\\packaging\\HubPilot\\Output\\Kandoo-Setup-x64.exe",
+  "install_dir": "C:\\KandooStage2Evidence",
+  "working_area": "1024x720",
+  "images": [
+    {
+      "file": "Setup-light.png",
+      "theme": "light",
+      "caption": "Setup step 1, default frame",
+      "bounds": "880x656",
+      "bytes": 29850,
+      "sha256": "c0f2c81af83c4f0457793b99e7c180a79a49d87f3cf815271d85766fb556222c"
+    },
+    {
+      "file": "SetupMinAttempt-light.png",
+      "theme": "light",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 28312,
+      "sha256": "4aca093a3e19646878be91181f779685d3cdde1dbe3383bfad59f354361bc922"
+    },
+    {
+      "file": "SetupStep2-light.png",
+      "theme": "light",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 36147,
+      "sha256": "40c3458f5b3a6a3785b621220c343932ecf2542aaee55b347abb2aebf06c1793"
+    },
+    {
+      "file": "SetupStep3-light.png",
+      "theme": "light",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 39786,
+      "sha256": "7a11bc5076eaa6d141f1c0abb4e5e508bc1c13c7206fe401473b6c0d2e43980e"
+    },
+    {
+      "file": "NavFail-Main-light.png",
+      "theme": "light",
+      "caption": "Window content at main timeout light",
+      "bounds": "1024x720",
+      "bytes": 31735,
+      "sha256": "6f32171d6b64f8b06fcac87b237522fbf4c143f84c89cda3d48d886359f305da"
+    },
+    {
+      "file": "Setup-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 1, default frame",
+      "bounds": "960x656",
+      "bytes": 28314,
+      "sha256": "004298139f15654bcda77d243ea19624d3accfa1c25060e629e2b917569c057d"
+    },
+    {
+      "file": "SetupMinAttempt-dark.png",
+      "theme": "dark",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 28003,
+      "sha256": "49fde8272070270e3b22d798ae04a8db55d16ac90d2c27ad1a24efa417782e4a"
+    },
+    {
+      "file": "SetupStep2-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 35536,
+      "sha256": "0260a23df71e41ea2d66c003c6726ce5ba6f30d94faabde9bb4ef3b2908f25eb"
+    },
+    {
+      "file": "SetupStep3-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 39629,
+      "sha256": "bde0ff7e57d0b18816d3bcf7531c321bb5359b9dace575006ff43406cea2c24c"
+    },
+    {
+      "file": "NavFail-Main-dark.png",
+      "theme": "dark",
+      "caption": "Window content at main timeout dark",
+      "bounds": "1024x720",
+      "bytes": 31869,
+      "sha256": "5ff0b69bc63a246038dee018ff8fce8651d42a67bf49401b6394e5761d5e7410"
+    },
+    {
+      "file": "Icon-SetupExe.png",
+      "theme": "icon",
+      "caption": "Setup exe associated icon (extracted from the built installer)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-AppExe.png",
+      "theme": "icon",
+      "caption": "Installed Kandoo.App.exe associated icon (taskbar/shortcut source)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-Shortcut.png",
+      "theme": "icon",
+      "caption": "Start-Menu shortcut target icon (extracted via the real .lnk)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    }
+  ],
+  "notes": [
+    "Frames are PrintWindow (PW_RENDERFULLCONTENT) captures of the silent-INSTALLED app window (title bar included); no other window or desktop pixel is sampled (CopyFromScreen fallback is logged when PrintWindow fails).",
+    "The OS theme was forced to match KANDOO_THEME for the capture (the platform chrome follows the OS), then restored.",
+    "windows-latest exposes a single 100% display of 1024x768 (work area 1024x720); 125/150% DPI rows are NOT VERIFIED, not passed.",
+    "Main minimum is 1024 x 720 DIPs; frames show observed bounds at the runner display scale. MainMax is a real SW_MAXIMIZE frame.",
+    "Below-min resize attempts document the OS clamp; the observed bounds are logged per frame."
+  ]
+}
