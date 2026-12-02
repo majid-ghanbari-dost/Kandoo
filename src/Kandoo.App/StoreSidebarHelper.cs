@@ -163,6 +163,7 @@ internal static class StoreSidebarHelper
                     catch (Exception exception)
                     {
                         System.Diagnostics.Debug.WriteLine($"sidebar home failed: {exception.Message}");
+                        AppCrashReports.Log?.Error("Sidebar", "home PopToRoot failed", exception);
                     }
 
                     return;

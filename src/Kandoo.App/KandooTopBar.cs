@@ -179,6 +179,7 @@ internal static class KandooTopBar
             catch (Exception exception)
             {
                 System.Diagnostics.Debug.WriteLine($"KandooTopBar back failed: {exception.Message}");
+                AppCrashReports.Log?.Error("KandooTopBar", "back navigation failed", exception);
             }
         };
         SemanticProperties.SetDescription(back, "بازگشت به صفحهٔ قبلی");
