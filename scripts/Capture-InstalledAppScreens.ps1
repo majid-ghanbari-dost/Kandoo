@@ -1200,6 +1200,9 @@ foreach ($theme in @('light', 'dark')) {
                         if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به تنظیمات' -TimeoutSeconds 15) {
                             [void](Wait-ForNamedElement -Process $process -Name 'پیامک' -TimeoutSeconds 20)
                             Start-Sleep -Seconds 2
+                            # Reacquire the live UIA root after the page transition; the old
+                            # AutomationElement may still expose the workspace's previous tree.
+                            $rootNow = Get-AppRoot -Process $process
                         } else { Write-Host "::warning::EVIDENCE re-nav to Settings failed ($theme)" }
                         # Backup schedule Picker -> weekly, then verify the saved JSON.
                         $picker = $null
