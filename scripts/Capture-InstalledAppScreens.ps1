@@ -830,6 +830,30 @@ foreach ($theme in @('light', 'dark')) {
             }
             if ($mainMarker) {
                 Start-Sleep -Seconds 2
+                # Debug the deep dark-capture black frames: which root child chain covers the
+                # workspace content area (left of the 220px rail)?
+                try {
+                    $dbgNode = Get-AppRoot -Process $process
+                    $dbgChain = @('window')
+                    for ($d = 0; $d -lt 14 -and $null -ne $dbgNode; $d++) {
+                        $dbgKids = $dbgNode.FindAll([System.Windows.Automation.TreeScope]::Children,
+                            [System.Windows.Automation.Condition]::TrueCondition)
+                        $dbgBest = $null; $dbgBestArea = 0
+                        foreach ($k in $dbgKids) {
+                            try {
+                                $kr = $k.Current.BoundingRectangle
+                                $ka = [double]$kr.Width * [double]$kr.Height
+                                if ($ka -gt $dbgBestArea -and $kr.Left -lt 760) { $dbgBest = $k; $dbgBestArea = $ka }
+                            } catch { }
+                        }
+                        if ($null -eq $dbgBest) { break }
+                        $br = $dbgBest.Current.BoundingRectangle
+                        $dbgChain += ("{0}:'{1}'[{2},{3} {4}x{5}]" -f $dbgBest.Current.ControlType.ProgrammaticName,
+                            $dbgBest.Current.ClassName, [int]$br.Left, [int]$br.Top, [int]$br.Width, [int]$br.Height)
+                        $dbgNode = $dbgBest
+                    }
+                    Write-Host ("EVIDENCE_UICHAIN {0}: {1}" -f $theme, ($dbgChain -join ' > '))
+                } catch { Write-Host "EVIDENCE_UICHAIN failed: $($_.Exception.Message)" }
                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Main-$theme.png")) 'Store workspace, default 1280 x 800'
 
                 $min = Resize-AppWindow -Process $process -Width 1024 -Height 720
@@ -919,6 +943,7 @@ foreach ($theme in @('light', 'dark')) {
                             Write-Host "EVIDENCE_NAV_COORD $($page.Key)-$theme at $clickX,$clickY"
                         } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
                     }
+                    Start-Sleep -Seconds 2
                     $titleOk = Wait-ForAnyNamedElement -Process $process -Names $page.Markers -TimeoutSeconds 30
                     if (-not ($navOk -and $titleOk)) {
                         Write-Host ("::error::EVIDENCE_NAV_DETAIL $($page.Key)-${theme}: navOk=$navOk markerFound=$titleOk")
@@ -1086,12 +1111,25 @@ foreach ($theme in @('light', 'dark')) {
                             } catch { Write-Host "EVIDENCE_NAV_COORD failed: $($_.Exception.Message)" }
                         }
                         if ($homeOk) {
-                            $homeReached = Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 20
-                            if (-not $homeReached) {
-                                # Retry once: a single PopToRoot may lose a race with a closing page.
-                                $rootNow = Get-AppRoot -Process $process
-                                [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
-                                $homeReached = Wait-ForNamedElement -Process $process -Name 'فاکتورهای منتظر تأیید' -TimeoutSeconds 15
+                            $homeReached = $false
+                            for ($attempt = 0; $attempt -lt 3 -and -not $homeReached; $attempt++) {
+                                # 'فاکتورهای منتظر تأیید' is a plain MAUI Label (not UIA-visible,
+                                # the review caption proves it). Wait until the رفتن-to-پیشخوان
+                                # automation id is gone from the rail: StoreSidebarHelper hides the
+                                # Home affordance only while the rail section IS Home, i.e. at the
+                                # workspace root.
+                                $deadlineHome = (Get-Date).AddSeconds(15)
+                                while ((Get-Date) -lt $deadlineHome) {
+                                    try {
+                                        $rootNow = Get-AppRoot -Process $process
+                                        if (-not (Test-ElementExistsAny -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه')) { $homeReached = $true; break }
+                                    } catch { }
+                                    Start-Sleep -Milliseconds 700
+                                }
+                                if (-not $homeReached -and $attempt -lt 2) {
+                                    [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 8)
+                                    if ($attempt -eq 1) { [void](Click-RailItemByLabel -Process $process -Label 'خانه') }
+                                }
                             }
                             if ($homeReached) {
                                 Start-Sleep -Seconds 1
