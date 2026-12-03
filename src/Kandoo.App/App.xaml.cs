@@ -48,7 +48,7 @@ public partial class App : Application
     {
         var window = base.CreateWindow(activationState);
         window.FlowDirection = FlowDirection.LeftToRight;
-        
+
         // Set window size based on the starting page (DIPs; the Windows-only lifecycle hook
         // clamps + re-centers to the monitor work area in physical pixels — see WindowChrome).
         // DEF-02 (round 8) + PO 2026-12-01 §2: Setup 880 x 720 (owner: "somewhat narrower"
@@ -69,7 +69,6 @@ public partial class App : Application
             window.Height = 720;
             window.MinimumWidth = 800;
             window.MinimumHeight = 600;
-            window.Title = "Kandoo";
         }
         else
         {
@@ -77,9 +76,16 @@ public partial class App : Application
             window.Height = 800;
             window.MinimumWidth = 1024;
             window.MinimumHeight = 720;
-            window.Title = "Kandoo";
         }
-        
+
+        // DEF (Win11 taskbar preview shows "?"): the shell-facing window title was the
+        // Persian string "فاکتور دیجیتال کندو", which the Windows 11 taskbar hover preview
+        // could not render and displayed as a question mark. The shell name is now pinned
+        // to the fixed, pure-ASCII English brand name "Kandoo" so the window title bar,
+        // the taskbar button label and the floating preview all show one consistent name.
+        // Persian stays untouched inside the pages (ContentPage titles / navigation bar).
+        window.Title = "Kandoo";
+
         // DEF-01 (round 8): caption buttons are the OS-standard, always-visible ones.
         // The Windows-only lifecycle hook in MauiProgram/Platforms/Windows/WindowChrome.cs
         // owns icon + work-area placement; it no longer overrides caption button colors.
