@@ -275,6 +275,10 @@ internal static class KandooTopBar
                         VerticalOptions = LayoutOptions.Center
                     };
 
+                    int parentColumn = Grid.GetColumn(title);
+                    int parentRow = Grid.GetRow(title);
+                    int parentColumnSpan = Grid.GetColumnSpan(title);
+                    int parentRowSpan = Grid.GetRowSpan(title);
                     layout.Children.RemoveAt(i);
                     title.HorizontalOptions = LayoutOptions.End;
                     title.VerticalOptions = LayoutOptions.Center;
@@ -287,12 +291,12 @@ internal static class KandooTopBar
                     header.Children.Add(moon);
                     header.Children.Add(sun);
 
-                    if (layout is Grid parentGrid)
+                    if (layout is Grid)
                     {
-                        Grid.SetColumn(header, Grid.GetColumn(title));
-                        Grid.SetRow(header, Grid.GetRow(title));
-                        Grid.SetColumnSpan(header, Grid.GetColumnSpan(title));
-                        Grid.SetRowSpan(header, Grid.GetRowSpan(title));
+                        Grid.SetColumn(header, parentColumn);
+                        Grid.SetRow(header, parentRow);
+                        Grid.SetColumnSpan(header, parentColumnSpan);
+                        Grid.SetRowSpan(header, parentRowSpan);
                     }
 
                     layout.Children.Insert(i, header);
