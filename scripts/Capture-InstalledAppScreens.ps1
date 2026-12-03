@@ -230,7 +230,19 @@ function Get-AppRoot {
     param([System.Diagnostics.Process]$Process)
     $handle = Resolve-AppWindowHandle -Process $Process
     if ($handle -eq [IntPtr]::Zero) { throw 'no app window handle' }
-    return [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+    # A freshly FromHandle'd WinUI window can expose an EMPTY child tree for several
+    # hundred ms (this produced the dark-pass nav storms and the intermittent Back miss
+    # on the MainPage header Entry). Wait until the tree is populated before returning.
+    $deadline = (Get-Date).AddSeconds(10)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            if ($null -ne $root -and $null -ne $root.FindFirst([System.Windows.Automation.TreeScope]::Children,
+                [System.Windows.Automation.Condition]::TrueCondition)) { return $root }
+        } catch { }
+        Start-Sleep -Milliseconds 200
+    }
+    return $root
 }
 
 function Get-WindowBounds {
@@ -962,8 +974,10 @@ foreach ($theme in @('light', 'dark')) {
                             [void](Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15)
                             Start-Sleep -Seconds 2
                         } catch { break }
+                        # Pause only after an actual pop; Home reaches the root in one hop, so a
+                        # fixed wait here raced the following rail click (dark-pass nav storms).
+                        Start-Sleep -Seconds 2
                     }
-                    Start-Sleep -Seconds 1
                     Enter-AppForeground -Process $process
                     $rootNow = Get-AppRoot -Process $process
                     $navOk = Invoke-NamedElement -Root $rootNow -Name $page.Nav -TimeoutSeconds 20
@@ -1009,7 +1023,7 @@ foreach ($theme in @('light', 'dark')) {
                         try {
                             $rootAfter = Get-AppRoot -Process $process
                             if (Invoke-NamedElement -Root $rootAfter -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
-                                if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 20) {
+                                if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب' -TimeoutSeconds 20) {
                                     Write-Host "EVIDENCE_INTERACTION_OK rail-home-after-$($page.Key)-$theme"
                                 } else { Record-InteractionFailure "rail-home-after-$($page.Key)-$theme" }
                             } else { Record-InteractionFailure "rail-home-after-$($page.Key)-$theme" }
@@ -1031,7 +1045,7 @@ foreach ($theme in @('light', 'dark')) {
                         } else { Record-InteractionFailure "review-load-$theme" }
                         $rootNow = Get-AppRoot -Process $process
                         if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
-                            if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 20) {
+                            if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب' -TimeoutSeconds 20) {
                                 Write-Host "EVIDENCE_INTERACTION_OK review-home-$theme"
                             } else { Record-InteractionFailure "review-home-$theme" }
                         } else { Record-InteractionFailure "review-home-$theme" }
@@ -1045,7 +1059,7 @@ foreach ($theme in @('light', 'dark')) {
                                 Start-Sleep -Seconds 1
                                 $rootNow = Get-AppRoot -Process $process
                                 if (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 15) {
-                                    if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 20) {
+                                    if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب' -TimeoutSeconds 20) {
                                         Start-Sleep -Seconds 1
                                         Write-Host "EVIDENCE_INTERACTION_OK back-$theme"
                                         Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back (Create invoice -> workspace root)'

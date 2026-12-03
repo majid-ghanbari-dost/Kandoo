@@ -345,7 +345,11 @@ internal static class KandooTopBar
         recognizer.Tapped += (_, _) =>
         {
             onClick();
-            RefreshAll();
+            // The re-tint (bar transparency) races an in-flight navigation pop and can leave
+            // pushed MAUI pages unpainted ("black page" frames). Defer it until the pop settles.
+            Microsoft.Maui.Controls.Application.Current?.Dispatcher.DispatchDelayed(
+                TimeSpan.FromMilliseconds(350),
+                RefreshAll);
         };
         border.GestureRecognizers.Add(recognizer);
         return border;
