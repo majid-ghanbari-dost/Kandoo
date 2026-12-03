@@ -451,6 +451,8 @@ function Test-WorkspaceRoot {
         } catch { }
         Start-Sleep -Milliseconds 400
     }
+    Write-Host "EVIDENCE_ROOT_DETAIL Home marker still missing; dumping visible tree"
+    try { Dump-ElementNames -Root (Get-AppRoot -Process $Process) } catch { }
     return $false
 }
 
