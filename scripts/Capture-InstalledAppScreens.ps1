@@ -424,10 +424,14 @@ function Invoke-Element {
     try {
         # MAUI Border + TapGestureRecognizer (e.g. the store rail items) exposes NO invoke
         # pattern at all: fall back to a physical click at the element's bounding rectangle.
-        $r = $Element.Current.BoundingRectangle
-        if (-not $r.IsEmpty -and $r.Width -gt 0 -and $r.Height -gt 0) {
-            Click-ScreenPoint -X ([int]($r.X + $r.Width / 2)) -Y ([int]($r.Y + $r.Height / 2))
-            return $true
+        # Skip OFFSCREEN elements: their rectangle is stale (-32000) and clicking it would
+        # land on a random screen point.
+        if (-not $Element.Current.IsOffscreen) {
+            $r = $Element.Current.BoundingRectangle
+            if (-not $r.IsEmpty -and $r.Width -gt 0 -and $r.Height -gt 0) {
+                Click-ScreenPoint -X ([int]($r.X + $r.Width / 2)) -Y ([int]($r.Y + $r.Height / 2))
+                return $true
+            }
         }
     } catch { }
     return $false
@@ -457,6 +461,7 @@ function Invoke-NamedElement {
     while ((Get-Date) -lt $deadline) {
         $element = Find-ElementByName -Root $Root -Name $Name
         if ($null -ne $element) {
+            $stillOffscreen = $false
             try {
                 if ($element.Current.IsOffscreen) {
                     try {
@@ -464,10 +469,11 @@ function Invoke-NamedElement {
                         $scroll.ScrollIntoView()
                         Start-Sleep -Milliseconds 400
                     } catch { }
+                    $stillOffscreen = $element.Current.IsOffscreen
                 }
             } catch { }
-            if (Invoke-Element -Element $element) { return $true }
-            return $false
+            if (-not $stillOffscreen -and (Invoke-Element -Element $element)) { return $true }
+            # An element that never came on-screen must not count as activated; keep polling.
         }
         Start-Sleep -Milliseconds 500
     }
