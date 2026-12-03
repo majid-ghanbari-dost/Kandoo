@@ -53,22 +53,30 @@ internal static class KandooTopBar
         page.Content = null; // detach before re-parenting
         page.SetValue(AttachedProperty, true);
 
-        var bar = BuildTopBar(page, out BarParts parts);
+        var bar = BuildTopBar(page, original, out BarParts parts, out bool integrated);
         page.SetValue(PartsProperty, parts);
 
-        var root = new Grid
+        if (integrated)
         {
-            RowDefinitions =
+            // The back action and theme switch now sit on the same row as the page title.
+            page.Content = original;
+        }
+        else
+        {
+            var root = new Grid
             {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Star)
-            },
-            FlowDirection = FlowDirection.RightToLeft
-        };
-        root.Children.Add(bar);
-        Grid.SetRow(original, 1);
-        root.Children.Add(original);
-        page.Content = root;
+                RowDefinitions =
+                {
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(GridLength.Star)
+                },
+                FlowDirection = FlowDirection.RightToLeft
+            };
+            root.Children.Add(bar);
+            Grid.SetRow(original, 1);
+            root.Children.Add(original);
+            page.Content = root;
+        }
 
         AttachedPages.Add(new WeakReference<ContentPage>(page));
         page.Appearing += (_, _) => Update(page);
@@ -141,7 +149,7 @@ internal static class KandooTopBar
         parts.Divider.Color = dark ? DividerDark : DividerLight;
     }
 
-    private static View BuildTopBar(ContentPage page, out BarParts parts)
+    private static View BuildTopBar(ContentPage page, View original, out BarParts parts, out bool integrated)
     {
         var back = new Button
         {
@@ -215,11 +223,16 @@ internal static class KandooTopBar
             HeightRequest = 46,
             FlowDirection = FlowDirection.RightToLeft
         };
-        bar.Children.Add(back);
-        bar.Children.Add(moon);
-        bar.Children.Add(sun);
-        Grid.SetColumn(moon, 2);
-        Grid.SetColumn(sun, 2);
+
+        integrated = TryPlaceControlsBesidePageTitle(original, back, moon, sun);
+        if (!integrated)
+        {
+            bar.Children.Add(back);
+            bar.Children.Add(moon);
+            bar.Children.Add(sun);
+            Grid.SetColumn(moon, 2);
+            Grid.SetColumn(sun, 2);
+        }
 
         var divider = new BoxView { HeightRequest = 1, VerticalOptions = LayoutOptions.End };
 
@@ -238,6 +251,68 @@ internal static class KandooTopBar
             BarGrid = bar
         };
         return container;
+    }
+
+    private static bool TryPlaceControlsBesidePageTitle(View root, Button back, Border moon, Border sun)
+    {
+        if (root is Layout layout)
+        {
+            for (int i = 0; i < layout.Children.Count; i++)
+            {
+                if (layout.Children[i] is Label title && title.FontSize >= 26)
+                {
+                    var header = new Grid
+                    {
+                        ColumnDefinitions =
+                        {
+                            new ColumnDefinition(GridLength.Star),
+                            new ColumnDefinition(GridLength.Auto),
+                            new ColumnDefinition(GridLength.Auto)
+                        },
+                        ColumnSpacing = 12,
+                        FlowDirection = FlowDirection.RightToLeft,
+                        HorizontalOptions = LayoutOptions.Fill,
+                        VerticalOptions = LayoutOptions.Center
+                    };
+
+                    layout.Children.RemoveAt(i);
+                    title.HorizontalOptions = LayoutOptions.End;
+                    title.VerticalOptions = LayoutOptions.Center;
+                    Grid.SetColumn(title, 0);
+                    Grid.SetColumn(back, 1);
+                    Grid.SetColumn(moon, 2);
+                    Grid.SetColumn(sun, 2);
+                    header.Children.Add(title);
+                    header.Children.Add(back);
+                    header.Children.Add(moon);
+                    header.Children.Add(sun);
+
+                    if (layout is Grid parentGrid)
+                    {
+                        Grid.SetColumn(header, Grid.GetColumn(title));
+                        Grid.SetRow(header, Grid.GetRow(title));
+                        Grid.SetColumnSpan(header, Grid.GetColumnSpan(title));
+                        Grid.SetRowSpan(header, Grid.GetRowSpan(title));
+                    }
+
+                    layout.Children.Insert(i, header);
+                    return true;
+                }
+
+                if (layout.Children[i] is View child &&
+                    TryPlaceControlsBesidePageTitle(child, back, moon, sun))
+                {
+                    return true;
+                }
+            }
+        }
+
+        if (root is ContentView contentView && contentView.Content is View content)
+        {
+            return TryPlaceControlsBesidePageTitle(content, back, moon, sun);
+        }
+
+        return false;
     }
 
     private static Border BuildIconButton(string description, Action onClick, View icon)
