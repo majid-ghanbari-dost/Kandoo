@@ -146,6 +146,9 @@
                                          Spacing="10">
                         <Label x:Name="EmptyStateTitleLabel"
                                Style="{StaticResource SectionTitleStyle}"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="هیچ کالایی یافت نشد"
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptyStateSubtitleLabel"
