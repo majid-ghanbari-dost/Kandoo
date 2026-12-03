@@ -433,7 +433,6 @@
                                 <Button x:Name="BackupScheduleButton"
                                         Text="روزانه    ⌄"
                                         FlowDirection="RightToLeft"
-                                        HorizontalTextAlignment="Start"
                                         VerticalOptions="Fill"
                                         BackgroundColor="Transparent"
                                         TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
