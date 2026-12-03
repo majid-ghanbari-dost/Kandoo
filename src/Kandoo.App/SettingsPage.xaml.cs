@@ -102,7 +102,8 @@ public partial class SettingsPage : ContentPage
             || record.BackupSchedule.Contains("weekly", StringComparison.OrdinalIgnoreCase)
             ? "weekly"
             : "daily";
-        UpdateBackupScheduleDisplay();
+        BackupDailyRadioButton.IsChecked = _backupSchedule == "daily";
+        BackupWeeklyRadioButton.IsChecked = _backupSchedule == "weekly";
         _backupScheduleLoaded = true;
 
         DefaultPrintCheckBox.IsChecked = record.DefaultPrintCustomerInvoice;
@@ -112,38 +113,17 @@ public partial class SettingsPage : ContentPage
         CaptureDirectoryEntry.Text = record.CaptureDirectory;
     }
 
-    private void UpdateBackupScheduleDisplay()
-    {
-        // Use a real Button.Text value rather than a transparent native Picker overlay.
-        // WinUI's collapsed Picker can report a selection while rendering an empty value.
-        BackupScheduleButton.Text = _backupSchedule == "weekly" ? "هفتگی    ⌄" : "روزانه    ⌄";
-    }
-
     private string BackupScheduleCode() => _backupSchedule;
 
-    private async void OnBackupScheduleClicked(object? sender, EventArgs e)
+    private void OnBackupScheduleRadioChanged(object? sender, CheckedChangedEventArgs e)
     {
-        var selected = await DisplayActionSheet(
-            "زمان‌بندی پشتیبان‌گیری",
-            "انصراف",
-            null,
-            "روزانه",
-            "هفتگی");
-
-        if (selected == "روزانه")
-        {
-            _backupSchedule = "daily";
-        }
-        else if (selected == "هفتگی")
-        {
-            _backupSchedule = "weekly";
-        }
-        else
+        // Ignore the unchecked event and the initial state restoration.
+        if (!e.Value || !_backupScheduleLoaded || sender is not RadioButton selected)
         {
             return;
         }
 
-        UpdateBackupScheduleDisplay();
+        _backupSchedule = ReferenceEquals(selected, BackupWeeklyRadioButton) ? "weekly" : "daily";
         PersistBackupScheduleChoice();
     }
 
