@@ -57,13 +57,19 @@ public partial class App : Application
         // (kandoo.window.frame) but the restore is always clamped back into the current
         // monitor work area by WindowChrome, so an off-screen restore is impossible and the
         // window never renders below the work area even at 100% DPI on 1024-wide screens.
+        // Owner order (empty-state/taskbar defect round, 2026-12-03): the SHELL identity is
+        // pinned to the ASCII name "Kandoo". The Persian window caption reached the Win11
+        // taskbar hover preview as "?", so the title bar caption, the taskbar group label and
+        // the hover/ALT-TAB preview must all read exactly "Kandoo". The in-app Persian
+        // identity (KandooTopBar heading, page content) is unaffected — only the window
+        // caption is pinned here and in WindowChrome.ApplyMainChrome / Kandoo.App.csproj.
         if (MainPage is NavigationPage navPage && navPage.RootPage is SetupWizardPage)
         {
             window.Width = 880;
             window.Height = 720;
             window.MinimumWidth = 800;
             window.MinimumHeight = 600;
-            window.Title = "فاکتور دیجیتال کندو — راه‌اندازی اولیه";
+            window.Title = "Kandoo";
         }
         else
         {
@@ -71,7 +77,7 @@ public partial class App : Application
             window.Height = 800;
             window.MinimumWidth = 1024;
             window.MinimumHeight = 720;
-            window.Title = "فاکتور دیجیتال کندو";
+            window.Title = "Kandoo";
         }
         
         // DEF-01 (round 8): caption buttons are the OS-standard, always-visible ones.
