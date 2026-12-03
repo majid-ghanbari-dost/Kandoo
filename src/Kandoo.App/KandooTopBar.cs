@@ -33,7 +33,7 @@ internal static class KandooTopBar
     private static readonly Color DividerLight = Color.FromArgb("#F0E4C2");
     private static readonly Color DividerDark = Color.FromArgb("#3D3225");
 
-    public static void Attach(ContentPage page)
+    public static void Attach(ContentPage page, bool isSectionPage = false)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (page.Content is null)
@@ -51,7 +51,7 @@ internal static class KandooTopBar
         page.Content = null; // detach before re-parenting
         page.SetValue(AttachedProperty, true);
 
-        var bar = BuildTopBar(page, original, out BarParts parts, out bool integrated);
+        var bar = BuildTopBar(page, original, isSectionPage, out BarParts parts, out bool integrated);
         page.SetValue(PartsProperty, parts);
 
         if (integrated)
@@ -105,6 +105,7 @@ internal static class KandooTopBar
         public required Label SunGlyph { get; init; }
         public required BoxView Divider { get; init; }
         public required Grid BarGrid { get; init; }
+        public required bool IsSectionPage { get; init; }
     }
 
     private static void Update(ContentPage page)
@@ -127,7 +128,10 @@ internal static class KandooTopBar
             pushed = false;
         }
 
-        parts.BackButton.IsVisible = pushed;
+        // Sidebar pages are top-level sections, not nested detail screens. Their persistent
+        // active rail is the navigation affordance; showing Back here incorrectly popped to
+        // the Review workspace and made the selected section appear lost.
+        parts.BackButton.IsVisible = pushed && !parts.IsSectionPage;
         parts.BackButton.TextColor = accent;
         parts.BackButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
         parts.BackButton.BorderColor = dark ? Color.FromArgb("#6C5A45") : Color.FromArgb("#C9B88E");
@@ -145,7 +149,7 @@ internal static class KandooTopBar
         parts.Divider.Color = dark ? DividerDark : DividerLight;
     }
 
-    private static View BuildTopBar(ContentPage page, View original, out BarParts parts, out bool integrated)
+    private static View BuildTopBar(ContentPage page, View original, bool isSectionPage, out BarParts parts, out bool integrated)
     {
         var back = new Button
         {
@@ -243,7 +247,8 @@ internal static class KandooTopBar
             MoonGlyph = moonHost,
             SunGlyph = sunHost,
             Divider = divider,
-            BarGrid = bar
+            BarGrid = bar,
+            IsSectionPage = isSectionPage
         };
         return container;
     }
