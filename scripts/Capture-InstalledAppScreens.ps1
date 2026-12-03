@@ -434,27 +434,19 @@ function Invoke-Element {
 }
 
 function Test-WorkspaceRoot {
-    # Confirm the workspace root deterministically: the Home rail item lives only on the
-    # rail overlay of PUSHED section pages, never as a clickable element on the root shell;
-    # and the root marker button carries the stable semantic description. The header Entry
-    # placeholder is not reliably UIA-exposed, so it must not be the only signal.
+    # The workspace root carries the rail with «خانه» ACTIVE. UIA exposes the rail item's
+    # semantic description on every page, so that name alone cannot locate the root; the
+    # stable root-only signal is the empty-state heading «هیچ فاکتور منتظری نیست».
     param([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds = 20)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         try {
             $rootNow = Get-AppRoot -Process $Process
-            $homeRail = Find-ElementByName -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه'
-            if ($null -eq $homeRail) {
-                # The workspace root is the ONLY page with the phone-entry placeholder; the
-                # shared 'ساخت فاکتور دیجیتال و ذخیره در هاب' button description also exists
-                # on the review queue page, so it must NOT confirm the root.
-                if (Test-ElementExistsAny -Root $rootNow -Name 'شماره تماس مشتری') { return $true }
-                if (Test-ElementExistsAny -Root $rootNow -Name 'فاکتور دیجیتال کندو') { return $true }
-            }
+            if (Test-ElementExistsAny -Root $rootNow -Name 'هیچ فاکتور منتظری نیست') { return $true }
         } catch { }
         Start-Sleep -Milliseconds 400
     }
-    Write-Host "EVIDENCE_ROOT_DETAIL Home marker still missing; dumping visible tree"
+    Write-Host "EVIDENCE_ROOT_DETAIL root empty-state marker still missing; dumping visible tree"
     try { Dump-ElementNames -Root (Get-AppRoot -Process $Process) } catch { }
     return $false
 }

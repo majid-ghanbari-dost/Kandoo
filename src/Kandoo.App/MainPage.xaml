@@ -51,6 +51,7 @@
                     <Label x:Name="EmptyTitleLabel"
                            Style="{StaticResource SectionTitleStyle}"
                            Text="هیچ فاکتور منتظری نیست"
+                           SemanticProperties.Description="هیچ فاکتور منتظری نیست"
                            HorizontalTextAlignment="Center" />
                     <Label x:Name="EmptySubtitleLabel"
                            Style="{StaticResource BodyStyle}"
