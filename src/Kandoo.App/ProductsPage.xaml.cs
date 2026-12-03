@@ -318,9 +318,12 @@ public partial class ProductsPage : ContentPage
         EmptyStateTitleLabel.Text = hasError
             ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
             : "هیچ کالایی یافت نشد";
-        EmptyStateTitleLabel.TextColor = hasError
-            ? StoreSidebarHelper.Review
-            : ThemeColor("#2B1D0E", "#F4EBDD");
+        // PO defect (empty state unreadable in light theme): the title color is owned by the
+        // XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyStateTitleLabel. Setting it
+        // imperatively here went STALE after a runtime Moon/Sun toggle (the binding updates on
+        // theme change, an imperative assignment does not), which painted the dark-theme cream
+        // #F4EBDD on the light white card (1.18:1). The error accent stays with the Review
+        // stroke below plus the Review/DarkReview EmptyStateErrorLabel.
         EmptyStateSubtitleLabel.Text = hasError
             ? (isHubOffline
                 ? "ارتباط شبکه با هاب فروشگاه برقرار نشد. پس از بررسی اجرای هاب، «تلاش دوباره» را بزنید."
@@ -329,11 +332,6 @@ public partial class ProductsPage : ContentPage
         EmptyStateErrorLabel.Text = errorMessage ?? string.Empty;
         EmptyStateErrorLabel.IsVisible = hasError;
     }
-
-    private static Color ThemeColor(string light, string dark) =>
-        KandooTheme.Current() == AppTheme.Dark
-            ? Color.FromArgb(dark)
-            : Color.FromArgb(light);
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null &&
