@@ -62,7 +62,7 @@ internal static class StoreSidebarHelper
         ArgumentNullException.ThrowIfNull(sidebarContainer);
         ArgumentNullException.ThrowIfNull(settingsAccessor);
 
-        KandooTopBar.Attach(hostPage);
+        KandooTopBar.Attach(hostPage, isSectionPage: true);
 
         sidebarContainer.Children.Clear();
         sidebarContainer.BackgroundColor = Ink;
