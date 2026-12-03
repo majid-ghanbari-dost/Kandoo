@@ -430,22 +430,44 @@
                         <VerticalStackLayout Spacing="4">
                             <Label Text="زمان‌بندی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                             <Border x:Name="BackupScheduleBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                <Picker x:Name="BackupSchedulePicker"
-                                        Title="زمان‌بندی پشتیبان را انتخاب کنید"
-                                        FlowDirection="RightToLeft"
-                                        BackgroundColor="Transparent"
-                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                        TitleColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
-                                        FontFamily="{StaticResource FontFamilyRegular}"
-                                        FontSize="15"
-                                        MinimumHeightRequest="44"
-                                        VerticalTextAlignment="Center"
-                                        SelectedIndexChanged="OnBackupScheduleChanged">
-                                    <Picker.Items>
-                                        <x:String>روزانه</x:String>
-                                        <x:String>هفتگی</x:String>
-                                    </Picker.Items>
-                                </Picker>
+                                <Grid HeightRequest="44">
+                                    <!-- Keep the native Picker for keyboard/UI automation and its
+                                         real selection behavior; render the selected value ourselves
+                                         because WinUI can leave the collapsed Picker text blank. -->
+                                    <Picker x:Name="BackupSchedulePicker"
+                                            Title="زمان‌بندی پشتیبان را انتخاب کنید"
+                                            FlowDirection="RightToLeft"
+                                            BackgroundColor="Transparent"
+                                            TextColor="Transparent"
+                                            TitleColor="Transparent"
+                                            FontFamily="{StaticResource FontFamilyRegular}"
+                                            FontSize="15"
+                                            MinimumHeightRequest="44"
+                                            VerticalTextAlignment="Center"
+                                            Opacity="0.01"
+                                            SelectedIndexChanged="OnBackupScheduleChanged">
+                                        <Picker.Items>
+                                            <x:String>روزانه</x:String>
+                                            <x:String>هفتگی</x:String>
+                                        </Picker.Items>
+                                    </Picker>
+                                    <Grid InputTransparent="True"
+                                          ColumnDefinitions="*,Auto"
+                                          Padding="8,0">
+                                        <Label x:Name="BackupScheduleDisplayLabel"
+                                               Grid.Column="0"
+                                               Text="روزانه"
+                                               FontFamily="{StaticResource FontFamilyRegular}"
+                                               FontSize="15"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               VerticalOptions="Center" />
+                                        <Label Grid.Column="1"
+                                               Text="⌄"
+                                               FontSize="18"
+                                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
+                                               VerticalOptions="Center" />
+                                    </Grid>
+                                </Grid>
                             </Border>
                         </VerticalStackLayout>
                         <Label Text="این انتخاب فقط ذخیره می‌شود و پشتیبان‌گیری خودکار زمان‌بندی‌شده را فعال نمی‌کند."
