@@ -433,6 +433,27 @@ function Invoke-Element {
     return $false
 }
 
+function Test-WorkspaceRoot {
+    # Confirm the workspace root deterministically: the Home rail item lives only on the
+    # rail overlay of PUSHED section pages, never as a clickable element on the root shell;
+    # and the root marker button carries the stable semantic description. The header Entry
+    # placeholder is not reliably UIA-exposed, so it must not be the only signal.
+    param([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds = 20)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $rootNow = Get-AppRoot -Process $Process
+            $homeRail = Find-ElementByName -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه'
+            if ($null -eq $homeRail) {
+                if (Test-ElementExistsAny -Root $rootNow -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب') { return $true }
+                if (Test-ElementExistsAny -Root $rootNow -Name 'ساخت فاکتور جدید') { return $true }
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 400
+    }
+    return $false
+}
+
 function Invoke-NamedElement {
     param($Root, [string]$Name, [int]$TimeoutSeconds = 20)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -1032,7 +1053,7 @@ foreach ($theme in @('light', 'dark')) {
                         try {
                             $rootAfter = Get-AppRoot -Process $process
                             if (Invoke-NamedElement -Root $rootAfter -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
-                                if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب' -TimeoutSeconds 20) {
+                                if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 20) {
                                     Write-Host "EVIDENCE_INTERACTION_OK rail-home-after-$($page.Key)-$theme"
                                 } else { Record-InteractionFailure "rail-home-after-$($page.Key)-$theme" }
                             } else { Record-InteractionFailure "rail-home-after-$($page.Key)-$theme" }
@@ -1054,7 +1075,7 @@ foreach ($theme in @('light', 'dark')) {
                         } else { Record-InteractionFailure "review-load-$theme" }
                         $rootNow = Get-AppRoot -Process $process
                         if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
-                            if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب' -TimeoutSeconds 20) {
+                            if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 20) {
                                 Write-Host "EVIDENCE_INTERACTION_OK review-home-$theme"
                             } else { Record-InteractionFailure "review-home-$theme" }
                         } else { Record-InteractionFailure "review-home-$theme" }
@@ -1068,7 +1089,7 @@ foreach ($theme in @('light', 'dark')) {
                                 Start-Sleep -Seconds 1
                                 $rootNow = Get-AppRoot -Process $process
                                 if (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 15) {
-                                    if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب' -TimeoutSeconds 20) {
+                                    if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 20) {
                                         Start-Sleep -Seconds 1
                                         Write-Host "EVIDENCE_INTERACTION_OK back-$theme"
                                         Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back (Create invoice -> workspace root)'
