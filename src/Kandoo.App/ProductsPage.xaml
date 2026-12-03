@@ -19,6 +19,7 @@
                     <Label Grid.Column="0"
                            Style="{StaticResource TitleStyle}"
                            Text="کالاها"
+                           SemanticProperties.Description="صفحه کالاها"
                            VerticalOptions="Center" />
                     <Button Grid.Column="1"
                             x:Name="NewProductButton"

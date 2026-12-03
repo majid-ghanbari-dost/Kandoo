@@ -168,6 +168,7 @@ public sealed partial class AccountingPage : ContentPage
         if (isPro)
         {
             PageTitleLabel.Text = "دفتر روزنامه (نمای حرفه‌ای)";
+            SemanticProperties.SetDescription(PageTitleLabel, "دفتر روزنامه (نمای حرفه‌ای)");
             PeriodChipsRow.IsVisible = false;
             OverviewSection.IsVisible = false;
             SalesReportSection.IsVisible = false;
@@ -191,6 +192,7 @@ public sealed partial class AccountingPage : ContentPage
             AccountingTab.InventoryValue => "ارزش موجودی انبار",
             _ => "حسابداری"
         };
+        SemanticProperties.SetDescription(PageTitleLabel, "صفحه حسابداری");
 
         StyleChip(TabOverviewChip, _activeTab == AccountingTab.Overview);
         StyleChip(TabSalesReportChip, _activeTab == AccountingTab.SalesReport);

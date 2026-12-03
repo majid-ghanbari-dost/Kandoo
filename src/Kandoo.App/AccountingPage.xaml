@@ -20,6 +20,7 @@
                            Grid.Column="0"
                            Style="{StaticResource TitleStyle}"
                            Text="حسابداری"
+                           SemanticProperties.Description="صفحه حسابداری"
                            VerticalOptions="Center" />
                     <!-- One control, not two pieces: a single toggle chip with tight hit target -->
                     <Button Grid.Column="1"
