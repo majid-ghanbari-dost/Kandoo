@@ -1102,7 +1102,11 @@ foreach ($theme in @('light', 'dark')) {
                                 Write-Host "EVIDENCE_INTERACTION_OK back-$theme"
                                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back on the workspace root (layout intact)'
                             } else { Record-InteractionFailure "back-$theme" }
-                        } else { Record-InteractionFailure "back-$theme" }
+                        } else {
+                            Write-Host "EVIDENCE_BACK_DETAIL Back chip not actionable on root; dumping tree ($theme)"
+                            try { Dump-ElementNames -Root (Get-AppRoot -Process $process) } catch { }
+                            Record-InteractionFailure "back-$theme"
+                        }
 
                         # PO 2026-12-03 mission 1 acceptance: from ANOTHER tab the rail item
                         # must open the SAME unified review page (content + layout + rail).
@@ -1160,7 +1164,11 @@ foreach ($theme in @('light', 'dark')) {
                                 [void](Invoke-NamedElement -Root $rootNow -Name 'نمای حرفه‌ای روشن است؛ برای خاموش‌کردن بزنید' -TimeoutSeconds 10)
                                 Start-Sleep -Seconds 1
                             } else { Record-InteractionFailure "pro-view-$theme" }
-                        } else { Record-InteractionFailure "pro-view-$theme" }
+                        } else {
+                            Write-Host "EVIDENCE_PRO_DETAIL toggle not actionable; dumping tree ($theme)"
+                            try { Dump-ElementNames -Root (Get-AppRoot -Process $process) } catch { }
+                            Record-InteractionFailure "pro-view-$theme"
+                        }
                     }
 
                     if ($page.Key -eq 'Settings') {
