@@ -477,16 +477,17 @@ function Invoke-NamedElement {
                 $rCheck = $element.Current.BoundingRectangle
                 if ($rCheck.IsEmpty -or ($rCheck.Width -le 0 -and $rCheck.Height -le 0)) { $isStale = $true }
             } catch { }
-            if (-not $stillOffscreen -and -not $isStale) {
-                $invoked = Invoke-Element -Element $element
-                if ($invoked) { return $true }
+            if (-not $script:invokeDiagLogged.Contains($Name)) {
+                $script:invokeDiagLogged.Add($Name) | Out-Null
                 try {
                     $r = $element.Current.BoundingRectangle
-                    Write-Host ("EVIDENCE_INVOKE_NOMATCH name={0} offscreen={1} stale={2} rect={3},{4} {5}x{6}" -f $Name, $stillOffscreen, $isStale, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height)
-                } catch { Write-Host "EVIDENCE_INVOKE_NOMATCH name=$Name (no rect)" }
-            } else {
-                Write-Host "EVIDENCE_INVOKE_SKIP name=$Name offscreen=$stillOffscreen stale=$isStale"
+                    $patterns = ($element.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName }) -join ','
+                    Write-Host ("EVIDENCE_INVOKE_STATE name={0} offscreen={1} stale={2} rect={3},{4} {5}x{6} patterns={7}" -f $Name, $stillOffscreen, $isStale, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height, $patterns)
+                } catch { Write-Host "EVIDENCE_INVOKE_STATE name=$Name (unreadable)" }
             }
+            if (-not $stillOffscreen -and -not $isStale -and (Invoke-Element -Element $element)) { return $true }
+            # An element that never came on-screen (or went stale) must not count as
+            # activated; keep polling.
         }
         Start-Sleep -Milliseconds 500
     }
@@ -848,6 +849,7 @@ $manifest = [ordered]@{
 
 $script:CurrentProcess = $null
 $missing = New-Object System.Collections.Generic.List[string]
+$script:invokeDiagLogged = New-Object System.Collections.Generic.HashSet[string]
 $interactionFailures = New-Object System.Collections.Generic.List[string]
 function Record-InteractionFailure { param([string]$Name) $script:interactionFailures.Add($Name); Write-Host "::error::EVIDENCE_INTERACTION_FAIL $Name" }
 
@@ -1177,7 +1179,7 @@ foreach ($theme in @('light', 'dark')) {
                         $proToggle = Invoke-NamedElement -Root $rootNow -Name 'روشن/خاموش‌کردن نمای حرفه‌ای حسابداری' -TimeoutSeconds 15
                         if (-not $proToggle) { $proToggle = Invoke-NamedElement -Root $rootNow -Name 'نمای حرفه‌ای خاموش است؛ برای روشن‌کردن بزنید' -TimeoutSeconds 10 }
                         if ($proToggle) {
-                            if (Wait-ForNamedElement -Process $process -Name 'دفتر روزنامه (نمای حرفه‌ای)' -TimeoutSeconds 20) {
+                            if (Wait-ForNamedElement -Process $process -Name 'دفتر روزنامه نمای حرفه‌ای' -TimeoutSeconds 20) {
                                 Start-Sleep -Seconds 1
                                 Write-Host "EVIDENCE_INTERACTION_OK pro-view-$theme"
                                 Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "AccountingPro-$theme.png")) 'Professional (journal) view on'

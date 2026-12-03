@@ -168,7 +168,8 @@ public sealed partial class AccountingPage : ContentPage
         if (isPro)
         {
             PageTitleLabel.Text = "دفتر روزنامه (نمای حرفه‌ای)";
-            SemanticProperties.SetDescription(PageTitleLabel, "دفتر روزنامه (نمای حرفه‌ای)");
+            // The harness (and screen readers) confirm the pro view via this marker.
+            SemanticProperties.SetDescription(PageTitleLabel, "دفتر روزنامه نمای حرفه‌ای");
             PeriodChipsRow.IsVisible = false;
             OverviewSection.IsVisible = false;
             SalesReportSection.IsVisible = false;
