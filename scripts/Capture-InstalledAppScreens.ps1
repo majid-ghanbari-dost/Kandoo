@@ -462,6 +462,7 @@ function Invoke-NamedElement {
         $element = Find-ElementByName -Root $Root -Name $Name
         if ($null -ne $element) {
             $stillOffscreen = $false
+            $isStale = $false
             try {
                 if ($element.Current.IsOffscreen) {
                     try {
@@ -471,9 +472,14 @@ function Invoke-NamedElement {
                     } catch { }
                     $stillOffscreen = $element.Current.IsOffscreen
                 }
+                # A pushed-away page leaves STALE elements with an invalid (empty) bounding
+                # rectangle; activating them is a no-op that looks like a success.
+                $rCheck = $element.Current.BoundingRectangle
+                if ($rCheck.IsEmpty -or ($rCheck.Width -le 0 -and $rCheck.Height -le 0)) { $isStale = $true }
             } catch { }
-            if (-not $stillOffscreen -and (Invoke-Element -Element $element)) { return $true }
-            # An element that never came on-screen must not count as activated; keep polling.
+            if (-not $stillOffscreen -and -not $isStale -and (Invoke-Element -Element $element)) { return $true }
+            # An element that never came on-screen (or went stale) must not count as
+            # activated; keep polling.
         }
         Start-Sleep -Milliseconds 500
     }
@@ -533,7 +539,15 @@ function Invoke-NamedElementGlobal {
             $both = New-Object System.Windows.Automation.AndCondition($nameCondition, $pidCondition)
             $element = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
                 [System.Windows.Automation.TreeScope]::Descendants, $both)
-            if ($null -ne $element) { return (Invoke-Element -Element $element) }
+            if ($null -ne $element) {
+                $usable = $true
+                try {
+                    if ($element.Current.IsOffscreen) { $usable = $false }
+                    $r = $element.Current.BoundingRectangle
+                    if ($r.IsEmpty -or ($r.Width -le 0 -and $r.Height -le 0)) { $usable = $false }
+                } catch { $usable = $false }
+                if ($usable -and (Invoke-Element -Element $element)) { return $true }
+            }
         } catch { }
         Start-Sleep -Milliseconds 500
     }
