@@ -79,6 +79,7 @@ public partial class SettingsPage : ContentPage
     }
 
     private bool _backupScheduleLoaded;
+    private string _backupSchedule = "daily";
 
     private void LoadLocalSettings()
     {
@@ -97,7 +98,10 @@ public partial class SettingsPage : ContentPage
 
         BackupPathEntry.Text = record.BackupDirectory;
         _backupScheduleLoaded = false;
-        BackupSchedulePicker.SelectedIndex = record.BackupSchedule.Contains("هفتگی", StringComparison.Ordinal) ? 1 : 0;
+        _backupSchedule = record.BackupSchedule.Contains("هفتگی", StringComparison.Ordinal)
+            || record.BackupSchedule.Contains("weekly", StringComparison.OrdinalIgnoreCase)
+            ? "weekly"
+            : "daily";
         UpdateBackupScheduleDisplay();
         _backupScheduleLoaded = true;
 
@@ -110,23 +114,47 @@ public partial class SettingsPage : ContentPage
 
     private void UpdateBackupScheduleDisplay()
     {
-        BackupScheduleDisplayLabel.Text = BackupSchedulePicker.SelectedIndex == 1 ? "هفتگی" : "روزانه";
+        // Use a real Button.Text value rather than a transparent native Picker overlay.
+        // WinUI's collapsed Picker can report a selection while rendering an empty value.
+        BackupScheduleButton.Text = _backupSchedule == "weekly" ? "هفتگی    ⌄" : "روزانه    ⌄";
     }
 
-    private string BackupScheduleCode() =>
-        BackupSchedulePicker.SelectedIndex == 1 ? "weekly" : "daily";
+    private string BackupScheduleCode() => _backupSchedule;
 
-    private void OnBackupScheduleChanged(object? sender, EventArgs e)
+    private async void OnBackupScheduleClicked(object? sender, EventArgs e)
+    {
+        var selected = await DisplayActionSheet(
+            "زمان‌بندی پشتیبان‌گیری",
+            "انصراف",
+            null,
+            "روزانه",
+            "هفتگی");
+
+        if (selected == "روزانه")
+        {
+            _backupSchedule = "daily";
+        }
+        else if (selected == "هفتگی")
+        {
+            _backupSchedule = "weekly";
+        }
+        else
+        {
+            return;
+        }
+
+        UpdateBackupScheduleDisplay();
+        PersistBackupScheduleChoice();
+    }
+
+    private void PersistBackupScheduleChoice()
     {
         if (!_backupScheduleLoaded)
         {
             return;
         }
 
-        UpdateBackupScheduleDisplay();
-
-        // Persist the choice right away (this card has no separate save button) so the
-        // setting survives an app restart; keep the first-run wizard config in sync too.
+        // Persist the choice immediately; this card has no separate save button.
         var code = BackupScheduleCode();
         try
         {
