@@ -85,6 +85,9 @@
                                          HorizontalOptions="Center">
                         <Label x:Name="EmptyTitleLabel"
                                Style="{StaticResource SectionTitleStyle}"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="طلب باز از مشتری‌ها وجود ندارد"
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptySubtitleLabel"
