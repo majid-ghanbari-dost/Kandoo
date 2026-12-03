@@ -445,8 +445,11 @@ function Test-WorkspaceRoot {
             $rootNow = Get-AppRoot -Process $Process
             $homeRail = Find-ElementByName -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه'
             if ($null -eq $homeRail) {
-                if (Test-ElementExistsAny -Root $rootNow -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب') { return $true }
-                if (Test-ElementExistsAny -Root $rootNow -Name 'ساخت فاکتور جدید') { return $true }
+                # The workspace root is the ONLY page with the phone-entry placeholder; the
+                # shared 'ساخت فاکتور دیجیتال و ذخیره در هاب' button description also exists
+                # on the review queue page, so it must NOT confirm the root.
+                if (Test-ElementExistsAny -Root $rootNow -Name 'شماره تماس مشتری') { return $true }
+                if (Test-ElementExistsAny -Root $rootNow -Name 'فاکتور دیجیتال کندو') { return $true }
             }
         } catch { }
         Start-Sleep -Milliseconds 400
