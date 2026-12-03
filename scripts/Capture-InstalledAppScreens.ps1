@@ -849,6 +849,8 @@ $manifest = [ordered]@{
 
 $script:CurrentProcess = $null
 $missing = New-Object System.Collections.Generic.List[string]
+$transcriptPath = Join-Path $outDir 'interactions.log'
+try { Start-Transcript -Path $transcriptPath -Force | Out-Null } catch { }
 $script:invokeDiagLogged = New-Object System.Collections.Generic.HashSet[string]
 $interactionFailures = New-Object System.Collections.Generic.List[string]
 function Record-InteractionFailure { param([string]$Name) $script:interactionFailures.Add($Name); Write-Host "::error::EVIDENCE_INTERACTION_FAIL $Name" }
@@ -1303,36 +1305,21 @@ foreach ($theme in @('light', 'dark')) {
                             # AutomationElement may still expose the workspace's previous tree.
                             $rootNow = Get-AppRoot -Process $process
                         } else { Write-Host "::warning::EVIDENCE re-nav to Settings failed ($theme)" }
-                        # Backup schedule Picker -> weekly, then verify the saved JSON.
-                        $picker = $null
-                        $comboCondition = New-Object System.Windows.Automation.PropertyCondition(
-                            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                            [System.Windows.Automation.ControlType]::ComboBox)
-                        $picker = $rootNow.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $comboCondition)
-                        $backupOk = $false
-                        if ($null -ne $picker) {
+                        # Backup schedule: the radio group is always visible; select «هفتگی»
+                        # by its UIA name (Toggle/SelectionItem) with a physical-click fallback.
+                        $rootNow = Get-AppRoot -Process $process
+                        $backupOk = Invoke-NamedElement -Root $rootNow -Name 'هفتگی' -TimeoutSeconds 20
+                        if (-not $backupOk) {
                             try {
-                                $scroll = $picker.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
-                                $scroll.ScrollIntoView()
-                                Start-Sleep -Milliseconds 500
-                            } catch { }
-                            try {
-                                # Expand the ComboBox, then select the "هفتگی" list item.
-                                [void](Invoke-Element -Element $picker)
-                                Start-Sleep -Seconds 1
-                                $rootNow = Get-AppRoot -Process $process
                                 $weekly = Find-ElementByName -Root $rootNow -Name 'هفتگی'
-                                if ($null -ne $weekly -and (Invoke-Element -Element $weekly)) { $backupOk = $true }
-                                if (-not $backupOk) { $backupOk = Invoke-NamedElementGlobal -Process $process -Name 'هفتگی' -TimeoutSeconds 8 }
-                            } catch { Write-Host "EVIDENCE_PICKER_SELECT failed: $($_.Exception.Message)" }
-                            if (-not $backupOk) {
-                                try {
-                                    $legacy = $picker.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
-                                    $legacy.SetValue('هفتگی')
+                                if ($null -ne $weekly -and -not $weekly.Current.IsOffscreen) {
+                                    $wr = $weekly.Current.BoundingRectangle
+                                    Click-ScreenPoint -X ([int]($wr.X + $wr.Width / 2)) -Y ([int]($wr.Y + $wr.Height / 2))
                                     $backupOk = $true
-                                } catch { }
-                            }
+                                }
+                            } catch { Write-Host "EVIDENCE_BACKUP_CLICK failed: $($_.Exception.Message)" }
                         }
+                        $picker = $null  # no ComboBox anymore; kept so the collapse guard below is a no-op
                         # Collapse the Picker dropdown if it is still open: a programmatic
                         # SelectionItem.Select can leave the WinUI popup (and its topmost
                         # PopupHost window) alive, which hijacks later UIA lookups and clicks.
@@ -1597,6 +1584,7 @@ Restore-OsTheme
 
 $manifestPath = Join-Path $outDir 'manifest.json'
 $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+try { Stop-Transcript | Out-Null } catch { }
 
 # expected frame set; hard-fail if any is missing
 $expected = @()
