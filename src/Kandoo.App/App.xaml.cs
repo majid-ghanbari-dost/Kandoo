@@ -57,7 +57,7 @@ public partial class App : Application
     {
         var window = base.CreateWindow(activationState);
         window.FlowDirection = FlowDirection.LeftToRight;
-        
+
         // Set window size based on the starting page
         // Setup wizard: about 960 x 800, minimum 800 x 700, resizable, centered (M-016 §2)
         // Main app: default 1280 x 800, minimum 1100 x 720
@@ -67,7 +67,6 @@ public partial class App : Application
             window.Height = 800;
             window.MinimumWidth = 800;
             window.MinimumHeight = 700;
-            window.Title = "فاکتور دیجیتال کندو — راه‌اندازی اولیه";
         }
         else
         {
@@ -75,9 +74,16 @@ public partial class App : Application
             window.Height = 800;
             window.MinimumWidth = 1100;
             window.MinimumHeight = 720;
-            window.Title = "فاکتور دیجیتال کندو";
         }
-        
+
+        // DEF (Win11 taskbar preview shows "?"): the shell-facing window title was the
+        // Persian string "فاکتور دیجیتال کندو", which the Windows 11 taskbar hover preview
+        // could not render and displayed as a question mark. The shell name is now pinned
+        // to the fixed, pure-ASCII English brand name "Kandoo" so the window title bar,
+        // the taskbar button label and the floating preview all show one consistent name.
+        // Persian stays untouched inside the pages (ContentPage titles / navigation bar).
+        window.Title = "Kandoo";
+
         // Title bar colors are configured by the Windows-only lifecycle hook in
         // MauiProgram/Platforms/Windows/WindowChrome.cs (UI-QUALITY-SPEC §1).
         return window;
