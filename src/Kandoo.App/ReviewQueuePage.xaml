@@ -4,7 +4,13 @@
              x:Class="Kandoo.App.ReviewQueuePage"
              Title="صف بازبینی"
              Style="{StaticResource PageStyle}">
-    <ScrollView>
+    <!-- PO 2026-12-03: same shell as every section page — the right rail must never
+         disappear when the review queue is opened from another tab. -->
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
+
+        <ScrollView Grid.Column="1">
         <Border Style="{StaticResource CardStyle}">
             <VerticalStackLayout Style="{StaticResource RootStackStyle}">
                 <Label Style="{StaticResource TitleStyle}" Text="صف بازبینی فاکتورها" />
@@ -138,5 +144,6 @@
                 <Label x:Name="ListCopyStatusLabel" Style="{StaticResource BodyStyle}" />
             </VerticalStackLayout>
         </Border>
-    </ScrollView>
+        </ScrollView>
+    </Grid>
 </ContentPage>

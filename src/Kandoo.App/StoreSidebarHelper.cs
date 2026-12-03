@@ -97,7 +97,10 @@ internal static class StoreSidebarHelper
         foreach (var (section, label) in items)
         {
             var isHome = section == StoreSidebarSection.Home;
-            var isActive = !isHome && section == activeSection;
+            // Home is a real section: on the workspace root it is the highlighted rail item
+            // (the root hosts the review-queue summary), so the active state is not
+            // reserved for non-Home sections anymore.
+            var isActive = section == activeSection;
 
             // Accessibility fix (PO 2026-12-02 closure order §5): the rail item must be a REAL
             // Button. A Border+TapGestureRecognizer exposes no UIA automation peer, so screen
@@ -211,11 +214,7 @@ internal static class StoreSidebarHelper
         Page? destination = target switch
         {
             StoreSidebarSection.Home => null,
-            StoreSidebarSection.Review => new ReviewQueuePage(
-                new ReviewQueueCoordinator(
-                    new FakeReviewQueueDataSource(),
-                    s => new HubReviewQueueDataSource(CreateHubHttpClient(), s)),
-                settings),
+            StoreSidebarSection.Review => CreateReviewPage(settings),
             StoreSidebarSection.Invoices => new InvoicesListPage(settings),
             StoreSidebarSection.Products => new ProductsPage(settings),
             StoreSidebarSection.Customers => new CustomersPage(settings),
@@ -232,5 +231,21 @@ internal static class StoreSidebarHelper
         }
 
         await current.Navigation.PushAsync(destination);
+    }
+
+    private static ReviewQueuePage CreateReviewPage(HubConnectionSettings? settings)
+    {
+        // PO 2026-12-03: «صف بازبینی» must open the SAME page from every rail entry. Respect
+        // the persisted demo/real choice exactly like the workspace root (MainPage) does, so
+        // the queue never silently switches data sources depending on the entry path.
+        var coordinator = new ReviewQueueCoordinator(
+            new FakeReviewQueueDataSource(),
+            s => new HubReviewQueueDataSource(CreateHubHttpClient(), s));
+        if (ReviewModeStore.ShouldRunReal())
+        {
+            coordinator.UseReal();
+        }
+
+        return new ReviewQueuePage(coordinator, settings);
     }
 }

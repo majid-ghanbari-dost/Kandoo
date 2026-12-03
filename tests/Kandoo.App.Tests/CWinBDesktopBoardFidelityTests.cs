@@ -163,7 +163,8 @@ public sealed class CWinBDesktopBoardFidelityTests
             "SettingsPage.xaml",
             "DevicesPage.xaml",
             "AccountingPage.xaml",
-            "StatesPage.xaml"
+            "StatesPage.xaml",
+            "ReviewQueuePage.xaml"
         };
 
         var xNs = XNamespace.Get("http://schemas.microsoft.com/winfx/2009/xaml");

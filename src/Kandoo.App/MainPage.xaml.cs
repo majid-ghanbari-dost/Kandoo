@@ -63,7 +63,7 @@ public partial class MainPage : ContentPage
         StoreSidebarHelper.AttachSidebar(
             this,
             SidebarHost,
-            StoreSidebarSection.Review,
+            StoreSidebarSection.Home,
             ResolveStoreSettings);
 
         UpdateRolePresentation();

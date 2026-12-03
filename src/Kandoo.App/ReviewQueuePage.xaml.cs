@@ -25,7 +25,18 @@ public partial class ReviewQueuePage : ContentPage
         _settings = settings;
         _initialReviewId = initialReviewId;
         InitializeComponent();
+#if ANDROID
+        // Phone chrome is unchanged: bottom navigation elsewhere, top-bar Back here.
         KandooTopBar.Attach(this);
+#else
+        // One review page from every entry path: the shared right rail (with this section
+        // active) replaces the chrome-less layout that lost the navigation menu.
+        StoreSidebarHelper.AttachSidebar(
+            this,
+            SidebarHost,
+            StoreSidebarSection.Review,
+            () => _settings);
+#endif
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
     }

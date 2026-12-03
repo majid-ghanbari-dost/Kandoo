@@ -63,6 +63,9 @@
        Link keeps a stable MauiImage id (kandoo_logo) without copying the file. -->
   <ItemGroup>
     <MauiImage Include="..\..\assets\brand\kandoo-logo-128.png" Link="Resources\Images\kandoo_logo.png" />
+    <!-- PO 2026-12-03 theme icons: owner reference art (kando-test01), prepared at 64 px. -->
+    <MauiImage Include="..\..\assets\brand\theme-moon-64.png" Link="Resources\Images\theme_moon.png" />
+    <MauiImage Include="..\..\assets\brand\theme-sun-ondark-64.png" Link="Resources\Images\theme_sun_ondark.png" />
   </ItemGroup>
   <!-- M-015 §3: Android launcher and splash must use owner-supplied brand art, never hand-drawn placeholders. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-android'">

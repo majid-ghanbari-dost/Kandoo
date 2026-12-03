@@ -101,8 +101,8 @@ internal static class KandooTopBar
         public required Button BackButton { get; init; }
         public required Border MoonButton { get; init; }
         public required Border SunButton { get; init; }
-        public required Label MoonGlyph { get; init; }
-        public required Label SunGlyph { get; init; }
+        public required Image MoonGlyph { get; init; }
+        public required Image SunGlyph { get; init; }
         public required BoxView Divider { get; init; }
         public required Grid BarGrid { get; init; }
         public required bool IsSectionPage { get; init; }
@@ -138,8 +138,6 @@ internal static class KandooTopBar
         parts.BackButton.BorderWidth = 1;
         parts.MoonButton.IsVisible = !dark;
         parts.SunButton.IsVisible = dark;
-        parts.MoonGlyph.TextColor = accent;
-        parts.SunGlyph.TextColor = accent;
         parts.MoonButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
         parts.SunButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
         parts.MoonButton.Stroke = dark ? Color.FromArgb("#6C5A45") : Color.FromArgb("#C9B88E");
@@ -189,21 +187,29 @@ internal static class KandooTopBar
         };
         SemanticProperties.SetDescription(back, "بازگشت به صفحهٔ قبلی");
 
-        // Native font glyphs stay crisp at different DPI scales and avoid the uneven
-        // overlapping BoxView crescent/ray construction used by the first implementation.
-        var moonHost = new Label
+        // PO 2026-12-03: the theme icons are the owner-supplied reference art
+        // (kando-test01 «تصاویر/moon.png» and «تصاویر/sun.png»), prepared at 64 px in
+        // assets/brand (aspect ratio preserved, one shared visual box). The moon shows on
+        // the light bar, so the original dark glyph is used as-is; the sun shows on the
+        // dark bar, so its asset is pre-tinted to the dark-theme text color (#F4EBDD) —
+        // the same shape, recolored only for legibility.
+        var moonHost = new Image
         {
-            Text = "☾",
-            FontSize = 27,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center
+            Source = ImageSource.FromFile("theme_moon.png"),
+            WidthRequest = 22,
+            HeightRequest = 22,
+            Aspect = Aspect.AspectFit,
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center
         };
-        var sunHost = new Label
+        var sunHost = new Image
         {
-            Text = "☀",
-            FontSize = 23,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalTextAlignment = TextAlignment.Center
+            Source = ImageSource.FromFile("theme_sun_ondark.png"),
+            WidthRequest = 22,
+            HeightRequest = 22,
+            Aspect = Aspect.AspectFit,
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center
         };
 
         var moon = BuildIconButton("رفتن به تم تاریک", () => KandooTheme.Set(AppTheme.Dark), moonHost);
