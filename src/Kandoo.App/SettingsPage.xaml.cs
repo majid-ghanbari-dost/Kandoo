@@ -98,6 +98,7 @@ public partial class SettingsPage : ContentPage
         BackupPathEntry.Text = record.BackupDirectory;
         _backupScheduleLoaded = false;
         BackupSchedulePicker.SelectedIndex = record.BackupSchedule.Contains("هفتگی", StringComparison.Ordinal) ? 1 : 0;
+        UpdateBackupScheduleDisplay();
         _backupScheduleLoaded = true;
 
         DefaultPrintCheckBox.IsChecked = record.DefaultPrintCustomerInvoice;
@@ -105,6 +106,11 @@ public partial class SettingsPage : ContentPage
         CaptureEnabledCheckBox.IsChecked = record.CaptureEnabled;
         SpoolDirectoryEntry.Text = record.SpoolDirectory;
         CaptureDirectoryEntry.Text = record.CaptureDirectory;
+    }
+
+    private void UpdateBackupScheduleDisplay()
+    {
+        BackupScheduleDisplayLabel.Text = BackupSchedulePicker.SelectedIndex == 1 ? "هفتگی" : "روزانه";
     }
 
     private string BackupScheduleCode() =>
@@ -116,6 +122,8 @@ public partial class SettingsPage : ContentPage
         {
             return;
         }
+
+        UpdateBackupScheduleDisplay();
 
         // Persist the choice right away (this card has no separate save button) so the
         // setting survives an app restart; keep the first-run wizard config in sync too.
