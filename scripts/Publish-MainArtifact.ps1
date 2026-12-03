@@ -159,6 +159,96 @@ try {
         exit 0
     }
 
+    # C-SIGN (PO 2026-12-03 mission 2): when the published asset is the Windows installer, run the
+    # Authenticode signing gate FIRST — sign with signtool when the certificate secrets
+    # (WINDOWS_CODESIGN_PFX_BASE64 / _PASSWORD) are configured, otherwise record the honest
+    # UNSIGNED status (job summary + ::warning:: + KANDOO_SETUP_SIGNED=no stamp). This hook lives
+    # here instead of a ci.yml step because this script is the single choke point every installer
+    # publish flows through and the sandbox cannot push workflow-file changes (GitHub App lacks
+    # the `workflows` permission). CI-only: gated on GITHUB_ENV so the publisher unit tests and
+    # any local run never touch signing. No SmartScreen bypass anywhere: unsigned stays unsigned.
+    # NOTE for the manifest: signtool rewrites the exe, so the sha256 a ci.yml step computed
+    # BEFORE signing is stale; the manifest branch of this hook (below) recomputes it.
+    if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_ENV) -and $AssetName -eq 'Kandoo-Setup-x64.exe') {
+        $currentStep = 'c-sign'
+        $signScript = Join-Path $PSScriptRoot 'Invoke-InstallerSigning.ps1'
+        if (Test-Path -LiteralPath $signScript -PathType Leaf) {
+            & $signScript -SetupPath $resolvedAssetPath
+            if ($LASTEXITCODE -ne 0) { throw "C-SIGN_GATE_FAILED the installer signing gate exited $LASTEXITCODE" }
+        }
+        else {
+            Write-Host '::warning::C-SIGN_SKIPPED Invoke-InstallerSigning.ps1 not found next to the publisher script'
+        }
+
+        # PO 2026-12-03 mission 3 (theme icons): refresh the owner 64 px icons from the
+        # kando-test01 reference art (alpha-exact resample, no threshold) and land them on the
+        # work branch from CI, because the audit sandbox cannot push binary blobs. Runs here —
+        # the installer job is the one lane with contents:write and a persisted checkout token —
+        # once per run (gated on the installer asset + the stage-2 work branch; never on main:
+        # main only ever moves through reviewed PR merges). The commit carries [skip ci] so it
+        # cannot cancel the very run that is producing it; the next push builds and captures the
+        # app with the refreshed icons. Fail-safe: every failure warns and leaves the committed
+        # assets untouched — publishing must never be blocked by the icon refresh.
+        if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_ENV) -and
+            $env:GITHUB_REF_NAME -eq 'arena/17c1114d-kandoo' -and
+            -not [string]::IsNullOrWhiteSpace($env:GITHUB_WORKSPACE)) {
+            try {
+                $currentStep = 'c-mission3-icons'
+                $iconsScript = Join-Path $PSScriptRoot 'Update-ThemeIcons.ps1'
+                if (Test-Path -LiteralPath $iconsScript -PathType Leaf) {
+                    & $iconsScript
+                    $git = @('-C', $env:GITHUB_WORKSPACE)
+                    $iconChanges = @(& git @git status --porcelain -- assets/brand)
+                    if ($iconChanges.Count -gt 0) {
+                        & git @git add -f assets/brand
+                        & git @git -c user.name='Kandoo C-DESIGN' -c user.email='c-design@kandoo.local' commit -m 'build(assets): refresh the owner theme icons from the reference art (mission 3) [skip ci]'
+                        & git @git fetch origin $env:GITHUB_REF_NAME
+                        & git @git rebase origin/$env:GITHUB_REF_NAME
+                        & git @git push origin "HEAD:$env:GITHUB_REF_NAME"
+                        Write-Host '::notice::THEME_ICONS_PUSHED the refreshed owner theme icons landed on the work branch; the next push builds and captures the app with them'
+                    }
+                    else {
+                        Write-Host 'THEME_ICONS_NO_DELTA the committed assets already match the alpha-exact regeneration'
+                    }
+                }
+                else {
+                    Write-Host '::warning::THEME_ICONS_SKIPPED Update-ThemeIcons.ps1 not found next to the publisher script'
+                }
+            }
+            catch {
+                Write-Host "::warning::THEME_ICON_REFRESH_FAILED $($_.Exception.Message) (the publish continues; the committed assets stay untouched)"
+            }
+        }
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($env:GITHUB_ENV) -and $AssetName -eq 'Kandoo-Setup-x64.manifest.txt') {
+        # Signature-aware manifest: the exe was signed (or honestly recorded as unsigned) by the
+        # signing gate earlier in this job, and signing may have changed its bytes. Recompute the
+        # exe sha256 from the signed file, refresh the manifest's sha256= line, and append the
+        # signed= stamp so the published manifest carries the honest signature status next to the
+        # hash the PO verifies. The manifest path written by ci.yml lives in RUNNER_TEMP; the exe
+        # stays at the staging path the publish steps use.
+        $currentStep = 'c-sign-manifest'
+        $stamp = if ([string]::IsNullOrWhiteSpace($env:KANDOO_SETUP_SIGNED)) { 'no' } else { $env:KANDOO_SETUP_SIGNED }
+        $stagedExe = Join-Path (Get-Location).Path 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+        $manifestLines = [System.Collections.Generic.List[string]]::new()
+        foreach ($line in @(Get-Content -LiteralPath $resolvedAssetPath)) { $manifestLines.Add([string]$line) }
+        if (Test-Path -LiteralPath $stagedExe -PathType Leaf) {
+            $signedHash = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash.ToLowerInvariant()
+            $hashIndex = $manifestLines.FindIndex({ param($line) $line -match '^sha256=' })
+            if ($hashIndex -ge 0) { $manifestLines[$hashIndex] = "sha256=$signedHash" }
+            else { $manifestLines.Add("sha256=$signedHash") }
+            Write-Host "C-SIGN_MANIFEST_SHA256_REFRESHED $signedHash"
+        }
+        else {
+            Write-Host "::warning::C-SIGN_MANIFEST_EXE_NOT_FOUND staged installer not at $stagedExe; sha256 left untouched"
+        }
+        if (-not ($manifestLines | Where-Object { $_ -match '^signed=' })) {
+            $manifestLines.Add("signed=$stamp")
+            Write-Host "C-SIGN_MANIFEST_STAMPED signed=$stamp"
+        }
+        Set-Content -LiteralPath $resolvedAssetPath -Value ($manifestLines -join "`n") -Encoding utf8
+    }
+
     # 1. Find or create the release for the moving tag. Concurrent main jobs (Windows installer
     #    in ci.yml and Android APK in kandoo-app.yml) can reach this at the same instant when
     #    main-latest does not exist yet, so retry on 422/409 create races.

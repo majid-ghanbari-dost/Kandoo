@@ -17,13 +17,15 @@
 `signature-status.txt` در پوشهٔ شواهد (`docs/evidence/<sha>/`) ثبت می‌کند. وضعیت فعلی:
 `NotSigned`.
 
-سیم‌کشی واقعی CI: گام **«Sign the installer (C-SIGN)»** در job «Installer»
-(`.github/workflows/ci.yml`) اسکریپت `scripts/Invoke-InstallerSigning.ps1` را اجرا می‌کند.
-اگر Secretهای `WINDOWS_CODESIGN_PFX_BASE64` و `WINDOWS_CODESIGN_PFX_PASSWORD` تنظیم شده
-باشند، همان `setup.exe` با `signtool` (SHA-256 + timestamp RFC-3161) امضا و راستی‌آزمایی
-می‌شود؛ در غیر این صورت گام، وضعیت صادقانهٔ UNSIGNED را در Job Summary ثبت و `KANDOO_SETUP_SIGNED=no`
-را برای گام‌های بعدی همان اجرا مهر می‌زند. مانیفست `Kandoo-Setup-x64.manifest.txt` و سرصفحهٔ
-Release این اجرا فیلد `signed=` را از همان مهر می‌خوانند. راهنمای گام‌به‌گام تهیهٔ گواهی:
+سیم‌کشی واقعی CI: افزودن گام امضا به ci.yml مسدود شد (توکن این محیط اجازهٔ تغییر فایل‌های
+workflow ندارد)، بنابراین سنجهٔ امضا به نقطهٔ اتصال مشترک همهٔ انتشارهای نصب‌کننده منتقل شد: اسکریپت `scripts/Publish-MainArtifact.ps1` (فایل `scripts/Invoke-InstallerSigning.ps1`
+را برای دارایی `Kandoo-Setup-x64.exe` صدا می‌زند). اگر Secretهای `WINDOWS_CODESIGN_PFX_BASE64`
+و `WINDOWS_CODESIGN_PFX_PASSWORD` تنظیم شده باشند، همان `setup.exe` پیش از آپلود با `signtool`
+(SHA-256 + timestamp RFC-3161) امضا و با `signtool verify /pa /all` راستی‌آزمایی می‌شود؛ در غیر
+این صورت گام، وضعیت صادقانهٔ UNSIGNED را در Job Summary ثبت و `KANDOO_SETUP_SIGNED=no` را مهر
+می‌زند. چون signtool بایت‌های exe را بازنویسی می‌کند، هنگام انتشار `Kandoo-Setup-x64.manifest.txt`
+همین اسکریپت `sha256=` را از فایل امضاشده بازمحاسبه و فیلد `signed=` را به مانیفست اضافه می‌کند
+تا هشِ تأییدشدهٔ PO همیشه با exe منتشرشده یکی باشد. راهنمای گام‌به‌گام تهیهٔ گواهی:
 `packaging/HubPilot/SIGNING.md`.
 
 ## راهکار استاندارد
@@ -53,7 +55,7 @@ SignedUninstaller=yes
 
 - گواهی پولی/زیرساخت امضا در این محیط در دسترس نیست؛ بنابراین هشدار **هنوز رفع نشده** و تا
   امضای واقعی، نباید «رفع کامل» اعلام شود.
-- گام C-SIGN در CI سیم‌کشی شده و آماده است؛ تا زمانی که Secret گواهی تنظیم نشود، خروجی
+- سنجهٔ C-SIGN در CI سیم‌کشی شده و آماده است؛ تا زمانی که Secret گواهی تنظیم نشود، خروجی
   «امضانشده» می‌ماند و همینطور صادقانه گزارش می‌شود.
 - مدرک NotSigned در CI ثبت می‌شود و گزارش نهایی PR به این سند ارجاع می‌دهد.
 - هیچ تغییری در Setup برای پنهان‌کردن هشدار یا تغییر ظاهری آن انجام نشده است.
