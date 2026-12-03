@@ -196,6 +196,7 @@ internal static class KandooTopBar
         var moonHost = new Image
         {
             Source = ImageSource.FromFile("theme_moon.png"),
+            SemanticProperties = { Description = "رفتن به تم تاریک" },
             WidthRequest = 22,
             HeightRequest = 22,
             Aspect = Aspect.AspectFit,
@@ -205,6 +206,7 @@ internal static class KandooTopBar
         var sunHost = new Image
         {
             Source = ImageSource.FromFile("theme_sun_ondark.png"),
+            SemanticProperties = { Description = "بازگشت به تم روشن" },
             WidthRequest = 22,
             HeightRequest = 22,
             Aspect = Aspect.AspectFit,
