@@ -28,8 +28,6 @@ internal static class KandooTopBar
 
     private static readonly Color Ink = Color.FromArgb("#2B1D0E");
     private static readonly Color DarkText = Color.FromArgb("#F4EBDD");
-    private static readonly Color MutedDeep = Color.FromArgb("#5A4630");
-    private static readonly Color DarkMuted = Color.FromArgb("#B9AC93");
     private static readonly Color PageLight = Color.FromArgb("#FFF8E7");
     private static readonly Color PageDark = Color.FromArgb("#2A221C");
     private static readonly Color DividerLight = Color.FromArgb("#F0E4C2");
@@ -118,8 +116,6 @@ internal static class KandooTopBar
 
         bool dark = KandooTheme.Current() == AppTheme.Dark;
         Color accent = dark ? DarkText : Ink;
-        Color muted = dark ? DarkMuted : MutedDeep;
-
         bool pushed = false;
         try
         {
@@ -158,7 +154,6 @@ internal static class KandooTopBar
             FontSize = 15,
             FontAttributes = FontAttributes.Bold,
             BackgroundColor = Colors.Transparent,
-            BorderWidth = 0,
             Padding = new Thickness(16, 6),
             MinimumHeightRequest = 40,
             MinimumWidthRequest = 104,
