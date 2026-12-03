@@ -231,7 +231,10 @@ internal static class StoreSidebarHelper
         }
 
         await current.Navigation.PushAsync(destination);
+        AppCrashReports.LogNote("Sidebar", $"pushed {destination.GetType().Name} (section={section})");
     }
+
+
 
     private static ReviewQueuePage CreateReviewPage(HubConnectionSettings? settings)
     {

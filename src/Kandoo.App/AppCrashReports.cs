@@ -56,6 +56,22 @@ internal static class AppCrashReports
         };
     }
 
+    /// <summary>
+    /// Writes one redacted NOTE line to the daily operation log so harnesses (and support)
+    /// can trace navigation/shell transitions without a debugger. Never throws.
+    /// </summary>
+    internal static void LogNote(string component, string message)
+    {
+        try
+        {
+            Log?.Write("NOTE", component, message);
+        }
+        catch (Exception failure)
+        {
+            Debug.WriteLine($"KANDOO_LOG_NOTE_FAILED {failure}");
+        }
+    }
+
     internal static void Record(string source, Exception exception)
     {
         try

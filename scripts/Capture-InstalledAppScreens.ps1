@@ -421,6 +421,15 @@ function Invoke-Element {
         $select.Select()
         return $true
     } catch { }
+    try {
+        # MAUI Border + TapGestureRecognizer (e.g. the store rail items) exposes NO invoke
+        # pattern at all: fall back to a physical click at the element's bounding rectangle.
+        $r = $Element.Current.BoundingRectangle
+        if (-not $r.IsEmpty -and $r.Width -gt 0 -and $r.Height -gt 0) {
+            Click-ScreenPoint -X ([int]($r.X + $r.Width / 2)) -Y ([int]($r.Y + $r.Height / 2))
+            return $true
+        }
+    } catch { }
     return $false
 }
 
