@@ -477,10 +477,16 @@ function Invoke-NamedElement {
                 $rCheck = $element.Current.BoundingRectangle
                 if ($rCheck.IsEmpty -or ($rCheck.Width -le 0 -and $rCheck.Height -le 0)) { $isStale = $true }
             } catch { }
-            if (-not $stillOffscreen -and -not $isStale -and (Invoke-Element -Element $element)) { return $true }
-            # An element that never came on-screen (or went stale) must not count as
-            # activated; keep polling.
-            Write-Host "EVIDENCE_INVOKE_SKIP name=$Name offscreen=$stillOffscreen stale=$isStale"
+            if (-not $stillOffscreen -and -not $isStale) {
+                $invoked = Invoke-Element -Element $element
+                if ($invoked) { return $true }
+                try {
+                    $r = $element.Current.BoundingRectangle
+                    Write-Host ("EVIDENCE_INVOKE_NOMATCH name={0} offscreen={1} stale={2} rect={3},{4} {5}x{6}" -f $Name, $stillOffscreen, $isStale, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height)
+                } catch { Write-Host "EVIDENCE_INVOKE_NOMATCH name=$Name (no rect)" }
+            } else {
+                Write-Host "EVIDENCE_INVOKE_SKIP name=$Name offscreen=$stillOffscreen stale=$isStale"
+            }
         }
         Start-Sleep -Milliseconds 500
     }
