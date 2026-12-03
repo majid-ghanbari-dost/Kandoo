@@ -480,6 +480,7 @@ function Invoke-NamedElement {
             if (-not $stillOffscreen -and -not $isStale -and (Invoke-Element -Element $element)) { return $true }
             # An element that never came on-screen (or went stale) must not count as
             # activated; keep polling.
+            Write-Host "EVIDENCE_INVOKE_SKIP name=$Name offscreen=$stillOffscreen stale=$isStale"
         }
         Start-Sleep -Milliseconds 500
     }
