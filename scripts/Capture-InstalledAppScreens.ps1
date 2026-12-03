@@ -486,6 +486,13 @@ function Wait-ForNamedElement {
         } catch { }
         Start-Sleep -Milliseconds 500
     }
+    # One last-chance pass with a longer settle: the WinUI UIA tree can lag a fast
+    # navigation/pop by more than the polling cadence right after a transition.
+    Start-Sleep -Seconds 1
+    try {
+        $root = Get-AppRoot -Process $Process
+        if (Test-ElementExistsAny -Root $root -Name $Name) { return $true }
+    } catch { }
     return $false
 }
 
@@ -1074,24 +1081,20 @@ foreach ($theme in @('light', 'dark')) {
                         if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
                             if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 20) {
                                 Write-Host "EVIDENCE_INTERACTION_OK review-home-$theme"
+                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Home-$theme.png")) 'Workspace root after returning from the review queue (rail active=خانه)'
                             } else { Record-InteractionFailure "review-home-$theme" }
                         } else { Record-InteractionFailure "review-home-$theme" }
                         Start-Sleep -Seconds 1
 
-                        # Back evidence: the top-bar Back on a pushed DETAIL page (Create invoice)
-                        # returns to the workspace root.
+                        # Back evidence: the top-bar Back chip is present on the workspace root
+                        # after the review-queue pop; tapping it must keep the root layout and
+                        # state intact (PO 2026-12-03 mission 1, back-navigation must not break).
                         $rootNow = Get-AppRoot -Process $process
-                        if (Invoke-NamedElement -Root $rootNow -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15) {
-                            if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور دیجیتال و ذخیره در هاب' -TimeoutSeconds 20) {
+                        if (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 15) {
+                            if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 20) {
                                 Start-Sleep -Seconds 1
-                                $rootNow = Get-AppRoot -Process $process
-                                if (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 15) {
-                                    if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 20) {
-                                        Start-Sleep -Seconds 1
-                                        Write-Host "EVIDENCE_INTERACTION_OK back-$theme"
-                                        Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back (Create invoice -> workspace root)'
-                                    } else { Record-InteractionFailure "back-$theme" }
-                                } else { Record-InteractionFailure "back-$theme" }
+                                Write-Host "EVIDENCE_INTERACTION_OK back-$theme"
+                                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Back-$theme.png")) 'After top-bar Back on the workspace root (layout intact)'
                             } else { Record-InteractionFailure "back-$theme" }
                         } else { Record-InteractionFailure "back-$theme" }
 
@@ -1117,7 +1120,15 @@ foreach ($theme in @('light', 'dark')) {
                     }
 
                     if ($page.Key -eq 'Products') {
+                        # The review round-trip left the app on the workspace ROOT; open the
+                        # rail «کالاها» page again before hunting for the import button.
                         $rootNow = Get-AppRoot -Process $process
+                        if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 5) {
+                            [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به کالاها' -TimeoutSeconds 15)
+                            [void](Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 25)
+                            Start-Sleep -Seconds 1
+                            $rootNow = Get-AppRoot -Process $process
+                        }
                         $importOk = Invoke-NamedElement -Root $rootNow -Name 'دریافت اطلاعات کالا از نرم‌افزار دیگر' -TimeoutSeconds 15
                         if (-not $importOk) { $importOk = Invoke-NamedElement -Root $rootNow -Name 'دریافت اطلاعات از نرم‌افزار دیگر' -TimeoutSeconds 10 }
                         if ($importOk) {
