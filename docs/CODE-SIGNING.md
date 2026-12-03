@@ -17,6 +17,15 @@
 `signature-status.txt` در پوشهٔ شواهد (`docs/evidence/<sha>/`) ثبت می‌کند. وضعیت فعلی:
 `NotSigned`.
 
+سیم‌کشی واقعی CI: گام **«Sign the installer (C-SIGN)»** در job «Installer»
+(`.github/workflows/ci.yml`) اسکریپت `scripts/Invoke-InstallerSigning.ps1` را اجرا می‌کند.
+اگر Secretهای `WINDOWS_CODESIGN_PFX_BASE64` و `WINDOWS_CODESIGN_PFX_PASSWORD` تنظیم شده
+باشند، همان `setup.exe` با `signtool` (SHA-256 + timestamp RFC-3161) امضا و راستی‌آزمایی
+می‌شود؛ در غیر این صورت گام، وضعیت صادقانهٔ UNSIGNED را در Job Summary ثبت و `KANDOO_SETUP_SIGNED=no`
+را برای گام‌های بعدی همان اجرا مهر می‌زند. مانیفست `Kandoo-Setup-x64.manifest.txt` و سرصفحهٔ
+Release این اجرا فیلد `signed=` را از همان مهر می‌خوانند. راهنمای گام‌به‌گام تهیهٔ گواهی:
+`packaging/HubPilot/SIGNING.md`.
+
 ## راهکار استاندارد
 
 تنها راه‌حل واقعی و پایدار، **امضای Authenticode** فایل‌های اجرایی و نصب‌کننده با گواهی
@@ -44,5 +53,7 @@ SignedUninstaller=yes
 
 - گواهی پولی/زیرساخت امضا در این محیط در دسترس نیست؛ بنابراین هشدار **هنوز رفع نشده** و تا
   امضای واقعی، نباید «رفع کامل» اعلام شود.
+- گام C-SIGN در CI سیم‌کشی شده و آماده است؛ تا زمانی که Secret گواهی تنظیم نشود، خروجی
+  «امضانشده» می‌ماند و همینطور صادقانه گزارش می‌شود.
 - مدرک NotSigned در CI ثبت می‌شود و گزارش نهایی PR به این سند ارجاع می‌دهد.
 - هیچ تغییری در Setup برای پنهان‌کردن هشدار یا تغییر ظاهری آن انجام نشده است.
