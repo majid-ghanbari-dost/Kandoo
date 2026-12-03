@@ -1169,6 +1169,14 @@ foreach ($theme in @('light', 'dark')) {
                     }
 
                     if ($page.Key -eq 'Accounting') {
+                        # After the rail-Home step the app is on the workspace ROOT; re-open
+                        # the rail «حسابداری» page before hunting for the pro-view toggle.
+                        if (Test-WorkspaceRoot -Process $process -TimeoutSeconds 5) {
+                            $rootNow = Get-AppRoot -Process $process
+                            [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به حسابداری' -TimeoutSeconds 15)
+                            [void](Wait-ForNamedElement -Process $process -Name 'روشن/خاموش‌کردن نمای حرفه‌ای حسابداری' -TimeoutSeconds 25)
+                            Start-Sleep -Seconds 1
+                        }
                         $rootNow = Get-AppRoot -Process $process
                         $proToggle = Invoke-NamedElement -Root $rootNow -Name 'روشن/خاموش‌کردن نمای حرفه‌ای حسابداری' -TimeoutSeconds 15
                         if (-not $proToggle) { $proToggle = Invoke-NamedElement -Root $rootNow -Name 'نمای حرفه‌ای خاموش است؛ برای روشن‌کردن بزنید' -TimeoutSeconds 10 }
