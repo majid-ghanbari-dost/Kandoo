@@ -1002,6 +1002,20 @@ foreach ($theme in @('light', 'dark')) {
                     Start-Sleep -Seconds 2
                     Write-Host "EVIDENCE_INTERACTION_OK nav-$($page.Key)-$theme"
                     Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Page-$($page.Key)-$theme.png")) "Sidebar page $($page.Key) at 1024 x 720"
+                    if ($page.Key -ne 'Review' -and $page.Key -ne 'Settings') {
+                        # Every section page keeps the rail visible (PO 2026-12-03). After the
+                        # capture, return to the workspace root so the NEXT page's rail-item
+                        # click targets the live workspace rail instead of a re-pushed page.
+                        try {
+                            $rootAfter = Get-AppRoot -Process $process
+                            if (Invoke-NamedElement -Root $rootAfter -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
+                                if (Wait-ForNamedElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 20) {
+                                    Write-Host "EVIDENCE_INTERACTION_OK rail-home-after-$($page.Key)-$theme"
+                                } else { Record-InteractionFailure "rail-home-after-$($page.Key)-$theme" }
+                            } else { Record-InteractionFailure "rail-home-after-$($page.Key)-$theme" }
+                            Start-Sleep -Seconds 1
+                        } catch { Write-Host "EVIDENCE_RAIL_HOME failed: $($_.Exception.Message)" }
+                    }
 
                     if ($page.Key -eq 'Review') {
                         # The unified review page keeps the rail; returning home must not break
@@ -1039,6 +1053,26 @@ foreach ($theme in @('light', 'dark')) {
                                 } else { Record-InteractionFailure "back-$theme" }
                             } else { Record-InteractionFailure "back-$theme" }
                         } else { Record-InteractionFailure "back-$theme" }
+
+                        # PO 2026-12-03 mission 1 acceptance: from ANOTHER tab the rail item
+                        # must open the SAME unified review page (content + layout + rail).
+                        try {
+                            $rootNow = Get-AppRoot -Process $process
+                            if ((Invoke-NamedElement -Root $rootNow -Name 'رفتن به کالاها' -TimeoutSeconds 15) -and
+                                (Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 25)) {
+                                Start-Sleep -Seconds 1
+                                $rootNow = Get-AppRoot -Process $process
+                                if ((Invoke-NamedElement -Root $rootNow -Name 'رفتن به صف بازبینی' -TimeoutSeconds 15) -and
+                                    (Wait-ForNamedElement -Process $process -Name 'صف بازبینی فاکتورها' -TimeoutSeconds 25)) {
+                                    Start-Sleep -Seconds 1
+                                    Write-Host "EVIDENCE_INTERACTION_OK review-from-products-$theme"
+                                    Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ReviewFromProducts-$theme.png")) 'Review queue opened from the Products tab (same page, rail intact)'
+                                    $rootNow = Get-AppRoot -Process $process
+                                    [void](Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15)
+                                    Start-Sleep -Seconds 1
+                                } else { Record-InteractionFailure "review-from-products-$theme" }
+                            } else { Record-InteractionFailure "review-from-products-$theme" }
+                        } catch { Write-Host "EVIDENCE_REVIEW_ROUNDTRIP failed: $($_.Exception.Message)" }
                     }
 
                     if ($page.Key -eq 'Products') {
