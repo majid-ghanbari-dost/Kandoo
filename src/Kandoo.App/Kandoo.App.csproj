@@ -15,7 +15,12 @@
     <ApplicationManifest Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(TargetPlatformIdentifier)' == 'Windows'">Platforms\Windows\app.manifest</ApplicationManifest>
     <ApplicationId>ir.kandoo.app</ApplicationId>
     <AndroidManifest>Platforms/Android/AndroidManifest.xml</AndroidManifest>
-    <ApplicationTitle>فاکتور دیجیتال کندو</ApplicationTitle>
+    <!-- Owner order (2026-12-03): the shell identity is the ASCII "Kandoo" — ApplicationTitle
+         feeds the exe FileDescription (what Win11 shows as the program name for the taskbar
+         group of the unpackaged app) and the default window title. The Persian in-app heading
+         is unchanged; Android keeps its own hard-coded Persian label in AndroidManifest.xml,
+         so this value only surfaces on Windows shell surfaces. -->
+    <ApplicationTitle>Kandoo</ApplicationTitle>
     <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>2</ApplicationVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>

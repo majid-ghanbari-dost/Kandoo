@@ -160,13 +160,17 @@ internal static class WindowChrome
         }
 
         // C-DESIGN 2026-12-01: the wizard→store swap does not recreate the MAUI window,
-        // so the title set for the setup window ("… — راه‌اندازی اولیه") would linger on the
-        // store workspace (found in the installed-app evidence frames). Window.Title alone
-        // does NOT update the OS caption — the caption is the AppWindow title, so set both.
-        window.Title = "فاکتور دیجیتال کندو";
+        // so the title set for the setup window would linger on the store workspace (found
+        // in the installed-app evidence frames). Window.Title alone does NOT update the OS
+        // caption — the caption is the AppWindow title, so set both.
+        // Owner order (2026-12-03): the shell caption is the pinned ASCII "Kandoo" — the
+        // Persian caption rendered as "?" in the Win11 taskbar hover preview. Title bar,
+        // taskbar group and hover preview all read exactly "Kandoo"; in-app Persian pages
+        // are unaffected.
+        window.Title = "Kandoo";
         if (appWindow is not null)
         {
-            appWindow.Title = "فاکتور دیجیتال کندو";
+            appWindow.Title = "Kandoo";
         }
 
         // Re-clamp/resize for the main window; honors the persisted frame as well, but the
