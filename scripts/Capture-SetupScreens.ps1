@@ -513,8 +513,9 @@ foreach ($theme in @('light', 'dark')) {
                 $captured += $file2
                 $record.steps += 'step2'
 
-                $null = Invoke-Button -Root $root -Name 'پر کردن' -TimeoutSeconds 10
-                $null = Invoke-Button -Root $root -Name 'تأیید کد' -TimeoutSeconds 10
+                $null = Invoke-Button -Root $root -Process $process -Name 'پر کردن' -TimeoutSeconds 10
+                Start-Sleep -Milliseconds 500
+                $null = Invoke-Button -Root $root -Process $process -Name 'تأیید کد' -TimeoutSeconds 10
 
                 $deadline = (Get-Date).AddSeconds($Step3TimeoutSeconds)
                 $step3Visible = $false
@@ -565,7 +566,11 @@ foreach ($theme in @('light', 'dark')) {
                     } else {
                         Start-Sleep -Seconds 5 # the app saves kandoo.setup.v1.json and swaps to the main workspace
                         if (-not $process.HasExited) { try { $process.Kill($true) } catch { } }
-                        Start-Sleep -Seconds 1
+                        # A lingering Hub from the finished run can hold the SQLite
+                        # database / ports and stall the re-entry run's own Hub start,
+                        # which keeps the wizard stuck on step 2. Kill it explicitly.
+                        Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                        Start-Sleep -Seconds 2
                         $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
                         try {
                             $windowHandle = Wait-AppWindow -Process $process -TimeoutSeconds 60
@@ -584,16 +589,23 @@ foreach ($theme in @('light', 'dark')) {
                                 if ($null -eq $code2) {
                                     $record.warnings += 're-entry: demo code did not appear in outbox'
                                 } else {
-                                    $null = Invoke-Button -Root $root -Name 'پر کردن' -TimeoutSeconds 10
-                                    $null = Invoke-Button -Root $root -Name 'تأیید کد' -TimeoutSeconds 10
-                                    $deadline = (Get-Date).AddSeconds($Step3TimeoutSeconds)
+                                    $null = Invoke-Button -Root $root -Process $process -Name 'پر کردن' -TimeoutSeconds 10
+                                    Start-Sleep -Milliseconds 500
+                                    $null = Invoke-Button -Root $root -Process $process -Name 'تأیید کد' -TimeoutSeconds 10
+                                    $waitStart = Get-Date
+                                    $deadline = $waitStart.AddSeconds($Step3TimeoutSeconds + 90) # the re-entry Hub start may need longer
                                     $step3Visible2 = $false
+                                    $diagDumped = $false
                                     while ((Get-Date) -lt $deadline) {
                                         $process.Refresh()
                                         if ($process.HasExited) { break }
                                         $windowHandle = Resolve-AppWindowHandle -Process $process
                                         $root = [System.Windows.Automation.AutomationElement]::FromHandle($windowHandle)
                                         if (Test-Step3Visible -Root $root) { $step3Visible2 = $true; break }
+                                        if (-not $diagDumped -and ((Get-Date) - $waitStart).TotalSeconds -gt 25) {
+                                            Dump-Diagnostics -Root $root -Tag REENTRY
+                                            $diagDumped = $true
+                                        }
                                         Start-Sleep -Seconds 1
                                     }
                                     if ($step3Visible2) {
