@@ -430,7 +430,7 @@ public partial class SetupWizardPage : ContentPage
         var bootstrapProof = Guid.NewGuid().ToString("D");
 
         // C-95: Pick a free random localhost port so this run never binds to a
-        // port already held by a Hub from a previous click/test with a
+        // port already held by a Hub from an earlier click/test with a
         // different proof.
         var hubPort = GetFreePort();
         _hubBaseUrl = $"http://localhost:{hubPort}";
