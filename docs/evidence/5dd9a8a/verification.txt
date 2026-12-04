@@ -1,0 +1,5 @@
+commit=5dd9a8abc9fa80c0ab8337d681cc6e3320d0352a
+run=47329294166 (run_number 1372)
+installer_artifact_sha256=3a11c0a84b43f1558488c19420443136b5eb17a028516dd28698c8f3f3012e0c
+installer_artifact_bytes=92162655
+manifest_matches_artifact=True
