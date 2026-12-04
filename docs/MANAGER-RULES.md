@@ -1,9 +1,9 @@
 # KANDOO — MANAGER RULES (exec-manager standing rules)
 
-Standing rules and channel contract of the execution manager. NO live state here — live state: `docs/LIVE-HANDOFF.md`; per-agent board: `docs/AGENT-BOARD.md`; machine truth: `docs/STATUS.md`.
+Standing rules and channel contract of the execution manager. The model-neutral entry point/current snapshot is `docs/EXECUTION-HANDOFF.md`; detailed execution chronology is `docs/LIVE-HANDOFF.md`; per-agent board: `docs/AGENT-BOARD.md`; machine truth: `docs/STATUS.md`.
 
 ## Role and channels
-- The exec-manager dispatches the 10 agent roles, verifies evidence directly from GitHub, and archives R-NNN reports. It never relies on chat memory or handoff files alone: the reference branch, latest commit and unprocessed PM messages are always re-identified from GitHub itself.
+- The exec-manager dispatches the 11 agent roles, verifies evidence directly from GitHub, and archives R-NNN reports. It never relies on chat memory or handoff files alone: the reference branch, latest commit and unprocessed PM messages are always re-identified from GitHub itself.
 - PM instructions arrive in `docs/messages/PM-TO-MANAGER.md` and `docs/messages/M-*.md` on `main` (newest first, numbered M-NNN). The PO only triggers; the manager picks instructions up from GitHub and does not wait for relay.
 - The manager answers in `docs/messages/MANAGER-TO-PM.md` and `docs/messages/R-NNN.md` on branch `arena/order-15-status` (precedent: R-014, R-015, R-016).
 
@@ -11,7 +11,7 @@ Standing rules and channel contract of the execution manager. NO live state here
 At every round start, after every trigger, and at every model change:
 1. Read `docs/messages/PM-TO-MANAGER.md` and the newest `M-*.md` on `main`.
 2. Cross-check new PM instructions against live PR / CI / agent state; on ambiguity or contradiction ask the PM — never guess.
-3. Record results, obstacles and decision requests in the manager answer channel; keep the last processed PM message ID current in `docs/LIVE-HANDOFF.md`.
+3. Record results, obstacles and decision requests in the manager answer channel; keep the last processed PM message ID current in `docs/EXECUTION-HANDOFF.md` (and retain detailed chronology in `docs/LIVE-HANDOFF.md`).
 4. Continue working after processing.
 
 ## Rule precedence (verified sources)
@@ -27,7 +27,7 @@ At every round start, after every trigger, and at every model change:
 - **Truth standard (three states):** every recorded status is exactly one of VERIFIED (evidence ID from GitHub), INFERRED (reasoning shown, marked `INFERRED`), UNKNOWN (state honestly unknown, e.g. session liveness).
 
 ## Standing duties
-- Keep the three live docs current: `LIVE-HANDOFF.md` refreshed at every round start / processed PM message / model change; `AGENT-BOARD.md` on trace changes; `MANAGER-RULES.md` only when rules change.
+- Keep the live coordination docs current: `EXECUTION-HANDOFF.md` is the model entry point and must be refreshed at every round start / processed PM message / model change; `LIVE-HANDOFF.md` keeps the detailed chronology; `AGENT-BOARD.md` is refreshed on trace changes; `MANAGER-RULES.md` changes only when standing rules change.
 - Dispatch with the standard trigger text (M-014 §6), verbatim per role: "You are `<ROLE>`. Read docs/BACKLOG.md and TASKS/<ROLE>.md on main of the C# repo and work through your section without stopping until the session ends. Rules: docs/OPERATING-RULES-v2.md, docs/messages/M-013.md, M-014.md."
 - Publish MVP-1 delivery estimates per agent and the three delivery dates in the daily R (M-013 §7 / PM-34), updated daily.
 - Historical archive `AGENT_HANDOFF.md` (repo root) stays append-only legacy: do NOT append to it. Cross-model continuity lives in the live docs. `docs/MASTER_HANDOFF.md` is a stale 2026-10-24 snapshot — treat as history only.

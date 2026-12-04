@@ -43,11 +43,9 @@ public static class WindowsLiveProbe
             using var key = uninstall.OpenSubKey(keyName, writable: false);
             var name = key?.GetValue("DisplayName")?.ToString();
             if (!IsHolooName(name)) continue;
-            var installFolder = key?.GetValue("InstallLocation")?.ToString()?.Trim() ?? string.Empty;
-            if (installFolder.Length == 0)
-            {
-                installFolder = FolderFromDisplayIcon(key?.GetValue("DisplayIcon")?.ToString());
-            }
+            var installFolder = DiscoveryScanner.NormalizeInstallFolder(
+                key?.GetValue("InstallLocation")?.ToString(),
+                key?.GetValue("DisplayIcon")?.ToString());
 
             rows.Add(new InstalledProgram(
                 name!.Trim(),
@@ -74,22 +72,4 @@ public static class WindowsLiveProbe
     private static bool IsHolooName(string? name) =>
         name?.Contains("holoo", StringComparison.OrdinalIgnoreCase) == true ||
         name?.Contains("هلو", StringComparison.Ordinal) == true;
-
-    private static string FolderFromDisplayIcon(string? displayIcon)
-    {
-        if (string.IsNullOrWhiteSpace(displayIcon)) return string.Empty;
-        var path = displayIcon.Trim().Trim('"');
-        var comma = path.LastIndexOf(',');
-        if (comma > 1) path = path[..comma];
-        try
-        {
-            return Directory.Exists(path)
-                ? Path.GetFullPath(path)
-                : Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return string.Empty;
-        }
-    }
 }

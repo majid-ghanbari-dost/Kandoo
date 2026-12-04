@@ -81,7 +81,9 @@ jobs:
 
       - name: Publish self-contained Windows app and zip
         shell: pwsh
-        run: scripts/Invoke-CiStep.ps1 -StepName 'Publish self-contained Windows app and zip' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'Windows', '-ArtifactDirectory', 'artifacts')
+        # -BuildNumber stamps the app's own version with the same run number the publish step
+        # writes into the release notes, so an installed build can tell which build it is.
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Publish self-contained Windows app and zip' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'Windows', '-ArtifactDirectory', 'artifacts', '-BuildNumber', '${{ github.run_number }}')
 
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
@@ -105,7 +107,7 @@ jobs:
 
       - name: Build Android Release APK (C-59)
         shell: pwsh
-        run: scripts/Invoke-CiStep.ps1 -StepName 'Build Android Release APK' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'AndroidRelease', '-ArtifactDirectory', 'artifacts')
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Build Android Release APK' -ScriptPath scripts/Invoke-KandooApp.ps1 -ScriptArguments @('-Mode', 'AndroidRelease', '-ArtifactDirectory', 'artifacts', '-BuildNumber', '${{ github.run_number }}')
 
       # C-PLAT backlog item 6: the signed APK also gets a permanent link on every main build.
       # Same moving release and the same helper as the installer, so one page can point at both.
@@ -122,7 +124,7 @@ jobs:
           # Same version stamp as the installer (Q-REVIEW-PR60 finding 1): both assets share one
           # release, and the app's version check reads this rather than the fixed tag name.
           $version = "1.1.0.${{ github.run_number }}"
-          $notes = "version=$version`n`nKandoo Android build from main at $sha (run ${{ github.run_number }}). Debug-signed store candidate for the pilot, not a Play upload."
+          $notes = "version=$version. Kandoo Android build from main at $sha (run ${{ github.run_number }}); debug-signed store candidate for the pilot, not a Play upload."
           # The installer job may publish first; the helper updates the same release and only its
           # own asset, so the two never fight over the tag.
           try {

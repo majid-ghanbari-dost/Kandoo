@@ -14,6 +14,11 @@ public static class BackupInspector
             throw new FileNotFoundException("The user-selected backup does not exist.", fullPath);
         }
 
+        if ((metadata.Attributes & FileAttributes.ReparsePoint) != 0 || metadata.LinkTarget is not null)
+        {
+            throw new InvalidDataException("The selected backup path must not be a symbolic link or reparse point.");
+        }
+
         using var stream = new FileStream(
             fullPath,
             FileMode.Open,

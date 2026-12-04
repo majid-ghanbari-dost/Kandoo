@@ -276,10 +276,12 @@ else {
 }
 
 # --- 7. SMS line in the local outbox -------------------------------------------------------------
-# GAP by design until the Hub writes the demo SMS: DemoSmsProvider (Kandoo.Core) is implemented and
-# unit-tested, but nothing in Kandoo.Hub constructs it or calls Send() on invoice.issue, so the
-# outbox file is never created by the product. This point therefore reports the hole instead of
-# inventing a pass. See the GAP line in the summary for the exact place to wire it.
+# The Hub DOES write the demo SMS: SqliteHubStore.SendDemoSms constructs a DemoSmsProvider
+# (Kandoo.Core) per call and HubOperationService calls it after an invoice is durably issued, so
+# %LOCALAPPDATA%\outbox\demo-sms.log is created by the product, not by this script.
+# (This comment used to say the opposite and call the point a GAP by design; that was true before
+# the provider was wired and was left behind afterwards. RUN-LOCAL.md referred the correction
+# here. The check itself always tested reality, so only the comment was wrong.)
 $outboxLine = $null
 if (-not $invoiceId) { Write-Point -Number 7 -Name 'sms-outbox' -Status 'SKIP' -Detail 'skipped: no issued invoice' }
 else {

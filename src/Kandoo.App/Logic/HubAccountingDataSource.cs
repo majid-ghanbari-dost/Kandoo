@@ -122,6 +122,9 @@ public sealed record InventoryGroupValueRow(
 /// </summary>
 public sealed class HubAccountingDataSource
 {
+    public const int DefaultInvoicePageLimit = 100;
+    public const int MaxInvoicePaginationPages = 50;
+
     private readonly HttpClient _client;
     private readonly HubConnectionSettings _settings;
     private readonly string _baseUrl;
@@ -178,72 +181,132 @@ public sealed class HubAccountingDataSource
     public async Task<IReadOnlyList<TopSellingProductRow>> TryLoadTopSellingProductsAsync(
         CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices?limit=100");
-        HubApiUtilities.Authorize(request, _settings);
-        using var response = await _client.SendAsync(request, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound || !response.IsSuccessStatusCode)
+        var pageDocs = new List<JsonDocument>();
+        try
         {
-            return Array.Empty<TopSellingProductRow>();
-        }
+            var seenCursors = new HashSet<string>(StringComparer.Ordinal);
+            string? cursor = null;
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        return ExtractTopSellingProducts(doc.RootElement);
+            for (var page = 0; page < MaxInvoicePaginationPages; page++)
+            {
+                var query = string.IsNullOrEmpty(cursor)
+                    ? $"?limit={DefaultInvoicePageLimit}"
+                    : $"?limit={DefaultInvoicePageLimit}&cursor={Uri.EscapeDataString(cursor)}";
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Get,
+                    $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices{query}");
+                HubApiUtilities.Authorize(request, _settings);
+                using var response = await _client.SendAsync(request, cancellationToken);
+                if (response.StatusCode == HttpStatusCode.NotFound || !response.IsSuccessStatusCode)
+                {
+                    return page == 0
+                        ? Array.Empty<TopSellingProductRow>()
+                        : ExtractTopSellingProductsFromPages(pageDocs.Select(d => d.RootElement));
+                }
+
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+                pageDocs.Add(doc);
+
+                if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                    !doc.RootElement.TryGetProperty("next_cursor", out var cursorProp) ||
+                    cursorProp.ValueKind != JsonValueKind.String)
+                {
+                    break;
+                }
+
+                var nextCursor = cursorProp.GetString()?.Trim();
+                if (string.IsNullOrEmpty(nextCursor) || !seenCursors.Add(nextCursor))
+                {
+                    break;
+                }
+
+                cursor = nextCursor;
+            }
+
+            return ExtractTopSellingProductsFromPages(pageDocs.Select(d => d.RootElement));
+        }
+        finally
+        {
+            foreach (var doc in pageDocs)
+            {
+                doc.Dispose();
+            }
+        }
     }
 
-    public static IReadOnlyList<TopSellingProductRow> ExtractTopSellingProducts(JsonElement root)
+    public static IReadOnlyList<TopSellingProductRow> ExtractTopSellingProducts(JsonElement root) =>
+        ExtractTopSellingProductsFromPages(new[] { root });
+
+    public static IReadOnlyList<TopSellingProductRow> ExtractTopSellingProductsFromPages(
+        IEnumerable<JsonElement> pageRoots)
     {
-        if (root.ValueKind != JsonValueKind.Object ||
-            !root.TryGetProperty("items", out var items) ||
-            items.ValueKind != JsonValueKind.Array)
-        {
-            return Array.Empty<TopSellingProductRow>();
-        }
+        ArgumentNullException.ThrowIfNull(pageRoots);
 
         var totals = new Dictionary<string, (long QtyMillis, long AmountRials)>(StringComparer.Ordinal);
-        foreach (var invoice in items.EnumerateArray())
+        var seenInvoiceIds = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var root in pageRoots)
         {
-            if (invoice.ValueKind != JsonValueKind.Object)
-                continue;
-
-            var status = invoice.TryGetProperty("status", out var stEl) && stEl.ValueKind == JsonValueKind.String
-                ? (stEl.GetString() ?? "ISSUED").ToUpperInvariant()
-                : "ISSUED";
-            if (status is "CANCELLED" or "CANCELED" or "REVOKED" or "SUPERSEDED" or "DRAFT")
-                continue;
-
-            if (!invoice.TryGetProperty("line_items", out var lines) &&
-                !invoice.TryGetProperty("items", out lines))
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("items", out var items) ||
+                items.ValueKind != JsonValueKind.Array)
             {
                 continue;
             }
 
-            if (lines.ValueKind != JsonValueKind.Array)
-                continue;
-
-            foreach (var line in lines.EnumerateArray())
+            foreach (var invoice in items.EnumerateArray())
             {
-                if (line.ValueKind != JsonValueKind.Object)
+                if (invoice.ValueKind != JsonValueKind.Object)
                     continue;
 
-                var name = (line.TryGetProperty("name", out var nEl) && nEl.ValueKind == JsonValueKind.String ? nEl.GetString() : null)
-                    ?? (line.TryGetProperty("product_name", out var pnEl) && pnEl.ValueKind == JsonValueKind.String ? pnEl.GetString() : null);
-                if (string.IsNullOrWhiteSpace(name))
+                if (invoice.TryGetProperty("invoice_id", out var idEl) &&
+                    idEl.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(idEl.GetString()) &&
+                    !seenInvoiceIds.Add(idEl.GetString()!.Trim()))
+                {
+                    continue;
+                }
+
+                var status = invoice.TryGetProperty("status", out var stEl) && stEl.ValueKind == JsonValueKind.String
+                    ? (stEl.GetString() ?? "ISSUED").ToUpperInvariant()
+                    : "ISSUED";
+                if (status is "CANCELLED" or "CANCELED" or "REVOKED" or "SUPERSEDED" or "DRAFT")
                     continue;
 
-                var qtyMillis = OptionalInt64(line, "quantity_millis")
-                    ?? ((OptionalInt64(line, "quantity") ?? 0) * 1000);
-                var lineAmount = OptionalInt64(line, "line_total_rials")
-                    ?? OptionalInt64(line, "amount_rials")
-                    ?? 0;
-                if (qtyMillis <= 0 && lineAmount <= 0)
+                if (!invoice.TryGetProperty("line_items", out var lines) &&
+                    !invoice.TryGetProperty("items", out lines))
+                {
+                    continue;
+                }
+
+                if (lines.ValueKind != JsonValueKind.Array)
                     continue;
 
-                var trimmed = name.Trim();
-                totals.TryGetValue(trimmed, out var prev);
-                totals[trimmed] = (prev.QtyMillis + Math.Max(0, qtyMillis), prev.AmountRials + Math.Max(0, lineAmount));
+                foreach (var line in lines.EnumerateArray())
+                {
+                    if (line.ValueKind != JsonValueKind.Object)
+                        continue;
+
+                    var name = (line.TryGetProperty("name", out var nEl) && nEl.ValueKind == JsonValueKind.String ? nEl.GetString() : null)
+                        ?? (line.TryGetProperty("product_name", out var pnEl) && pnEl.ValueKind == JsonValueKind.String ? pnEl.GetString() : null);
+                    if (string.IsNullOrWhiteSpace(name))
+                        continue;
+
+                    var qtyMillis = OptionalInt64(line, "quantity_millis")
+                        ?? SaturatingMultiply1000(OptionalInt64(line, "quantity") ?? 0);
+                    var lineAmount = OptionalInt64(line, "line_total_rials")
+                        ?? OptionalInt64(line, "amount_rials")
+                        ?? 0;
+                    if (qtyMillis <= 0 && lineAmount <= 0)
+                        continue;
+
+                    var trimmed = name.Trim();
+                    totals.TryGetValue(trimmed, out var prev);
+                    totals[trimmed] = (
+                        SaturatingAdd(prev.QtyMillis, Math.Max(0, qtyMillis)),
+                        SaturatingAdd(prev.AmountRials, Math.Max(0, lineAmount)));
+                }
             }
         }
 
@@ -253,6 +316,26 @@ public sealed class HubAccountingDataSource
             .Take(10)
             .Select(kv => new TopSellingProductRow(kv.Key, kv.Value.QtyMillis, kv.Value.AmountRials))
             .ToArray();
+    }
+
+    private static long SaturatingAdd(long left, long right)
+    {
+        if (right > 0 && left > long.MaxValue - right)
+        {
+            return long.MaxValue;
+        }
+
+        return left + right;
+    }
+
+    private static long SaturatingMultiply1000(long value)
+    {
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        return value > long.MaxValue / 1000 ? long.MaxValue : value * 1000;
     }
 
     public static AccountingSummaryView ParseSummary(JsonElement root)

@@ -1,33 +1,30 @@
-# UI QUALITY SPEC — the bar for every Kandoo screen (PM and design lead, 2026-11-29)
+# UI QUALITY SPEC — the bar for every Kandoo screen (PM and design lead; revised 2026-11-29 after the owner's board-fidelity ruling)
 
-Owner feedback on the installed Windows app (2026-11-29): the window looks cheap and oddly wide, the title "راه‌اندازی اولیه" is white on a cream bar and invisible, layout is careless, controls look unstyled, and the demo code step does nothing visible. "It looks like a high-school project." This spec fixes the bar. It applies to Windows and Android, MVP included.
+**PRECEDENCE RULE (owner, binding): the approved boards in `docs/design/*.dc.html` are the design. This spec only adds quality rules where a board is silent. Where this spec and a board differ, THE BOARD WINS.** The first version of this spec (section 2) invented its own numbers for the Setup wizard (card padding 32 / radius 16 around the whole form, 28 px stepper circles with labels underneath, 48 px inputs, full-width buttons, centered footer, 72 px logo) and thereby moved the product away from `Setup.dc.html`. That was a PM error and is corrected here.
 
 ## 1. Window and title bar (Windows)
-- **Setup wizard window:** fixed, centered, NOT full-width: 760 x 820 px client area, not resizable, not maximizable. The content is one centered card, never stretched to the window edges.
+- **Title bar:** explicit colors set in code (`AppWindow.TitleBar`), text contrast at least 4.5:1 (ink `#2B1D0E` on cream `#FFF8E7`, or cream on ink). White on cream is forbidden. Title: app name plus page name. Window icon = `assets/brand/kandoo.ico`. RTL applies to page content only; caption buttons stay on the RIGHT edge.
+- **Setup window:** default about 960 x 800, minimum 800 x 700, resizable, centered on screen. The board is a full-bleed cream page with a centered 560 px content column; the window must never show that column stretched to the edges.
 - **Main app window:** default 1280 x 800, minimum 1100 x 720, remembers size and position.
-- **Title bar:** set explicit colors in code (`AppWindow.TitleBar`): background and foreground with contrast at least 4.5:1. Allowed pairs: ink `#2B1D0E` background with cream `#FFF8E7` text, or cream background with ink text. White text on cream is forbidden. Title text is the app name plus the page name. The brand logo is the window icon (`assets/brand/kandoo.ico`), also used by the taskbar, installer and shortcuts.
-- RTL applies to page content only; the caption buttons (minimize, maximize, close) stay on the RIGHT edge.
+- **Dark mode is kept and must stay correct** (no feature is removed to get a nicer light screenshot): every screen has a verified dark variant built from the same tokens (see section 5).
 
-## 2. Setup wizard layout (follow `docs/design/Setup.dc.html`; where it is silent, use this)
-- Page background: cream `#FFF8E7`. Card: white `#FFFFFF`, 1 px border `#E8D9AE`, radius 16, padding 32, width 560, subtle shadow. Center the card horizontally and vertically.
-- Top of card: the Kandoo logo (transparent PNG, 72 px), then the title (24 px bold, ink), then one-line subtitle (14 px, muted `#6B5A3E`).
-- **Stepper:** three numbered circles (28 px) joined by lines: done = green with check, active = honey fill with ink number, upcoming = outline. Labels 13 px under the circles. Not a plain text line.
-- **Fields:** label above (13 px, ink), input 48 px high, radius 10, border 1 px `#D9C9A0`, focus border 2 px honey, placeholder muted. Spacing 16 px between fields. Helper and error text 12 px under the field; errors in `#9A3B0A`.
-- **Buttons:** primary 48 px high, radius 10, honey `#F2A900` background with ink text (or the board's color), full card width on the wizard; secondary = 1 px outline. Disabled state is visibly lighter. Button row spacing 12 px.
-- Spacing follows an 8 px grid. No control touches the window edge. No default, unstyled platform controls.
-- Font: Vazirmatn (embedded in the app, not assumed installed). Minimum text size 13 px.
+## 2. Setup wizard = `Setup.dc.html` (values taken from the board)
+- Page: background `#FFF8E7`, text `#2B1D0E`, font Vazirmatn, RTL, content column 560 px wide, centered vertically and horizontally, page padding 32, vertical gap between blocks 20.
+- Header (not inside the card): logo mark 48 px at the start, then title "به کندو خوش آمدید" (26 px bold) with the subtitle "راه‌اندازی فروشگاه در سه قدم” (14 px, `#5A4630`) below it; gap 12. The logo is the owner's golden hexagon (`assets/brand/`, transparent) in place of the board's placeholder hexagon.
+- Stepper (not a connected line): one wrapping row, gap 20; each step is a 32 px circle with the number (bold) and the label beside it (gap 8). Active: honey `#F2A900` circle, ink number, bold label (weight 800). Inactive: `#F5E9C8` circle, number `#6B5A3E`, regular label.
+- Card holds ONLY the fields and the button: white, radius 12, padding 20, gap 12. Field: label 14 px semibold above; input height 44, radius 8, 1 px border `#C9B88E`, padding 0 12, 16 px text, white background, ink text, gap 4 between label and input. Button: honey `#F2A900`, ink text, 16 px semibold, min height 48, radius 8, padding 0 24, auto width, aligned to the start (right in RTL) of the card.
+- Footer text below the card: 13 px, `#5A4630`, line height 1.8, start-aligned.
+- Steps 2 and 3 use the same visual language (same card, fields, buttons, stepper states: done = green check circle). Behaviour that no board or spec defines is NOT changed without the owner's approval.
 
 ## 3. Behaviour (never a silent screen)
-- Every action gives visible feedback within 200 ms: progress indicator while working, success state, or an error message in Persian under the relevant field/button. "Nothing happens" is a defect.
-- **Setup step 1** (store name, manager name, manager mobile): validate (required, mobile format), then show a progress state while the Hub starts in the background, then go to step 2. Errors appear inline.
-- **Setup step 2 (manager verification):** in the demo profile the verification code is shown ON THE SCREEN in a clearly marked "demo code" chip with the text that real SMS is off, and also written to the local outbox. The user types it (or taps "fill"), presses Verify: wrong code gives an inline error and keeps the user on the step; the right code advances to step 3. "Resend" works and tells the user it did.
-- **Step 3** (backup path and schedule) saves and finishes with a clear completion state and a button into the app.
+- Every action gives visible feedback within 200 ms (progress, success or an inline Persian error). "Nothing happens" is a defect.
+- Demo profile: the verification code is shown on screen in a clearly labelled demo chip and also written to the local outbox; real SMS is off (decision PM-25, a demo-profile limitation; the real SMS path needs a provider key and registered patterns and is not built).
 
 ## 4. Brand
-The logo is the PO's golden hexagon image, transparent background (assets in `assets/brand/`: `kandoo-logo-1024.png` and smaller sizes, `kandoo.ico`, `android-adaptive-foreground-432.png`). Used for: window icon, wizard header, installer icon (`SetupIconFile`), Start Menu and desktop shortcuts, Android launcher icon (adaptive icon foreground on a cream or white background), Android splash, login screens. Never redraw or recolor it; never place it on a busy background.
+The logo is the owner's golden hexagon image with a transparent background in BOTH apps (`assets/brand/`): window icon, wizard header, installer icon, shortcuts, Android launcher icon and splash, login screens. Never redrawn or recolored.
 
 ## 5. Quality gate (every PR that changes a screen)
-1. A screenshot of the screen at 100 % next to its board image, uploaded as a CI artifact, with a one-line honest comparison (matches / differs and why).
-2. An automated contrast test over the design-token color pairs (text on background, button text on button) asserting at least 4.5:1 for body text and 3:1 for large text and icons.
-3. The checklist: no invisible text, no clipped text, no overlapping controls, consistent spacing (8 px grid), visible focus state, every action has feedback, RTL correct, fonts embedded, logo present.
-4. The PM audits the screenshot artifacts; a screen that looks unfinished is reopened.
+1. Screenshots at 100 percent in LIGHT and DARK, next to the board render, uploaded as CI artifacts, with a one-line honest comparison (matches / differs and why). Boards are rendered in CI from the `.dc.html` files (a stub for the missing `support.js` is allowed; the page content is plain HTML and CSS).
+2. An automated contrast test over the token color pairs (4.5:1 for body text, 3:1 for large text and icons), for light and dark.
+3. Checklist: no invisible or clipped text, no overlapping controls, consistent spacing, visible focus state, every action has feedback, RTL correct, fonts embedded, logo present.
+4. **No UI or design PR is merged without the owner's explicit approval** (this suspends PM-31 for UI and design PRs until the owner says otherwise). The PM audits the artifacts.

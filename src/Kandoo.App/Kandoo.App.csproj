@@ -13,10 +13,16 @@
     <ApplicationId>ir.kandoo.app</ApplicationId>
     <AndroidManifest>Platforms/Android/AndroidManifest.xml</AndroidManifest>
     <ApplicationTitle>فاکتور دیجیتال کندو</ApplicationTitle>
+    <!-- DEF (Win11 taskbar preview shows "?"): Windows shell metadata (exe FileDescription
+         / shell display name) must be the fixed, pure-ASCII English name "Kandoo" so the
+         taskbar, the hover preview and the window title all agree. This is a per-TFM
+         override evaluated during the windows inner build; the Persian base above is
+         untouched for Android. -->
+    <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Kandoo</ApplicationTitle>
     <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>2</ApplicationVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
-    <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+    <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
     <AndroidPackageFormat Condition="$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) == 'android'">apk</AndroidPackageFormat>
   </PropertyGroup>
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
@@ -25,13 +31,35 @@
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and '$(RuntimeIdentifierOverride)' != ''">
     <RuntimeIdentifier>$(RuntimeIdentifierOverride)</RuntimeIdentifier>
   </PropertyGroup>
-  <!-- HOTFIX-1: Program.cs owns Main so the self-check switch can run before any UI.
+        <!-- HOTFIX-1: Program.cs owns Main so the self-check switch can run before any UI.
        The WinUI SDK otherwise generates its own Main in App.g.i.cs, giving CS0017 (duplicate
        entry point). Only the Windows head sets this; Android needs the generated entry point. -->
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
+  <!-- C-DESIGN: the exe icon (taskbar, shortcuts) is the brand mark. Windows only — Android uses
+       adaptive icons wired in C-AND-STORE. -->
+  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <ApplicationIcon>..\..\assets\brand\kandoo.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- C-DESIGN: ship kandoo.ico loose next to the exe so WindowChrome can set it on the WinUI
+       AppWindow (title bar + taskbar) at runtime. None item on purpose — not an Android resource. -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <None Include="..\..\assets\brand\kandoo.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Kandoo.Core/Kandoo.Core.csproj" />
+  </ItemGroup>
+  <!-- M-015 §3/§4: the owner's brand logo, single source of truth in assets/brand/.
+       Link keeps a stable MauiImage id (kandoo_logo) without copying the file. -->
+  <ItemGroup>
+    <MauiImage Include="..\..\assets\brand\kandoo-logo-128.png" Link="Resources\Images\kandoo_logo.png" />
+  </ItemGroup>
+  <!-- M-015 §3: Android launcher and splash must use owner-supplied brand art, never hand-drawn placeholders. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-android'">
+    <MauiSplashScreen Include="..\..\assets\brand\kandoo-logo-128.png"
+                      Link="Resources\Splash\kandoo_splash.png"
+                      Color="#FFF8E7"
+                      BaseSize="128,128" />
   </ItemGroup>
 </Project>

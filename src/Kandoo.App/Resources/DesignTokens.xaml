@@ -8,6 +8,30 @@
     <Color x:Key="Wax">#F5E9C8</Color>
     <Color x:Key="Green">#256B43</Color>
     <Color x:Key="Review">#9A3B0A</Color>
+    <Color x:Key="Muted">#6B5A3E</Color>
+    <Color x:Key="Border">#D9C9A0</Color>
+    <!-- Board values (Setup.dc.html, M-016 ruling: the board wins): input border and
+         ink-muted footer/subtitle text; plus the 32 px stepper circle and the input metrics. -->
+    <Color x:Key="BorderStrong">#C9B88E</Color>
+    <Color x:Key="MutedDeep">#5A4630</Color>
+    <x:Double x:Key="InputHeight">44</x:Double>
+    <x:Double x:Key="InputRadius">8</x:Double>
+    <x:Double x:Key="ButtonRadius">8</x:Double>
+    <x:Double x:Key="CardRadius">12</x:Double>
+    <x:Double x:Key="StepperCircle">32</x:Double>
+
+    <!-- Dark variant (M-016 §2 step 2 / UI-QUALITY-SPEC §1, §5). Derived from the light
+         tokens; every pair used by the Setup page meets the §5.2 contrast bars. The boards
+         define no dark values, so these are the dark counterparts the owner approves. -->
+    <Color x:Key="DarkPage">#1F1710</Color>
+    <Color x:Key="DarkCard">#2A221C</Color>
+    <Color x:Key="DarkInput">#322820</Color>
+    <Color x:Key="DarkBorder">#4A3E31</Color>
+    <Color x:Key="DarkText">#F4EBDD</Color>
+    <Color x:Key="DarkMuted">#B9AC93</Color>
+    <Color x:Key="DarkMutedDeep">#CDBC9F</Color>
+    <Color x:Key="DarkReview">#F19B6C</Color>
+    <Color x:Key="DarkWax">#3D3225</Color>
 
     <x:String x:Key="FontFamilyRegular">Vazirmatn</x:String>
     <x:String x:Key="FontFamilyBold">Vazirmatn-Bold</x:String>
@@ -29,7 +53,7 @@
 
     <Style x:Key="PageStyle" TargetType="ContentPage">
         <Setter Property="FlowDirection" Value="RightToLeft" />
-        <Setter Property="BackgroundColor" Value="{StaticResource Cream}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Cream}, Dark={StaticResource DarkPage}}" />
     </Style>
     <Style x:Key="RootStackStyle" TargetType="VerticalStackLayout">
         <Setter Property="Padding" Value="{StaticResource PaddingSpace5}" />
