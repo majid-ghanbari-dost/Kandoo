@@ -9,8 +9,10 @@ namespace Kandoo.App.Tests;
 /// selected value in the closed box, keep it after choosing «روزانه»/«هفتگی», re-show
 /// the last SAVED value on re-entry, and stay readable in both themes. These gates pin
 /// the schedule mapping, the store round-trip, the wizard wiring (no constructor preset;
-/// apply on Loaded + on step-3 entry), the theme-aware XAML, and the strict CI evidence
-/// lane that produces the acceptance screenshots.
+/// apply on Loaded + on step-3 entry), the theme-aware XAML, and the strict evidence
+/// pipeline that produces the acceptance screenshots. The evidence rides the EXISTING
+/// CI capture step (the integration token has no workflows permission, so the script's
+/// DEFAULT Board mode must carry the schedule pass itself).
 /// </summary>
 public sealed class SetupBackupScheduleDropdownTests : IDisposable
 {
@@ -101,7 +103,8 @@ public sealed class SetupBackupScheduleDropdownTests : IDisposable
         Assert.Contains("SelectionItemPattern", script);
         Assert.Contains("ScheduleEvidence", script);
 
-        // The six acceptance frames: daily + weekly + persisted, in both themes.
+        // The six acceptance frames: daily + weekly + persisted, in both themes — written
+        // into the setup-screens folder the existing CI upload step already carries.
         foreach (var frame in new[]
                  {
                      "schedule-light-daily-selected.png",
@@ -112,23 +115,34 @@ public sealed class SetupBackupScheduleDropdownTests : IDisposable
                      "schedule-dark-persisted-weekly.png",
                  })
             Assert.Contains(frame, script);
+        Assert.Contains("(Join-Path $outDir \"schedule-$theme-daily-selected.png\")", script);
 
         // The persistence proof is a real relaunch of the wizard plus the saved-file check.
         Assert.Contains("KANDOO_FORCE_SETUP", script);
         Assert.Contains("backup_schedule", script);
         Assert.Contains("schedule-evidence.json", script);
-        // Strictness: the lane exits non-zero on any failure.
+        // Strictness: the pass exits non-zero on any failure.
         Assert.Contains("exit 1", script);
     }
 
     [Fact]
-    public void CI_Runs_The_Schedule_Evidence_Lane_As_A_Hard_Gate()
+    public void Capture_Script_Runs_The_Schedule_Evidence_In_The_Default_Ci_Invocation()
     {
-        var workflow = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
-            ".github/workflows/ci.yml"));
+        var script = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "scripts/Capture-SetupScreens.ps1"));
 
-        Assert.Contains("-Mode ScheduleEvidence", workflow);
-        Assert.Contains("kandoo-backup-schedule-evidence", workflow);
+        // The CI windows-app step invokes this script WITHOUT -Mode, so the DEFAULT mode
+        // must carry the strict schedule pass (the integration token has no workflows
+        // permission, so the existing advisory capture step is the vehicle — see the PR
+        // description for the denied-workflow-edit constraint).
+        Assert.Contains("[string]$Mode = 'Board'", script);
+        Assert.Contains("function Invoke-ScheduleEvidencePass {", script);
+        Assert.Contains("if ($Mode -eq 'Board') {", script);
+        // …BoardOnly stays the legacy board-only escape hatch for a quick board pass…
+        Assert.Contains("'BoardOnly'", script);
+        // …and failures annotate + fail the step (visible under continue-on-error).
+        Assert.Contains("SCHEDULE_EVIDENCE_FAIL", script);
+        Assert.Contains("SCHEDULE_EVIDENCE_FRAME", script);
     }
 
     public void Dispose()
