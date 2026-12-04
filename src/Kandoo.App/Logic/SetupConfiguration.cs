@@ -25,6 +25,20 @@ public sealed record SetupConfiguration(
         return new SetupConfiguration(storeName.Trim(), managerName.Trim(), phone,
             Path.GetFullPath(backupDirectory.Trim()), backupSchedule);
     }
+
+    // Owner order (2026-12-04, image 13): the backup-schedule dropdown must never show an
+    // empty box. These two pure mappings connect the saved preference to the picker index,
+    // so the wizard, the capture script and the tests share ONE definition:
+    //   "daily" (روزانه) = index 0 — also the default when nothing valid is saved;
+    //   "weekly" (هفتگی) = index 1.
+    public static int ScheduleIndexOf(string? backupSchedule) => backupSchedule == "weekly" ? 1 : 0;
+
+    public static string? ScheduleAt(int selectedIndex) => selectedIndex switch
+    {
+        0 => "daily",
+        1 => "weekly",
+        _ => null,
+    };
 }
 
 /// <summary>Stores setup preferences atomically, without storing a verification code or token.</summary>
