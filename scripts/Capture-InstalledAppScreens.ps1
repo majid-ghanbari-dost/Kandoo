@@ -48,6 +48,24 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Defect-13 cleanup hardening (PO): a bare `Get-Process | Stop-Process` pipeline races when a
+# Kandoo process exits between the enumeration and the stop — under $ErrorActionPreference='Stop'
+# that throws "Cannot find a process with the process identifier <pid>" and Start-Transcript
+# records it in interactions.log even with -ErrorAction SilentlyContinue. Fix it at the ROOT:
+# enumerate ONCE, then stop each live process object inside a guarded block, so an already-gone
+# or mid-exit process is simply skipped and never raises or logs an error.
+function Stop-KandooProcesses {
+    param([string[]]$Names = @('Kandoo.App', 'Kandoo.Hub'))
+    foreach ($name in $Names) {
+        $procs = Get-Process -Name $name -ErrorAction SilentlyContinue
+        foreach ($p in $procs) {
+            try {
+                if ($null -ne $p) { $p.Refresh(); if (-not $p.HasExited) { $p.Kill($true) } }
+            } catch { }
+        }
+    }
+}
+
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName UIAutomationClient
@@ -712,7 +730,7 @@ function Ensure-AppAlive {
     }
     Write-Host "::warning::EVIDENCE app window lost during $Theme; relaunching for the remaining pages"
     Save-AppDiagnostics -DestinationDir (Join-Path $outDir "diagnostics") -Phase "crash-$Theme"
-    Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Stop-KandooProcesses -Names @('Kandoo.App')
     Start-Sleep -Seconds 2
     $relaunch = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
     $script:CurrentProcess = $relaunch
@@ -831,7 +849,7 @@ function Test-SetupPersist {
     $tag = "setup-persist-$EvidenceTag-$Theme"
     $ok = $false
     try {
-        try { Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
+        try { Stop-KandooProcesses -Names @('Kandoo.App') } catch { }
         Start-Sleep -Seconds 2
 
         # -- run 1: real setup path, choose the schedule, finish (this saves the config) -------
@@ -1040,10 +1058,10 @@ function Record-InteractionFailure { param([string]$Name) $script:interactionFai
 
 # Stale Hubs from a previous script run hold their ports; sweep them once up front (the
 # per-iteration cleanup below kills only the Hub THIS run started).
-Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Stop-KandooProcesses -Names @('Kandoo.Hub')
 
 foreach ($theme in @('light', 'dark')) {
-    Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Stop-KandooProcesses -Names @('Kandoo.App')
     Start-Sleep -Seconds 1
     Reset-LocalSetupState
 
@@ -1666,7 +1684,7 @@ function Click-ThemeToggle {
 }
 
 try {
-    Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Stop-KandooProcesses -Names @('Kandoo.App')
     Start-Sleep -Seconds 1
     Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
     Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
