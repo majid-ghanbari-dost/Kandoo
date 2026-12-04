@@ -1,0 +1,39 @@
+=== [DIAGNOSTIC] 2026-12-04T13:03:02.5985657+00:00 source=MainPage ===
+Kandoo diagnostic report
+UTC: 2026-12-04T13:03:02.5985657+00:00
+Jalali: 1405/09/13 ساعت 16:33
+Source: MainPage
+AppVersion: 1.1.0.1376
+OS: Microsoft Windows 10.0.26100
+HubUrl: http://localhost:53415
+StoreId: d1cf6c65-eace-4b88-8321-a4a10b04973a
+LogsDirectory: C:\Users\runneradmin\AppData\Local\Kandoo\logs
+ExceptionType: System.Net.Http.HttpRequestException
+Message: No connection could be made because the target machine actively refused it. (localhost:53415)
+
+=== [DIAGNOSTIC] 2026-12-04T13:03:12.8660050+00:00 source=MainPage ===
+Kandoo diagnostic report
+UTC: 2026-12-04T13:03:12.8660050+00:00
+Jalali: 1405/09/13 ساعت 16:33
+Source: MainPage
+AppVersion: 1.1.0.1376
+OS: Microsoft Windows 10.0.26100
+HubUrl: http://localhost:53415
+StoreId: d1cf6c65-eace-4b88-8321-a4a10b04973a
+LogsDirectory: C:\Users\runneradmin\AppData\Local\Kandoo\logs
+ExceptionType: System.Net.Http.HttpRequestException
+Message: No connection could be made because the target machine actively refused it. (localhost:53415)
+
+=== [DIAGNOSTIC] 2026-12-04T13:03:22.9347072+00:00 source=MainPage ===
+Kandoo diagnostic report
+UTC: 2026-12-04T13:03:22.9347072+00:00
+Jalali: 1405/09/13 ساعت 16:33
+Source: MainPage
+AppVersion: 1.1.0.1376
+OS: Microsoft Windows 10.0.26100
+HubUrl: http://localhost:53415
+StoreId: d1cf6c65-eace-4b88-8321-a4a10b04973a
+LogsDirectory: C:\Users\runneradmin\AppData\Local\Kandoo\logs
+ExceptionType: System.Net.Http.HttpRequestException
+Message: No connection could be made because the target machine actively refused it. (localhost:53415)
+
