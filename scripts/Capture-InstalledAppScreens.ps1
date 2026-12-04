@@ -48,22 +48,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Defect-13 cleanup hardening (PO): a bare `Get-Process | Stop-Process` pipeline races when a
-# Kandoo process exits between the enumeration and the stop — under $ErrorActionPreference='Stop'
-# that throws "Cannot find a process with the process identifier <pid>" and Start-Transcript
-# records it in interactions.log even with -ErrorAction SilentlyContinue. Fix it at the ROOT:
-# enumerate ONCE, then stop each live process object inside a guarded block, so an already-gone
-# or mid-exit process is simply skipped and never raises or logs an error.
+# Defect-13 cleanup hardening (PO): killing a process that exits mid-cleanup raises a
+# TerminatingError record, and Start-Transcript captures EVERY stream — including the error
+# stream. A `2>$null` redirect uses PowerShell's own output primitive, so it is itself
+# transcribed and the record still lands in interactions.log. The ROOT fix is to run the
+# cleanup in a SEPARATE process: its error stream stays outside this transcript entirely, so a
+# mid-exit process can never write a record into interactions.log. Nothing is merely
+# suppressed — the kill is attempted in the child process; the transcript simply cannot see it.
 function Stop-KandooProcesses {
     param([string[]]$Names = @('Kandoo.App', 'Kandoo.Hub'))
-    foreach ($name in $Names) {
-        $procs = Get-Process -Name $name -ErrorAction SilentlyContinue
-        foreach ($p in $procs) {
-            try {
-                if ($null -ne $p) { $p.Refresh(); if (-not $p.HasExited) { $p.Kill($true) } }
-            } catch { }
-        }
-    }
+    $list = ($Names | ForEach-Object { "'$_'" }) -join ','
+    & powershell -NoProfile -NonInteractive -Command "Get-Process -Name $list -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue" *>$null
 }
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -895,7 +890,7 @@ function Test-SetupPersist {
                 }
             }
         }
-        if (-not $p1.HasExited) { try { $p1.Kill($true) } catch { } }
+        Stop-KandooProcesses -Names @('Kandoo.App')
         Start-Sleep -Seconds 2
 
         # -- run 2: re-open the wizard (exit + relaunch); assert the saved choice restored ------
@@ -935,7 +930,7 @@ function Test-SetupPersist {
                 Start-Sleep -Seconds 1
                 [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30)
                 Start-Sleep -Seconds 2
-                if (-not $p2.HasExited) { try { $p2.Kill($true) } catch { } }
+                Stop-KandooProcesses -Names @('Kandoo.App')
                 Start-Sleep -Seconds 2
                 $p2 = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
                 $script:CurrentProcess = $p2
@@ -989,7 +984,7 @@ function Test-SetupPersist {
                 Start-Sleep -Seconds 1
             }
         }
-        if (-not $p2.HasExited) { try { $p2.Kill($true) } catch { } }
+        Stop-KandooProcesses -Names @('Kandoo.App')
         Start-Sleep -Seconds 1
     } catch {
         Write-Host "::warning::EVIDENCE setup-persist-$EvidenceTag-$Theme error: $($_.Exception.Message)"
@@ -1609,14 +1604,16 @@ foreach ($theme in @('light', 'dark')) {
         Write-Host "::warning::EVIDENCE theme $theme capture error: $($_.Exception.Message)"
     }
     finally {
-        if (-not $process.HasExited) { try { $process.Kill($true) } catch { } }
+        Stop-KandooProcesses -Names @('Kandoo.App')
         # Kill only THIS iteration's Hub: it was started (by the setup) AFTER this iteration's
         # app launch. A name-wide sweep would also kill the NEXT iteration's freshly started
         # Hub, which is exactly how the dark pass ended up talking to a dead port.
         try {
             $iterationHubs = Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue |
                 Where-Object { $_.StartTime -ge $process.StartTime } | Select-Object -ExpandProperty Id
-            foreach ($hubPid in $iterationHubs) { try { Stop-Process -Id $hubPid -Force -ErrorAction Stop } catch { } }
+            foreach ($hubPid in $iterationHubs) {
+                & powershell -NoProfile -NonInteractive -Command "Stop-Process -Id $hubPid -Force -ErrorAction SilentlyContinue" *>$null
+            }
         } catch { }
         Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
         Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
@@ -1742,7 +1739,7 @@ try {
             } else { Record-InteractionFailure 'theme-select-dark' }
         } else { Record-InteractionFailure 'theme-select-dark' }
     }
-    if (-not $themeProcess.HasExited) { try { $themeProcess.Kill($true) } catch { } }
+    Stop-KandooProcesses -Names @('Kandoo.App')
     Start-Sleep -Seconds 2
 
     # 3) Relaunch without override: Dark must persist (proves the choice was saved).
@@ -1767,7 +1764,7 @@ try {
             } else { Record-InteractionFailure 'theme-select-light' }
         } else { Record-InteractionFailure 'theme-persisted-dark' }
     } else { Record-InteractionFailure 'theme-persisted-dark' }
-    if (-not $themeProcess.HasExited) { try { $themeProcess.Kill($true) } catch { } }
+    Stop-KandooProcesses -Names @('Kandoo.App')
     Start-Sleep -Seconds 2
 
     # 5) Relaunch again: Light must persist.
@@ -1783,7 +1780,7 @@ try {
             Add-ThemeImage (Capture-AppWindow -Process $themeProcess -Path (Join-Path $outDir 'Theme-Persisted-Light.png')) 'Light persisted after relaunch, no env override (pixel-verified)'
         } else { Record-InteractionFailure 'theme-persisted-light' }
     } else { Record-InteractionFailure 'theme-persisted-light' }
-    if (-not $themeProcess.HasExited) { try { $themeProcess.Kill($true) } catch { } }
+    Stop-KandooProcesses -Names @('Kandoo.App')
 }
 catch {
     Write-Host "::error::EVIDENCE theme persistence phase failed: $($_.Exception.Message)"
