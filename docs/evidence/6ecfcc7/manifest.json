@@ -1,0 +1,519 @@
+{
+  "generated_utc": "2026-12-04T21:57:20Z",
+  "installed_from": "D:\\a\\Kandoo\\Kandoo\\packaging\\HubPilot\\Output\\Kandoo-Setup-x64.exe",
+  "install_dir": "C:\\KandooStage2Evidence",
+  "working_area": "1024x720",
+  "images": [
+    {
+      "file": "Setup-light.png",
+      "theme": "light",
+      "caption": "Setup step 1, default frame",
+      "bounds": "880x656",
+      "bytes": 30673,
+      "sha256": "9e0c48f6dd3b06a0800290935e533c05cd28080942d007656867f21b4bae3c0b"
+    },
+    {
+      "file": "SetupMinAttempt-light.png",
+      "theme": "light",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 29124,
+      "sha256": "7ad2d4dd80571f3411012aab317763eba8f4faf6f7e4281fe2a3ab2883c4811b"
+    },
+    {
+      "file": "SetupStep2-light.png",
+      "theme": "light",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 37608,
+      "sha256": "5b3420ded28adaa26fa8160a2fcf3efd8ae2ddee099661a25bfdffe87987f051"
+    },
+    {
+      "file": "SetupStep3-light.png",
+      "theme": "light",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 41428,
+      "sha256": "2a0dc2835450e095fcd48376b7a9e7e47c73347dab99112a4d49406cdd9866b2"
+    },
+    {
+      "file": "SetupBackupSchedule-light.png",
+      "theme": "light",
+      "caption": "Setup backup schedule radio group (defect 13: choice visible)",
+      "bounds": "880x720",
+      "bytes": 41428,
+      "sha256": "2a0dc2835450e095fcd48376b7a9e7e47c73347dab99112a4d49406cdd9866b2"
+    },
+    {
+      "file": "Main-light.png",
+      "theme": "light",
+      "caption": "Store workspace, default 1280 x 800",
+      "bounds": "1024x720",
+      "bytes": 33198,
+      "sha256": "6d042b935e42c3ada318da63dff0a95eddc54cf31b746d91bcc1cb86d052f7b3"
+    },
+    {
+      "file": "MainMin-light.png",
+      "theme": "light",
+      "caption": "Store workspace, minimum 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 33198,
+      "sha256": "6d042b935e42c3ada318da63dff0a95eddc54cf31b746d91bcc1cb86d052f7b3"
+    },
+    {
+      "file": "MainBelowMin-light.png",
+      "theme": "light",
+      "caption": "Main below-min resize (clamped)",
+      "bounds": "1024x720",
+      "bytes": 33198,
+      "sha256": "6d042b935e42c3ada318da63dff0a95eddc54cf31b746d91bcc1cb86d052f7b3"
+    },
+    {
+      "file": "MainMax-light.png",
+      "theme": "light",
+      "caption": "Store workspace, maximized (work area)",
+      "bounds": "1040x736",
+      "bytes": 33690,
+      "sha256": "4efbd31ee952266e835fbc6333e36547398c3176aaf86fc13b744ed3afed84df"
+    },
+    {
+      "file": "Page-Review-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Review at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 37533,
+      "sha256": "7dbce36ec0b674d8952bc1b76d94f56df1c60c6cf437950331bd9ebe8ef8b66f"
+    },
+    {
+      "file": "ReviewLoaded-light.png",
+      "theme": "light",
+      "caption": "Review queue loaded from demo data (rail intact)",
+      "bounds": "1024x720",
+      "bytes": 36824,
+      "sha256": "dc95a59026875d6faa0754b6b5bb79707de8724b6f57097e0de0d6eb8c1a1d4a"
+    },
+    {
+      "file": "Home-light.png",
+      "theme": "light",
+      "caption": "Workspace root after returning from the review queue (rail active=خانه)",
+      "bounds": "1024x720",
+      "bytes": 32318,
+      "sha256": "ee95b736aa51dc9d5df8881469438418f4a5774b69655d41b29f8d03fce9b54e"
+    },
+    {
+      "file": "Back-light.png",
+      "theme": "light",
+      "caption": "Workspace root after the review-queue pop (Back hidden on root by design)",
+      "bounds": "1024x720",
+      "bytes": 33182,
+      "sha256": "f41f7da288c1d6117f9390c4148bc9189b5a325b096b0980ad6a1f62798289b7"
+    },
+    {
+      "file": "ReviewFromProducts-light.png",
+      "theme": "light",
+      "caption": "Review queue opened from the Products tab (same page, rail intact)",
+      "bounds": "1024x720",
+      "bytes": 37551,
+      "sha256": "959cf7627a25508855897d8439de885d06255edc5bdbeb479735d36f2c1a77a8"
+    },
+    {
+      "file": "Page-Invoices-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Invoices at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 24300,
+      "sha256": "25a04cf1e09fcbc555c8a696411937e381572915c6b6da26e9043f54db3b3552"
+    },
+    {
+      "file": "Page-Products-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Products at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 39962,
+      "sha256": "0cc0fd6dd4575851dcf8fcca5f046443f30581efd9371fc9f307940c7afc1f87"
+    },
+    {
+      "file": "ImportDialog-light.png",
+      "theme": "light",
+      "caption": "Import-from-other-software dialog",
+      "bounds": "1024x720",
+      "bytes": 52082,
+      "sha256": "dbe255195b8865bde067cbedd755029894c913a3e37cb6477eacb90fbfea88ef"
+    },
+    {
+      "file": "Page-Customers-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Customers at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 47897,
+      "sha256": "22d79b7fa6cf7b2c28996390388d2d9a48f7214b47c83e95a1cc08822520e4da"
+    },
+    {
+      "file": "Page-Accounting-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Accounting at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 51733,
+      "sha256": "13541e07d8f66132f322351609303852b890abda0b51122ae458a2cac0f182fd"
+    },
+    {
+      "file": "AccountingPro-light.png",
+      "theme": "light",
+      "caption": "Professional (journal) view on",
+      "bounds": "1024x720",
+      "bytes": 47608,
+      "sha256": "cc6d595858642889e23b96579e647b2c4cbca1e5006b824da7d2ee46a4545745"
+    },
+    {
+      "file": "Page-Devices-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Devices at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 41780,
+      "sha256": "eac07efaff062afe21e124b8b95ec19fd080a497c21ecda88356cbb45a745fe6"
+    },
+    {
+      "file": "Page-Settings-light.png",
+      "theme": "light",
+      "caption": "Sidebar page Settings at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 45429,
+      "sha256": "bc68e8a9f15aa19910bf4aca4a9dc780f17cb6322b90edac85ef1328475a64f8"
+    },
+    {
+      "file": "Home-light.png",
+      "theme": "light",
+      "caption": "After sidebar Home (workspace root)",
+      "bounds": "1024x720",
+      "bytes": 33200,
+      "sha256": "4efe8706740881688d1480c507c7b3becf36c687bb6745db8030234869760d47"
+    },
+    {
+      "file": "SettingsBackup-light.png",
+      "theme": "light",
+      "caption": "Settings after backup schedule set to weekly (saved)",
+      "bounds": "1024x720",
+      "bytes": 45101,
+      "sha256": "ff21d9c6d0e42c9b46848dc158235e560078afa575587d74249cb56d116aa347"
+    },
+    {
+      "file": "SettingsBackupPersisted-light.png",
+      "theme": "light",
+      "caption": "Settings re-entered: weekly still selected (persisted)",
+      "bounds": "1024x720",
+      "bytes": 45447,
+      "sha256": "2e5ae2e8807fef1fb7ce8e1887c68d5296852e8fe10a68fc26a4a5a0a58e76b7"
+    },
+    {
+      "file": "SetupPersist-weekly-light.png",
+      "theme": "light",
+      "caption": "Setup re-opened after exit: هفتگی still selected (persisted)",
+      "bounds": "960x656",
+      "bytes": 35430,
+      "sha256": "8b9825c22723d4b9d8eed547bd83bb5b5d8a16319c2f182f66db66eb4e49c8d0"
+    },
+    {
+      "file": "SetupPersist-daily-light.png",
+      "theme": "light",
+      "caption": "Setup re-opened after exit: روزانه still selected (persisted)",
+      "bounds": "960x656",
+      "bytes": 35435,
+      "sha256": "131c4eef777df93f4798e4507902148f2a02342565c52e3ce43cf4c86467467b"
+    },
+    {
+      "file": "Setup-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 1, default frame",
+      "bounds": "960x656",
+      "bytes": 28895,
+      "sha256": "44f4a1c98d14d17d621c81be8402a7bbd56cc0487ceb24ee9441c3b6c63e6c79"
+    },
+    {
+      "file": "SetupMinAttempt-dark.png",
+      "theme": "dark",
+      "caption": "Setup below-min resize (clamped)",
+      "bounds": "800x600",
+      "bytes": 28562,
+      "sha256": "ce9268537df83e79431706663ab99aa15a8870ee4a94a003fcf236f0bebaab1e"
+    },
+    {
+      "file": "SetupStep2-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 2, code entry",
+      "bounds": "880x720",
+      "bytes": 36264,
+      "sha256": "63100714a583238f48736f95945c604cbb23160d44b98531bef2b5fe0891eea8"
+    },
+    {
+      "file": "SetupStep3-dark.png",
+      "theme": "dark",
+      "caption": "Setup step 3, backup",
+      "bounds": "880x720",
+      "bytes": 36447,
+      "sha256": "7ba96ee5fa763fae31115a72883246d4592ce8af4452825f086076b7ea078190"
+    },
+    {
+      "file": "SetupBackupSchedule-dark.png",
+      "theme": "dark",
+      "caption": "Setup backup schedule radio group (defect 13: choice visible)",
+      "bounds": "880x720",
+      "bytes": 41143,
+      "sha256": "5ce177b797ba10b908b86dbe23dbd72b9617a54ce21ec5b966f22560520dcc8c"
+    },
+    {
+      "file": "Main-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, default 1280 x 800",
+      "bounds": "1024x720",
+      "bytes": 33080,
+      "sha256": "55d1ddfe9fde6beee07dbbad2b70873023ee951d9b2949006fd665a06d253ff1"
+    },
+    {
+      "file": "MainMin-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, minimum 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 33080,
+      "sha256": "55d1ddfe9fde6beee07dbbad2b70873023ee951d9b2949006fd665a06d253ff1"
+    },
+    {
+      "file": "MainBelowMin-dark.png",
+      "theme": "dark",
+      "caption": "Main below-min resize (clamped)",
+      "bounds": "1024x720",
+      "bytes": 33080,
+      "sha256": "55d1ddfe9fde6beee07dbbad2b70873023ee951d9b2949006fd665a06d253ff1"
+    },
+    {
+      "file": "MainMax-dark.png",
+      "theme": "dark",
+      "caption": "Store workspace, maximized (work area)",
+      "bounds": "1040x736",
+      "bytes": 33580,
+      "sha256": "5c88b7f5f3bb0962274471b6dd2a187ee927a13da3d05c74e137f7e19e4cb0e6"
+    },
+    {
+      "file": "Page-Review-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Review at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 37170,
+      "sha256": "e291636b8100c4b0672606ea3fa0438e57b1febacf2b1561b66bc4b5fb928ed5"
+    },
+    {
+      "file": "ReviewLoaded-dark.png",
+      "theme": "dark",
+      "caption": "Review queue loaded from demo data (rail intact)",
+      "bounds": "1024x720",
+      "bytes": 36696,
+      "sha256": "1564269b9fbe0821edc5eea836c27fd590e8c1f723fb949162d5b51701dcd23f"
+    },
+    {
+      "file": "Home-dark.png",
+      "theme": "dark",
+      "caption": "Workspace root after returning from the review queue (rail active=خانه)",
+      "bounds": "1024x720",
+      "bytes": 33061,
+      "sha256": "2cd9d87351b4e57d627be89429b2f5049cc0de5c2b154e3000877e7051ec3320"
+    },
+    {
+      "file": "Back-dark.png",
+      "theme": "dark",
+      "caption": "Workspace root after the review-queue pop (Back hidden on root by design)",
+      "bounds": "1024x720",
+      "bytes": 33061,
+      "sha256": "2cd9d87351b4e57d627be89429b2f5049cc0de5c2b154e3000877e7051ec3320"
+    },
+    {
+      "file": "ReviewFromProducts-dark.png",
+      "theme": "dark",
+      "caption": "Review queue opened from the Products tab (same page, rail intact)",
+      "bounds": "1024x720",
+      "bytes": 37159,
+      "sha256": "8f0a57c0e48c7eabd509d6d4998913530d88f2c76c4db634454318cf1c53803d"
+    },
+    {
+      "file": "Page-Invoices-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Invoices at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 23885,
+      "sha256": "a4a565ddc7e2b92f97729806a033ba31a272722425f47cfd35a3bac83cf56f7f"
+    },
+    {
+      "file": "Page-Products-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Products at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 39526,
+      "sha256": "d7ec1ead4072f550e7f8d84c34a42fa94bd762a0d4a74f1ddb6cf0bb37074196"
+    },
+    {
+      "file": "ImportDialog-dark.png",
+      "theme": "dark",
+      "caption": "Import-from-other-software dialog",
+      "bounds": "1024x720",
+      "bytes": 51543,
+      "sha256": "a18f53e0f4c8e63f0e98ec95686d5e9f7b1be42bd357eea68edf1760cc6bfed5"
+    },
+    {
+      "file": "Page-Customers-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Customers at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 46873,
+      "sha256": "54b799a6f642206d55f23ddb0a3bf0a15faa1bc58680318500767f29d1287d5e"
+    },
+    {
+      "file": "Page-Accounting-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Accounting at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 51470,
+      "sha256": "c2c8c436e012d422aa926544ac15e52a526a8310bd8457409f8640dcc7195fc5"
+    },
+    {
+      "file": "AccountingPro-dark.png",
+      "theme": "dark",
+      "caption": "Professional (journal) view on",
+      "bounds": "1024x720",
+      "bytes": 47031,
+      "sha256": "0cb82e2659c3a7e0848937502bd894ce9a08e7930f6836a331e654dec5a0f83e"
+    },
+    {
+      "file": "Page-Devices-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Devices at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 40907,
+      "sha256": "4ac29d67aed42e99858f19280e779a0e0c289175e56260c8a8a6439b791dd987"
+    },
+    {
+      "file": "Page-Settings-dark.png",
+      "theme": "dark",
+      "caption": "Sidebar page Settings at 1024 x 720",
+      "bounds": "1024x720",
+      "bytes": 44635,
+      "sha256": "ce8ad163b06da1bef260181138b3db656cbed409936fcad98b02678e9d9cb6d9"
+    },
+    {
+      "file": "Home-dark.png",
+      "theme": "dark",
+      "caption": "After sidebar Home (workspace root)",
+      "bounds": "1024x720",
+      "bytes": 33022,
+      "sha256": "3cd1765bbcd6c1d7ef6ce88899f778e15fa1b096d2932c474d2e568b0e0e5440"
+    },
+    {
+      "file": "SettingsBackup-dark.png",
+      "theme": "dark",
+      "caption": "Settings after backup schedule set to weekly (saved)",
+      "bounds": "1024x720",
+      "bytes": 44245,
+      "sha256": "72641fd6436244390e0d9ed1945d69623383a43ec7640ab8913caaf4dce142bc"
+    },
+    {
+      "file": "SettingsBackupPersisted-dark.png",
+      "theme": "dark",
+      "caption": "Settings re-entered: weekly still selected (persisted)",
+      "bounds": "1024x720",
+      "bytes": 44669,
+      "sha256": "0c1f04c2f95d66033ce6254452c7a3ffc499b00fe1a6144e22737115043746d5"
+    },
+    {
+      "file": "SetupPersist-weekly-dark.png",
+      "theme": "dark",
+      "caption": "Setup re-opened after exit: هفتگی still selected (persisted)",
+      "bounds": "960x656",
+      "bytes": 34055,
+      "sha256": "e914ecfd15d917f8d860ce568efbdb6bf0188e1ba3d613c6ed8399423aa88dbd"
+    },
+    {
+      "file": "SetupPersist-daily-dark.png",
+      "theme": "dark",
+      "caption": "Setup re-opened after exit: روزانه still selected (persisted)",
+      "bounds": "960x656",
+      "bytes": 34058,
+      "sha256": "0af09db4b0c60c78e69d7884155173fa5828d95a014c20677d23b0aa5f4b6ffc"
+    },
+    {
+      "file": "Theme-Default-Light.png",
+      "theme": "interactive",
+      "caption": "First launch without override renders Light (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 32981,
+      "sha256": "7c952596bbb63f03b476aa381f292d5222c7bbfdfbc1be62178bc22f99523e6d"
+    },
+    {
+      "file": "Theme-Persist-DarkSelected.png",
+      "theme": "interactive",
+      "caption": "Dark selected via Moon toggle (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 32797,
+      "sha256": "ca1eb1d2966c8d5a52c9c4514e0b3e45342cf27dea310002fc17472a70576e55"
+    },
+    {
+      "file": "Icon-Taskbar.png",
+      "theme": "interactive",
+      "caption": "Windows taskbar strip while Kandoo is running",
+      "bounds": "1024x48",
+      "bytes": 10934,
+      "sha256": "c509f881d76e84fe731f1c62c9d479d6fd09c287553608dee5462ca64a59e34b"
+    },
+    {
+      "file": "Theme-Persisted-Dark.png",
+      "theme": "interactive",
+      "caption": "Dark persisted after relaunch, no env override (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 32793,
+      "sha256": "3d2e113fb8d299d2033a08d7935f3fa5049cf08f62c068c6df8457cb21f64ebe"
+    },
+    {
+      "file": "Theme-Persisted-Light.png",
+      "theme": "interactive",
+      "caption": "Light persisted after relaunch, no env override (pixel-verified)",
+      "bounds": "1024x720",
+      "bytes": 32981,
+      "sha256": "7c952596bbb63f03b476aa381f292d5222c7bbfdfbc1be62178bc22f99523e6d"
+    },
+    {
+      "file": "Icon-SetupExe.png",
+      "theme": "icon",
+      "caption": "Setup exe associated icon (extracted from the built installer)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-AppExe.png",
+      "theme": "icon",
+      "caption": "Installed Kandoo.App.exe associated icon (taskbar/shortcut source)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-Shortcut.png",
+      "theme": "icon",
+      "caption": "Start-Menu shortcut target icon (extracted via the real .lnk)",
+      "bounds": "32x32",
+      "bytes": 2169,
+      "sha256": "526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d"
+    },
+    {
+      "file": "Icon-WindowTitleBar.png",
+      "theme": "icon",
+      "caption": "Top-left crop of the real main-window capture (title-bar icon)",
+      "bounds": "64x64",
+      "bytes": 1499,
+      "sha256": "ea8962ab6bdfd48362bfc48648daf02d36377f1b9f4d96c4612086f046eccd4d"
+    }
+  ],
+  "notes": [
+    "Frames are PrintWindow (PW_RENDERFULLCONTENT) captures of the silent-INSTALLED app window (title bar included); no other window or desktop pixel is sampled (CopyFromScreen fallback is logged when PrintWindow fails).",
+    "The OS theme was forced to match KANDOO_THEME for the capture (the platform chrome follows the OS), then restored.",
+    "windows-latest exposes a single 100% display of 1024x768 (work area 1024x720); 125/150% DPI rows are NOT VERIFIED, not passed.",
+    "Main minimum is 1024 x 720 DIPs; frames show observed bounds at the runner display scale. MainMax is a real SW_MAXIMIZE frame.",
+    "Below-min resize attempts document the OS clamp; the observed bounds are logged per frame."
+  ]
+}
