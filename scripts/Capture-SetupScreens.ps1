@@ -4,8 +4,22 @@ Windows UI Automation (M-016 §2 step 5 / §3 delivery). This is NOT a pixel rep
 NOT a UI-mock: it launches the published exe, invokes the real buttons, reads the real
 demo-sms.log outbox, and screenshots the actual window bounds.
 
-Mode Board (default) — the M-016 board-evidence set
-----------------------------------------------------
+Mode Board (default) — board evidence + the STRICT schedule evidence (owner order 2026-12-04)
+--------------------------------------------------------------------------------------------------
+The CI windows-app step calls this script WITHOUT -Mode, and the integration token that
+pushes this repo has NO workflows permission, so the existing advisory step is the only
+vehicle. The default Board run therefore does BOTH passes:
+  1. the M-016 board set (steps 1-3, light+dark, advisory warnings as before), then
+  2. the strict schedule-evidence pass below.
+The schedule frames are written into the SAME artifacts/setup-screens folder, so the
+EXISTING upload step (kandoo-setup-screens-c-design, glob artifacts/setup-screens/*.png)
+carries them with no workflow change. Every assertion is ALSO emitted as a ::notice::/
+::error:: annotation, which the checks API can read even where artifact blobs cannot.
+A schedule failure exits 1 — under continue-on-error that cannot redden the job, but the
+step fails visibly and every failure is annotated.
+
+Mode BoardOnly — the legacy M-016 board-evidence set alone
+-----------------------------------------------------------
 Per theme (light, dark):
   1. Reset per-user setup state (best effort) and force the wizard start page via the
      CI-only KANDOO_FORCE_SETUP=1 + KANDOO_THEME=<theme> env vars.
@@ -19,8 +33,8 @@ Per theme (light, dark):
 If the Hub cannot start (e.g. staging was skipped), step 2 will time out and the script
 writes the failure honestly to the manifest instead of fabricating a capture.
 
-Mode ScheduleEvidence — the acceptance lane for the owner fix order (2026-12-04, image 13)
-------------------------------------------------------------------------------------------
+Mode ScheduleEvidence — the strict schedule pass ALONE (manual/spot-check use)
+-------------------------------------------------------------------------------
 The backup-schedule dropdown must SHOW the selected value in the CLOSED box:
 «روزانه» (daily) as the fresh default, «هفتگی» (weekly) after a real UIA selection,
 and the last SAVED value again after the app is closed and the wizard re-opened.
@@ -39,10 +53,10 @@ run (exit 1). Per theme (light, dark):
   steps 1-3 again, assert the closed ComboBox still reads «هفتگی» (restored from the
   saved file), capture schedule-<theme>-persisted-weekly.png; kill the app.
   Everything real: same exe, same buttons, same save path as the owner's machine. Six
-  PNGs + schedule-evidence.json (assertions + hashes) land in artifacts/schedule-evidence.
+  PNGs + schedule-evidence.json (assertions + hashes) land in artifacts/setup-screens.
 #>
 param(
-    [ValidateSet('Board', 'ScheduleEvidence')]
+    [ValidateSet('Board', 'BoardOnly', 'ScheduleEvidence')]
     [string]$Mode = 'Board',
     [string]$AppDirectory = 'artifacts/Kandoo.App-win-x64',
     [string]$ArtifactDirectory = 'artifacts',
@@ -407,21 +421,19 @@ function Remove-DemoSmsLogOnly {
     Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 }
 
-if ($Mode -eq 'ScheduleEvidence') {
-    # ---------------------------------------------------------------------------
-    # STRICT acceptance lane for the owner fix order (2026-12-04, image 13). Any failure
-    # is recorded in schedule-evidence.json AND exits 1 — a missing or wrong frame is a
-    # red build, never a silent warning.
-    # ---------------------------------------------------------------------------
-    $scheduleDir = Join-Path $artifactDir 'schedule-evidence'
-    New-Item -ItemType Directory -Force -Path $scheduleDir | Out-Null
+function Invoke-ScheduleEvidencePass {
+    # Owner fix order (2026-12-04, image 13) — the STRICT backup-schedule acceptance pass.
+    # Returns the failure list (empty = PASS). Frames + schedule-evidence.json land in the
+    # SAME setup-screens folder the existing CI step uploads (kandoo-setup-screens-c-design
+    # globs artifacts/setup-screens/*.png), and every assertion is emitted as an annotation
+    # so the checks API carries the result even where artifact blobs are unreachable.
     $failures = @()
     $themeRecords = @()
 
     foreach ($theme in @('light', 'dark')) {
         $record = [ordered]@{
             theme               = $theme
-            mode                = 'real app window driven by Windows UI Automation (scripts/Capture-SetupScreens.ps1 -Mode ScheduleEvidence); the frames are real renders of the shipped Setup step 3, not compositions'
+            mode                = 'real app window driven by Windows UI Automation (scripts/Capture-SetupScreens.ps1); the frames are real renders of the shipped Setup step 3, not compositions'
             default_selection   = $null   # expected: روزانه (fresh default, closed menu)
             default_ok          = $false
             weekly_selection    = $null   # expected: هفتگی after the real UIA selection
@@ -468,7 +480,7 @@ if ($Mode -eq 'ScheduleEvidence') {
             $combo = Find-ComboBoxElement -Root $root
             $record.default_selection = Get-ComboBoxSelectionText -ComboBox $combo
             if (-not $record.default_ok) { $failures += "$theme default selection: expected 'روزانه', saw '$($record.default_selection)'" }
-            $fileDaily = Capture-AppWindow -Process $process -Path (Join-Path $scheduleDir "schedule-$theme-daily-selected.png")
+            $fileDaily = Capture-AppWindow -Process $process -Path (Join-Path $outDir "schedule-$theme-daily-selected.png")
             $record.files += [ordered]@{ name = $fileDaily.Name; assertion = 'default_closed_box=روزانه'; bytes = $fileDaily.Length; sha256 = (Get-FileHash -LiteralPath $fileDaily.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
 
             # 2) Open the dropdown, pick هفتگی like a user, let it close, then the closed
@@ -481,7 +493,7 @@ if ($Mode -eq 'ScheduleEvidence') {
             $combo = Find-ComboBoxElement -Root $root
             $record.weekly_selection = Get-ComboBoxSelectionText -ComboBox $combo
             if (-not $record.weekly_ok) { $failures += "$theme weekly selection: expected 'هفتگی', saw '$($record.weekly_selection)'" }
-            $fileWeekly = Capture-AppWindow -Process $process -Path (Join-Path $scheduleDir "schedule-$theme-weekly-selected.png")
+            $fileWeekly = Capture-AppWindow -Process $process -Path (Join-Path $outDir "schedule-$theme-weekly-selected.png")
             $record.files += [ordered]@{ name = $fileWeekly.Name; assertion = 'weekly_closed_box=هفتگی'; bytes = $fileWeekly.Length; sha256 = (Get-FileHash -LiteralPath $fileWeekly.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
 
             # 3) The real save: «ذخیره و ورود به برنامه» writes kandoo.setup.v1.json with
@@ -535,7 +547,7 @@ if ($Mode -eq 'ScheduleEvidence') {
             $combo = Find-ComboBoxElement -Root $root
             $record.persisted_selection = Get-ComboBoxSelectionText -ComboBox $combo
             if (-not $record.persisted_ok) { $failures += "$theme persisted selection: expected 'هفتگی', saw '$($record.persisted_selection)'" }
-            $filePersisted = Capture-AppWindow -Process $process -Path (Join-Path $scheduleDir "schedule-$theme-persisted-weekly.png")
+            $filePersisted = Capture-AppWindow -Process $process -Path (Join-Path $outDir "schedule-$theme-persisted-weekly.png")
             $record.files += [ordered]@{ name = $filePersisted.Name; assertion = 'persisted_closed_box=هفتگی (relaunch)'; bytes = $filePersisted.Length; sha256 = (Get-FileHash -LiteralPath $filePersisted.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
         }
         catch {
@@ -549,7 +561,16 @@ if ($Mode -eq 'ScheduleEvidence') {
         }
 
         $themeRecords += $record
-        $record | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $scheduleDir "schedule-$theme-manifest.json") -Encoding utf8
+        $record | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $outDir "schedule-$theme-manifest.json") -Encoding utf8
+
+        # Per-theme annotations: the checks API carries these even where artifact blobs
+        # cannot be downloaded, so the verdict is auditable without opening the PNGs.
+        $verdict = 'FAIL'
+        if ($record.default_ok -and $record.weekly_ok -and $record.saved_file_ok -and $record.persisted_ok) { $verdict = 'PASS' }
+        Write-Host "::notice::SCHEDULE_EVIDENCE_${theme}=$verdict default='$($record.default_selection)' weekly='$($record.weekly_selection)' saved_file='$($record.saved_file_schedule)' persisted='$($record.persisted_selection)'"
+        foreach ($file in $record.files) {
+            Write-Host "::notice::SCHEDULE_EVIDENCE_FRAME $($file.name) $($file.assertion) bytes=$($file.bytes) sha256=$($file.sha256)"
+        }
     }
 
     $expectedFrames = @(
@@ -561,7 +582,7 @@ if ($Mode -eq 'ScheduleEvidence') {
         'schedule-dark-persisted-weekly.png'
     )
     foreach ($frame in $expectedFrames) {
-        if (-not (Test-Path -LiteralPath (Join-Path $scheduleDir $frame) -PathType Leaf)) {
+        if (-not (Test-Path -LiteralPath (Join-Path $outDir $frame) -PathType Leaf)) {
             $failures += "missing evidence frame: $frame"
         }
     }
@@ -575,12 +596,20 @@ if ($Mode -eq 'ScheduleEvidence') {
         themes     = @('light', 'dark')
         per_theme  = $themeRecords
         mode       = 'real app window driven by Windows UI Automation; KANDOO_FORCE_SETUP relaunch proves persistence of the saved schedule'
-        note       = 'Strict lane (owner order 2026-12-04): closed-menu selection read via UIA SelectionPattern; a placeholder/empty box is a failure, not a warning.'
+        note       = 'Strict pass (owner order 2026-12-04): closed-menu selection read via UIA SelectionPattern; a placeholder/empty box is a failure, not a warning.'
     }
-    $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $scheduleDir 'schedule-evidence.json') -Encoding utf8
+    $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $outDir 'schedule-evidence.json') -Encoding utf8
 
-    foreach ($failure in $failures) { Write-Host "::error::SCHEDULE_EVIDENCE_FAIL $failure" }
-    if ($failures.Count -eq 0) {
+    return ,$failures
+}
+
+if ($Mode -eq 'ScheduleEvidence') {
+    # ---------------------------------------------------------------------------
+    # Schedule pass ONLY (manual/spot-check). Same strictness: exit 1 on any failure.
+    # ---------------------------------------------------------------------------
+    $scheduleFailures = @(Invoke-ScheduleEvidencePass)
+    foreach ($failure in $scheduleFailures) { Write-Host "::error::SCHEDULE_EVIDENCE_FAIL $failure" }
+    if ($scheduleFailures.Count -eq 0) {
         Write-Host '::notice::SCHEDULE_EVIDENCE_OK 6/6 frames, defaults+selection+persistence asserted in both themes'
         exit 0
     }
@@ -588,7 +617,7 @@ if ($Mode -eq 'ScheduleEvidence') {
 }
 
 # ---------------------------------------------------------------------------
-# Mode Board (default) — the M-016 evidence set, advisory as before.
+# Board evidence set (M-016; advisory as before). Runs for Board and BoardOnly.
 # ---------------------------------------------------------------------------
 $captured = @()
 foreach ($theme in @('light', 'dark')) {
@@ -679,4 +708,23 @@ $summary = [pscustomobject]@{
 }
 $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outDir 'manifest.json') -Encoding utf8
 Write-Host "::notice::SETUP_SCREENS_CAPTURED=$($captured.Count)/6"
+
+# ---------------------------------------------------------------------------
+# Owner fix order (2026-12-04, image 13): the DEFAULT Board run ALSO produces the
+# strict schedule evidence (BoardOnly skips it). The pushing integration has no
+# workflows permission, so the existing advisory CI step is the vehicle: the six
+# schedule frames ride the same setup-screens upload, and the verdict travels as
+# annotations. A failure exits 1 — under continue-on-error that cannot redden the
+# job, but the step fails visibly and every failure is annotated.
+# ---------------------------------------------------------------------------
+if ($Mode -eq 'Board') {
+    $scheduleFailures = @(Invoke-ScheduleEvidencePass)
+    foreach ($failure in $scheduleFailures) { Write-Host "::error::SCHEDULE_EVIDENCE_FAIL $failure" }
+    if ($scheduleFailures.Count -eq 0) {
+        Write-Host '::notice::SCHEDULE_EVIDENCE_OK 6/6 frames, defaults+selection+persistence asserted in both themes'
+    } else {
+        exit 1
+    }
+}
+
 exit 0
