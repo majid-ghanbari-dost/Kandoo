@@ -4,6 +4,8 @@ Windows UI Automation (M-016 §2 step 5 / §3 delivery). This is NOT a pixel rep
 NOT a UI-mock: it launches the published exe, invokes the real buttons, reads the real
 demo-sms.log outbox, and screenshots the actual window bounds.
 
+Mode Board (default) — the M-016 board-evidence set
+----------------------------------------------------
 Per theme (light, dark):
   1. Reset per-user setup state (best effort) and force the wizard start page via the
      CI-only KANDOO_FORCE_SETUP=1 + KANDOO_THEME=<theme> env vars.
@@ -16,12 +18,37 @@ Per theme (light, dark):
 
 If the Hub cannot start (e.g. staging was skipped), step 2 will time out and the script
 writes the failure honestly to the manifest instead of fabricating a capture.
+
+Mode ScheduleEvidence — the acceptance lane for the owner fix order (2026-12-04, image 13)
+------------------------------------------------------------------------------------------
+The backup-schedule dropdown must SHOW the selected value in the CLOSED box:
+«روزانه» (daily) as the fresh default, «هفتگی» (weekly) after a real UIA selection,
+and the last SAVED value again after the app is closed and the wizard re-opened.
+STRICT: any missing capture, wrong UIA-read selection or wrong saved file fails the
+run (exit 1). Per theme (light, dark):
+  Phase A (fresh): reset state → launch → steps 1-2 → step 3:
+    - assert the closed ComboBox selection reads «روزانه» (UIA SelectionPattern);
+    - capture schedule-<theme>-daily-selected.png (closed menu);
+    - expand the combo, UIA-select the «هفتگی» item, let it close;
+    - assert the closed ComboBox now reads «هفتگی»;
+    - capture schedule-<theme>-weekly-selected.png (closed menu);
+    - invoke «ذخیره و ورود به برنامه» (the real save) and assert
+      kandoo.setup.v1.json carries backup_schedule = weekly; kill the app.
+  Phase B (re-entry / persistence): do NOT reset; delete only outbox\demo-sms.log so the
+  new demo code can be detected, launch the wizard again (KANDOO_FORCE_SETUP), walk
+  steps 1-3 again, assert the closed ComboBox still reads «هفتگی» (restored from the
+  saved file), capture schedule-<theme>-persisted-weekly.png; kill the app.
+  Everything real: same exe, same buttons, same save path as the owner's machine. Six
+  PNGs + schedule-evidence.json (assertions + hashes) land in artifacts/schedule-evidence.
 #>
 param(
+    [ValidateSet('Board', 'ScheduleEvidence')]
+    [string]$Mode = 'Board',
     [string]$AppDirectory = 'artifacts/Kandoo.App-win-x64',
     [string]$ArtifactDirectory = 'artifacts',
     [int]$Step2TimeoutSeconds = 90,
-    [int]$Step3TimeoutSeconds = 60
+    [int]$Step3TimeoutSeconds = 60,
+    [int]$SelectionTimeoutSeconds = 25
 )
 
 $ErrorActionPreference = 'Stop'
@@ -251,6 +278,318 @@ function Test-Step3Visible {
     return ($null -ne $combo -and -not $combo.Current.IsOffscreen -and $combo.Current.BoundingRectangle.Height -gt 0)
 }
 
+function Find-ComboBoxElement {
+    param($Root)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::ComboBox)
+    $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+}
+
+function Get-ComboBoxSelectionText {
+    # What the CLOSED ComboBox shows: the selected item's text via UIA SelectionPattern
+    # (the WinUI peer of the MAUI Picker). A null/empty return means the box is still on
+    # its placeholder — exactly the defect the owner reported (image 13).
+    param($ComboBox)
+    if ($null -eq $ComboBox) { return $null }
+    try {
+        $pattern = $ComboBox.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+        $selection = $pattern.GetSelection()
+        if ($null -ne $selection -and $selection.Count -gt 0) {
+            return [string]$selection[0].Current.Name
+        }
+    } catch { }
+    try {
+        # Fallback: the selected ListItem among the combo's children.
+        $itemCondition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::ListItem)
+        $items = $ComboBox.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCondition)
+        foreach ($item in $items) {
+            $selectionItem = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+            if ($selectionItem.IsSelected) { return [string]$item.Current.Name }
+        }
+    } catch { }
+    return $null
+}
+
+function Wait-ComboBoxSelectionText {
+    param([System.Diagnostics.Process]$Process, [string]$ExpectedName, [int]$TimeoutSeconds)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $lastSeen = $null
+    while ((Get-Date) -lt $deadline) {
+        $Process.Refresh()
+        if ($Process.HasExited) { break }
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $Process))
+        $combo = Find-ComboBoxElement -Root $root
+        $lastSeen = Get-ComboBoxSelectionText -ComboBox $combo
+        if ($lastSeen -eq $ExpectedName) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    Write-Host "SCHEDULE_WAIT_SELECTION expected='$ExpectedName' lastSeen='$lastSeen'"
+    return $false
+}
+
+function Select-ComboBoxItemByName {
+    # Real user path: expand the combo, UIA-select the item, the popup closes itself.
+    param([System.Diagnostics.Process]$Process, [string]$ItemName, [int]$TimeoutSeconds = 20)
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $Process))
+    $combo = Find-ComboBoxElement -Root $root
+    if ($null -eq $combo) { return $false }
+    try {
+        $expand = $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $expand.Expand()
+    } catch {
+        Write-Host "::warning::SCHEDULE_EXPAND_FAILED $($_.Exception.Message)"
+        return $false
+    }
+
+    $itemCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::ListItem)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        # The opened popup's items live in the window's XAML popup layer; search the whole
+        # window first, then the combo subtree (covers both popup hosting variants).
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $Process))
+        $found = $null
+        foreach ($item in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCondition)) {
+            if ($item.Current.Name -eq $ItemName -and -not $item.Current.IsOffscreen) { $found = $item; break }
+        }
+        if ($null -eq $found) {
+            foreach ($item in $combo.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCondition)) {
+                if ($item.Current.Name -eq $ItemName -and -not $item.Current.IsOffscreen) { $found = $item; break }
+            }
+        }
+        if ($null -ne $found) {
+            try {
+                $selectionItem = $found.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+                $selectionItem.Select()
+                try { $expand.Collapse() } catch { }   # no-op when the popup already closed
+                Start-Sleep -Milliseconds 800          # let the closed box re-render
+                return $true
+            } catch { }
+        }
+        Start-Sleep -Milliseconds 400
+    }
+    return $false
+}
+
+function Wait-Step3Visible {
+    param([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $Process.Refresh()
+        if ($Process.HasExited) { return $false }
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $Process))
+        if (Test-Step3Visible -Root $root) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
+function Read-SavedScheduleFromDisk {
+    # The file the wizard's «ذخیره و ورود به برنامه» writes (snake_case, atomic replace).
+    $path = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'kandoo.setup.v1.json'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+    try {
+        $json = Get-Content -LiteralPath $path -Raw -Encoding utf8 | ConvertFrom-Json
+        return [string]$json.backup_schedule
+    } catch {
+        return "unreadable: $($_.Exception.Message)"
+    }
+}
+
+function Remove-DemoSmsLogOnly {
+    # Phase B keeps kandoo.setup.v1.json (the whole point is re-reading it); only the demo
+    # log goes, so the fresh demo code of the new run can be detected unambiguously.
+    $log = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'outbox\demo-sms.log'
+    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+}
+
+if ($Mode -eq 'ScheduleEvidence') {
+    # ---------------------------------------------------------------------------
+    # STRICT acceptance lane for the owner fix order (2026-12-04, image 13). Any failure
+    # is recorded in schedule-evidence.json AND exits 1 — a missing or wrong frame is a
+    # red build, never a silent warning.
+    # ---------------------------------------------------------------------------
+    $scheduleDir = Join-Path $artifactDir 'schedule-evidence'
+    New-Item -ItemType Directory -Force -Path $scheduleDir | Out-Null
+    $failures = @()
+    $themeRecords = @()
+
+    foreach ($theme in @('light', 'dark')) {
+        $record = [ordered]@{
+            theme               = $theme
+            mode                = 'real app window driven by Windows UI Automation (scripts/Capture-SetupScreens.ps1 -Mode ScheduleEvidence); the frames are real renders of the shipped Setup step 3, not compositions'
+            default_selection   = $null   # expected: روزانه (fresh default, closed menu)
+            default_ok          = $false
+            weekly_selection    = $null   # expected: هفتگی after the real UIA selection
+            weekly_ok           = $false
+            saved_file_schedule = $null   # expected: weekly inside kandoo.setup.v1.json
+            saved_file_ok       = $false
+            persisted_selection = $null   # expected: هفتگی again after app restart + wizard re-entry
+            persisted_ok        = $false
+            files               = @()
+            warnings            = @()
+        }
+
+        $process = $null
+
+        # ---------------- Phase A: fresh run — default shown, real selection, real save ----------------
+        try {
+            Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            Reset-LocalSetupState
+
+            $env:KANDOO_THEME = $theme
+            $env:KANDOO_FORCE_SETUP = '1'
+            $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+            $windowHandle = Wait-AppWindow -Process $process -TimeoutSeconds 60
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($windowHandle)
+
+            $null = Fill-Step1Fields -Root $root -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789')
+            if (-not (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30)) {
+                throw 'phase A: send button not found/invoked'
+            }
+            $code = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
+            if ($null -eq $code) { throw "phase A: demo code never appeared in the outbox (Hub failed?)" }
+
+            $null = Invoke-Button -Root $root -Name 'پر کردن' -TimeoutSeconds 10
+            $null = Invoke-Button -Root $root -Name 'تأیید کد' -TimeoutSeconds 10
+            if (-not (Wait-Step3Visible -Process $process -TimeoutSeconds $Step3TimeoutSeconds)) {
+                throw 'phase A: step 3 (backup settings) never became visible'
+            }
+
+            # 1) The closed box must show a value the moment the step appears — the fresh
+            #    default is روزانه. The placeholder «برنامه را انتخاب کنید» counts as EMPTY.
+            $record.default_ok = Wait-ComboBoxSelectionText -Process $process -ExpectedName 'روزانه' -TimeoutSeconds $SelectionTimeoutSeconds
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
+            $combo = Find-ComboBoxElement -Root $root
+            $record.default_selection = Get-ComboBoxSelectionText -ComboBox $combo
+            if (-not $record.default_ok) { $failures += "$theme default selection: expected 'روزانه', saw '$($record.default_selection)'" }
+            $fileDaily = Capture-AppWindow -Process $process -Path (Join-Path $scheduleDir "schedule-$theme-daily-selected.png")
+            $record.files += [ordered]@{ name = $fileDaily.Name; assertion = 'default_closed_box=روزانه'; bytes = $fileDaily.Length; sha256 = (Get-FileHash -LiteralPath $fileDaily.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+            # 2) Open the dropdown, pick هفتگی like a user, let it close, then the closed
+            #    box must show هفتگی.
+            if (-not (Select-ComboBoxItemByName -Process $process -ItemName 'هفتگی')) {
+                throw "$theme phase A: could not UIA-select the هفتگی item"
+            }
+            $record.weekly_ok = Wait-ComboBoxSelectionText -Process $process -ExpectedName 'هفتگی' -TimeoutSeconds $SelectionTimeoutSeconds
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
+            $combo = Find-ComboBoxElement -Root $root
+            $record.weekly_selection = Get-ComboBoxSelectionText -ComboBox $combo
+            if (-not $record.weekly_ok) { $failures += "$theme weekly selection: expected 'هفتگی', saw '$($record.weekly_selection)'" }
+            $fileWeekly = Capture-AppWindow -Process $process -Path (Join-Path $scheduleDir "schedule-$theme-weekly-selected.png")
+            $record.files += [ordered]@{ name = $fileWeekly.Name; assertion = 'weekly_closed_box=هفتگی'; bytes = $fileWeekly.Length; sha256 = (Get-FileHash -LiteralPath $fileWeekly.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+            # 3) The real save: «ذخیره و ورود به برنامه» writes kandoo.setup.v1.json with
+            #    backup_schedule = weekly.
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
+            if (-not (Invoke-Button -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 20)) {
+                throw "$theme phase A: finish button not found/invoked"
+            }
+            Start-Sleep -Seconds 5   # the save is synchronous; the window then swaps to the main shell
+            $record.saved_file_schedule = Read-SavedScheduleFromDisk
+            $record.saved_file_ok = ($record.saved_file_schedule -eq 'weekly')
+            if (-not $record.saved_file_ok) { $failures += "$theme saved file: expected backup_schedule=weekly, saw '$($record.saved_file_schedule)'" }
+        }
+        catch {
+            $record.warnings += "phase A: $($_.Exception.Message)"
+            $failures += "$theme phase A: $($_.Exception.Message)"
+        }
+        finally {
+            if ($null -ne $process -and -not $process.HasExited) { try { $process.Kill($true) } catch { } }
+        }
+
+        # ---------------- Phase B: re-entry — the saved weekly must still be shown ----------------
+        # NO Reset-LocalSetupState here: kandoo.setup.v1.json from phase A is the input.
+        try {
+            Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            Remove-DemoSmsLogOnly
+
+            $env:KANDOO_THEME = $theme
+            $env:KANDOO_FORCE_SETUP = '1'
+            $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+            $windowHandle = Wait-AppWindow -Process $process -TimeoutSeconds 60
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($windowHandle)
+
+            $null = Fill-Step1Fields -Root $root -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789')
+            if (-not (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30)) {
+                throw 'phase B: send button not found/invoked'
+            }
+            $code = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
+            if ($null -eq $code) { throw "phase B: demo code never appeared in the outbox (Hub failed?)" }
+
+            $null = Invoke-Button -Root $root -Name 'پر کردن' -TimeoutSeconds 10
+            $null = Invoke-Button -Root $root -Name 'تأیید کد' -TimeoutSeconds 10
+            if (-not (Wait-Step3Visible -Process $process -TimeoutSeconds $Step3TimeoutSeconds)) {
+                throw 'phase B: step 3 (backup settings) never became visible'
+            }
+
+            # 4) The dropdown must come back with the LAST SAVED value: هفتگی.
+            $record.persisted_ok = Wait-ComboBoxSelectionText -Process $process -ExpectedName 'هفتگی' -TimeoutSeconds $SelectionTimeoutSeconds
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
+            $combo = Find-ComboBoxElement -Root $root
+            $record.persisted_selection = Get-ComboBoxSelectionText -ComboBox $combo
+            if (-not $record.persisted_ok) { $failures += "$theme persisted selection: expected 'هفتگی', saw '$($record.persisted_selection)'" }
+            $filePersisted = Capture-AppWindow -Process $process -Path (Join-Path $scheduleDir "schedule-$theme-persisted-weekly.png")
+            $record.files += [ordered]@{ name = $filePersisted.Name; assertion = 'persisted_closed_box=هفتگی (relaunch)'; bytes = $filePersisted.Length; sha256 = (Get-FileHash -LiteralPath $filePersisted.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+        }
+        catch {
+            $record.warnings += "phase B: $($_.Exception.Message)"
+            $failures += "$theme phase B: $($_.Exception.Message)"
+        }
+        finally {
+            if ($null -ne $process -and -not $process.HasExited) { try { $process.Kill($true) } catch { } }
+            Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
+            Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
+        }
+
+        $themeRecords += $record
+        $record | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $scheduleDir "schedule-$theme-manifest.json") -Encoding utf8
+    }
+
+    $expectedFrames = @(
+        'schedule-light-daily-selected.png',
+        'schedule-light-weekly-selected.png',
+        'schedule-light-persisted-weekly.png',
+        'schedule-dark-daily-selected.png',
+        'schedule-dark-weekly-selected.png',
+        'schedule-dark-persisted-weekly.png'
+    )
+    foreach ($frame in $expectedFrames) {
+        if (-not (Test-Path -LiteralPath (Join-Path $scheduleDir $frame) -PathType Leaf)) {
+            $failures += "missing evidence frame: $frame"
+        }
+    }
+
+    $overallResult = 'FAIL'
+    if ($failures.Count -eq 0) { $overallResult = 'PASS' }
+    $summary = [ordered]@{
+        result     = $overallResult
+        expected   = $expectedFrames
+        failures   = $failures
+        themes     = @('light', 'dark')
+        per_theme  = $themeRecords
+        mode       = 'real app window driven by Windows UI Automation; KANDOO_FORCE_SETUP relaunch proves persistence of the saved schedule'
+        note       = 'Strict lane (owner order 2026-12-04): closed-menu selection read via UIA SelectionPattern; a placeholder/empty box is a failure, not a warning.'
+    }
+    $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $scheduleDir 'schedule-evidence.json') -Encoding utf8
+
+    foreach ($failure in $failures) { Write-Host "::error::SCHEDULE_EVIDENCE_FAIL $failure" }
+    if ($failures.Count -eq 0) {
+        Write-Host '::notice::SCHEDULE_EVIDENCE_OK 6/6 frames, defaults+selection+persistence asserted in both themes'
+        exit 0
+    }
+    exit 1
+}
+
+# ---------------------------------------------------------------------------
+# Mode Board (default) — the M-016 evidence set, advisory as before.
+# ---------------------------------------------------------------------------
 $captured = @()
 foreach ($theme in @('light', 'dark')) {
     $prefix = "setup-$theme"
