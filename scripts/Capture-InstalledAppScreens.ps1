@@ -930,7 +930,18 @@ foreach ($theme in @('light', 'dark')) {
                     Start-Sleep -Seconds 1
                 }
                 if ($step3) {
-                    Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SetupStep3-$theme.png")) 'Setup step 3, backup'
+                    Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SetupStep3-$theme.png", "SetupBackupSchedule-$theme.png")) 'Setup step 3, backup'
+                    # Defect 13: the schedule is a visible radio group, so the CURRENT choice is
+                    # always readable in the closed state (no collapsed empty dropdown).
+                    try {
+                        $root3 = Get-AppRoot -Process $process
+                        $dailyEl = Find-ElementByName -Root $root3 -Name 'روزانه'
+                        $weeklyEl = Find-ElementByName -Root $root3 -Name 'هفتگی'
+                        $dOn = $null -ne $dailyEl -and -not $dailyEl.Current.IsOffscreen
+                        $wOn = $null -ne $weeklyEl -and -not $weeklyEl.Current.IsOffscreen
+                        Write-Host "EVIDENCE_BACKUP_SETUP $theme dailyVisible=$dOn weeklyVisible=$wOn"
+                        Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SetupBackupSchedule-$theme.png")) 'Setup backup schedule radio group (defect 13: choice visible)'
+                    } catch { Write-Host "EVIDENCE_BACKUP_SETUP failed: $($_.Exception.Message)" }
                 } else {
                     Write-Host "::warning::EVIDENCE step 3 (backup) not reached ($theme)"
                 }

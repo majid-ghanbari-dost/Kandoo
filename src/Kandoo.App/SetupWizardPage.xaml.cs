@@ -37,7 +37,11 @@ public partial class SetupWizardPage : ContentPage
         KandooTopBar.Attach(this);
         BackupPathEntry.Text = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
-        BackupSchedulePicker.SelectedIndex = 0;
+        // Defect 13: the visible radio group shows the current choice; restore a previously
+        // saved one so re-running setup does not silently reset it.
+        var savedSchedule = _configurationStore.Load()?.BackupSchedule;
+        BackupDailyRadioButton.IsChecked = savedSchedule != "weekly";
+        BackupWeeklyRadioButton.IsChecked = savedSchedule == "weekly";
 
         // Board (Setup.dc.html): inputs get a 1 px #C9B88E border that becomes 2 px honey while focused.
         WireFieldFocus(StoreNameEntry, StoreNameBorder);
@@ -482,12 +486,9 @@ public partial class SetupWizardPage : ContentPage
         if (_pendingToken is null || _hubBaseUrl is null) return;
         try
         {
-            var schedule = BackupSchedulePicker.SelectedIndex switch
-            {
-                0 => "daily",
-                1 => "weekly",
-                _ => null
-            };
+            var schedule = BackupWeeklyRadioButton.IsChecked ? "weekly"
+                : BackupDailyRadioButton.IsChecked ? "daily"
+                : null;
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
                 ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
             _configurationStore.Save(configuration);
