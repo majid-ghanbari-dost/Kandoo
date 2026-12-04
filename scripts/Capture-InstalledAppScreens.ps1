@@ -1362,7 +1362,36 @@ foreach ($theme in @('light', 'dark')) {
                         } catch { }
                         if ($backupOk -and $savedWeekly) {
                             Write-Host "EVIDENCE_INTERACTION_OK backup-weekly-$theme"
-                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackup-$theme.png")) 'Settings after backup schedule set to weekly (saved)'
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackup-$theme.png", "SettingsBackupPersisted-$theme.png")) 'Settings after backup schedule set to weekly (saved)'
+                            # Defect-13 persistence: leave Settings (rail خانه) and re-enter; the
+                            # restored radio must show the saved choice selected again.
+                            $rootNow = Get-AppRoot -Process $process
+                            if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
+                                [void](Test-WorkspaceRoot -Process $process -TimeoutSeconds 20)
+                                Start-Sleep -Seconds 1
+                                $rootNow = Get-AppRoot -Process $process
+                                if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به تنظیمات' -TimeoutSeconds 15) {
+                                    Start-Sleep -Seconds 2
+                                    $rootNow = Get-AppRoot -Process $process
+                                    $weeklyRadio = Find-ElementByName -Root $rootNow -Name 'هفتگی'
+                                    $weeklyOn = $false
+                                    try {
+                                        if ($null -ne $weeklyRadio) {
+                                            $tp = $weeklyRadio.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+                                            $weeklyOn = ($tp.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
+                                        }
+                                    } catch { }
+                                    if ($weeklyOn) {
+                                        Write-Host "EVIDENCE_INTERACTION_OK backup-weekly-persisted-$theme"
+                                        Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackupPersisted-$theme.png")) 'Settings re-entered: weekly still selected (persisted)'
+                                    } else { Record-InteractionFailure "backup-weekly-persisted-$theme" }
+                                    # Restore the default daily so the second theme pass and the
+                                    # final state are deterministic.
+                                    $rootNow = Get-AppRoot -Process $process
+                                    [void](Invoke-NamedElement -Root $rootNow -Name 'روزانه' -TimeoutSeconds 15)
+                                    Start-Sleep -Seconds 1
+                                } else { Record-InteractionFailure "backup-weekly-persisted-$theme" }
+                            } else { Record-InteractionFailure "backup-weekly-persisted-$theme" }
                         } else {
                             Write-Host "EVIDENCE_BACKUP_DETAIL picker=$($null -ne $picker) selected=$backupOk savedWeekly=$savedWeekly file=$settingsFile"
                             Record-InteractionFailure "backup-weekly-$theme"
