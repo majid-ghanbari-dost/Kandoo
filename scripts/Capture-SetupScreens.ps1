@@ -213,15 +213,37 @@ function Find-Button {
     $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
+# Every top-level window of the process (main frame + any open ComboBox popup).
+# Rooting a search at MainWindowHandle alone can land on the popup and hide the page.
+function Get-ProcessTopLevels {
+    param([System.Diagnostics.Process]$Process)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $Process.Id)
+    return [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Children, $condition)
+}
+
 function Invoke-Button {
-    param($Root, [string]$Name, [int]$TimeoutSeconds = 30)
+    param($Root, [System.Diagnostics.Process]$Process, [string]$Name, [int]$TimeoutSeconds = 30)
+    $nameCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        $button = Find-Button -Root $Root -Name $Name
-        if ($null -ne $button -and -not $button.Current.IsOffscreen) {
-            $pattern = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-            $pattern.Invoke()
-            return $true
+        if ($Process) {
+            foreach ($window in Get-ProcessTopLevels -Process $Process) {
+                $button = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCondition)
+                if ($null -ne $button -and -not $button.Current.IsOffscreen) {
+                    ($button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke()
+                    return $true
+                }
+            }
+        } else {
+            $button = Find-Button -Root $Root -Name $Name
+            if ($null -ne $button -and -not $button.Current.IsOffscreen) {
+                $pattern = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                $pattern.Invoke()
+                return $true
+            }
         }
         Start-Sleep -Milliseconds 500
     }
@@ -230,42 +252,44 @@ function Invoke-Button {
 
 # DEF-05 re-entry helper: the exact-name path above can miss the finish button
 # (below-the-fold IsOffscreen reporting, or a name variant after the ComboBox popup).
-# This relaxed pass dumps every button name it sees, scrolls the target into view when
-# ScrollItemPattern is supported, and invokes via InvokePattern or LegacyIAccessible.
+# This relaxed pass scans EVERY top-level window of the process, logs what it sees
+# (class + button count), scrolls the target into view when ScrollItemPattern is
+# supported, and invokes via InvokePattern or LegacyIAccessible.
 function Invoke-ButtonRelaxed {
-    param($Root, [string]$Name, [int]$TimeoutSeconds = 30)
+    param($Root, [System.Diagnostics.Process]$Process, [string]$Name, [int]$TimeoutSeconds = 30)
     $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::Button)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
-        $buttons = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
-        $names = @()
-        foreach ($button in $buttons) {
-            $names += $button.Current.Name
-            if (-not $button.Current.Name) { continue }
-            if ($button.Current.Name.Contains($Name) -or $Name.Contains($button.Current.Name)) {
-                try {
-                    $scroll = $button.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
-                    $scroll.ScrollIntoView()
-                } catch { } # the card may not be inside a scrollable container
-                try {
-                    ($button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke()
-                    Write-Host "::notice::DEF05_RELAXED_INVOKE='$($button.Current.Name)'"
-                    return $true
-                } catch {
+        $windows = if ($Process) { Get-ProcessTopLevels -Process $Process } else { @($Root) }
+        foreach ($window in $windows) {
+            $buttons = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+            Write-Host "::notice::DEF05_WINDOW class='$($window.Current.ClassName)' name='$($window.Current.Name)' buttons=$($buttons.Count)"
+            foreach ($button in $buttons) {
+                if (-not $button.Current.Name) { continue }
+                if ($button.Current.Name.Contains($Name) -or $Name.Contains($button.Current.Name)) {
                     try {
-                        ($button.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)).DoDefaultAction()
-                        Write-Host "::notice::DEF05_RELAXED_LEGACY_INVOKE='$($button.Current.Name)'"
+                        $scroll = $button.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
+                        $scroll.ScrollIntoView()
+                    } catch { } # the card may not be inside a scrollable container
+                    try {
+                        ($button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke()
+                        Write-Host "::notice::DEF05_RELAXED_INVOKE='$($button.Current.Name)'"
                         return $true
                     } catch {
-                        Write-Host "::warning::DEF05_INVOKE_FAILED on '$($button.Current.Name)': $($_.Exception.Message)"
+                        try {
+                            ($button.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)).DoDefaultAction()
+                            Write-Host "::notice::DEF05_RELAXED_LEGACY_INVOKE='$($button.Current.Name)'"
+                            return $true
+                        } catch {
+                            Write-Host "::warning::DEF05_INVOKE_FAILED on '$($button.Current.Name)': $($_.Exception.Message)"
+                        }
                     }
                 }
             }
         }
-        Write-Host "::notice::DEF05_BUTTONS_SEEN: $($names -join ' | ')"
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds 1000
     }
     return $false
 }
@@ -335,6 +359,24 @@ function Select-ComboBoxItem {
             try {
                 $selection = $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
                 $selection.Select()
+                # DEF-05: make sure the popup is actually closed before any later tree
+                # search — an open popup can steal MainWindowHandle and hide the page.
+                $popupClosed = $false
+                $collapseDeadline = (Get-Date).AddSeconds(3)
+                while ((Get-Date) -lt $collapseDeadline) {
+                    try {
+                        if ($expand.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+                            $popupClosed = $true
+                            break
+                        }
+                        $expand.Collapse()
+                    } catch {
+                        $popupClosed = $true # pattern gone = popup already closed
+                        break
+                    }
+                    Start-Sleep -Milliseconds 200
+                }
+                Write-Host "::notice::DEF05_POPUP_CLOSED=$popupClosed"
                 Start-Sleep -Milliseconds 800 # let the popup close before the capture
                 Write-Host "::notice::DEF05_SELECTED=$ItemName"
                 return $true
@@ -408,7 +450,7 @@ foreach ($theme in @('light', 'dark')) {
                 }
                 if ($step3Visible) {
                     # DEF-05 evidence 1 (owner img 13): the CLOSED dropdown on entry must
-                    # already contain the current value (saved choice, else «روزانه»).
+                    # already contain the current value (saved choice, else «روزانه»). 
                     $file3 = Capture-AppWindow -Process $process -Path (Join-Path $outDir "$prefix-step3.png")
                     $captured += $file3
                     $record.steps += 'step3'
@@ -429,9 +471,9 @@ foreach ($theme in @('light', 'dark')) {
                     # Re-acquire the root first (the ComboBox popup can leave a stale tree),
                     # then try the exact-name invoke, then the relaxed fallback.
                     $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
-                    $finished = Invoke-Button -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 8
+                    $finished = Invoke-Button -Root $root -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 8
                     if (-not $finished) {
-                        $finished = Invoke-ButtonRelaxed -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 20
+                        $finished = Invoke-ButtonRelaxed -Root $root -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 20
                     }
                     if (-not $finished) {
                         $record.warnings += 'FINISH button not found; re-entry evidence skipped'
@@ -447,8 +489,8 @@ foreach ($theme in @('light', 'dark')) {
                             if (-not $filled) {
                                 $record.warnings += 're-entry: could not set step-1 fields via UIA'
                             } else {
-                                $sent = Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 8
-                                if (-not $sent) { $sent = Invoke-ButtonRelaxed -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 20 }
+                                $sent = Invoke-Button -Root $root -Process $process -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 8
+                                if (-not $sent) { $sent = Invoke-ButtonRelaxed -Root $root -Process $process -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 20 }
                                 if (-not $sent) {
                                     $record.warnings += 're-entry: SEND button not found/invoked'
                                 } else {
