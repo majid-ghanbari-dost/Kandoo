@@ -228,6 +228,48 @@ function Invoke-Button {
     return $false
 }
 
+# DEF-05 re-entry helper: the exact-name path above can miss the finish button
+# (below-the-fold IsOffscreen reporting, or a name variant after the ComboBox popup).
+# This relaxed pass dumps every button name it sees, scrolls the target into view when
+# ScrollItemPattern is supported, and invokes via InvokePattern or LegacyIAccessible.
+function Invoke-ButtonRelaxed {
+    param($Root, [string]$Name, [int]$TimeoutSeconds = 30)
+    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $buttons = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+        $names = @()
+        foreach ($button in $buttons) {
+            $names += $button.Current.Name
+            if (-not $button.Current.Name) { continue }
+            if ($button.Current.Name.Contains($Name) -or $Name.Contains($button.Current.Name)) {
+                try {
+                    $scroll = $button.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern)
+                    $scroll.ScrollIntoView()
+                } catch { } # the card may not be inside a scrollable container
+                try {
+                    ($button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke()
+                    Write-Host "::notice::DEF05_RELAXED_INVOKE='$($button.Current.Name)'"
+                    return $true
+                } catch {
+                    try {
+                        ($button.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)).DoDefaultAction()
+                        Write-Host "::notice::DEF05_RELAXED_LEGACY_INVOKE='$($button.Current.Name)'"
+                        return $true
+                    } catch {
+                        Write-Host "::warning::DEF05_INVOKE_FAILED on '$($button.Current.Name)': $($_.Exception.Message)"
+                    }
+                }
+            }
+        }
+        Write-Host "::notice::DEF05_BUTTONS_SEEN: $($names -join ' | ')"
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
 function Reset-LocalSetupState {
     $localAppData = [Environment]::GetFolderPath('LocalApplicationData')
     foreach ($file in 'kandoo.setup.v1.json', 'kandoo.device-token.v1.json', 'kandoo.hub-url.v1.txt', 'kandoo.local-profile.role.v1') {
@@ -366,7 +408,7 @@ foreach ($theme in @('light', 'dark')) {
                 }
                 if ($step3Visible) {
                     # DEF-05 evidence 1 (owner img 13): the CLOSED dropdown on entry must
-                    # already contain the current value (saved choice, else «روزانه»). 
+                    # already contain the current value (saved choice, else «روزانه»).
                     $file3 = Capture-AppWindow -Process $process -Path (Join-Path $outDir "$prefix-step3.png")
                     $captured += $file3
                     $record.steps += 'step3'
@@ -384,7 +426,14 @@ foreach ($theme in @('light', 'dark')) {
 
                     # DEF-05 evidence 3: finishing persists the picked schedule; a fresh
                     # wizard run (no state reset) must show the saved choice in the box.
-                    if (-not (Invoke-Button -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 20)) {
+                    # Re-acquire the root first (the ComboBox popup can leave a stale tree),
+                    # then try the exact-name invoke, then the relaxed fallback.
+                    $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
+                    $finished = Invoke-Button -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 8
+                    if (-not $finished) {
+                        $finished = Invoke-ButtonRelaxed -Root $root -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 20
+                    }
+                    if (-not $finished) {
                         $record.warnings += 'FINISH button not found; re-entry evidence skipped'
                     } else {
                         Start-Sleep -Seconds 5 # the app saves kandoo.setup.v1.json and swaps to the main workspace
@@ -397,9 +446,12 @@ foreach ($theme in @('light', 'dark')) {
                             $filled = Fill-Step1Fields -Root $root -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789')
                             if (-not $filled) {
                                 $record.warnings += 're-entry: could not set step-1 fields via UIA'
-                            } elseif (-not (Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30)) {
-                                $record.warnings += 're-entry: SEND button not found/invoked'
                             } else {
+                                $sent = Invoke-Button -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 8
+                                if (-not $sent) { $sent = Invoke-ButtonRelaxed -Root $root -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 20 }
+                                if (-not $sent) {
+                                    $record.warnings += 're-entry: SEND button not found/invoked'
+                                } else {
                                 Start-Sleep -Seconds 4
                                 $code2 = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
                                 if ($null -eq $code2) {
@@ -424,6 +476,7 @@ foreach ($theme in @('light', 'dark')) {
                                     } else {
                                         $record.warnings += 're-entry: step 3 did not become visible'
                                     }
+                                }
                                 }
                             }
                         }
