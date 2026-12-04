@@ -6,6 +6,9 @@ using Xunit;
 namespace Kandoo.App.Tests;
 
 // Synthetic identities and temporary directories only; no real SMS or backup.
+// Ported onto the post-#100 rebuilt wizard's SetupDemoVerification API (Send returns
+// void; the on-screen code is read from CurrentDemoCode), per the LIVE-HANDOFF round-8
+// C-WIN-A order to carry M-015 behavior-only onto the rebuilt wizard.
 public sealed class SetupWizardM015Tests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "kandoo-m015-" + Guid.NewGuid());
@@ -19,14 +22,16 @@ public sealed class SetupWizardM015Tests : IDisposable
         Assert.True(CustomerPhone.TryNormalize("۰۹۱۲۳۴۵۶۷۸۹", out _));
 
         var verification = new SetupDemoVerification(Path.Combine(_root, "outbox"));
-        var firstCode = verification.Send("09123456789");
-        Assert.Equal(6, firstCode.Length);
+        verification.Send("09123456789");
+        var firstCode = verification.CurrentDemoCode;
+        Assert.Equal(6, firstCode!.Length);
         Assert.Contains(firstCode, File.ReadAllText(Path.Combine(_root, "outbox", "demo-sms.log")));
         Assert.False(verification.Verify(firstCode == "000000" ? "111111" : "000000"));
-        var resentCode = verification.Send("09123456789");
-        Assert.Contains(resentCode, File.ReadAllLines(Path.Combine(_root, "outbox", "demo-sms.log"))[^1]);
-        Assert.True(verification.Verify(resentCode));
-        Assert.False(verification.Verify(resentCode));
+        verification.Send("09123456789");
+        var resentCode = verification.CurrentDemoCode;
+        Assert.Contains(resentCode!, File.ReadAllLines(Path.Combine(_root, "outbox", "demo-sms.log"))[^1]);
+        Assert.True(verification.Verify(resentCode!));
+        Assert.False(verification.Verify(resentCode!));
 
         var store = new SetupConfigurationStore(Path.Combine(_root, "app"));
         var config = SetupConfiguration.Create("Fictional Shop", "Fictional Manager", "09123456789", backupPath, "weekly");
