@@ -800,6 +800,132 @@ function Test-Step3Visible {
     return ($null -ne $combo -and -not $combo.Current.IsOffscreen -and $combo.Current.BoundingRectangle.Height -gt 0)
 }
 
+# Defect-13: the MAUI RadioButton exposes SelectionItemPattern (IsSelected), NOT TogglePattern —
+# reading ToggleState on a radio always yields Off.
+function Get-RadioIsSelected {
+    param($Root, [string]$Name)
+    $el = Find-ElementByName -Root $Root -Name $Name
+    if ($null -eq $el) { return $false }
+    try {
+        $sp = $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        return [bool]$sp.Current.IsSelected
+    } catch { return $false }
+}
+
+# Defect-13 (PO): REAL exit + relaunch persistence on the Setup Wizard itself (NOT Settings).
+# The config is only written on Finish, so each pass runs the real setup path (send/verify/
+# finish) to persist the chosen schedule, closes the app, then re-opens the wizard
+# (KANDOO_FORCE_SETUP=1) and asserts the restored radio. Pass 'daily' is left as the default;
+# pass 'weekly' clicks «هفتگی» before finishing.
+function Test-SetupPersist {
+    param(
+        [string]$Theme,
+        [string]$ChoiceLabel,      # «روزانه» or «هفتگی» — the radio that must be selected on re-open
+        [string]$EvidenceTag,      # daily | weekly
+        [bool]$ClickWeeklyBeforeFinish  # true => choose «هفتگی» on the first run before finishing
+    )
+    $tag = "setup-persist-$EvidenceTag-$Theme"
+    $ok = $false
+    try {
+        Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+
+        # -- run 1: real setup path, choose the schedule, finish (this saves the config) -------
+        $env:KANDOO_THEME = $Theme
+        $env:KANDOO_FORCE_SETUP = '1'
+        $p1 = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+        $script:CurrentProcess = $p1
+        [void](Wait-AppWindow -Process $p1 -TimeoutSeconds 60)
+        $root1 = Get-AppRoot -Process $p1
+        [void](Fill-Step1Fields -Root $root1 -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789'))
+        if (Invoke-Button -Root $root1 -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30) {
+            for ($r = 0; $r -lt 3; $r++) {
+                $adv = $false
+                for ($w = 0; $w -lt 6; $w++) { Start-Sleep -Seconds 3; $rc = Get-AppRoot -Process $p1; if (Test-ElementExists -Root $rc -Name 'پر کردن') { $adv = $true; break } }
+                if ($adv) { break }
+                [void](Invoke-Button -Root (Get-AppRoot -Process $p1) -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 10)
+            }
+            $code = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
+            if ($null -eq $code) {
+                [void](Invoke-Button -Root (Get-AppRoot -Process $p1) -Name 'ارسال دوباره کد نمایشی' -TimeoutSeconds 10)
+                Start-Sleep -Seconds 2
+                $code = Wait-DemoCodeInOutbox -TimeoutSeconds 30
+            }
+            if ($null -ne $code) {
+                [void](Invoke-Button -Root (Get-AppRoot -Process $p1) -Name 'پر کردن' -TimeoutSeconds 10)
+                [void](Invoke-Button -Root (Get-AppRoot -Process $p1) -Name 'تأیید کد' -TimeoutSeconds 10)
+                $step3ok = $false
+                $deadline = (Get-Date).AddSeconds($Step3TimeoutSeconds)
+                while ((Get-Date) -lt $deadline) {
+                    $p1.Refresh(); if ($p1.HasExited) { break }
+                    $root1 = Get-AppRoot -Process $p1
+                    if (Test-Step3Visible -Root $root1) { $step3ok = $true; break }
+                    Start-Sleep -Seconds 1
+                }
+                if ($step3ok -and $ClickWeeklyBeforeFinish) {
+                    $root1 = Get-AppRoot -Process $p1
+                    [void](Invoke-NamedElement -Root $root1 -Name 'هفتگی' -TimeoutSeconds 15)
+                    Start-Sleep -Seconds 1
+                }
+                if ($step3ok) {
+                    [void](Invoke-Button -Root (Get-AppRoot -Process $p1) -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30)
+                    Start-Sleep -Seconds 2
+                }
+            }
+        }
+        if (-not $p1.HasExited) { try { $p1.Kill($true) } catch { } }
+        Start-Sleep -Seconds 2
+
+        # -- run 2: re-open the wizard (exit + relaunch); assert the saved choice restored ------
+        $p2 = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+        $script:CurrentProcess = $p2
+        [void](Wait-AppWindow -Process $p2 -TimeoutSeconds 60)
+        $root2 = Get-AppRoot -Process $p2
+        [void](Fill-Step1Fields -Root $root2 -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789'))
+        [void](Invoke-Button -Root $root2 -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30)
+        for ($r = 0; $r -lt 3; $r++) {
+            $adv = $false
+            for ($w = 0; $w -lt 6; $w++) { Start-Sleep -Seconds 3; $rc = Get-AppRoot -Process $p2; if (Test-ElementExists -Root $rc -Name 'پر کردن') { $adv = $true; break } }
+            if ($adv) { break }
+            [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 10)
+        }
+        $code2 = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
+        if ($null -eq $code2) {
+            [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'ارسال دوباره کد نمایشی' -TimeoutSeconds 10)
+            Start-Sleep -Seconds 2
+            $code2 = Wait-DemoCodeInOutbox -TimeoutSeconds 30
+        }
+        if ($null -ne $code2) {
+            [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'پر کردن' -TimeoutSeconds 10)
+            [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'تأیید کد' -TimeoutSeconds 10)
+            $deadline = (Get-Date).AddSeconds($Step3TimeoutSeconds)
+            while ((Get-Date) -lt $deadline) {
+                $p2.Refresh(); if ($p2.HasExited) { break }
+                $root2 = Get-AppRoot -Process $p2
+                if (Test-Step3Visible -Root $root2) {
+                    $dailySel = Get-RadioIsSelected -Root $root2 -Name 'روزانه'
+                    $weeklySel = Get-RadioIsSelected -Root $root2 -Name 'هفتگی'
+                    $expectedSelected = ($ChoiceLabel -eq 'هفتگی') ? $weeklySel : $dailySel
+                    Write-Host "EVIDENCE_SETUP_PERSIST $Theme choice=$EvidenceTag dailySelected=$dailySel weeklySelected=$weeklySel"
+                    if ($expectedSelected) {
+                        $ok = $true
+                        Write-Host "EVIDENCE_INTERACTION_OK $tag"
+                        Add-Image (Capture-AppWindow -Process $p2 -Path (Join-Path $outDir "SetupPersist-$EvidenceTag-$Theme.png")) "Setup re-opened after exit: $ChoiceLabel still selected (persisted)"
+                    }
+                    break
+                }
+                Start-Sleep -Seconds 1
+            }
+        }
+        if (-not $p2.HasExited) { try { $p2.Kill($true) } catch { } }
+        Start-Sleep -Seconds 1
+    } catch {
+        Write-Host "::warning::EVIDENCE setup-persist-$EvidenceTag-$Theme error: $($_.Exception.Message)"
+    }
+    if (-not $ok) { Record-InteractionFailure $tag }
+    return $ok
+}
+
 $workArea = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 Write-Host "EVIDENCE_WORKING_AREA $($workArea.Width)x$($workArea.Height)"
 
@@ -1422,6 +1548,14 @@ foreach ($theme in @('light', 'dark')) {
         } catch { }
         Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
         Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
+
+        # Defect-13 (PO acceptance): REAL Setup-wizard exit + relaunch persistence for BOTH
+        # choices, in THIS theme. Each pass finishes the real setup path to persist the choice,
+        # closes the app, then re-opens the wizard and asserts the restored radio is selected.
+        [void](Test-SetupPersist -Theme $theme -ChoiceLabel 'روزانه' -EvidenceTag 'daily'  -ClickWeeklyBeforeFinish:$false)
+        [void](Test-SetupPersist -Theme $theme -ChoiceLabel 'هفتگی' -EvidenceTag 'weekly' -ClickWeeklyBeforeFinish:$true)
+        Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
+        Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
     }
     Save-AppDiagnostics -DestinationDir (Join-Path $outDir 'diagnostics') -Phase $theme
 }
@@ -1641,6 +1775,8 @@ foreach ($theme in @('light', 'dark')) {
     }
     $expected += "AccountingPro-$theme.png", "ImportDialog-$theme.png", "SettingsBackup-$theme.png"
     $expected += "ReviewLoaded-$theme.png", "Back-$theme.png", "Home-$theme.png"
+    # Defect-13 PO: Setup-wizard exit/relaunch persistence, both choices.
+    $expected += "SetupPersist-daily-$theme.png", "SetupPersist-weekly-$theme.png"
 }
 $expected += 'Theme-Default-Light.png', 'Theme-Persist-DarkSelected.png', 'Theme-Persisted-Dark.png', 'Theme-Persisted-Light.png'
 $expected += 'Icon-SetupExe.png', 'Icon-AppExe.png', 'Icon-Shortcut.png', 'Icon-WindowTitleBar.png', 'Icon-Taskbar.png'
