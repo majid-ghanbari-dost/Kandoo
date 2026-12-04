@@ -36,7 +36,17 @@ public partial class SetupWizardPage : ContentPage
         InitializeComponent();
         BackupPathEntry.Text = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
-        BackupSchedulePicker.SelectedIndex = 0;
+
+        // Owner order (2026-12-04, image 13 — dropdown showed the placeholder, not the
+        // selection): do NOT set BackupSchedulePicker.SelectedIndex here. The picker sits
+        // in Step3Panel, which is IsVisible=False at construction time; on Windows the
+        // MAUI Picker handler wires SelectedIndex BEFORE the native ComboBox items, and
+        // assigning the items resets the native selection, so the box kept showing the
+        // «برنامه را انتخاب کنید» placeholder even though SelectedIndex was 0. The
+        // selection is applied when the control is actually loaded and re-applied every
+        // time step 3 becomes visible (ApplySavedBackupSchedule), which also restores the
+        // last SAVED schedule on re-entry.
+        BackupSchedulePicker.Loaded += OnBackupSchedulePickerLoaded;
 
         // Board (Setup.dc.html): inputs get a 1 px #C9B88E border that becomes 2 px honey while focused.
         WireFieldFocus(StoreNameEntry, StoreNameBorder);
@@ -195,7 +205,42 @@ public partial class SetupWizardPage : ContentPage
     private void AdvanceToStep3()
     {
         SetStep(3);
+        // Owner order (2026-12-04): the dropdown must show the current value the moment
+        // the backup step appears — never the placeholder. Applying AFTER the panel became
+        // visible is what makes the native ComboBox render the selected item text.
+        ApplySavedBackupSchedule();
         ShowStatus("مرحله ۳: مسیر و برنامه پشتیبان را انتخاب کنید.");
+    }
+
+    /// <summary>Fires when the picker handler exists (items already applied by then),
+    /// so setting the index here actually renders in the closed box.</summary>
+    private void OnBackupSchedulePickerLoaded(object? sender, EventArgs e)
+        => ApplySavedBackupSchedule();
+
+    /// <summary>
+    /// Shows the current schedule in the dropdown: the last SAVED selection when one exists
+    /// ("weekly" → «هفتگی»), otherwise the «روزانه» default — the box is never left on the
+    /// placeholder. Idempotent; re-applied on every entry to step 3 so re-entering the
+    /// backup settings still shows the saved value.
+    /// </summary>
+    private void ApplySavedBackupSchedule()
+    {
+        string? savedSchedule = null;
+        try
+        {
+            // Load() returns null for a missing/corrupt file; it never throws.
+            savedSchedule = _configurationStore.Load()?.BackupSchedule;
+        }
+        catch
+        {
+            // A broken local file must never break first run; keep the daily default.
+        }
+
+        var index = SetupConfiguration.ScheduleIndexOf(savedSchedule);
+        if (BackupSchedulePicker.SelectedIndex != index)
+        {
+            BackupSchedulePicker.SelectedIndex = index;
+        }
     }
 
     private void UpdateDemoCodeChip()
@@ -385,7 +430,7 @@ public partial class SetupWizardPage : ContentPage
         var bootstrapProof = Guid.NewGuid().ToString("D");
 
         // C-95: Pick a free random localhost port so this run never binds to a
-        // port already held by a Hub from an earlier click/test with a
+        // port already held by a Hub from a previous click/test with a
         // different proof.
         var hubPort = GetFreePort();
         _hubBaseUrl = $"http://localhost:{hubPort}";
@@ -469,12 +514,7 @@ public partial class SetupWizardPage : ContentPage
         if (_pendingToken is null || _hubBaseUrl is null) return;
         try
         {
-            var schedule = BackupSchedulePicker.SelectedIndex switch
-            {
-                0 => "daily",
-                1 => "weekly",
-                _ => null
-            };
+            var schedule = SetupConfiguration.ScheduleAt(BackupSchedulePicker.SelectedIndex);
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
                 ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
             _configurationStore.Save(configuration);
