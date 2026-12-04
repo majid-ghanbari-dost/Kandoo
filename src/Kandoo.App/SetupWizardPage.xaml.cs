@@ -22,7 +22,6 @@ public partial class SetupWizardPage : ContentPage
     private LocalUserProfile? _shopProfile;
     private DeviceTokenRecord? _pendingToken;
     private Task? _setupTask;
-    private string? _demoCode;
     private readonly SetupDemoVerification _verification = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox"));
 
@@ -38,165 +37,307 @@ public partial class SetupWizardPage : ContentPage
         BackupPathEntry.Text = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
         BackupSchedulePicker.SelectedIndex = 0;
-        UpdateStepVisibility();
-        StatusLabel.Text = "مرحله ۱: نام فروشگاه را وارد کنید.";
+
+        // Board (Setup.dc.html): inputs get a 1 px #C9B88E border that becomes 2 px honey while focused.
+        WireFieldFocus(StoreNameEntry, StoreNameBorder);
+        WireFieldFocus(ManagerNameEntry, ManagerNameBorder);
+        WireFieldFocus(ManagerPhoneEntry, ManagerPhoneBorder);
+        WireFieldFocus(DemoCodeEntry, DemoCodeBorder);
+        WireFieldFocus(BackupPathEntry, BackupPathBorder);
+
+        SetStep(1);
     }
 
-    private void UpdateStepVisibility()
-    {
-        Step1Panel.IsVisible = true;
-        Step2Panel.IsVisible = false;
-        Step3Panel.IsVisible = false;
+    private static readonly Color HoneyColor = Color.FromArgb("#F2A900");
+    private static readonly Color WaxColor = Color.FromArgb("#F5E9C8");
+    private static readonly Color GreenColor = Color.FromArgb("#256B43");
+    private static readonly Color InkColor = Color.FromArgb("#2B1D0E");
+    private static readonly Color CreamColor = Color.FromArgb("#FFF8E7");
+    private static readonly Color MutedColor = Color.FromArgb("#6B5A3E");
 
-        Step1Label.TextColor = Colors.Black;
-        Step2Label.TextColor = Colors.Gray;
-        Step3Label.TextColor = Colors.Gray;
+    // Dark counterparts (M-016 keeps dark mode). The boards define no dark values;
+    // these mirror the Dark* tokens in DesignTokens.xaml and are contrast-tested.
+    private static readonly Color DarkWaxColor = Color.FromArgb("#3D3225");
+    private static readonly Color DarkTextColor = Color.FromArgb("#F4EBDD");
+    private static readonly Color DarkMutedColor = Color.FromArgb("#B9AC93");
+    private static readonly Color DarkMutedDeepColor = Color.FromArgb("#CDBC9F");
+    private static readonly Color DarkBorderColor = Color.FromArgb("#4A3E31");
+    private static readonly Color DarkReviewColor = Color.FromArgb("#F19B6C");
+    private static readonly Color LightBorderStrongColor = Color.FromArgb("#C9B88E");
+    private static readonly Color ReviewLightColor = Color.FromArgb("#9A3B0A");
+    private static readonly Color MutedDeepLightColor = Color.FromArgb("#5A4630");
+
+    private static bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    private static Color ThemedUpcomingCircle => IsDark ? DarkWaxColor : WaxColor;
+    private static Color ThemedUpcomingText => IsDark ? DarkMutedColor : MutedColor;
+    private static Color ThemedBodyText => IsDark ? DarkTextColor : InkColor;
+    private static Color ThemedRestingStroke => IsDark ? DarkBorderColor : LightBorderStrongColor;
+    private static Color ThemedErrorText => IsDark ? DarkReviewColor : ReviewLightColor;
+    private static Color ThemedStatusMuted => IsDark ? DarkMutedDeepColor : MutedDeepLightColor;
+
+    private static readonly string[] PersianDigits = { "۱", "۲", "۳" };
+
+    private static void WireFieldFocus(Entry entry, Border border)
+    {
+        entry.Focused += (_, _) =>
+        {
+            border.Stroke = HoneyColor;
+            border.StrokeThickness = 2;
+        };
+        entry.Unfocused += (_, _) =>
+        {
+            border.Stroke = ThemedRestingStroke;
+            border.StrokeThickness = 1;
+        };
+    }
+
+    /// <summary>Shows step <paramref name="step"/> (1-based) and paints the stepper (spec §2):
+    /// done = green with check, active = honey with ink number, upcoming = wax outline.</summary>
+    private void SetStep(int step)
+    {
+        Step1Panel.IsVisible = step == 1;
+        Step2Panel.IsVisible = step == 2;
+        Step3Panel.IsVisible = step == 3;
+
+        var circles = new[] { Step1Circle, Step2Circle, Step3Circle };
+        var numbers = new[] { Step1Number, Step2Number, Step3Number };
+        var captions = new[] { Step1Caption, Step2Caption, Step3Caption };
+        for (var i = 0; i < 3; i++)
+        {
+            var n = i + 1;
+            if (n < step) // done
+            {
+                circles[i].BackgroundColor = GreenColor;
+                circles[i].StrokeThickness = 0;
+                numbers[i].Text = "✓";
+                numbers[i].TextColor = CreamColor;
+                numbers[i].FontFamily = "Vazirmatn-Bold";
+                captions[i].TextColor = ThemedBodyText;
+                captions[i].FontFamily = "Vazirmatn-Bold";
+            }
+            else if (n == step) // active
+            {
+                circles[i].BackgroundColor = HoneyColor;
+                circles[i].StrokeThickness = 0;
+                numbers[i].Text = PersianDigits[i];
+                numbers[i].TextColor = InkColor;
+                numbers[i].FontFamily = "Vazirmatn-Bold";
+                captions[i].TextColor = ThemedBodyText;
+                captions[i].FontFamily = "Vazirmatn-Bold";
+            }
+            else // upcoming
+            {
+                circles[i].BackgroundColor = ThemedUpcomingCircle;
+                circles[i].StrokeThickness = 0;
+                numbers[i].Text = PersianDigits[i];
+                numbers[i].TextColor = ThemedUpcomingText;
+                numbers[i].FontFamily = "Vazirmatn";
+                captions[i].TextColor = ThemedUpcomingText;
+                captions[i].FontFamily = "Vazirmatn";
+            }
+        }
+    }
+
+    private void ShowStatus(string message, bool isError = false)
+    {
+        StatusLabel.Text = message;
+        StatusLabel.TextColor = isError ? ThemedErrorText : ThemedStatusMuted;
+        StatusLabel.IsVisible = true;
+    }
+
+    private static Color ThemedDisabledBackground => IsDark ? DarkWaxColor : WaxColor;
+
+    /// <summary>Spec §2: disabled state is visibly lighter (wax fill, muted text).</summary>
+    private static void ShowButtonDisabledVisual(Button button)
+    {
+        button.BackgroundColor = ThemedDisabledBackground;
+        button.TextColor = ThemedUpcomingText;
+        button.BorderColor = ThemedDisabledBackground;
+        button.BorderWidth = 0;
+    }
+
+    private static void ShowButtonEnabledVisual(Button button, bool isWizardPrimary)
+    {
+        if (isWizardPrimary)
+        {
+            button.BackgroundColor = HoneyColor;
+            button.TextColor = InkColor;
+            button.BorderWidth = 0;
+        }
+        else
+        {
+            button.BackgroundColor = Colors.Transparent;
+            button.TextColor = ThemedBodyText;
+            button.BorderColor = ThemedBodyText;
+            button.BorderWidth = 1;
+        }
+    }
+
+    private void SetFieldError(Label error, string message)
+    {
+        error.Text = message;
+        error.IsVisible = true;
+    }
+
+    private static void ClearFieldError(Label error)
+    {
+        error.Text = string.Empty;
+        error.IsVisible = false;
     }
 
     private void AdvanceToStep2()
     {
-        Step1Panel.IsVisible = false;
-        Step2Panel.IsVisible = true;
-        Step3Panel.IsVisible = false;
-
-        Step1Label.TextColor = Colors.Gray;
-        Step2Label.TextColor = Colors.Black;
-        Step3Label.TextColor = Colors.Gray;
-
-        StatusLabel.Text = "مرحله ۲: کد نمایشی را وارد کنید.";
+        SetStep(2);
+        UpdateDemoCodeChip();
+        ShowStatus("مرحله ۲: کد نمایشی را وارد کنید.");
     }
 
     private void AdvanceToStep3()
     {
-        Step1Panel.IsVisible = false;
-        Step2Panel.IsVisible = false;
-        Step3Panel.IsVisible = true;
-
-        Step1Label.TextColor = Colors.Gray;
-        Step2Label.TextColor = Colors.Gray;
-        Step3Label.TextColor = Colors.Black;
-
-        StatusLabel.Text = "مرحله ۳: مسیر و برنامه پشتیبان را انتخاب کنید.";
+        SetStep(3);
+        ShowStatus("مرحله ۳: مسیر و برنامه پشتیبان را انتخاب کنید.");
     }
 
-    private async void OnStartShopClicked(object? sender, EventArgs e)
+    private void UpdateDemoCodeChip()
     {
-        StoreNameError.Text = string.IsNullOrWhiteSpace(StoreNameEntry.Text) ? "نام فروشگاه را وارد کنید." : string.Empty;
-        ManagerNameError.Text = string.IsNullOrWhiteSpace(ManagerNameEntry.Text) ? "نام مدیر را وارد کنید." : string.Empty;
-        ManagerPhoneError.Text = CustomerPhone.TryNormalize(ManagerPhoneEntry.Text, out _) ? string.Empty : "شماره موبایل معتبر وارد کنید.";
-        StoreNameError.IsVisible = StoreNameError.Text.Length > 0;
-        ManagerNameError.IsVisible = ManagerNameError.Text.Length > 0;
-        ManagerPhoneError.IsVisible = ManagerPhoneError.Text.Length > 0;
-        if (StoreNameError.IsVisible || ManagerNameError.IsVisible || ManagerPhoneError.IsVisible)
+        var code = _verification.CurrentDemoCode;
+        DemoCodeText.Text = code ?? "······";
+        DemoCodeChip.IsVisible = true;
+    }
+
+    private void OnStartShopClicked(object? sender, EventArgs e)
+    {
+        ClearFieldError(StoreNameError);
+        ClearFieldError(ManagerNameError);
+        ClearFieldError(ManagerPhoneError);
+
+        var storeName = StoreNameEntry.Text?.Trim() ?? string.Empty;
+        var managerName = ManagerNameEntry.Text?.Trim() ?? string.Empty;
+        var managerPhone = ManagerPhoneEntry.Text?.Trim() ?? string.Empty;
+
+        var hasError = false;
+        if (string.IsNullOrWhiteSpace(storeName))
         {
-            StatusLabel.Text = "اطلاعات مشخص‌شده را اصلاح کنید.";
+            SetFieldError(StoreNameError, "نام فروشگاه را وارد کنید.");
+            hasError = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(managerName))
+        {
+            SetFieldError(ManagerNameError, "نام مدیر را وارد کنید.");
+            hasError = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(managerPhone))
+        {
+            SetFieldError(ManagerPhoneError, "شماره موبایل مدیر را وارد کنید.");
+            hasError = true;
+        }
+
+        if (hasError)
+        {
+            ShowStatus("موارد مشخص‌شده را کامل کنید.", isError: true);
             return;
         }
 
-        StartShopButton.IsEnabled = false;
-        Step1Progress.IsVisible = true;
-        Step1Progress.IsRunning = true;
-        Step1ProgressText.IsVisible = true;
-        StatusLabel.Text = "در حال آماده‌سازی فروشگاه…";
         try
         {
-            // Yield so the progress indicator is painted before the local outbox and process work.
-            await Task.Yield();
-            _demoCode = _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
-            DemoCodeLabel.Text = "کد نمایشی: " + _demoCode;
-            DemoCodeFeedback.Text = string.Empty;
-            DemoCodeEntry.Text = string.Empty;
+            _verification.Send(managerPhone);
             _lastError = null;
             CopyReportButton.IsVisible = false;
-            // Async Hub startup keeps the UI responsive while step 1 shows progress.
+            AdvanceToStep2();
+            // Start now, without blocking the code entry step.
             SetupActivityIndicator.IsRunning = true;
             SetupActivityIndicator.IsVisible = true;
-            _setupTask = InitializeInBackgroundAsync(StoreNameEntry.Text.Trim());
-            await _setupTask;
-            AdvanceToStep2();
+            SetupProgressCaption.IsVisible = true;
+            _setupTask = InitializeInBackgroundAsync(storeName);
+        }
+        catch (ArgumentException)
+        {
+            SetFieldError(ManagerPhoneError, "شماره موبایل معتبر نیست؛ مثال: ۰۹۱۲۳۴۵۶۷۸۹");
+            ShowStatus("شماره موبایل را درست وارد کنید.", isError: true);
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            StatusLabel.Text = "آماده‌سازی فروشگاه ناموفق بود: " + exception.Message;
+            ShowStatus("کد نمایشی در صندوق خروجی نوشته نشد: " + exception.Message, isError: true);
             CopyReportButton.IsVisible = true;
-        }
-        finally
-        {
-            Step1Progress.IsRunning = false;
-            Step1Progress.IsVisible = false;
-            Step1ProgressText.IsVisible = false;
-            StartShopButton.IsEnabled = true;
         }
     }
 
     private void OnResendCodeClicked(object? sender, EventArgs e)
     {
+        ClearFieldError(DemoCodeError);
         try
         {
-            _demoCode = null;
-            DemoCodeLabel.Text = "کد نمایشی در حال ایجاد است…";
-            _demoCode = _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
-            DemoCodeLabel.Text = "کد نمایشی: " + _demoCode;
+            _verification.Send(ManagerPhoneEntry.Text ?? string.Empty);
             DemoCodeEntry.Text = string.Empty;
-            DemoCodeFeedback.Text = "کد نمایشی جدید ایجاد و در صندوق خروجی ثبت شد.";
-            StatusLabel.Text = "کد نمایشی جدید آماده است.";
+            UpdateDemoCodeChip();
+            ShowStatus("کد نمایشی جدید ساخته شد؛ کد نمایش‌داده‌شده را وارد کنید.");
+        }
+        catch (ArgumentException)
+        {
+            ShowStatus("شماره موبایل معتبر نیست؛ به مرحله ۱ برگردید و شماره را اصلاح کنید.", isError: true);
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
-            _demoCode = null;
-            DemoCodeLabel.Text = "کد نمایشی در دسترس نیست.";
-            DemoCodeFeedback.Text = "ایجاد کد ناموفق بود؛ دوباره تلاش کنید.";
             _lastError = exception.Message;
-            StatusLabel.Text = "نوشتن کد نمایشی ناموفق بود: " + exception.Message;
+            ShowStatus("نوشتن کد نمایشی ناموفق بود: " + exception.Message, isError: true);
             CopyReportButton.IsVisible = true;
         }
     }
 
-    private void OnFillCodeClicked(object? sender, EventArgs e)
+    private void OnFillDemoCodeClicked(object? sender, EventArgs e)
     {
-        if (_demoCode is null)
+        var code = _verification.CurrentDemoCode;
+        if (string.IsNullOrEmpty(code))
         {
-            DemoCodeFeedback.Text = "ابتدا کد نمایشی جدید بگیرید.";
+            ShowStatus("کد فعالی وجود ندارد؛ «ارسال دوباره کد» را بزنید.", isError: true);
             return;
         }
-        DemoCodeEntry.Text = _demoCode;
-        DemoCodeFeedback.Text = "کد نمایشی وارد شد؛ دکمه تأیید را بزنید.";
+
+        DemoCodeEntry.Text = code;
+        ClearFieldError(DemoCodeError);
+        ShowStatus("کد نمایشی پر شد؛ «تأیید کد» را بزنید.");
     }
 
     private async void OnVerifyCodeClicked(object? sender, EventArgs e)
     {
+        ClearFieldError(DemoCodeError);
         if (!_verification.Verify(DemoCodeEntry.Text))
         {
-            DemoCodeFeedback.Text = "کد نمایشی نادرست یا منقضی است؛ در صورت نیاز کد جدید بگیرید.";
-            StatusLabel.Text = DemoCodeFeedback.Text;
+            SetFieldError(DemoCodeError, "کد نمایشی نادرست یا منقضی است؛ در صورت نیاز کد جدید بگیرید.");
+            ShowStatus("کد تأیید نشد.", isError: true);
             return;
         }
 
-        _demoCode = null;
-        DemoCodeLabel.Text = "کد نمایشی تأیید شد.";
-        DemoCodeFeedback.Text = "کد نمایشی پذیرفته شد.";
         VerifyCodeButton.IsEnabled = false;
         ResendCodeButton.IsEnabled = false;
-        FillCodeButton.IsEnabled = false;
+        FillDemoCodeButton.IsEnabled = false;
+        ShowButtonDisabledVisual(VerifyCodeButton);
+        ShowButtonDisabledVisual(ResendCodeButton);
+        ShowButtonDisabledVisual(FillDemoCodeButton);
         try
         {
-            StatusLabel.Text = "کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…";
+            ShowStatus("کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…");
             await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی هاب شروع نشده است."));
             AdvanceToStep3();
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            StatusLabel.Text = "خطا در راه‌اندازی خودکار: " + exception.Message;
+            ShowStatus("خطا در راه‌اندازی خودکار: " + exception.Message, isError: true);
             CopyReportButton.IsVisible = true;
-            UpdateStepVisibility();
+            SetStep(2);
         }
         finally
         {
             VerifyCodeButton.IsEnabled = true;
             ResendCodeButton.IsEnabled = true;
-            FillCodeButton.IsEnabled = true;
+            FillDemoCodeButton.IsEnabled = true;
+            ShowButtonEnabledVisual(VerifyCodeButton, isWizardPrimary: true);
+            ShowButtonEnabledVisual(ResendCodeButton, isWizardPrimary: false);
+            ShowButtonEnabledVisual(FillDemoCodeButton, isWizardPrimary: false);
         }
     }
 
@@ -210,6 +351,7 @@ public partial class SetupWizardPage : ContentPage
         {
             SetupActivityIndicator.IsRunning = false;
             SetupActivityIndicator.IsVisible = false;
+            SetupProgressCaption.IsVisible = false;
         }
     }
 
@@ -322,7 +464,7 @@ public partial class SetupWizardPage : ContentPage
         _pendingToken = new DeviceTokenRecord(sessionToken, storeId);
     }
 
-    private void OnFinishClicked(object? sender, EventArgs e)
+    private async void OnFinishClicked(object? sender, EventArgs e)
     {
         if (_pendingToken is null || _hubBaseUrl is null) return;
         try
@@ -343,18 +485,15 @@ public partial class SetupWizardPage : ContentPage
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            StatusLabel.Text = "ذخیره تنظیمات ناموفق بود: " + exception.Message;
+            ShowStatus("ذخیره تنظیمات ناموفق بود: " + exception.Message, isError: true);
             CopyReportButton.IsVisible = true;
             return;
         }
-        FinishButton.IsEnabled = false;
-        CompletionLabel.IsVisible = true;
-        EnterAppButton.IsVisible = true;
-        StatusLabel.Text = "تنظیمات ذخیره شد. برای ورود ادامه دهید.";
-    }
-
-    private void OnEnterAppClicked(object? sender, EventArgs e)
-    {
+        await Task.Delay(200);
+#if WINDOWS
+        // C-DESIGN: leave the fixed Setup chrome behind — main window is 1280 x 800, resizable.
+        Kandoo.App.WinUI.WindowChrome.ApplyMainChrome();
+#endif
         Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
 
