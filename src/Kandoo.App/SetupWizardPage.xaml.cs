@@ -22,6 +22,11 @@ public partial class SetupWizardPage : ContentPage
     private LocalUserProfile? _shopProfile;
     private DeviceTokenRecord? _pendingToken;
     private Task? _setupTask;
+
+    // DEF-05 (owner img 13): the intended selection of the backup-schedule dropdown.
+    // Hydrated from the saved setup preference (or the «روزانه» default), mirrored from
+    // the user's picks, and re-asserted whenever the native control may have lost it.
+    private int _backupScheduleIndex;
     private readonly SetupDemoVerification _verification = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox"));
 
@@ -36,7 +41,17 @@ public partial class SetupWizardPage : ContentPage
         InitializeComponent();
         BackupPathEntry.Text = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
-        BackupSchedulePicker.SelectedIndex = 0;
+
+        // DEF-05 (owner img 13): entering the backup step must show a value inside the
+        // dropdown — the last saved choice, or «روزانه» when nothing is saved yet. The
+        // constructor alone is not enough: on Windows the WinUI ComboBox resets its
+        // selection when the MAUI handler assigns ItemsSource at attach time, so the
+        // selection is re-asserted on Loaded and on every step-3 entry (see
+        // ApplyBackupScheduleSelection) and the box never renders empty.
+        _backupScheduleIndex = BackupScheduleOptions.ResolveIndex(_configurationStore.Load()?.BackupSchedule);
+        BackupSchedulePicker.SelectedIndexChanged += OnBackupScheduleIndexChanged;
+        BackupSchedulePicker.Loaded += OnBackupSchedulePickerLoaded;
+        ApplyBackupScheduleSelection();
 
         // Board (Setup.dc.html): inputs get a 1 px #C9B88E border that becomes 2 px honey while focused.
         WireFieldFocus(StoreNameEntry, StoreNameBorder);
@@ -195,7 +210,34 @@ public partial class SetupWizardPage : ContentPage
     private void AdvanceToStep3()
     {
         SetStep(3);
+        ApplyBackupScheduleSelection();
         ShowStatus("مرحله ۳: مسیر و برنامه پشتیبان را انتخاب کنید.");
+    }
+
+    private void OnBackupScheduleIndexChanged(object? sender, EventArgs e)
+    {
+        // A successful selection — the user's pick from the open menu or a programmatic
+        // restore — becomes the new intent. The native reset that Windows pushes as -1
+        // is ignored so a later re-assert can restore the visible value.
+        if (BackupSchedulePicker.SelectedIndex >= 0)
+            _backupScheduleIndex = BackupSchedulePicker.SelectedIndex;
+    }
+
+    private void OnBackupSchedulePickerLoaded(object? sender, EventArgs e) =>
+        ApplyBackupScheduleSelection();
+
+    /// <summary>
+    /// Root-cause UI fix for DEF-05 (owner img 13): the WinUI ComboBox clears its
+    /// selection when the MAUI handler assigns ItemsSource on attach, which erased the
+    /// constructor-time SelectedIndex and shipped an empty dropdown in both themes.
+    /// Re-applying the intended index once the native control is live (Loaded) and
+    /// whenever step 3 becomes visible keeps «روزانه»/«هفتگی» on screen, keeps the
+    /// chosen text inside the closed box, and re-shows the saved choice on re-entry.
+    /// </summary>
+    private void ApplyBackupScheduleSelection()
+    {
+        if (BackupSchedulePicker.SelectedIndex != _backupScheduleIndex)
+            BackupSchedulePicker.SelectedIndex = _backupScheduleIndex;
     }
 
     private void UpdateDemoCodeChip()
@@ -471,8 +513,8 @@ public partial class SetupWizardPage : ContentPage
         {
             var schedule = BackupSchedulePicker.SelectedIndex switch
             {
-                0 => "daily",
-                1 => "weekly",
+                0 => BackupScheduleOptions.Daily,
+                1 => BackupScheduleOptions.Weekly,
                 _ => null
             };
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
