@@ -1362,7 +1362,7 @@ foreach ($theme in @('light', 'dark')) {
                         } catch { }
                         if ($backupOk -and $savedWeekly) {
                             Write-Host "EVIDENCE_INTERACTION_OK backup-weekly-$theme"
-                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackup-$theme.png", "SettingsBackupPersisted-$theme.png")) 'Settings after backup schedule set to weekly (saved)'
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackup-$theme.png")) 'Settings after backup schedule set to weekly (saved)'
                             # Defect-13 persistence: leave Settings (rail خانه) and re-enter; the
                             # restored radio must show the saved choice selected again.
                             $rootNow = Get-AppRoot -Process $process
