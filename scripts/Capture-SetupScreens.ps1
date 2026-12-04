@@ -65,6 +65,8 @@ public static class SetupCaptureNative
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
@@ -294,6 +296,82 @@ function Invoke-ButtonRelaxed {
     return $false
 }
 
+# DEF-05 diagnosis: walks the RAW view of the app window and records every element's
+# control type + name, so a missed button shows up in the log with its real type.
+function Dump-UiTree {
+    param([System.Diagnostics.Process]$Process, [int]$MaxNodes = 70)
+    $handle = Resolve-AppWindowHandle -Process $Process
+    if ($handle -eq [IntPtr]::Zero) { return }
+    $rootEl = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+    $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+    $count = 0
+    $queue = New-Object System.Collections.Queue
+    $queue.Enqueue(@{ el = $rootEl; depth = 0 })
+    while ($queue.Count -gt 0 -and $count -lt $MaxNodes) {
+        $item = $queue.Dequeue()
+        $el = $item.el
+        $depth = $item.depth
+        try {
+            $type = $el.Current.ControlType.ProgrammaticName
+            $name = $el.Current.Name
+            if ($name) { $name = $name.Substring(0, [Math]::Min(28, $name.Length)) }
+            Write-Host "::notice::DEF05_TREE d$depth $type name='$name'"
+        } catch {
+            Write-Host "::notice::DEF05_TREE d$depth <unavailable>"
+            continue
+        }
+        $count++
+        if ($depth -lt 6) {
+            $child = $walker.GetFirstChild($el)
+            while ($null -ne $child) {
+                $queue.Enqueue(@{ el = $child; depth = $depth + 1 })
+                $child = $walker.GetNextSibling($child)
+            }
+        }
+    }
+}
+
+# DEF-05 keyboard fallback: deterministic click that does not depend on tree queries.
+# Brings the app to the foreground, tabs through the real focus chain and invokes the
+# element whose name contains the target text (InvokePattern or DoDefaultAction).
+function Invoke-ButtonViaKeyboard {
+    param([System.Diagnostics.Process]$Process, [string]$NamePart, [int]$TimeoutSeconds = 20)
+    $handle = Resolve-AppWindowHandle -Process $Process
+    if ($handle -eq [IntPtr]::Zero) { return $false }
+    [void][SetupCaptureNative]::ShowWindow($handle, 9) # SW_RESTORE
+    [void][SetupCaptureNative]::SetForegroundWindow($handle)
+    Start-Sleep -Milliseconds 300
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $tabs = 0
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $fname = ''
+            if ($null -ne $focused) { $fname = $focused.Current.Name }
+            Write-Host "::notice::DEF05_FOCUS[$tabs]='$fname'"
+            if ($fname -and $fname.Contains($NamePart)) {
+                try {
+                    ($focused.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)).Invoke()
+                    Write-Host "::notice::DEF05_FINISHED_VIA_FOCUS"
+                    return $true
+                } catch {
+                    try {
+                        ($focused.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)).DoDefaultAction()
+                        Write-Host "::notice::DEF05_FINISHED_VIA_FOCUS_LEGACY"
+                        return $true
+                    } catch { }
+                }
+            }
+        } catch {
+            Write-Host "::warning::DEF05_FOCUS_FAILED: $($_.Exception.Message)"
+        }
+        [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+        $tabs++
+        Start-Sleep -Milliseconds 350
+    }
+    return $false
+}
+
 function Reset-LocalSetupState {
     $localAppData = [Environment]::GetFolderPath('LocalApplicationData')
     foreach ($file in 'kandoo.setup.v1.json', 'kandoo.device-token.v1.json', 'kandoo.hub-url.v1.txt', 'kandoo.local-profile.role.v1') {
@@ -450,7 +528,7 @@ foreach ($theme in @('light', 'dark')) {
                 }
                 if ($step3Visible) {
                     # DEF-05 evidence 1 (owner img 13): the CLOSED dropdown on entry must
-                    # already contain the current value (saved choice, else «روزانه»). 
+                    # already contain the current value (saved choice, else «روزانه»).
                     $file3 = Capture-AppWindow -Process $process -Path (Join-Path $outDir "$prefix-step3.png")
                     $captured += $file3
                     $record.steps += 'step3'
@@ -469,11 +547,18 @@ foreach ($theme in @('light', 'dark')) {
                     # DEF-05 evidence 3: finishing persists the picked schedule; a fresh
                     # wizard run (no state reset) must show the saved choice in the box.
                     # Re-acquire the root first (the ComboBox popup can leave a stale tree),
-                    # then try the exact-name invoke, then the relaxed fallback.
+                    # then try the exact-name invoke, the relaxed fallback, and finally the
+                    # deterministic keyboard walk (foreground + Tab + focus invoke).
                     $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
                     $finished = Invoke-Button -Root $root -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 8
                     if (-not $finished) {
-                        $finished = Invoke-ButtonRelaxed -Root $root -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 20
+                        $finished = Invoke-ButtonRelaxed -Root $root -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 12
+                    }
+                    if (-not $finished) {
+                        # the tree queries disagreed with the name queries — dump the raw
+                        # view once so the log shows what the button really looks like
+                        Dump-UiTree -Process $process
+                        $finished = Invoke-ButtonViaKeyboard -Process $process -NamePart 'ذخیره' -TimeoutSeconds 20
                     }
                     if (-not $finished) {
                         $record.warnings += 'FINISH button not found; re-entry evidence skipped'
