@@ -1377,10 +1377,12 @@ foreach ($theme in @('light', 'dark')) {
                                     $weeklyOn = $false
                                     try {
                                         if ($null -ne $weeklyRadio) {
-                                            $tp = $weeklyRadio.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-                                            $weeklyOn = ($tp.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
+                                            # MAUI RadioButton exposes SelectionItem (IsSelected), not Toggle.
+                                            $sp = $weeklyRadio.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+                                            $weeklyOn = $sp.Current.IsSelected
                                         }
                                     } catch { }
+                                    Write-Host "EVIDENCE_BACKUP_PERSIST_DETAIL $theme weeklySelected=$weeklyOn"
                                     if ($weeklyOn) {
                                         Write-Host "EVIDENCE_INTERACTION_OK backup-weekly-persisted-$theme"
                                         Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "SettingsBackupPersisted-$theme.png")) 'Settings re-entered: weekly still selected (persisted)'
