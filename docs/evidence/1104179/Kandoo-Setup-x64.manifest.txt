@@ -1,0 +1,10 @@
+Kandoo Stage-2 evaluation candidate (PR #123)
+version=1.1.0.1386
+commit=1104179a7001cecb5e551eba2765819f82b1e06d
+branch=arena/17c1114d-kandoo
+run=47388597156 (run_number 1386)
+built=2026-12-04T17:51:16Z
+asset=Kandoo-Setup-x64.exe
+bytes=92192296
+sha256=ca4a0fb668f62c63ba8aa1bea5a0a107afee1817225d8684f95a6d7e2286a047
+signed=no
