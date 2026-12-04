@@ -790,6 +790,9 @@ function Wait-DemoCodeInOutbox {
 
 function Test-Step3Visible {
     param($Root)
+    # Step 3 is the backup panel. The schedule is now a radio group, not a ComboBox; detect
+    # the panel by its «روزانه» radio (or the legacy ComboBox if one ever reappears).
+    if (Test-ElementExists -Root $Root -Name 'روزانه') { return $true }
     $condition = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::ComboBox)
