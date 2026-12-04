@@ -815,19 +815,23 @@ function Get-RadioIsSelected {
 # Defect-13 (PO): REAL exit + relaunch persistence on the Setup Wizard itself (NOT Settings).
 # The config is only written on Finish, so each pass runs the real setup path (send/verify/
 # finish) to persist the chosen schedule, closes the app, then re-opens the wizard
-# (KANDOO_FORCE_SETUP=1) and asserts the restored radio. Pass 'daily' is left as the default;
-# pass 'weekly' clicks «هفتگی» before finishing.
+# (KANDOO_FORCE_SETUP=1) and asserts the restored radio.
+#   weekly pass: finish with «هفتگی» -> relaunch -> assert هفتگی selected AND روزانه NOT.
+#   daily pass:  finish with «هفتگی» first (a NON-default value), relaunch, switch to
+#                «روزانه», finish, relaunch -> assert روزانه selected AND هفتگی NOT. This
+#                proves a real SAVED daily value is restored, not merely the radio default.
 function Test-SetupPersist {
     param(
         [string]$Theme,
         [string]$ChoiceLabel,      # «روزانه» or «هفتگی» — the radio that must be selected on re-open
         [string]$EvidenceTag,      # daily | weekly
-        [bool]$ClickWeeklyBeforeFinish  # true => choose «هفتگی» on the first run before finishing
+        [bool]$ClickWeeklyBeforeFinish,  # run 1: choose «هفتگی» before finishing
+        [bool]$SwitchToDailyBeforeFinish = $false  # daily pass run 2: switch to «روزانه» then finish + relaunch
     )
     $tag = "setup-persist-$EvidenceTag-$Theme"
     $ok = $false
     try {
-        Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        try { Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } catch { }
         Start-Sleep -Seconds 2
 
         # -- run 1: real setup path, choose the schedule, finish (this saves the config) -------
@@ -902,12 +906,62 @@ function Test-SetupPersist {
             while ((Get-Date) -lt $deadline) {
                 $p2.Refresh(); if ($p2.HasExited) { break }
                 $root2 = Get-AppRoot -Process $p2
+                if (Test-Step3Visible -Root $root2) { break }
+                Start-Sleep -Seconds 1
+            }
+            # Daily pass only: run 2 re-opened with the weekly value; switch to «روزانه»,
+            # FINISH (persists daily), close, and relaunch so run 3 must restore daily.
+            if ($SwitchToDailyBeforeFinish) {
+                $root2 = Get-AppRoot -Process $p2
+                [void](Invoke-NamedElement -Root $root2 -Name 'روزانه' -TimeoutSeconds 15)
+                Start-Sleep -Seconds 1
+                [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30)
+                Start-Sleep -Seconds 2
+                if (-not $p2.HasExited) { try { $p2.Kill($true) } catch { } }
+                Start-Sleep -Seconds 2
+                $p2 = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+                $script:CurrentProcess = $p2
+                [void](Wait-AppWindow -Process $p2 -TimeoutSeconds 60)
+                $root2 = Get-AppRoot -Process $p2
+                [void](Fill-Step1Fields -Root $root2 -Values @('فروشگاه آزمایشی کندو', 'مدیر آزمایشی', '09123456789'))
+                [void](Invoke-Button -Root $root2 -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30)
+                for ($r = 0; $r -lt 3; $r++) {
+                    $adv = $false
+                    for ($w = 0; $w -lt 6; $w++) { Start-Sleep -Seconds 3; $rc = Get-AppRoot -Process $p2; if (Test-ElementExists -Root $rc -Name 'پر کردن') { $adv = $true; break } }
+                    if ($adv) { break }
+                    [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 10)
+                }
+                $code3 = Wait-DemoCodeInOutbox -TimeoutSeconds $Step2TimeoutSeconds
+                if ($null -eq $code3) {
+                    [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'ارسال دوباره کد نمایشی' -TimeoutSeconds 10)
+                    Start-Sleep -Seconds 2
+                    $code3 = Wait-DemoCodeInOutbox -TimeoutSeconds 30
+                }
+                if ($null -ne $code3) {
+                    [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'پر کردن' -TimeoutSeconds 10)
+                    [void](Invoke-Button -Root (Get-AppRoot -Process $p2) -Name 'تأیید کد' -TimeoutSeconds 10)
+                }
+                $deadline = (Get-Date).AddSeconds($Step3TimeoutSeconds)
+                while ((Get-Date) -lt $deadline) {
+                    $p2.Refresh(); if ($p2.HasExited) { break }
+                    $root2 = Get-AppRoot -Process $p2
+                    if (Test-Step3Visible -Root $root2) { break }
+                    Start-Sleep -Seconds 1
+                }
+            }
+            # Final assertion + capture. Require BOTH the expected radio selected AND the
+            # opposite NOT selected. Retry so the capture is taken only while step 3 (the
+            # backup panel) is actually visible — never the code-entry frame.
+            for ($cap = 1; $cap -le 12 -and -not $ok; $cap++) {
+                $p2.Refresh(); if ($p2.HasExited) { break }
+                $root2 = Get-AppRoot -Process $p2
                 if (Test-Step3Visible -Root $root2) {
                     $dailySel = Get-RadioIsSelected -Root $root2 -Name 'روزانه'
                     $weeklySel = Get-RadioIsSelected -Root $root2 -Name 'هفتگی'
                     $expectedSelected = ($ChoiceLabel -eq 'هفتگی') ? $weeklySel : $dailySel
-                    Write-Host "EVIDENCE_SETUP_PERSIST $Theme choice=$EvidenceTag dailySelected=$dailySel weeklySelected=$weeklySel"
-                    if ($expectedSelected) {
+                    $oppositeSelected = ($ChoiceLabel -eq 'هفتگی') ? $dailySel : $weeklySel
+                    Write-Host "EVIDENCE_SETUP_PERSIST $Theme choice=$EvidenceTag dailySelected=$dailySel weeklySelected=$weeklySel (expected=$($ChoiceLabel) selected=$expectedSelected oppositeNotSelected=$(-not $oppositeSelected))"
+                    if ($expectedSelected -and -not $oppositeSelected) {
                         $ok = $true
                         Write-Host "EVIDENCE_INTERACTION_OK $tag"
                         Add-Image (Capture-AppWindow -Process $p2 -Path (Join-Path $outDir "SetupPersist-$EvidenceTag-$Theme.png")) "Setup re-opened after exit: $ChoiceLabel still selected (persisted)"
@@ -1550,10 +1604,11 @@ foreach ($theme in @('light', 'dark')) {
         Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
 
         # Defect-13 (PO acceptance): REAL Setup-wizard exit + relaunch persistence for BOTH
-        # choices, in THIS theme. Each pass finishes the real setup path to persist the choice,
-        # closes the app, then re-opens the wizard and asserts the restored radio is selected.
-        [void](Test-SetupPersist -Theme $theme -ChoiceLabel 'روزانه' -EvidenceTag 'daily'  -ClickWeeklyBeforeFinish:$false)
+        # choices, in THIS theme. Weekly: finish with هفتگی, relaunch, assert هفتگی restored.
+        # Daily: finish with هفتگی first, relaunch, switch to روزانه, finish, relaunch, and
+        # assert روزانه restored — proving a real SAVED daily value, not the radio default.
         [void](Test-SetupPersist -Theme $theme -ChoiceLabel 'هفتگی' -EvidenceTag 'weekly' -ClickWeeklyBeforeFinish:$true)
+        [void](Test-SetupPersist -Theme $theme -ChoiceLabel 'روزانه' -EvidenceTag 'daily'  -ClickWeeklyBeforeFinish:$true -SwitchToDailyBeforeFinish:$true)
         Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
         Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
     }
