@@ -70,8 +70,11 @@ public sealed class BackupScheduleDisplayTests
     {
         var document = XDocument.Load(FindWizardXaml());
         XNamespace x = "http://schemas.microsoft.com/winfx/2009/xaml";
-        var picker = document.Descendants("Picker")
-            .Single(p => (string?)p.Attribute(x + "Name") == "BackupSchedulePicker");
+        // namespace-agnostic LocalName match: the Picker lives in the MAUI default
+        // xmlns, and Descendants("Picker") with no namespace would never match it.
+        var picker = document.Descendants()
+            .Single(e => e.Name.LocalName == "Picker"
+                         && (string?)e.Attribute(x + "Name") == "BackupSchedulePicker");
 
         var items = picker.Descendants(x + "String").Select(item => item.Value).ToList();
         Assert.Equal(new[] { "روزانه", "هفتگی" }, items); // index 0 / index 1 order
