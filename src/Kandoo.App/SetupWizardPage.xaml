@@ -4,111 +4,353 @@
              x:Class="Kandoo.App.SetupWizardPage"
              Title="راه‌اندازی اولیه"
              Style="{StaticResource PageStyle}">
-    <ScrollView>
-        <Border Style="{StaticResource CardStyle}">
-            <VerticalStackLayout Style="{StaticResource RootStackStyle}">
-                <Label Style="{StaticResource TitleStyle}" Text="راه‌اندازی اولیه کندو" />
-                <Label Style="{StaticResource BodyStyle}"
-                       Text="در اولین اجرا، فروشگاه خود را تعریف کرده و برنامه را آماده کنید." />
 
-                <!-- Step indicator -->
-                <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
-                    <Label x:Name="Step1Label" Style="{StaticResource CaptionStyle}"
-                           Text="۱. اطلاعات فروشگاه" />
-                    <Label Style="{StaticResource CaptionStyle}" Text="—" />
-                    <Label x:Name="Step2Label" Style="{StaticResource CaptionStyle}"
-                           Text="۲. تأیید شماره مدیر" />
-                    <Label Style="{StaticResource CaptionStyle}" Text="—" />
-                    <Label x:Name="Step3Label" Style="{StaticResource CaptionStyle}"
-                           Text="۳. پشتیبان‌گیری" />
+    <!-- M-016 / board-fidelity: layout follows docs/design/Setup.dc.html (light) with a derived
+         dark variant (M-016 §2 step 2 keeps dark mode). Board values: page #FFF8E7, column 560,
+         padding 32, gap 20; header logo 48 / title 26 / subtitle 14 (#5A4630); stepper = one row,
+         gap 20, 32 px circle with the label BESIDE it, active honey/ink(800), inactive wax/#6B5A3E;
+         card = fields + button only, white, radius 12, padding 20, gap 12, NO border; field =
+         14 px semibold label, 44 px input, radius 8, 1 px #C9B88E border, 16 px text; button =
+         honey, ink text, 16 px semibold, min height 48, radius 8, padding 0 24, auto width,
+         aligned to start; footer 13 px #5A4630, line height 1.8, start-aligned. -->
+    <ContentPage.Resources>
+        <Style x:Key="BoardPrimaryButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
+            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="HeightRequest" Value="48" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="24,0" />
+            <Setter Property="HorizontalOptions" Value="Start" />
+        </Style>
+        <Style x:Key="BoardSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource BoardPrimaryButtonStyle}">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+            <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+        <!-- Labels above inputs: 14 px semibold (board). Errors: 12 px, review token. -->
+        <Style x:Key="FieldLabelStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+        </Style>
+        <Style x:Key="FieldErrorStyle" TargetType="Label" BasedOn="{StaticResource FieldLabelStyle}">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style x:Key="FieldHelperStyle" TargetType="Label" BasedOn="{StaticResource FieldLabelStyle}">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}" />
+        </Style>
+        <!-- Input wrapper (board): white, 1 px #C9B88E border, radius 8, 44 px high,
+             16 px text; stroke swaps to 2 px honey while the inner Entry has focus (code-behind). -->
+        <Style x:Key="FieldBorderStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BorderStrong}, Dark={StaticResource DarkBorder}}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 8" />
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+        <Style x:Key="FieldEntryStyle" TargetType="Entry">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="VerticalTextAlignment" Value="Center" />
+        </Style>
+        <!-- Board card: holds only the fields and the button. White, radius 12, padding 20,
+             gap 12; board defines NO border in light; the dark variant keeps a 1 px border
+             for card definition (owner to review). -->
+        <Style x:Key="BoardCardStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light=Transparent, Dark={StaticResource DarkBorder}}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+            <Setter Property="Padding" Value="20" />
+        </Style>
+        <!-- Stepper (board): one row, gap 20; 32 px circle, label beside it (gap 8). -->
+        <Style x:Key="StepCircleStyle" TargetType="Border">
+            <Setter Property="WidthRequest" Value="32" />
+            <Setter Property="HeightRequest" Value="32" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="StepNumberStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="StepCaptionStyle" TargetType="Label">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <Grid Padding="32" VerticalOptions="Center">
+            <VerticalStackLayout WidthRequest="560"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center"
+                                Spacing="20">
+
+                <!-- Header (board): owner logo 48 px at start, title 26 bold, subtitle 14 #5A4630; gap 12. -->
+                <HorizontalStackLayout Spacing="12" VerticalOptions="Center" HorizontalOptions="Start">
+                    <Image Source="kandoologo.png"
+                           WidthRequest="48"
+                           HeightRequest="48"
+                           VerticalOptions="Center"
+                           SemanticProperties.Description="نشان کندو" />
+                    <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                        <Label Text="به کندو خوش آمدید"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="26"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                        <Label Text="راه‌اندازی فروشگاه در سه قدم"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}" />
+                    </VerticalStackLayout>
                 </HorizontalStackLayout>
 
-                <!-- Step 1: Store name -->
-                <Border x:Name="Step1Panel" Style="{StaticResource RowStyle}">
-                    <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                        <Label Style="{StaticResource SectionTitleStyle}" Text="نام فروشگاه" />
-                        <Entry x:Name="StoreNameEntry"
-                               Style="{StaticResource InputStyle}"
-                               Placeholder="نام فروشگاه را وارد کنید"
-                               SemanticProperties.Description="نام فروشگاه برای داده‌های فروشگاه" />
-                        <Label x:Name="StoreNameError" TextColor="#9A3B0A" FontSize="13" IsVisible="False" />
-                        <Label Style="{StaticResource SectionTitleStyle}" Text="نام مدیر" />
-                        <Entry x:Name="ManagerNameEntry" Style="{StaticResource InputStyle}" Placeholder="نام مدیر" />
-                        <Label x:Name="ManagerNameError" TextColor="#9A3B0A" FontSize="13" IsVisible="False" />
-                        <Label Style="{StaticResource SectionTitleStyle}" Text="شماره موبایل مدیر" />
-                        <Entry x:Name="ManagerPhoneEntry" Style="{StaticResource InputStyle}" Keyboard="Telephone" Placeholder="۰۹…" />
-                        <Label x:Name="ManagerPhoneError" TextColor="#9A3B0A" FontSize="13" IsVisible="False" />
-                        <Label Style="{StaticResource BodyStyle}" Text="اولین کاربر مدیر فروشگاه می‌شود." />
-                        <ActivityIndicator x:Name="Step1Progress" IsVisible="False" IsRunning="False"
-                                           HorizontalOptions="Center" />
-                        <Label x:Name="Step1ProgressText" Style="{StaticResource BodyStyle}" IsVisible="False"
-                               Text="در حال راه‌اندازی هاب و آماده‌سازی فروشگاه…" />
-                        <Button x:Name="StartShopButton"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                Text="ارسال کد تأیید نمایشی"
-                                Clicked="OnStartShopClicked" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <!-- Step 2: Automatic configuration -->
-                <Border x:Name="Step2Panel" Style="{StaticResource RowStyle}" IsVisible="False">
-                    <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                        <Label Style="{StaticResource SectionTitleStyle}" Text="تأیید شماره مدیر" />
-                        <Label Style="{StaticResource BodyStyle}" Text="این کد نمایشی است و پیامک واقعی ارسال نمی‌شود. کد روی صفحه و در فایل outbox/demo-sms.log است؛ این مرحله مالکیت شماره را تأیید نمی‌کند." />
-                        <Border BackgroundColor="#F5E9C8" Stroke="#D9C9A0" Padding="12">
-                            <Label x:Name="DemoCodeLabel" TextColor="#2B1D0E" FontSize="16"
-                                   SemanticProperties.Description="کد تأیید نمایشی، پیامک واقعی خاموش است" />
+                <!-- Stepper (board): one row, gap 20; circle + label beside it (gap 8).
+                     RTL: step 1 rightmost (page FlowDirection=RightToLeft). -->
+                <HorizontalStackLayout Spacing="20" VerticalOptions="Center" HorizontalOptions="Start">
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Border x:Name="Step1Circle" Style="{StaticResource StepCircleStyle}" BackgroundColor="{StaticResource Honey}">
+                            <Label x:Name="Step1Number" Style="{StaticResource StepNumberStyle}" Text="۱" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyBold}" />
                         </Border>
-                        <Entry x:Name="DemoCodeEntry" Style="{StaticResource InputStyle}" Keyboard="Numeric" Placeholder="کد تأیید نمایشی" />
-                        <Label x:Name="DemoCodeFeedback" TextColor="#9A3B0A" FontSize="13" />
-                        <Button x:Name="FillCodeButton" Style="{StaticResource SecondaryButtonStyle}" Text="وارد کردن کد نمایشی" Clicked="OnFillCodeClicked" />
-                        <Button x:Name="VerifyCodeButton" Style="{StaticResource PrimaryButtonStyle}" Text="تأیید کد" Clicked="OnVerifyCodeClicked" />
-                        <Button x:Name="ResendCodeButton" Style="{StaticResource SecondaryButtonStyle}" Text="ارسال دوباره کد نمایشی" Clicked="OnResendCodeClicked" />
-                        <Label Style="{StaticResource BodyStyle}"
-                               Text="راه‌اندازی هاب، پایگاه داده و نشست مالک در پس‌زمینه انجام می‌شود." />
-                        <ActivityIndicator x:Name="SetupActivityIndicator"
-                                           IsRunning="True"
-                                           IsVisible="True"
-                                           HorizontalOptions="Center" />
+                        <Label x:Name="Step1Caption" Style="{StaticResource StepCaptionStyle}" Text="اطلاعات فروشگاه" FontFamily="{StaticResource FontFamilyBold}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Border x:Name="Step2Circle" Style="{StaticResource StepCircleStyle}">
+                            <Label x:Name="Step2Number" Style="{StaticResource StepNumberStyle}" Text="۲" />
+                        </Border>
+                        <Label x:Name="Step2Caption" Style="{StaticResource StepCaptionStyle}" Text="تأیید شماره‌ی مدیر" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Border x:Name="Step3Circle" Style="{StaticResource StepCircleStyle}">
+                            <Label x:Name="Step3Number" Style="{StaticResource StepNumberStyle}" Text="۳" />
+                        </Border>
+                        <Label x:Name="Step3Caption" Style="{StaticResource StepCaptionStyle}" Text="پشتیبان‌گیری" />
+                    </HorizontalStackLayout>
+                </HorizontalStackLayout>
+
+                <!-- Card (board): fields + button only -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <VerticalStackLayout Spacing="12">
+
+                        <!-- Step 1: store and manager details -->
+                        <VerticalStackLayout x:Name="Step1Panel" Spacing="12" IsVisible="True">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabelStyle}" Text="نام فروشگاه" />
+                                <Border x:Name="StoreNameBorder" Style="{StaticResource FieldBorderStyle}">
+                                    <Entry x:Name="StoreNameEntry"
+                                           Style="{StaticResource FieldEntryStyle}"
+                                           Placeholder="نام فروشگاه"
+                                           SemanticProperties.Description="نام فروشگاه برای داده‌های فروشگاه" />
+                                </Border>
+                                <Label x:Name="StoreNameError" Style="{StaticResource FieldErrorStyle}" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabelStyle}" Text="نام مدیر" />
+                                <Border x:Name="ManagerNameBorder" Style="{StaticResource FieldBorderStyle}">
+                                    <Entry x:Name="ManagerNameEntry"
+                                           Style="{StaticResource FieldEntryStyle}"
+                                           Placeholder="نام مدیر"
+                                           SemanticProperties.Description="نام مدیر" />
+                                </Border>
+                                <Label x:Name="ManagerNameError" Style="{StaticResource FieldErrorStyle}" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabelStyle}" Text="شماره‌ی موبایل مدیر" />
+                                <Border x:Name="ManagerPhoneBorder" Style="{StaticResource FieldBorderStyle}">
+                                    <Entry x:Name="ManagerPhoneEntry"
+                                           Style="{StaticResource FieldEntryStyle}"
+                                           Keyboard="Telephone"
+                                           Placeholder="۰۹…"
+                                           SemanticProperties.Description="شماره موبایل مدیر" />
+                                </Border>
+                                <Label x:Name="ManagerPhoneError" Style="{StaticResource FieldErrorStyle}" />
+                                <Label Style="{StaticResource FieldHelperStyle}" Text="کد تأیید نمایشی برای این شماره نمایش داده می‌شود (پیامک واقعی نیست)." />
+                            </VerticalStackLayout>
+
+                            <Button x:Name="StartShopButton"
+                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Text="ارسال کد تأیید نمایشی"
+                                    Clicked="OnStartShopClicked" />
+                        </VerticalStackLayout>
+
+                        <!-- Step 2: manager verification (demo). No board exists for step 2;
+                             same visual language as step 1. -->
+                        <VerticalStackLayout x:Name="Step2Panel" Spacing="12" IsVisible="False">
+                            <Label Style="{StaticResource FieldLabelStyle}" FontSize="16"
+                                   Text="تأیید شماره‌ی مدیر" />
+
+                            <!-- Demo code chip (spec §3): the code is shown on screen AND written
+                                 to the local outbox. Clearly marked as demo. -->
+                            <Border x:Name="DemoCodeChip"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                    Stroke="{StaticResource Honey}"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 12"
+                                    Padding="16,12">
+                                <VerticalStackLayout Spacing="8">
+                                    <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
+                                        <Border BackgroundColor="{StaticResource Honey}"
+                                                StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 10"
+                                                Padding="10,4"
+                                                VerticalOptions="Center">
+                                            <Label Text="کد نمایشی"
+                                                   FontFamily="{StaticResource FontFamilyBold}"
+                                                   FontSize="12"
+                                                   TextColor="{StaticResource Ink}" />
+                                        </Border>
+                                        <Label x:Name="DemoCodeText"
+                                               Text="······"
+                                               FontFamily="{StaticResource FontFamilyBold}"
+                                               FontSize="24"
+                                               CharacterSpacing="6"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               VerticalOptions="Center"
+                                               SemanticProperties.Description="کد تأیید نمایشی" />
+                                    </HorizontalStackLayout>
+                                    <Label Style="{StaticResource FieldHelperStyle}"
+                                           Text="پیامک واقعی ارسال نمی‌شود؛ کد در فایل outbox/demo-sms.log هم نوشته می‌شود." />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabelStyle}" Text="کد تأیید نمایشی" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Border x:Name="DemoCodeBorder" Style="{StaticResource FieldBorderStyle}">
+                                        <Entry x:Name="DemoCodeEntry"
+                                               Style="{StaticResource FieldEntryStyle}"
+                                               Keyboard="Numeric"
+                                               MaxLength="6"
+                                               Placeholder="۶ رقمی" />
+                                    </Border>
+                                    <Button x:Name="FillDemoCodeButton"
+                                            Grid.Column="1"
+                                            Style="{StaticResource BoardSecondaryButtonStyle}"
+                                            HeightRequest="44"
+                                            MinimumHeightRequest="44"
+                                            Padding="16,0"
+                                            Text="پر کردن"
+                                            Clicked="OnFillDemoCodeClicked" />
+                                </Grid>
+                                <Label x:Name="DemoCodeError" Style="{StaticResource FieldErrorStyle}" />
+                            </VerticalStackLayout>
+
+                            <ActivityIndicator x:Name="SetupActivityIndicator"
+                                               IsRunning="False"
+                                               IsVisible="False"
+                                               Color="{StaticResource Honey}"
+                                               HorizontalOptions="Start" />
+                            <Label x:Name="SetupProgressCaption"
+                                   Style="{StaticResource FieldHelperStyle}"
+                                   Text="راه‌اندازی هاب، پایگاه داده و نشست مالک در پس‌زمینه انجام می‌شود…"
+                                   IsVisible="False" />
+
+                            <Button x:Name="VerifyCodeButton"
+                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Text="تأیید کد"
+                                    Clicked="OnVerifyCodeClicked" />
+                            <Button x:Name="ResendCodeButton"
+                                    Style="{StaticResource BoardSecondaryButtonStyle}"
+                                    Text="ارسال دوباره کد نمایشی"
+                                    Clicked="OnResendCodeClicked" />
+                        </VerticalStackLayout>
+
+                        <!-- Step 3: backup. No board exists for step 3; same visual language. -->
+                        <VerticalStackLayout x:Name="Step3Panel" Spacing="12" IsVisible="False">
+                            <Label Style="{StaticResource FieldLabelStyle}" FontSize="16"
+                                   Text="پشتیبان‌گیری" />
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabelStyle}" Text="مسیر پوشه پشتیبان" />
+                                <Border x:Name="BackupPathBorder" Style="{StaticResource FieldBorderStyle}">
+                                    <Entry x:Name="BackupPathEntry"
+                                           Style="{StaticResource FieldEntryStyle}"
+                                           Placeholder="مسیر کامل پوشه پشتیبان" />
+                                </Border>
+                                <Label x:Name="BackupPathError" Style="{StaticResource FieldErrorStyle}" />
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource FieldLabelStyle}" Text="برنامه پشتیبان‌گیری" />
+                                <Border Style="{StaticResource FieldBorderStyle}">
+                                    <Picker x:Name="BackupSchedulePicker"
+                                            Title="برنامه را انتخاب کنید"
+                                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                            TitleColor="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}"
+                                            BackgroundColor="Transparent"
+                                            FontFamily="{StaticResource FontFamilyRegular}"
+                                            FontSize="16"
+                                            VerticalTextAlignment="Center">
+                                        <Picker.Items>
+                                            <x:String>روزانه</x:String>
+                                            <x:String>هفتگی</x:String>
+                                        </Picker.Items>
+                                    </Picker>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <Label Style="{StaticResource FieldHelperStyle}"
+                                   Text="مسیر و برنامه فقط ذخیره می‌شوند؛ پشتیبان‌گیری خودکار هنوز فعال نیست و فعلاً فایلی ساخته نمی‌شود." />
+
+                            <Button x:Name="FinishButton"
+                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Text="ذخیره و ورود به برنامه"
+                                    Clicked="OnFinishClicked" />
+                        </VerticalStackLayout>
+
+                        <!-- Shared status line (spec §3: every action gives visible feedback) -->
+                        <Label x:Name="StatusLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="12"
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
+                               IsVisible="False" />
+                        <Button x:Name="CopyReportButton"
+                                Style="{StaticResource BoardSecondaryButtonStyle}"
+                                HeightRequest="44"
+                                MinimumHeightRequest="44"
+                                Padding="16,0"
+                                Text="کپی گزارش خطا"
+                                Clicked="OnCopyReportClicked"
+                                IsVisible="False"
+                                SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
+                        <Label x:Name="CopyStatusLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="12"
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Step 3: Backup preferences (not yet activated by the Hub) -->
-                <Border x:Name="Step3Panel" Style="{StaticResource RowStyle}" IsVisible="False">
-                    <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                        <Label Style="{StaticResource SectionTitleStyle}" Text="پشتیبان‌گیری" />
-                        <Label Style="{StaticResource BodyStyle}" Text="مسیر پوشه پشتیبان" />
-                        <Entry x:Name="BackupPathEntry" Style="{StaticResource InputStyle}"
-                               Placeholder="مسیر کامل پوشه پشتیبان" />
-                        <Label Style="{StaticResource BodyStyle}" Text="برنامه پشتیبان‌گیری" />
-                        <Picker x:Name="BackupSchedulePicker" Title="برنامه را انتخاب کنید">
-                            <Picker.Items>
-                                <x:String>روزانه</x:String>
-                                <x:String>هفتگی</x:String>
-                            </Picker.Items>
-                        </Picker>
-                        <Label Style="{StaticResource BodyStyle}"
-                               Text="مسیر و برنامه فقط ذخیره می‌شوند؛ پشتیبان‌گیری خودکار هنوز فعال نیست و فعلاً فایلی ساخته نمی‌شود." />
-                        <Button x:Name="FinishButton"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                Text="ذخیره تنظیمات"
-                                Clicked="OnFinishClicked" />
-                        <Label x:Name="CompletionLabel" Style="{StaticResource BodyStyle}" IsVisible="False"
-                               Text="تنظیمات ذخیره شد؛ پشتیبان‌گیری خودکار هنوز فعال نیست." />
-                        <Button x:Name="EnterAppButton" Style="{StaticResource PrimaryButtonStyle}"
-                                Text="ذخیره و ورود به برنامه" IsVisible="False" Clicked="OnEnterAppClicked" />
-                    </VerticalStackLayout>
-                </Border>
-
-                <Label x:Name="StatusLabel" Style="{StaticResource BodyStyle}" />
-                <Button x:Name="CopyReportButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Text="کپی گزارش خطا"
-                        Clicked="OnCopyReportClicked"
-                        IsVisible="False"
-                        SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
-                <Label x:Name="CopyStatusLabel" Style="{StaticResource BodyStyle}" />
+                <!-- Footer (board): 13 px #5A4630, line height 1.8, start-aligned -->
+                <Label Text="اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود."
+                       FontFamily="{StaticResource FontFamilyRegular}"
+                       FontSize="13"
+                       LineHeight="1.8"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
+                       HorizontalTextAlignment="Start" />
             </VerticalStackLayout>
-        </Border>
+        </Grid>
     </ScrollView>
 </ContentPage>

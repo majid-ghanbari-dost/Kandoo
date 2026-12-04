@@ -25,8 +25,11 @@ public sealed class SetupDemoVerification
         _time = timeProvider ?? TimeProvider.System;
     }
 
-    /// <summary>Creates and returns a fresh demo code after appending it to demo-sms.log, or throws if the outbox is unavailable.</summary>
-    public string Send(string phone)
+    /// <summary>Exposes the outstanding demo code so the UI can show it on screen (UI-QUALITY-SPEC §3).</summary>
+    public string? CurrentDemoCode => _code;
+
+    /// <summary>Creates a fresh code and appends it to demo-sms.log, or throws if the outbox is unavailable.</summary>
+    public void Send(string phone)
     {
         if (!CustomerPhone.TryNormalize(phone, out var normalized))
             throw new ArgumentException("شماره موبایل معتبر نیست.", nameof(phone));
@@ -41,7 +44,6 @@ public sealed class SetupDemoVerification
         File.AppendAllText(Path.Combine(_outboxDirectory, "demo-sms.log"), line + Environment.NewLine, Encoding.UTF8);
         _code = code;
         _expiresAt = now.Add(Lifetime);
-        return code;
     }
 
     /// <summary>Consumes a valid code once. Codes expire after five minutes or five failed attempts.</summary>
