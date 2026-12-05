@@ -17,12 +17,17 @@
          FieldBorderStyle/FieldEntryStyle/FieldLabelStyle/BoardCardStyle/StepCircleStyle/
          PrimaryButtonStyle/OutlinedButtonStyle — do NOT re-declare them locally. -->
 
+    <!-- PM 2026-12-05 finding (ب): at the fixed 880x720 Setup chrome the wizard column overflowed
+         the viewport and the footer line rendered clipped at the window's bottom edge. The column
+         is compacted (padding 32->24, gap 20->14, footer line height 1.8->1.5, demo-code chip
+         padding 16,12->12,8) so every step — header, stepper, card AND the footer — fits the
+         viewport without scrolling; the ScrollView stays as the safety net for smaller windows. -->
     <ScrollView>
-        <Grid Padding="32" VerticalOptions="Center">
+        <Grid Padding="24" VerticalOptions="Center">
             <VerticalStackLayout x:Name="ContentColumn"
                                 HorizontalOptions="Center"
                                 VerticalOptions="Center"
-                                Spacing="20">
+                                Spacing="14">
 
                 <!-- Header (board): owner logo 48 px at start, title 26 bold, subtitle 14 #5A4630; gap 12.
                      PM 2026-12-05 finding (Setup logo): use the single compiled MauiImage asset
@@ -130,7 +135,7 @@
                                     Stroke="{StaticResource Honey}"
                                     StrokeThickness="1"
                                     StrokeShape="RoundRectangle 12"
-                                    Padding="16,12">
+                                    Padding="12,8">
                                 <VerticalStackLayout Spacing="8">
                                     <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
                                         <Border BackgroundColor="{StaticResource Honey}"
@@ -276,11 +281,12 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Footer (board): 13 px #5A4630, line height 1.8, start-aligned -->
+                <!-- Footer (board): 13 px #5A4630, start-aligned; line height trimmed 1.8->1.5
+                     (PM 2026-12-05 ب) so the whole line fits the fixed Setup viewport. -->
                 <Label Text="اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود."
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       LineHeight="1.8"
+                       LineHeight="1.5"
                        TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
                        HorizontalTextAlignment="Start" />
             </VerticalStackLayout>
