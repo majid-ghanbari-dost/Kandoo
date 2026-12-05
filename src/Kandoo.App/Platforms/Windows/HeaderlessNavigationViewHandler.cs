@@ -41,7 +41,7 @@ internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
         if (sender is WinFrame frame) SuppressAround(frame);
     }
 
-    private void OnNavigated(object sender, NavigationEventArgs e)
+    private void OnNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         if (sender is WinFrame frame) SuppressAround(frame);
     }
