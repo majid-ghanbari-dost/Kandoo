@@ -1,5 +1,6 @@
 #if WINDOWS
 using Microsoft.Maui.Handlers;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Kandoo.App.WinUI;
@@ -8,38 +9,56 @@ namespace Kandoo.App.WinUI;
 /// PM 2026-12-05 finding — "extra NavigationPage bar". On Windows the NavigationPage is
 /// hosted by a WinUI <see cref="NavigationView"/> that renders a top header pane (back
 /// chevron + the page Title) above the app's shared KandooTopBar — a redundant second bar.
-/// This handler suppresses that platform header pane: the back button is hidden, the header
-/// cleared, and the pane collapsed/minimized so no leftover strip remains. Only the platform
-/// chrome is affected: the NavigationPage still owns the navigation stack, so rail
-/// navigation, page pushes, the KandooTopBar Back chip and the OS title bar are untouched.
-/// Registered only on the Windows target (#if WINDOWS).
+/// This handler suppresses that platform header pane. The NavigationPage still owns the
+/// navigation stack, so rail navigation, page pushes, the KandooTopBar Back chip and the OS
+/// title bar are untouched. Registered only on the Windows target (#if WINDOWS).
 /// </summary>
 internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
 {
-    protected override NavigationView CreatePlatformView()
+    // NavigationViewHandler hosts content in a Frame; the surrounding NavigationView is found
+    // in the visual ancestors once the frame is loaded. We walk up and suppress its header.
+    protected override void ConnectHandler(Frame platformView)
     {
-        var view = base.CreatePlatformView();
-        Suppress(view);
-        // MAUI re-applies the header when the view is loaded and on navigation; re-assert the
-        // suppression on Loaded so the platform header never reappears after the first map.
-        view.Loaded += (_, _) => Suppress(view);
-        return view;
+        base.ConnectHandler(platformView);
+        platformView.Loaded += OnFrameLoaded;
     }
 
-    private static void Suppress(NavigationView view)
+    protected override void DisconnectHandler(Frame platformView)
     {
-        if (view is null) return;
+        platformView.Loaded -= OnFrameLoaded;
+        base.DisconnectHandler(platformView);
+    }
+
+    private static void OnFrameLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Frame frame)
+        {
+            SuppressHeader(frame);
+        }
+    }
+
+    private static void SuppressHeader(DependencyObject node)
+    {
         try
         {
-            view.IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed;
-            view.IsBackEnabled = false;
-            view.AlwaysShowHeader = false;
-            view.Header = null;
-            view.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
-            view.IsPaneOpen = false;
-            view.IsPaneToggleButtonVisible = false;
-            // Do not reserve top padding for the title-bar area in the content region.
-            view.IsTitleBarAutoPaddingEnabled = false;
+            var current = node;
+            while (current is not null)
+            {
+                if (current is NavigationView nav)
+                {
+                    nav.IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed;
+                    nav.IsBackEnabled = false;
+                    nav.AlwaysShowHeader = false;
+                    nav.Header = null;
+                    nav.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+                    nav.IsPaneOpen = false;
+                    nav.IsPaneToggleButtonVisible = false;
+                    // Do not reserve top padding for the title-bar area in the content region.
+                    nav.IsTitleBarAutoPaddingEnabled = false;
+                    return;
+                }
+                current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current);
+            }
         }
         catch
         {

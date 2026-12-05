@@ -49,8 +49,9 @@ public sealed class ShellTitleAndEmptyStateThemeTests
     {
         var appCs = Read("App.xaml.cs");
 
-        // Both windows (Setup + main) get the pinned ASCII caption.
-        Assert.Equal(2, CountOccurrences(appCs, "window.Title = \"Kandoo\";"));
+        // db1fd13 consolidated the shell title: CreateWindow runs for every window (Setup and
+        // main), so a single unconditional "Kandoo" assignment covers both. Require exactly one.
+        Assert.Equal(1, CountOccurrences(appCs, "window.Title = \"Kandoo\";"));
 
         // The Persian caption may never come back as the shell title (it reached the Win11
         // taskbar hover preview as "?").
