@@ -68,7 +68,7 @@ public partial class ReviewQueuePage : ContentPage
         LoadButton.IsEnabled = _coordinator.IsDemo || _settings is not null;
         StatusLabel.Text = _coordinator.IsDemo
             ? "حالت نمایشی فعال است؛ برای بارگذاری روی دکمه کلیک کنید."
-            : "تنظیمات Hub را وارد و صف را بارگذاری کنید.";
+            : "اتصال هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید و سپس صف را بارگذاری کنید.";
     }
 
     private void UpdateRealSettingsVisibility()
@@ -93,7 +93,7 @@ public partial class ReviewQueuePage : ContentPage
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
         StatusLabel.Text = _settings is null
-            ? "اتصال هاب موجود نیست؛ ابتدا از تنظیمات اتصال استفاده کنید."
+            ? "اتصال هاب موجود نیست؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید."
             : "برای مشاهده صف واقعی، بارگذاری را انتخاب کنید.";
     }
 
