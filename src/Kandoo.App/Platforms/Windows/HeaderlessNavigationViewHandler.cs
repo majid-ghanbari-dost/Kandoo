@@ -2,7 +2,10 @@
 using Microsoft.Maui.Handlers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
 using WinFrame = Microsoft.UI.Xaml.Controls.Frame;
+using WinVisibility = Microsoft.UI.Xaml.Visibility;
 
 namespace Kandoo.App.WinUI;
 
@@ -22,25 +25,25 @@ internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
     protected override void ConnectHandler(WinFrame platformView)
     {
         base.ConnectHandler(platformView);
-        platformView.Loaded += OnHostEvent;
-        platformView.Navigated += OnHostNavigated; // persistent across every navigation
+        platformView.Loaded += OnLoaded;
+        platformView.Navigated += OnNavigated; // persistent across every navigation
     }
 
     protected override void DisconnectHandler(WinFrame platformView)
     {
-        platformView.Loaded -= OnHostEvent;
-        platformView.Navigated -= OnHostNavigated;
+        platformView.Loaded -= OnLoaded;
+        platformView.Navigated -= OnNavigated;
         base.DisconnectHandler(platformView);
     }
 
-    private void OnHostEvent(object sender, RoutedEventArgs e)
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (sender is WinFrame frame) SuppressAround(frame);
     }
 
-    private void OnHostNavigated(WinFrame sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs args)
+    private void OnNavigated(object sender, NavigationEventArgs e)
     {
-        SuppressAround(sender);
+        if (sender is WinFrame frame) SuppressAround(frame);
     }
 
     private void SuppressAround(DependencyObject node)
@@ -63,9 +66,10 @@ internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
             // Do not reserve top padding for the title-bar area in the content region.
             nav.IsTitleBarAutoPaddingEnabled = false;
             // Collapse the header content host so the toolbar row takes no space.
-            if (nav.GetTemplateChild("HeaderContent") is UIElement headerContent)
+            var headerContent = FindDescendantByName(nav, "HeaderContent");
+            if (headerContent is not null)
             {
-                headerContent.Visibility = Visibility.Collapsed;
+                headerContent.Visibility = WinVisibility.Collapsed;
             }
         }
         catch
@@ -82,7 +86,24 @@ internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
             while (current is not null)
             {
                 if (current is NavigationView nav) return nav;
-                current = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(current);
+                current = VisualTreeHelper.GetParent(current);
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    private static UIElement? FindDescendantByName(DependencyObject root, string name)
+    {
+        try
+        {
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is FrameworkElement fe && fe.Name == name) return fe;
+                var found = FindDescendantByName(child, name);
+                if (found is not null) return found;
             }
         }
         catch { }
