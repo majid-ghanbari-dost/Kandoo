@@ -14,6 +14,7 @@ public partial class InvoiceDetailsPage : ContentPage
         _settings = settings;
         _invoiceId = invoiceId ?? string.Empty;
         InitializeComponent();
+        KandooTopBar.Attach(this);
         InvoiceIdLabel.Text = string.IsNullOrWhiteSpace(_invoiceId)
             ? "شناسه فاکتور مشخص نشده است."
             : $"شناسه: {_invoiceId}";
@@ -58,7 +59,7 @@ public partial class InvoiceDetailsPage : ContentPage
                     var rowLabel = new Label
                     {
                         Text = $"{name} × {qty} = {total:N0} ریال",
-                        Style = Resources["BodyStyle"] as Style
+                        Style = KandooStyles.Find(this, "BodyStyle")
                     };
                     ItemsList.Add(rowLabel);
                 }
@@ -96,7 +97,8 @@ public partial class InvoiceDetailsPage : ContentPage
         if (_settings is null || string.IsNullOrWhiteSpace(_invoiceId))
             return;
 
-        var confirmed = await DisplayAlert(
+        var confirmed = await KandooDialog.ShowAsync(
+            this,
             "ابطال فاکتور",
             "این فاکتور به‌صورت رخداد ابطال شود؟",
             "بله",
@@ -132,11 +134,6 @@ public partial class InvoiceDetailsPage : ContentPage
         {
             CopyStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
         }
-    }
-
-    private async void OnBackClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PopAsync();
     }
 
     private static string? OptionalString(JsonElement parent, string name)

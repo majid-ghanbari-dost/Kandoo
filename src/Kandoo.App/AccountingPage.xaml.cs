@@ -71,7 +71,23 @@ public sealed partial class AccountingPage : ContentPage
 
     private async void OnRefreshClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
 
-    private void OnProViewToggled(object? sender, CheckedChangedEventArgs e) => UpdateTabVisibility();
+    private bool _isProView;
+
+    private void OnProViewToggleClicked(object? sender, EventArgs e)
+    {
+        SetProView(!_isProView);
+        UpdateTabVisibility();
+    }
+
+    private void SetProView(bool enabled)
+    {
+        _isProView = enabled;
+        ProViewToggleButton.BackgroundColor = enabled ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        ProViewToggleButton.Text = enabled ? "نمای حرفه‌ای روشن است" : "نمای حرفه‌ای (برای حسابدار)";
+        SemanticProperties.SetDescription(
+            ProViewToggleButton,
+            enabled ? "نمای حرفه‌ای روشن است؛ برای خاموش‌کردن بزنید" : "نمای حرفه‌ای خاموش است؛ برای روشن‌کردن بزنید");
+    }
 
     private void OnTabOverviewClicked(object? sender, EventArgs e) => SelectTab(AccountingTab.Overview);
 
@@ -101,7 +117,8 @@ public sealed partial class AccountingPage : ContentPage
 
     private async void OnNewManualEntryClicked(object? sender, EventArgs e)
     {
-        await DisplayAlert(
+        await KandooDialog.ShowAsync(
+            this,
             "سند دستی",
             "ثبت سند دستی در هاب (C-94 v0) هنوز مسیر نوشتن ندارد؛ در نسخهٔ فعلی دفتر روزنامه فقط‌خواندنی است و از فاکتورهای صادرشده استخراج می‌شود.",
             "متوجه شدم");
@@ -128,9 +145,9 @@ public sealed partial class AccountingPage : ContentPage
     private void SelectTab(AccountingTab tab)
     {
         _activeTab = tab;
-        if (ProViewCheckBox.IsChecked)
+        if (_isProView)
         {
-            ProViewCheckBox.IsChecked = false;
+            SetProView(false);
         }
 
         UpdateTabVisibility();
@@ -145,12 +162,14 @@ public sealed partial class AccountingPage : ContentPage
 
     private void UpdateTabVisibility()
     {
-        var isPro = ProViewCheckBox.IsChecked;
+        var isPro = _isProView;
         SubViewChipsRow.IsVisible = !isPro;
 
         if (isPro)
         {
             PageTitleLabel.Text = "دفتر روزنامه (نمای حرفه‌ای)";
+            // The harness (and screen readers) confirm the pro view via this marker.
+            SemanticProperties.SetDescription(PageTitleLabel, "دفتر روزنامه نمای حرفه‌ای");
             PeriodChipsRow.IsVisible = false;
             OverviewSection.IsVisible = false;
             SalesReportSection.IsVisible = false;
@@ -174,6 +193,7 @@ public sealed partial class AccountingPage : ContentPage
             AccountingTab.InventoryValue => "ارزش موجودی انبار",
             _ => "حسابداری"
         };
+        SemanticProperties.SetDescription(PageTitleLabel, "صفحه حسابداری");
 
         StyleChip(TabOverviewChip, _activeTab == AccountingTab.Overview);
         StyleChip(TabSalesReportChip, _activeTab == AccountingTab.SalesReport);
@@ -541,7 +561,7 @@ public sealed partial class AccountingPage : ContentPage
             };
             settleBtn.Clicked += async (_, _) =>
             {
-                await DisplayAlert("ثبت پرداخت", "ثبت تسویهٔ نسیه روی فاکتور در هاب هنوز مسیر اختصاصی ندارد.", "متوجه شدم");
+                await KandooDialog.ShowAsync(this, "ثبت پرداخت", "ثبت تسویهٔ نسیه روی فاکتور در هاب هنوز مسیر اختصاصی ندارد.", "متوجه شدم");
             };
             grid.Add(settleBtn, 4, 0);
             RecRowsStack.Add(grid);

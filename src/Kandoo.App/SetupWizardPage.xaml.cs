@@ -34,9 +34,14 @@ public partial class SetupWizardPage : ContentPage
         // _http.BaseAddress is set dynamically in ConfigureShopAsync after a
         // free port is chosen for this run.
         InitializeComponent();
+        KandooTopBar.Attach(this);
         BackupPathEntry.Text = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
-        BackupSchedulePicker.SelectedIndex = 0;
+        // Defect 13: the visible radio group shows the current choice; restore a previously
+        // saved one so re-running setup does not silently reset it.
+        var savedSchedule = _configurationStore.Load()?.BackupSchedule;
+        BackupDailyRadioButton.IsChecked = savedSchedule != "weekly";
+        BackupWeeklyRadioButton.IsChecked = savedSchedule == "weekly";
 
         // Board (Setup.dc.html): inputs get a 1 px #C9B88E border that becomes 2 px honey while focused.
         WireFieldFocus(StoreNameEntry, StoreNameBorder);
@@ -46,6 +51,18 @@ public partial class SetupWizardPage : ContentPage
         WireFieldFocus(BackupPathEntry, BackupPathBorder);
 
         SetStep(1);
+    }
+
+    /// <summary>Responsive column (PO 2026-12-01 §2 responsive behaviour): the board column is
+    /// 560 px on wide windows and shrinks on narrow ones instead of clipping. The setup window
+    /// enforces 800 x 600 minimum, so this also covers the min frame.</summary>
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (width > 0 && ContentColumn is not null)
+        {
+            ContentColumn.WidthRequest = Math.Max(280, Math.Min(560, width - 64));
+        }
     }
 
     private static readonly Color HoneyColor = Color.FromArgb("#F2A900");
@@ -61,13 +78,13 @@ public partial class SetupWizardPage : ContentPage
     private static readonly Color DarkTextColor = Color.FromArgb("#F4EBDD");
     private static readonly Color DarkMutedColor = Color.FromArgb("#B9AC93");
     private static readonly Color DarkMutedDeepColor = Color.FromArgb("#CDBC9F");
-    private static readonly Color DarkBorderColor = Color.FromArgb("#4A3E31");
+    private static readonly Color DarkBorderColor = Color.FromArgb("#8C7A68"); // matches DesignTokens DarkBorder (WCAG 1.4.11, >= 3:1)
     private static readonly Color DarkReviewColor = Color.FromArgb("#F19B6C");
     private static readonly Color LightBorderStrongColor = Color.FromArgb("#C9B88E");
     private static readonly Color ReviewLightColor = Color.FromArgb("#9A3B0A");
     private static readonly Color MutedDeepLightColor = Color.FromArgb("#5A4630");
 
-    private static bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    private static bool IsDark => KandooTheme.Current() == AppTheme.Dark;
     private static Color ThemedUpcomingCircle => IsDark ? DarkWaxColor : WaxColor;
     private static Color ThemedUpcomingText => IsDark ? DarkMutedColor : MutedColor;
     private static Color ThemedBodyText => IsDark ? DarkTextColor : InkColor;
@@ -469,12 +486,9 @@ public partial class SetupWizardPage : ContentPage
         if (_pendingToken is null || _hubBaseUrl is null) return;
         try
         {
-            var schedule = BackupSchedulePicker.SelectedIndex switch
-            {
-                0 => "daily",
-                1 => "weekly",
-                _ => null
-            };
+            var schedule = BackupWeeklyRadioButton.IsChecked ? "weekly"
+                : BackupDailyRadioButton.IsChecked ? "daily"
+                : null;
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
                 ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
             _configurationStore.Save(configuration);
@@ -494,7 +508,12 @@ public partial class SetupWizardPage : ContentPage
         // C-DESIGN: leave the fixed Setup chrome behind — main window is 1280 x 800, resizable.
         Kandoo.App.WinUI.WindowChrome.ApplyMainChrome();
 #endif
-        Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
+        // PM 2026-12-05 finding (الف): do NOT pass the Persian window title here — it overwrote
+        // the pinned ASCII «Kandoo» caption on the Main window (owner order 2026-12-03: the
+        // Persian caption rendered as «?» in the Win11 taskbar hover preview) and read as a
+        // duplicate shell title next to the platform back chevron. The caption stays «Kandoo»;
+        // the in-app brand text lives inside the pages.
+        Application.Current!.MainPage = KandooNavigation.Create(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
 
     private async Task WaitForHubAsync(TimeSpan timeout)

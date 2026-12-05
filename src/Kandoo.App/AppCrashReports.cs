@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using Kandoo.Core;
 
 namespace Kandoo.App;
@@ -55,6 +56,22 @@ internal static class AppCrashReports
         };
     }
 
+    /// <summary>
+    /// Writes one redacted NOTE line to the daily operation log so harnesses (and support)
+    /// can trace navigation/shell transitions without a debugger. Never throws.
+    /// </summary>
+    internal static void LogNote(string component, string message)
+    {
+        try
+        {
+            Log?.Write("NOTE", component, message);
+        }
+        catch (Exception failure)
+        {
+            Debug.WriteLine($"KANDOO_LOG_NOTE_FAILED {failure}");
+        }
+    }
+
     internal static void Record(string source, Exception exception)
     {
         try
@@ -69,12 +86,30 @@ internal static class AppCrashReports
         try
         {
             // FormatLine inside the writer redacts, so a message carrying a token or a phone
-            // number does not reach disk here either.
-            Log?.Write("ERROR", "Crash/" + source, "unhandled exception", exception);
+            // number does not reach disk here either. The HResult stays in the line: for a bare
+            // WinUI COMException the message is empty, and 0x80004005 vs 0x8001010E is the
+            // difference between "unknown" and "wrong thread".
+            Log?.Write("ERROR", "Crash/" + source,
+                $"unhandled exception hr=0x{exception.HResult:X8}", exception);
         }
         catch (Exception logFailure)
         {
             Debug.WriteLine($"KANDOO_LOG_FAILED {logFailure}");
+        }
+
+        try
+        {
+            // The one-line entry cannot carry a stack trace; drop the full detail next to the
+            // daily log so "check the log folder" shows the actual crash, not just its type.
+            var logsDirectory = StorePageDiagnostics.ResolveDefaultLogsDirectory();
+            System.IO.Directory.CreateDirectory(logsDirectory);
+            File.WriteAllText(
+                Path.Combine(logsDirectory, "last-crash-detail.txt"),
+                CrashReportStore.Format(source, exception, DateTimeOffset.UtcNow));
+        }
+        catch (Exception detailFailure)
+        {
+            Debug.WriteLine($"KANDOO_CRASH_DETAIL_FAILED {detailFailure}");
         }
 
         try

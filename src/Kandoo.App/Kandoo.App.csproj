@@ -10,15 +10,17 @@
     <Nullable>enable</Nullable>
     <LangVersion>12.0</LangVersion>
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- DEF-02 (round 8): PerMonitorV2 DPI awareness for the unpackaged exe, so the window
+         renders identically at 100/125/150% scaling. Windows target only. -->
+    <ApplicationManifest Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(TargetPlatformIdentifier)' == 'Windows'">Platforms\Windows\app.manifest</ApplicationManifest>
     <ApplicationId>ir.kandoo.app</ApplicationId>
     <AndroidManifest>Platforms/Android/AndroidManifest.xml</AndroidManifest>
-    <ApplicationTitle>فاکتور دیجیتال کندو</ApplicationTitle>
-    <!-- DEF (Win11 taskbar preview shows "?"): Windows shell metadata (exe FileDescription
-         / shell display name) must be the fixed, pure-ASCII English name "Kandoo" so the
-         taskbar, the hover preview and the window title all agree. This is a per-TFM
-         override evaluated during the windows inner build; the Persian base above is
-         untouched for Android. -->
-    <ApplicationTitle Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">Kandoo</ApplicationTitle>
+    <!-- Owner order (2026-12-03): the shell identity is the ASCII "Kandoo" — ApplicationTitle
+         feeds the exe FileDescription (what Win11 shows as the program name for the taskbar
+         group of the unpackaged app) and the default window title. The Persian in-app heading
+         is unchanged; Android keeps its own hard-coded Persian label in AndroidManifest.xml,
+         so this value only surfaces on Windows shell surfaces. -->
+    <ApplicationTitle>Kandoo</ApplicationTitle>
     <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>2</ApplicationVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
@@ -50,10 +52,22 @@
   <ItemGroup>
     <ProjectReference Include="../Kandoo.Core/Kandoo.Core.csproj" />
   </ItemGroup>
-  <!-- M-015 §3/§4: the owner's brand logo, single source of truth in assets/brand/.
-       Link keeps a stable MauiImage id (kandoo_logo) without copying the file. -->
+  <!-- DEF-03 (round 8): the embedded Vazirmatn faces were never packaged — the app silently
+       fell back to a system font that does not join Persian glyphs ("فاکتور" rendered as
+       "فانکتور"). MauiFont items register them; MauiProgram registers the same names. -->
   <ItemGroup>
-    <MauiImage Include="..\..\assets\brand\kandoo-logo-128.png" Link="Resources\Images\kandoo_logo.png" />
+    <MauiFont Include="Resources\Fonts\Vazirmatn-Regular.ttf" />
+    <MauiFont Include="Resources\Fonts\Vazirmatn-Bold.ttf" />
+  </ItemGroup>
+  <!-- M-015 §3/§4 + PM 2026-12-05 (Setup logo): the owner's brand logo, single source of
+       truth in assets/brand/. Link keeps a stable MauiImage id (kandoo_logo) without copying
+       the file. Source is the 48 px official hexagonal mark the PM specified for the Setup
+       header (every page reads the same "kandoo_logo.png" id). -->
+  <ItemGroup>
+    <MauiImage Include="..\..\assets\brand\kandoo-logo-48.png" Link="Resources\Images\kandoo_logo.png" />
+    <!-- PO 2026-12-03 theme icons: owner reference art (kando-test01), prepared at 64 px. -->
+    <MauiImage Include="..\..\assets\brand\theme-moon-64.png" Link="Resources\Images\theme_moon.png" />
+    <MauiImage Include="..\..\assets\brand\theme-sun-ondark-64.png" Link="Resources\Images\theme_sun_ondark.png" />
   </ItemGroup>
   <!-- M-015 §3: Android launcher and splash must use owner-supplied brand art, never hand-drawn placeholders. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-android'">

@@ -67,7 +67,7 @@ public sealed class DesignTokenThemeContrastTests
         foreach (var key in new[]
         {
             "DarkPage", "DarkCard", "DarkInput", "DarkBorder",
-            "DarkText", "DarkMuted", "DarkMutedDeep", "DarkReview", "DarkWax",
+            "DarkText", "DarkMuted", "DarkMutedDeep", "DarkReview", "DarkWax", "DarkGreen",
         })
         {
             Assert.True(t.ContainsKey(key), $"dark token {key} missing from DesignTokens.xaml");
@@ -82,12 +82,18 @@ public sealed class DesignTokenThemeContrastTests
             ("DarkMuted", "DarkPage"),
             ("DarkMuted", "DarkCard"),
             ("DarkMuted", "DarkInput"),
+            ("DarkMuted", "DarkWax"),      // placeholder in dark wax rows
+            ("DarkMutedDeep", "DarkWax"),  // helper text on dark wax cards
+            ("DarkGreen", "DarkCard"),     // amount/inline success text on cards
+            ("DarkGreen", "DarkPage"),
+            ("DarkGreen", "DarkWax"),
+            ("DarkGreen", "DarkInput"),
             ("DarkMutedDeep", "DarkPage"),
             ("DarkMutedDeep", "DarkCard"),
             ("DarkMutedDeep", "DarkInput"),
             ("DarkReview", "DarkCard"),
             ("DarkReview", "DarkInput"),
-            ("DarkReview", "DarkPage"),
+            ("DarkReview", "DarkPage"),   // border vs page
             ("Ink", "Honey"),        // primary button is identical in both themes
             ("Cream", "Green"),      // done check / success chip
             ("Cream", "Review"),     // danger button / danger chip
@@ -114,6 +120,10 @@ public sealed class DesignTokenThemeContrastTests
             ("Honey", "DarkPage", "dark"),
             ("Honey", "DarkInput", "dark"),
             ("DarkReview", "DarkCard", "dark"),
+            ("DarkBorder", "DarkCard", "dark"),   // card/row border vs surface (WCAG 1.4.11)
+            ("DarkBorder", "DarkInput", "dark"),  // input border vs surface
+            ("DarkBorder", "DarkWax", "dark"),    // border vs shared wax-style dark surface
+            ("DarkBorder", "DarkPage", "dark"),   // border vs page
         })
         {
             var ratio = Contrast(t[fg], t[bg]);

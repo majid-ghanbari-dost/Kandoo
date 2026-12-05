@@ -7,6 +7,7 @@ public partial class CrashReportPage : ContentPage
     public CrashReportPage()
     {
         InitializeComponent();
+        KandooTopBar.Attach(this);
         LoadReport();
     }
 
@@ -27,9 +28,6 @@ public partial class CrashReportPage : ContentPage
             : _report;
         CopyButton.IsEnabled = !string.IsNullOrWhiteSpace(_report);
     }
-
-    private async void OnBackClicked(object? sender, EventArgs e) =>
-        await Navigation.PopModalAsync();
 
     private async void OnCopyClicked(object? sender, EventArgs e)
     {
