@@ -3,7 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.ReceivablesPage"
              Title="طلب از مشتری‌ها"
-             Style="{StaticResource PageStyle}">
+             Style="{StaticResource PageStyle}"
+             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
+                <ResourceDictionary Source="StoreTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -13,62 +23,56 @@
                                  Spacing="16"
                                  MaximumWidthRequest="980"
                                  HorizontalOptions="Fill">
-                <!-- Header matching Receivables.dc.html -->
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <!-- Header matching Receivables.dc.html: the board draws the title only. -->
+                <Grid ColumnDefinitions="*" ColumnSpacing="10">
                     <Label Grid.Column="0"
-                           Style="{StaticResource TitleStyle}"
+                           Style="{StaticResource ThemedTitleStyle}"
                            Text="طلب از مشتری‌ها"
                            VerticalOptions="Center" />
-                    <Button Grid.Column="1"
-                            x:Name="RefreshButton"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            CornerRadius="10"
-                            Text="بروزرسانی"
-                            Clicked="OnRefreshClicked" />
                 </Grid>
 
                 <Label x:Name="StatusLabel"
-                       Style="{StaticResource CaptionStyle}"
-                       TextColor="#5A4630" />
+                       Style="{StaticResource ThemedCaptionStyle}"
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
 
                 <!-- Summary card matching Receivables.dc.html -->
                 <Border x:Name="SummaryCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="18">
                     <VerticalStackLayout Spacing="4">
                         <Label Text="جمع طلب"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                         <Label x:Name="TotalReceivablesLabel"
                                Text="۰ ریال"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="30"
-                               TextColor="{StaticResource Review}" />
+                               TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}" />
                         <Label x:Name="ReceivablesSubNoteLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13"
-                               TextColor="#5A4630" />
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- 5-column table matching Receivables.dc.html -->
                 <Border x:Name="TableCard"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="0">
                     <VerticalStackLayout Spacing="0">
                         <Grid ColumnDefinitions="2*,130,140,140,120"
                               Padding="16,12"
-                              BackgroundColor="#FAF2DC">
-                            <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
-                            <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="#5A4630" />
+                             >
+                            <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                            <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                            <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                            <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                            <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                         </Grid>
                         <VerticalStackLayout x:Name="ReceivableItems" Spacing="0" />
                     </VerticalStackLayout>
@@ -77,41 +81,41 @@
                 <!-- Empty / Error state card matching States.dc.html -->
                 <Border x:Name="EmptyState"
                         IsVisible="False"
-                        BackgroundColor="#FFFFFF"
-                        Stroke="#F0E4C2"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="24">
                     <VerticalStackLayout Spacing="10"
                                          HorizontalOptions="Center">
                         <Label x:Name="EmptyTitleLabel"
-                               Style="{StaticResource SectionTitleStyle}"
+                               Style="{StaticResource ThemedSectionTitleStyle}"
                                Text="طلب باز از مشتری‌ها وجود ندارد"
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptySubtitleLabel"
-                               Style="{StaticResource BodyStyle}"
-                               TextColor="#5A4630"
+                               Style="{StaticResource ThemedBodyStyle}"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
                                Text="همهٔ فاکتورهای صادرشده تسویه شده‌اند."
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptyErrorLabel"
-                               Style="{StaticResource CaptionStyle}"
-                               TextColor="{StaticResource Review}"
+                               Style="{StaticResource ThemedCaptionStyle}"
+                               TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
                                HorizontalTextAlignment="Center"
                                MaxLines="4" />
                         <HorizontalStackLayout Spacing="10"
                                                HorizontalOptions="Center">
                             <Button x:Name="RetryButton"
                                     IsVisible="False"
-                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="تلاش دوباره"
-                                    Clicked="OnRefreshClicked" />
+                                    Clicked="OnRetryClicked" />
                             <Button x:Name="CopyReportButton"
                                     IsVisible="False"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    BackgroundColor="{StaticResource Wax}"
-                                    TextColor="{StaticResource Ink}"
+                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                     CornerRadius="8"
                                     Text="کپی گزارش خطا"
                                     Clicked="OnCopyReportClicked" />

@@ -83,7 +83,9 @@ internal static class StoreSidebarHelper
             (StoreSidebarSection.Products, "کالاها"),
             (StoreSidebarSection.Customers, "مشتری‌ها"),
             (StoreSidebarSection.Accounting, "حسابداری"),
-            (StoreSidebarSection.Devices, "دستگاه‌ها و دسترسی"),
+            // Devices is NOT a rail entry: the approved boards show six entries (صف بازبینی، فاکتورها،
+            // کالاها، مشتری‌ها، حسابداری، تنظیمات). Devices stays reachable from the store home's
+            // quick actions (MainPage «دستگاه‌ها»), which is where the flow already starts.
             (StoreSidebarSection.Settings, "تنظیمات"),
         };
 

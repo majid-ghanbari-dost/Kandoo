@@ -3,7 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.ProductEditorPage"
              Title="ثبت کالای جدید"
-             Style="{StaticResource PageStyle}">
+             Style="{StaticResource PageStyle}"
+             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
+                <ResourceDictionary Source="StoreTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -14,20 +24,20 @@
                                  MaximumWidthRequest="880"
                                  HorizontalOptions="Fill">
                 <Label x:Name="PageTitleLabel"
-                       Style="{StaticResource TitleStyle}"
+                       Style="{StaticResource ThemedTitleStyle}"
                        Text="ثبت کالای جدید" />
 
                 <HorizontalStackLayout Spacing="12">
                     <Label x:Name="StatusLabel"
-                           Style="{StaticResource CaptionStyle}"
-                           TextColor="#5A4630"
+                           Style="{StaticResource ThemedCaptionStyle}"
+                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
                            IsVisible="False"
                            VerticalOptions="Center" />
                     <Button x:Name="CopyErrorButton"
                             IsVisible="False"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            BackgroundColor="{StaticResource Wax}"
-                            TextColor="{StaticResource Ink}"
+                            Style="{StaticResource ThemedSecondaryButtonStyle}"
+                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                             CornerRadius="8"
                             MinimumHeightRequest="38"
                             Padding="12,4"
@@ -39,19 +49,19 @@
                 <VerticalStackLayout x:Name="CreateModeSection"
                                      Spacing="16">
                     <Border x:Name="HintCardBorder"
-                            BackgroundColor="{StaticResource Wax}"
+                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
                             StrokeThickness="0"
                             Padding="16,14">
                         <Label FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="15"
                                LineHeight="1.5"
-                               TextColor="{StaticResource Ink}"
+                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                Text="کالا را ریز کنید. مثال: «بادکنک کرومی سبز» را این‌طور بنویسید: نام: بادکنک، نوع: کرومی، رنگ: سبز. هر چه ریزتر، پیدا کردن کالا هنگام صدور فاکتور آسان‌تر است." />
                     </Border>
 
                     <Border x:Name="CreateFormCardBorder"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="24">
                         <VerticalStackLayout x:Name="CreateRowsStack"
@@ -60,129 +70,129 @@
                             <Grid x:Name="CreateNameRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="نام کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateNameBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateNameEntry" ReturnType="Next" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً بادکنک]" SemanticProperties.Description="نام کالا الزامی" />
+                                <Label Grid.Column="0" Text="نام کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateNameBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreateNameEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً بادکنک]" SemanticProperties.Description="نام کالا الزامی" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از نام کالا" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد نام کالا" />
-                                <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از نام کالا" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد نام کالا" />
+                                <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 2: نوع کالا (اختیاری) -->
                             <Grid x:Name="CreateTypeRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="نوع کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateTypeBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateTypeEntry" ReturnType="Next" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً کرومی]" SemanticProperties.Description="نوع کالا اختیاری" />
+                                <Label Grid.Column="0" Text="نوع کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateTypeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreateTypeEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً کرومی]" SemanticProperties.Description="نوع کالا اختیاری" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از نوع" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideTypeRowClicked" SemanticProperties.Description="بستن ردیف نوع کالا" />
-                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از نوع" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideTypeRowClicked" SemanticProperties.Description="بستن ردیف نوع کالا" />
+                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 3: رنگ (اختیاری) -->
                             <Grid x:Name="CreateColorRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="رنگ" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateColorBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateColorEntry" ReturnType="Next" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً سبز]" SemanticProperties.Description="رنگ کالا اختیاری" />
+                                <Label Grid.Column="0" Text="رنگ" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateColorBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreateColorEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً سبز]" SemanticProperties.Description="رنگ کالا اختیاری" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از رنگ" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideColorRowClicked" SemanticProperties.Description="بستن ردیف رنگ" />
-                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از رنگ" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideColorRowClicked" SemanticProperties.Description="بستن ردیف رنگ" />
+                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 4: قیمت (الزامی) -->
                             <Grid x:Name="CreatePriceRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreatePriceBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreatePriceEntry" ReturnType="Next" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[قیمت]" SemanticProperties.Description="قیمت فروش به ریال الزامی" />
+                                <Label Grid.Column="0" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreatePriceBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreatePriceEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[قیمت]" SemanticProperties.Description="قیمت فروش به ریال الزامی" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از قیمت" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد قیمت" />
-                                <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از قیمت" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد قیمت" />
+                                <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 5: قیمت خرید (اختیاری، برای سود) -->
                             <Grid x:Name="CreatePurchasePriceRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="قیمت خرید" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreatePurchasePriceBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreatePurchasePriceEntry" ReturnType="Next" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[برای محاسبه‌ی سود]" SemanticProperties.Description="قیمت خرید اختیاری برای سود" />
+                                <Label Grid.Column="0" Text="قیمت خرید" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreatePurchasePriceBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreatePurchasePriceEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[برای محاسبه‌ی سود]" SemanticProperties.Description="قیمت خرید اختیاری برای سود" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از قیمت خرید" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHidePurchasePriceRowClicked" SemanticProperties.Description="بستن ردیف قیمت خرید" />
-                                <Label Grid.Column="4" Text="اختیاری، برای سود" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از قیمت خرید" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHidePurchasePriceRowClicked" SemanticProperties.Description="بستن ردیف قیمت خرید" />
+                                <Label Grid.Column="4" Text="اختیاری، برای سود" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 6: تگ رقمی (اختیاری، خودکار) -->
                             <Grid x:Name="CreateTagRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="تگ رقمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateTagBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateTagEntry" ReturnType="Next" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[خالی بماند، کندو شماره می‌دهد]" SemanticProperties.Description="تگ رقمی اختیاری خودکار" />
+                                <Label Grid.Column="0" Text="تگ رقمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateTagBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreateTagEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[خالی بماند، کندو شماره می‌دهد]" SemanticProperties.Description="تگ رقمی اختیاری خودکار" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از تگ رقمی" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideTagRowClicked" SemanticProperties.Description="بستن ردیف تگ رقمی" />
-                                <Label Grid.Column="4" Text="اختیاری، خودکار" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از تگ رقمی" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideTagRowClicked" SemanticProperties.Description="بستن ردیف تگ رقمی" />
+                                <Label Grid.Column="4" Text="اختیاری، خودکار" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 7: تعداد در انبار (الزامی) -->
                             <Grid x:Name="CreateStockRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="تعداد در انبار" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateStockBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateStockEntry" ReturnType="Next" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[تعداد]" SemanticProperties.Description="تعداد اولیه در انبار الزامی" />
+                                <Label Grid.Column="0" Text="تعداد در انبار" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateStockBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreateStockEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[تعداد]" SemanticProperties.Description="تعداد اولیه در انبار الزامی" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از تعداد" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد تعداد" />
-                                <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از تعداد" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد تعداد" />
+                                <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 8: کد قدیمی / بارکد (اختیاری per UX spec §4) -->
                             <Grid x:Name="CreateLegacyCodeRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="کد قدیمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateLegacyCodeBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateLegacyCodeEntry" ReturnType="Done" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[کد قدیمی یا بارکد]" SemanticProperties.Description="کد قدیمی اختیاری" />
+                                <Label Grid.Column="0" Text="کد قدیمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateLegacyCodeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="CreateLegacyCodeEntry" ReturnType="Done" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[کد قدیمی یا بارکد]" SemanticProperties.Description="کد قدیمی اختیاری" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از کد قدیمی" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideLegacyCodeRowClicked" SemanticProperties.Description="بستن ردیف کد قدیمی" />
-                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از کد قدیمی" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideLegacyCodeRowClicked" SemanticProperties.Description="بستن ردیف کد قدیمی" />
+                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <!-- Row 9: Cascading Group / Subgroup (اختیاری، آبشاری per UX spec §4) -->
                             <Grid x:Name="CreateGroupRow"
                                   ColumnDefinitions="130,*,*,Auto,Auto"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="CreateGroupBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="گروه اصلی (اختیاری)" SelectedIndexChanged="OnCreateGroupChanged" />
+                                <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateGroupBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="گروه اصلی (اختیاری)" SelectedIndexChanged="OnCreateGroupChanged" />
                                 </Border>
-                                <Border x:Name="CreateSubGroupBorder" Grid.Column="2" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="CreateSubGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه (آبشاری)" IsEnabled="False" />
+                                <Border x:Name="CreateSubGroupBorder" Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="CreateSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه (آبشاری)" IsEnabled="False" />
                                 </Border>
                                 <Button Grid.Column="3"
                                         x:Name="CreateNewGroupButton"
                                         Text="+ گروه"
                                         FontFamily="{StaticResource FontFamilyBold}"
                                         FontSize="13"
-                                        BackgroundColor="{StaticResource Wax}"
-                                        TextColor="{StaticResource Ink}"
+                                        BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                         CornerRadius="8"
                                         MinimumHeightRequest="44"
                                         Padding="12,0"
                                         Clicked="OnCreateNewGroupClicked" />
-                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="#5A4630" VerticalOptions="Center" />
+                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" VerticalOptions="Center" />
                             </Grid>
 
                             <Button x:Name="RestoreHiddenFieldsButton"
@@ -190,8 +200,8 @@
                                     Text="نمایش دوباره فیلدهای اختیاری بسته‌شده"
                                     FontFamily="{StaticResource FontFamilyRegular}"
                                     FontSize="13"
-                                    BackgroundColor="{StaticResource Wax}"
-                                    TextColor="{StaticResource Ink}"
+                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                     CornerRadius="8"
                                     MinimumHeightRequest="38"
                                     HorizontalOptions="Start"
@@ -202,15 +212,15 @@
                     <!-- Action row from Product.dc.html + UX spec §4 -->
                     <HorizontalStackLayout Spacing="12">
                         <Button x:Name="CreateSaveButton"
-                                Style="{StaticResource PrimaryButtonStyle}"
+                                Style="{StaticResource ThemedPrimaryButtonStyle}"
                                 BackgroundColor="{StaticResource Green}"
-                                TextColor="#FFFFFF"
+                                TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
                                 CornerRadius="10"
                                 Text="ثبت کالا"
                                 Clicked="OnCreateSaveClicked"
                                 SemanticProperties.Description="ثبت کالای جدید در هاب" />
                         <Button x:Name="CreateSaveAndNextButton"
-                                Style="{StaticResource SecondaryButtonStyle}"
+                                Style="{StaticResource ThemedSecondaryButtonStyle}"
                                 BackgroundColor="{StaticResource Honey}"
                                 TextColor="{StaticResource Ink}"
                                 CornerRadius="10"
@@ -220,7 +230,7 @@
                         <Label VerticalOptions="Center"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="{StaticResource Review}"
+                               TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
                                Text="اگر نام، قیمت یا تعداد خالی باشد، کالا ساخته نمی‌شود و خطا نشان داده می‌شود." />
                     </HorizontalStackLayout>
                 </VerticalStackLayout>
@@ -231,79 +241,79 @@
                                      Spacing="16">
                     <!-- Card 1: Product core fields -->
                     <Border x:Name="EditDetailsCardBorder"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="24">
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="نام کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="EditNameBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="EditNameEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[نام]" />
+                                <Label Grid.Column="0" Text="نام کالا" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditNameBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditNameEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[نام]" />
                                 </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="قیمت فروش" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="EditPriceBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="EditPriceEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[قیمت]" />
+                                <Label Grid.Column="0" Text="قیمت فروش" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditPriceBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditPriceEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[قیمت]" />
                                 </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="قیمت خرید (اختیاری، برای سود)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="EditPurchasePriceBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="EditPurchasePriceEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[قیمت خرید]" />
+                                <Label Grid.Column="0" Text="قیمت خرید (اختیاری، برای سود)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditPurchasePriceBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditPurchasePriceEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Keyboard="Numeric" Placeholder="[قیمت خرید]" />
                                 </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="تگ رقمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="EditTagBorder" Grid.Column="1" BackgroundColor="#FAF5E6" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="EditTagEntry" IsReadOnly="True" BackgroundColor="#FAF5E6" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[تگ]" />
+                                <Label Grid.Column="0" Text="تگ رقمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditTagBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditTagEntry" IsReadOnly="True" BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[تگ]" />
                                 </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="نوع کالا (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="EditTypeBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="EditTypeEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[نوع]" />
+                                <Label Grid.Column="0" Text="نوع کالا (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditTypeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditTypeEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[نوع]" />
                                 </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="رنگ (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="EditColorBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="EditColorEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[رنگ]" />
+                                <Label Grid.Column="0" Text="رنگ (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditColorBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditColorEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[رنگ]" />
                                 </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="EditGroupBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="EditGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه" SelectedIndexChanged="OnEditGroupChanged" />
+                                <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditGroupBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="EditGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه" SelectedIndexChanged="OnEditGroupChanged" />
                                 </Border>
-                                <Border x:Name="EditSubGroupBorder" Grid.Column="2" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="EditSubGroupPicker" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه" IsEnabled="False" />
+                                <Border x:Name="EditSubGroupBorder" Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="EditSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه" IsEnabled="False" />
                                 </Border>
                             </Grid>
 
-                            <BoxView HeightRequest="1" Color="#F0E4C2" />
+                            <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}" />
 
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <Label Grid.Column="0"
                                        Text="فیلدهای دلخواه فروشگاه (اختیاری، خصوصی)"
                                        FontFamily="{StaticResource FontFamilyBold}"
                                        FontSize="15"
-                                       TextColor="{StaticResource Ink}"
+                                       TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                        VerticalOptions="Center" />
                                 <Button Grid.Column="1"
                                         x:Name="AddEditCustomFieldButton"
                                         Text="+ افزودن فیلد"
                                         FontFamily="{StaticResource FontFamilyBold}"
                                         FontSize="13"
-                                        BackgroundColor="{StaticResource Wax}"
-                                        TextColor="{StaticResource Ink}"
+                                        BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                         CornerRadius="8"
                                         MinimumHeightRequest="38"
                                         Padding="12,4"
@@ -316,8 +326,8 @@
 
                     <!-- Card 2: Stock adjustment card from Product-Edit.dc.html -->
                     <Border x:Name="EditStockCardBorder"
-                            BackgroundColor="#FFFFFF"
-                            Stroke="#F0E4C2"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"
                             Padding="24">
                         <VerticalStackLayout Spacing="12">
@@ -326,30 +336,30 @@
                                        Text="تغییر موجودی"
                                        FontFamily="{StaticResource FontFamilyBold}"
                                        FontSize="17"
-                                       TextColor="{StaticResource Ink}" />
+                                       TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
                                 <Label x:Name="CurrentStockBadgeLabel"
                                        Grid.Column="1"
                                        FontFamily="{StaticResource FontFamilyBold}"
                                        FontSize="14"
-                                       TextColor="#5A4630" />
+                                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="تعداد (مثبت یا منفی)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="StockDeltaBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="StockDeltaEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً ۵ یا ‎−۲]" />
+                                <Label Grid.Column="0" Text="تعداد (مثبت یا منفی)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="StockDeltaBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="StockDeltaEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً ۵ یا ‎−۲]" />
                                 </Border>
                             </Grid>
 
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="دلیل (الزامی)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
-                                <Border x:Name="StockReasonBorder" Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#C9B88E" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="StockReasonEntry" BackgroundColor="#FFFFFF" TextColor="{StaticResource Ink}" PlaceholderColor="#5A4630" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[شمارش انبار، ضایعات، …]" />
+                                <Label Grid.Column="0" Text="دلیل (الزامی)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="StockReasonBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="StockReasonEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[شمارش انبار، ضایعات، …]" />
                                 </Border>
                             </Grid>
 
                             <Button x:Name="RecordStockAdjustmentButton"
-                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Style="{StaticResource ThemedPrimaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="10"
@@ -360,7 +370,7 @@
 
                             <Label FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13"
-                                   TextColor="#5A4630"
+                                   TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
                                    Text="تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند." />
                         </VerticalStackLayout>
                     </Border>
@@ -368,17 +378,17 @@
                     <!-- Save button from Product-Edit.dc.html -->
                     <HorizontalStackLayout Spacing="12">
                         <Button x:Name="EditSaveButton"
-                                Style="{StaticResource PrimaryButtonStyle}"
+                                Style="{StaticResource ThemedPrimaryButtonStyle}"
                                 BackgroundColor="{StaticResource Green}"
-                                TextColor="#FFFFFF"
+                                TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
                                 CornerRadius="10"
                                 Text="ذخیره"
                                 Clicked="OnEditSaveClicked"
                                 SemanticProperties.Description="ذخیره تغییرات کالا" />
                         <Button x:Name="BackToCatalogButton"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                BackgroundColor="{StaticResource Wax}"
-                                TextColor="{StaticResource Ink}"
+                                Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                                TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
                                 CornerRadius="10"
                                 Text="بازگشت به کالاها"
                                 Clicked="OnBackToCatalogClicked" />

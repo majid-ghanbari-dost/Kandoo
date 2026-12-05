@@ -47,6 +47,14 @@
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
     <None Include="..\..\assets\brand\kandoo.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- DEF-03 root cause (owner round 8): MAUI only embeds a font when it is a MauiFont item. This
+       project never had one, so the AddFont() registrations in MauiProgram pointed at files that were
+       not in the app package and WinUI silently fell back to a system font on every screen — which is
+       the "worst possible font" / broken «فاکتور» shaping the owner saw. C-DESIGN still owns the font
+       policy (stack, sizes); this item is only the mechanical prerequisite for any of it to apply. -->
+  <ItemGroup>
+    <MauiFont Include="Resources\Fonts\*.ttf" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Kandoo.Core/Kandoo.Core.csproj" />
   </ItemGroup>

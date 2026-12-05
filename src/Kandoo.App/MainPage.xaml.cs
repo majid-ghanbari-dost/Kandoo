@@ -33,6 +33,13 @@ public partial class MainPage : ContentPage
         UpdateModePresentation();
         UpdateRolePresentation();
         UpdateActionButtonState();
+
+        // Owner round 8 (DEF-06): the dashboard is a card/tile layout, so every themed panel takes the
+        // board radius. Border corners are applied here because XamlC rejects an inline RoundRectangle.
+        foreach (var panel in new[] { StatusPanel, DataSourcePanel, CustomerPanel })
+        {
+            StoreSidebarHelper.ApplyRoundedCorners(panel, 12);
+        }
     }
 
     protected override async void OnAppearing()
