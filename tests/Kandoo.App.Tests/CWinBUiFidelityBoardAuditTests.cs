@@ -396,13 +396,15 @@ public sealed class CWinBUiFidelityBoardAuditTests
         }
 
         // Verify SettingsPage.xaml & DevicesPage.xaml (including Sync Chip + manual zero-tracking update link)
+        // M-024 §1 (PO 2026-12-05): Settings = Backup + Printing (printer name only, card «چاپگر»)
+        // + Hub status; the SMS panel and the capture UI are removed from the store UI.
         var settingsXaml = File.ReadAllText(Path.Combine(appDir, "SettingsPage.xaml"));
         foreach (var expected in new[]
                  {
                      "تنظیمات", "وضعیت هاب", "نسخه", "آخرین هماهنگی", "آخرین پشتیبان‌گیری", "فضای خالی دیسک",
                      "صف همگام‌سازی ابر", "دریافت نسخهٔ جدید (بدون ردیابی)", "مشخصات فروشگاه",
                      "پیامک", "پشتیبان‌گیری", "پشتیبان‌گیری الان", "بازیابی از پشتیبان",
-                     "چاپگر و دریافت خودکار چاپ"
+                     "چاپگر"
                  })
         {
             Assert.Contains(expected, settingsXaml, StringComparison.Ordinal);

@@ -37,6 +37,8 @@ public partial class ReviewQueuePage : ContentPage
             StoreSidebarSection.Review,
             () => _settings);
 #endif
+        // M-024 §1: demo/real switch + raw Hub/token fields are dev-only tooling.
+        DataSourceDevSection.IsVisible = DevToolsGate.Enabled;
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
     }

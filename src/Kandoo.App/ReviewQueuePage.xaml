@@ -16,34 +16,43 @@
                 <Label Style="{StaticResource TitleStyle}" Text="صف بازبینی فاکتورها" />
                 <Label Style="{StaticResource BodyStyle}" Text="فاکتورهای در حالت بررسی که نیاز به اصلاح و صدور دارند." />
 
-                <Label Style="{StaticResource SectionTitleStyle}" Text="منبع داده" />
-                <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
-                    <Button x:Name="FakeModeButton"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Text="داده نمایشی"
-                            Clicked="OnFakeModeClicked"
-                            SemanticProperties.Description="انتخاب داده نمایشی" />
-                    <Button x:Name="RealModeButton"
-                            Style="{StaticResource SecondaryButtonStyle}"
-                            Text="داده واقعی Hub"
-                            Clicked="OnRealModeClicked"
-                            SemanticProperties.Description="انتخاب داده واقعی هاب" />
-                </HorizontalStackLayout>
-                <Label x:Name="ModeLabel" Style="{StaticResource CaptionStyle}" />
+                <!-- M-024 §1 (PO 2026-12-05): the demo/real data switch and the raw Hub
+                     connection fields (Hub address, store id, session token) are developer
+                     tools — visible only in a debug build or with KANDOO_DEV=1. A release
+                     build never shows a token or session id. The store user simply loads
+                     the queue in the mode the app is already in. -->
+                <VerticalStackLayout x:Name="DataSourceDevSection"
+                                     IsVisible="False"
+                                     Style="{StaticResource RowStackStyle}">
+                    <Label Style="{StaticResource SectionTitleStyle}" Text="منبع داده" />
+                    <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
+                        <Button x:Name="FakeModeButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Text="داده نمایشی"
+                                Clicked="OnFakeModeClicked"
+                                SemanticProperties.Description="انتخاب داده نمایشی" />
+                        <Button x:Name="RealModeButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Text="داده واقعی Hub"
+                                Clicked="OnRealModeClicked"
+                                SemanticProperties.Description="انتخاب داده واقعی هاب" />
+                    </HorizontalStackLayout>
+                    <Label x:Name="ModeLabel" Style="{StaticResource CaptionStyle}" />
 
-                <VerticalStackLayout x:Name="RealSettings" Style="{StaticResource RowStackStyle}" IsVisible="False">
-                    <Label Style="{StaticResource SectionTitleStyle}" Text="تنظیمات اتصال Hub" />
-                    <Entry x:Name="HubBaseUrlEntry"
-                           Style="{StaticResource InputStyle}"
-                           Placeholder="نشانی Hub، مانند https://hub.lan"
-                           Keyboard="Url" />
-                    <Entry x:Name="StoreIdEntry"
-                           Style="{StaticResource InputStyle}"
-                           Placeholder="شناسه فروشگاه" />
-                    <Entry x:Name="SessionTokenEntry"
-                           Style="{StaticResource InputStyle}"
-                           Placeholder="نشست دستگاه"
-                           IsPassword="True" />
+                    <VerticalStackLayout x:Name="RealSettings" Style="{StaticResource RowStackStyle}" IsVisible="False">
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="تنظیمات اتصال Hub" />
+                        <Entry x:Name="HubBaseUrlEntry"
+                               Style="{StaticResource InputStyle}"
+                               Placeholder="نشانی Hub، مانند https://hub.lan"
+                               Keyboard="Url" />
+                        <Entry x:Name="StoreIdEntry"
+                               Style="{StaticResource InputStyle}"
+                               Placeholder="شناسه فروشگاه" />
+                        <Entry x:Name="SessionTokenEntry"
+                               Style="{StaticResource InputStyle}"
+                               Placeholder="نشست دستگاه"
+                               IsPassword="True" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
 
                 <Button x:Name="LoadButton"

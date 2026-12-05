@@ -24,10 +24,15 @@ public partial class SettingsPage : ContentPage
             () => _settings);
 
         ApplyRoundedChrome();
+
+        // M-024 §1: developer tools are visible only in a debug build or with KANDOO_DEV=1.
+        DiagnosticsCard.IsVisible = DevToolsGate.Enabled;
+
         LoadLocalSettings();
-        RefreshLocalOutboxSummary();
-        RefreshCaptureManifestSummary();
-        PrefillDiagnostics();
+        if (DevToolsGate.Enabled)
+        {
+            PrefillDiagnostics();
+        }
 
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بررسی وضعیت هاب."
@@ -38,11 +43,13 @@ public partial class SettingsPage : ContentPage
     {
         base.OnAppearing();
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
-        UpdateDiagnosticsModeLabel();
+        if (DevToolsGate.Enabled)
+        {
+            UpdateDiagnosticsModeLabel();
+        }
         StoreIdValueEntry.Text = _settings is not null && _settings.StoreId != Guid.Empty
             ? _settings.StoreId.ToString("D")
             : "ثبت نشده";
-        RefreshCaptureManifestSummary();
         AppVersionStatusLabel.Text = $"نسخه فعلی: {CurrentAppVersion()}";
 
         if (HasValidSettings(_settings))
@@ -55,7 +62,7 @@ public partial class SettingsPage : ContentPage
     {
         Border[] cards =
         {
-            ErrorStateCard, HubStatusCard, StoreProfileCard, SmsCard, BackupCard, PrinterCaptureCard,
+            ErrorStateCard, HubStatusCard, StoreProfileCard, BackupCard, PrinterCard,
             DiagnosticsCard
         };
         foreach (var card in cards)
@@ -66,8 +73,8 @@ public partial class SettingsPage : ContentPage
         Border[] inputs =
         {
             RestoreButtonBorder, StoreNameBorder, ManagerNameBorder, ManagerPhoneBorder,
-            StoreIdBorder, SmsApiKeyBorder, SmsSenderLineBorder, SmsTestPhoneBorder,
-            BackupPathBorder, BackupScheduleBorder, PrinterNameBorder, SpoolDirBorder, CaptureDirBorder,
+            StoreIdBorder,
+            BackupPathBorder, BackupScheduleBorder, PrinterNameBorder,
             DiagnosticsHubUrlBorder, DiagnosticsStoreIdBorder, DiagnosticsTokenBorder
         };
         foreach (var border in inputs)
@@ -81,9 +88,15 @@ public partial class SettingsPage : ContentPage
     private bool _backupScheduleLoaded;
     private string _backupSchedule = "daily";
 
+    // M-024 §1: SMS/capture/default-print settings no longer have store-facing UI.
+    // Their stored values are preserved verbatim across saves so internal services
+    // (demo outbox, capture plumbing, per-invoice print default) keep working.
+    private StoreLocalSettingsRecord? _loadedRecord;
+
     private void LoadLocalSettings()
     {
         var record = _localSettingsStore.Load();
+        _loadedRecord = record;
         StoreNameEntry.Text = record.StoreName;
         ManagerNameEntry.Text = record.ManagerName;
         ManagerPhoneEntry.Text = record.ManagerPhone;
@@ -91,10 +104,6 @@ public partial class SettingsPage : ContentPage
             ? _settings.StoreId.ToString("D")
             : "ثبت نشده";
         LogsDirectoryValueLabel.Text = Path.Combine(_localSettingsStore.DefaultDataRoot, "logs");
-
-        SmsEnabledCheckBox.IsChecked = record.SmsEnabled;
-        SmsSenderLineEntry.Text = record.SmsSenderLine;
-        SmsTestPhoneEntry.Text = record.SmsTestPhone;
 
         BackupPathEntry.Text = record.BackupDirectory;
         _backupScheduleLoaded = false;
@@ -106,11 +115,7 @@ public partial class SettingsPage : ContentPage
         BackupWeeklyRadioButton.IsChecked = _backupSchedule == "weekly";
         _backupScheduleLoaded = true;
 
-        DefaultPrintCheckBox.IsChecked = record.DefaultPrintCustomerInvoice;
         PrinterNameEntry.Text = record.PrinterName;
-        CaptureEnabledCheckBox.IsChecked = record.CaptureEnabled;
-        SpoolDirectoryEntry.Text = record.SpoolDirectory;
-        CaptureDirectoryEntry.Text = record.CaptureDirectory;
     }
 
     private string BackupScheduleCode() => _backupSchedule;
@@ -173,20 +178,23 @@ public partial class SettingsPage : ContentPage
             : "زمان‌بندی پشتیبان: روزانه (ذخیره شد).";
     }
 
+    // UI-editable fields come from the page; the M-024-removed fields (SMS, capture,
+    // default-print) carry over from the last loaded record so saving from Settings
+    // never wipes internal configuration.
     private StoreLocalSettingsRecord BuildCurrentRecord() => new(
         StoreName: StoreNameEntry.Text ?? string.Empty,
         ManagerName: ManagerNameEntry.Text ?? string.Empty,
         ManagerPhone: ManagerPhoneEntry.Text ?? string.Empty,
-        SmsEnabled: SmsEnabledCheckBox.IsChecked,
-        SmsSenderLine: SmsSenderLineEntry.Text ?? string.Empty,
-        SmsTestPhone: SmsTestPhoneEntry.Text ?? string.Empty,
+        SmsEnabled: _loadedRecord?.SmsEnabled ?? false,
+        SmsSenderLine: _loadedRecord?.SmsSenderLine ?? string.Empty,
+        SmsTestPhone: _loadedRecord?.SmsTestPhone ?? string.Empty,
         BackupDirectory: BackupPathEntry.Text ?? string.Empty,
         BackupSchedule: StoreLocalSettingsStore.FormatSetupScheduleLabel(BackupScheduleCode()),
-        DefaultPrintCustomerInvoice: DefaultPrintCheckBox.IsChecked,
+        DefaultPrintCustomerInvoice: _loadedRecord?.DefaultPrintCustomerInvoice ?? false,
         PrinterName: PrinterNameEntry.Text ?? string.Empty,
-        CaptureEnabled: CaptureEnabledCheckBox.IsChecked,
-        SpoolDirectory: SpoolDirectoryEntry.Text ?? string.Empty,
-        CaptureDirectory: CaptureDirectoryEntry.Text ?? string.Empty);
+        CaptureEnabled: _loadedRecord?.CaptureEnabled ?? false,
+        SpoolDirectory: _loadedRecord?.SpoolDirectory ?? string.Empty,
+        CaptureDirectory: _loadedRecord?.CaptureDirectory ?? string.Empty);
 
     private async void OnRefreshStatusClicked(object? sender, EventArgs e)
     {
@@ -225,11 +233,8 @@ public partial class SettingsPage : ContentPage
             HubLastSyncValueLabel.Text = status.LastSyncDisplay;
             HubLastBackupValueLabel.Text = status.LastBackupDisplay;
             HubFreeDiskValueLabel.Text = status.FreeDiskDisplay;
+            // M-024 §1: the SMS *panel* is gone; this is only the read-only Hub status row.
             HubSmsStateValueLabel.Text = status.SmsDisplay;
-            if (status.SmsEnabled is bool smsEn)
-            {
-                SmsEnabledCheckBox.IsChecked = smsEn;
-            }
 
             if (replication is not null)
             {
@@ -288,73 +293,6 @@ public partial class SettingsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         await Navigation.PushAsync(new DevicesPage(_settings));
     }
-
-    private void OnSaveSmsClicked(object? sender, EventArgs e)
-    {
-        // Security rule from Settings.dc.html: never persist or echo raw API keys in UI or local settings JSON.
-        var hadKeyInput = !string.IsNullOrWhiteSpace(SmsApiKeyEntry.Text);
-        SmsApiKeyEntry.Text = string.Empty;
-
-        try
-        {
-            var saved = _localSettingsStore.Save(BuildCurrentRecord());
-            SmsSenderLineEntry.Text = saved.SmsSenderLine;
-            SmsTestPhoneEntry.Text = saved.SmsTestPhone;
-            OutboxValueLabel.TextColor = StoreSidebarHelper.Green;
-            OutboxValueLabel.Text = hadKeyInput
-                ? "خط فرستنده ذخیره شد. کلید دسترسی در رابط کاربری ذخیره یا بازنمایش نمی‌شود؛ کلید درگاه فقط در تنظیمات امن میزبان هاب نگه‌داری می‌شود."
-                : "تنظیمات پیامک در این دستگاه ذخیره شد.";
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            OutboxValueLabel.TextColor = StoreSidebarHelper.Review;
-            OutboxValueLabel.Text = $"ذخیرهٔ تنظیمات پیامک ناموفق بود: {exception.Message}";
-        }
-    }
-
-    private void OnSendTestSmsClicked(object? sender, EventArgs e)
-    {
-        var phone = HubConnectionResolver.NormalizeAsciiDigits(SmsTestPhoneEntry.Text);
-        if (string.IsNullOrWhiteSpace(phone))
-        {
-            phone = HubConnectionResolver.NormalizeAsciiDigits(ManagerPhoneEntry.Text);
-        }
-
-        if (string.IsNullOrWhiteSpace(phone))
-        {
-            OutboxValueLabel.TextColor = StoreSidebarHelper.Review;
-            OutboxValueLabel.Text = "شمارهٔ موبایل را در فیلد «شماره‌ی من برای ارسال آزمایشی» یا «موبایل مدیر» وارد کنید.";
-            return;
-        }
-
-        try
-        {
-            var outboxDir = GetLocalOutboxDirectory();
-            var provider = new DemoSmsProvider(outboxDir);
-            provider.Send(phone, "پیامک آزمایشی کندو — اتصال محلی پیامک بررسی شد.");
-            RefreshLocalOutboxSummary(
-                prefix: $"پیامک آزمایشی برای {phone} در outbox محلی ثبت شد (ارسال شبکه‌ای در دمو غیرفعال است).");
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            OutboxValueLabel.TextColor = StoreSidebarHelper.Review;
-            OutboxValueLabel.Text = $"ثبت پیامک آزمایشی ناموفق بود: {exception.Message}";
-        }
-    }
-
-    private void RefreshLocalOutboxSummary(string? prefix = null)
-    {
-        var outboxFile = Path.Combine(GetLocalOutboxDirectory(), "demo-sms.log");
-        var count = File.Exists(outboxFile) ? File.ReadAllLines(outboxFile).Length : 0;
-        var summary = FormattableString.Invariant($"تعداد پیامک‌های ثبت‌شده در outbox محلی: {count:N0}");
-        OutboxValueLabel.TextColor = StoreSidebarHelper.MutedInk;
-        OutboxValueLabel.Text = string.IsNullOrWhiteSpace(prefix)
-            ? summary
-            : $"{prefix} · {summary}";
-    }
-
-    private static string GetLocalOutboxDirectory() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox");
 
     private void OnBackupClicked(object? sender, EventArgs e)
     {
@@ -485,35 +423,20 @@ public partial class SettingsPage : ContentPage
         }
     }
 
-    private void OnSavePrinterCaptureClicked(object? sender, EventArgs e)
+    private void OnSavePrinterClicked(object? sender, EventArgs e)
     {
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
-            if (saved.CaptureEnabled && !string.IsNullOrWhiteSpace(saved.CaptureDirectory))
-            {
-                Directory.CreateDirectory(saved.CaptureDirectory);
-            }
-
-            RefreshCaptureManifestSummary(prefix: "تنظیمات چاپگر و پوشهٔ دریافت چاپ ذخیره شد");
-            CaptureQueueCountLabel.TextColor = StoreSidebarHelper.Green;
+            PrinterNameEntry.Text = saved.PrinterName;
+            PrinterStatusLabel.TextColor = StoreSidebarHelper.Green;
+            PrinterStatusLabel.Text = "تنظیمات چاپگر ذخیره شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            CaptureQueueCountLabel.TextColor = StoreSidebarHelper.Review;
-            CaptureQueueCountLabel.Text = $"ذخیرهٔ تنظیمات چاپ ناموفق بود: {exception.Message}";
+            PrinterStatusLabel.TextColor = StoreSidebarHelper.Review;
+            PrinterStatusLabel.Text = $"ذخیرهٔ تنظیمات چاپگر ناموفق بود: {exception.Message}";
         }
-    }
-
-    private void RefreshCaptureManifestSummary(string? prefix = null)
-    {
-        var captureDir = CaptureDirectoryEntry?.Text;
-        var pending = StoreLocalSettingsStore.CountPendingCaptureReviewManifests(captureDir);
-        var summary = FormattableString.Invariant($"چاپ‌های منتظر در پوشهٔ بازبینی: {pending:N0}");
-        CaptureQueueCountLabel.TextColor = StoreSidebarHelper.MutedInk;
-        CaptureQueueCountLabel.Text = string.IsNullOrWhiteSpace(prefix)
-            ? summary
-            : $"{prefix} · {summary}";
     }
 
     private string ResolveBackupDirectory()

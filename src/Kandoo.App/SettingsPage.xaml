@@ -304,102 +304,6 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Card 3: SMS matching Settings.dc.html -->
-                <Border x:Name="SmsCard"
-                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
-                        StrokeThickness="1"
-                        Padding="20">
-                    <VerticalStackLayout Spacing="12">
-                        <Label Text="پیامک"
-                               FontFamily="{StaticResource FontFamilyBold}"
-                               FontSize="18"
-                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-
-                        <HorizontalStackLayout Spacing="8">
-                            <CheckBox x:Name="SmsEnabledCheckBox"
-                                      Color="{StaticResource Honey}" />
-                            <Label Text="ارسال پیامک فاکتور فعال باشد"
-                                   FontFamily="{StaticResource FontFamilyRegular}"
-                                   FontSize="15"
-                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                   VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="کلید دسترسی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-                            <Border x:Name="SmsApiKeyBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                <Entry x:Name="SmsApiKeyEntry"
-                                       IsPassword="True"
-                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
-                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
-                                       FontFamily="{StaticResource FontFamilyRegular}"
-                                       FontSize="15"
-                                       MinimumHeightRequest="44"
-                                       Placeholder="[کلید در هاب ذخیره می‌شود و دوباره نشان داده نمی‌شود]" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="خط فرستنده" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-                            <Border x:Name="SmsSenderLineBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                <Entry x:Name="SmsSenderLineEntry"
-                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
-                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
-                                       FontFamily="{StaticResource FontFamilyRegular}"
-                                       FontSize="16"
-                                       MinimumHeightRequest="44"
-                                       Placeholder="[شماره‌ی خط]" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="شماره‌ی من برای ارسال آزمایشی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-                            <Border x:Name="SmsTestPhoneBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                <Entry x:Name="SmsTestPhoneEntry"
-                                       Keyboard="Telephone"
-                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
-                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                       PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
-                                       FontFamily="{StaticResource FontFamilyRegular}"
-                                       FontSize="16"
-                                       MinimumHeightRequest="44"
-                                       Placeholder="[۰۹۱۲…]" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="موجودی پنل" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
-                            <Label x:Name="SmsBalanceValueLabel" Grid.Column="1" Text="حالت outbox محلی (بدون استعلام شبکه‌ای)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-                        </Grid>
-                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
-
-                        <HorizontalStackLayout Spacing="12">
-                            <Button x:Name="SaveSmsSettingsButton"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    BackgroundColor="{StaticResource Honey}"
-                                    TextColor="{StaticResource Ink}"
-                                    CornerRadius="8"
-                                    Text="ذخیره"
-                                    Clicked="OnSaveSmsClicked" />
-                            <Button x:Name="SendTestSmsButton"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    BackgroundColor="{StaticResource Wax}"
-                                    TextColor="{StaticResource Ink}"
-                                    CornerRadius="8"
-                                    Text="ارسال آزمایشی به شماره‌ی من"
-                                    Clicked="OnSendTestSmsClicked" />
-                        </HorizontalStackLayout>
-
-                        <Label x:Name="OutboxValueLabel"
-                               FontFamily="{StaticResource FontFamilyRegular}"
-                               FontSize="13.5"
-                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
-                    </VerticalStackLayout>
-                </Border>
-
                 <!-- Card 4: Backup & Restore matching Settings.dc.html -->
                 <Border x:Name="BackupCard"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
@@ -499,30 +403,22 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Card 5: Printer & Capture Settings (C-WIN-B #3) -->
-                <Border x:Name="PrinterCaptureCard"
+                <!-- Card 5: Printer (M-024 §3 final: Settings keeps ONLY the printer name;
+                     the paper-copy checkbox lives on the invoice-issue screen, and the
+                     capture panel was removed from the store UI by M-024 §1) -->
+                <Border x:Name="PrinterCard"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
                         Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
-                        <Label Text="چاپگر و دریافت خودکار چاپ"
+                        <Label Text="چاپگر"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
-                        <HorizontalStackLayout Spacing="8">
-                            <CheckBox x:Name="DefaultPrintCheckBox"
-                                      Color="{StaticResource Honey}" />
-                            <Label Text="چاپ کاغذی فاکتور مشتری به صورت پیش‌فرض پیشنهاد شود (فاکتور دیجیتال همیشه ارسال می‌شود)"
-                                   FontFamily="{StaticResource FontFamilyRegular}"
-                                   FontSize="14.5"
-                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                   VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="نام چاپگر ویندوز (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Label Text="نام چاپگر (پیش‌فرض: چاپگر پیش‌فرض ویندوز)" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                             <Border x:Name="PrinterNameBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                 <Entry x:Name="PrinterNameEntry"
                                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
@@ -535,68 +431,31 @@
                             </Border>
                         </VerticalStackLayout>
 
-                        <HorizontalStackLayout Spacing="8">
-                            <CheckBox x:Name="CaptureEnabledCheckBox"
-                                      Color="{StaticResource Honey}" />
-                            <Label Text="دریافت خودکار چاپ به صف بازبینی (Capture) فعال باشد"
-                                   FontFamily="{StaticResource FontFamilyRegular}"
-                                   FontSize="15"
-                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                   VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <VerticalStackLayout Grid.Column="0" Spacing="4">
-                                <Label Text="پوشهٔ اسپول چاپگر" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-                                <Border x:Name="SpoolDirBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="SpoolDirectoryEntry"
-                                           FlowDirection="LeftToRight"
-                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
-                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                           PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
-                                           FontFamily="{StaticResource FontFamilyRegular}"
-                                           FontSize="13.5"
-                                           MinimumHeightRequest="44" />
-                                </Border>
-                            </VerticalStackLayout>
-
-                            <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="پوشهٔ ذخیرهٔ چاپ‌های دریافتی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-                                <Border x:Name="CaptureDirBorder" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CaptureDirectoryEntry"
-                                           FlowDirection="LeftToRight"
-                                           BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
-                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                           PlaceholderColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
-                                           FontFamily="{StaticResource FontFamilyRegular}"
-                                           FontSize="13.5"
-                                           MinimumHeightRequest="44" />
-                                </Border>
-                            </VerticalStackLayout>
-                        </Grid>
-
                         <HorizontalStackLayout Spacing="12">
-                            <Button x:Name="SavePrinterCaptureButton"
+                            <Button x:Name="SavePrinterButton"
                                     Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
-                                    Text="ذخیره تنظیمات چاپ و دریافت"
-                                    Clicked="OnSavePrinterCaptureClicked" />
-                            <Label x:Name="CaptureQueueCountLabel"
-                                   FontFamily="{StaticResource FontFamilyRegular}"
-                                   FontSize="13.5"
-                                   TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
-                                   VerticalOptions="Center" />
+                                    Text="ذخیره تنظیمات چاپگر"
+                                    Clicked="OnSavePrinterClicked" />
                         </HorizontalStackLayout>
+
+                        <Label x:Name="PrinterStatusLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13.5"
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- Card 6: Diagnostics & developer tools (relocated from the store main
                      page per PO 2026-12-01 §4). Nothing deleted: raw Hub connection,
                      data-mode toggle, states gallery, diagnostic bundle and role switch
-                     all live here now. -->
+                     all live here now. M-024 §1 (PO 2026-12-05): hidden by default and
+                     shown ONLY by DevToolsGate (debug build or KANDOO_DEV=1); a release
+                     build never shows this card, a token, or a session id. -->
                 <Border x:Name="DiagnosticsCard"
+                        IsVisible="False"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
                         Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                         StrokeThickness="1"

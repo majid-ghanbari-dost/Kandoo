@@ -126,12 +126,29 @@ public sealed class CWinBDesktopBoardFidelityTests
 
         foreach (var phrase in boardPhrases)
         {
+            // M-024 §1 (PO ruling 2026-12-05) OVERRIDES Settings.dc.html: the SMS panel
+            // (Faraz-branded title, on/off toggle, access key, sender line, panel balance,
+            // test send) is REMOVED from the store UI — SMS config lives in the Cloud admin
+            // page. These board phrases must NOT appear in the shipped screen anymore.
+            // (PM updates the board afterwards; agents do not edit docs/design/.)
+            if (boardFileName == "Settings.dc.html" && phrase is
+                    "پیامک (فراز اس‌ام‌اس)" or
+                    "ارسال پیامک فاکتور فعال باشد" or
+                    "کلید دسترسی" or
+                    "خط فرستنده" or
+                    "موجودی پنل" or
+                    "ارسال آزمایشی به شماره‌ی من")
+            {
+                Assert.DoesNotContain(
+                    NormalizePersianOrthography(phrase), normalizedCombined, StringComparison.Ordinal);
+                continue;
+            }
+
             // Stage-2 PO copy supersedes these board phrases; continue to enforce
             // the approved replacement rather than silently exempting them.
             var expected = (boardFileName, phrase) switch
             {
                 ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
-                ("Settings.dc.html", "پیامک (فراز اس‌ام‌اس)") => "<Label Text=\"پیامک\"",
                 ("Inventory-Value.dc.html", "موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.") =>
                     "موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.",
                 _ => phrase
