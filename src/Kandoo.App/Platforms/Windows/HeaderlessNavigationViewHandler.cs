@@ -2,6 +2,7 @@
 using Microsoft.Maui.Handlers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using WinFrame = Microsoft.UI.Xaml.Controls.Frame;
 
 namespace Kandoo.App.WinUI;
 
@@ -17,13 +18,13 @@ internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
 {
     // NavigationViewHandler hosts content in a Frame; the surrounding NavigationView is found
     // in the visual ancestors once the frame is loaded. We walk up and suppress its header.
-    protected override void ConnectHandler(Frame platformView)
+    protected override void ConnectHandler(WinFrame platformView)
     {
         base.ConnectHandler(platformView);
         platformView.Loaded += OnFrameLoaded;
     }
 
-    protected override void DisconnectHandler(Frame platformView)
+    protected override void DisconnectHandler(WinFrame platformView)
     {
         platformView.Loaded -= OnFrameLoaded;
         base.DisconnectHandler(platformView);
@@ -31,7 +32,7 @@ internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
 
     private static void OnFrameLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is Frame frame)
+        if (sender is WinFrame frame)
         {
             SuppressHeader(frame);
         }
