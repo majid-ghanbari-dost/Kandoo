@@ -1,3 +1,0 @@
-window=0,0 1024x720 candidates=0
---- all elements (1) ---
-ControlType.Pane name='PopupHost' offscreen=False rect=8,0 1008x712

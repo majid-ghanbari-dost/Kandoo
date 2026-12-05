@@ -1,4 +1,0 @@
-window=0,0 1024x720 candidates=1
-offscreen=False rect=812,164 188x44 class=Button
-enabled=True -> click 906,186
-click marker=True

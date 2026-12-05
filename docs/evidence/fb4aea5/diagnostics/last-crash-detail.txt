@@ -1,5 +1,0 @@
-Kandoo crash report
-UTC: 2026-12-02T19:45:03.6699216+00:00
-Source: WinUI
-
-System.Runtime.InteropServices.COMException (0x8000FFFF)

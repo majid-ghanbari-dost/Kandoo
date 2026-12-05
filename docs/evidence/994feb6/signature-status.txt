@@ -1,6 +1,0 @@
-D:\a\Kandoo\Kandoo\packaging\HubPilot\Output\Kandoo-Setup-x64.exe
-  Status: NotSigned
-  Signer: <none>
-C:\KandooStage2Evidence\app\Kandoo.App.exe
-  Status: NotSigned
-  Signer: <none>
