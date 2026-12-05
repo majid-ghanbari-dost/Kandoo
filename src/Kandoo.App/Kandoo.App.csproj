@@ -59,10 +59,12 @@
     <MauiFont Include="Resources\Fonts\Vazirmatn-Regular.ttf" />
     <MauiFont Include="Resources\Fonts\Vazirmatn-Bold.ttf" />
   </ItemGroup>
-  <!-- M-015 §3/§4: the owner's brand logo, single source of truth in assets/brand/.
-       Link keeps a stable MauiImage id (kandoo_logo) without copying the file. -->
+  <!-- M-015 §3/§4 + PM 2026-12-05 (Setup logo): the owner's brand logo, single source of
+       truth in assets/brand/. Link keeps a stable MauiImage id (kandoo_logo) without copying
+       the file. Source is the 48 px official hexagonal mark the PM specified for the Setup
+       header (every page reads the same "kandoo_logo.png" id). -->
   <ItemGroup>
-    <MauiImage Include="..\..\assets\brand\kandoo-logo-128.png" Link="Resources\Images\kandoo_logo.png" />
+    <MauiImage Include="..\..\assets\brand\kandoo-logo-48.png" Link="Resources\Images\kandoo_logo.png" />
     <!-- PO 2026-12-03 theme icons: owner reference art (kando-test01), prepared at 64 px. -->
     <MauiImage Include="..\..\assets\brand\theme-moon-64.png" Link="Resources\Images\theme_moon.png" />
     <MauiImage Include="..\..\assets\brand\theme-sun-ondark-64.png" Link="Resources\Images\theme_sun_ondark.png" />

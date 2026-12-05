@@ -36,7 +36,19 @@ public static class MauiProgram
             {
                 fonts.AddFont("Vazirmatn-Regular.ttf", "Vazirmatn");
                 fonts.AddFont("Vazirmatn-Bold.ttf", "Vazirmatn-Bold");
-            });
+            })
+#if WINDOWS
+            // PM 2026-12-05 finding (extra NavigationPage bar): the NavigationPage's platform
+            // WinUI NavigationView renders its own header pane (chevron + duplicate page title)
+            // stacked above the shared KandooTopBar. KandooTopBar is the app's real bar, so the
+            // platform header pane is collapsed. The NavigationPage still owns the stack, so
+            // Back, rail navigation and page pushes are unaffected.
+            .ConfigureMauiHandlers(handlers =>
+            {
+                handlers.AddHandler<NavigationPage, Kandoo.App.WinUI.HeaderlessNavigationViewHandler>();
+            })
+#endif
+            ;
         return builder.Build();
     }
 }

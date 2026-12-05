@@ -24,9 +24,13 @@
                                 VerticalOptions="Center"
                                 Spacing="20">
 
-                <!-- Header (board): owner logo 48 px at start, title 26 bold, subtitle 14 #5A4630; gap 12. -->
+                <!-- Header (board): owner logo 48 px at start, title 26 bold, subtitle 14 #5A4630; gap 12.
+                     PM 2026-12-05 finding (Setup logo): use the single compiled MauiImage asset
+                     id "kandoo_logo.png" (build-injected from assets/brand/kandoo-logo-*.png, the
+                     official hexagonal mark). The old "kandoologo.png" was never declared a
+                     MauiImage, so it was not compiled in and the header rendered blank. -->
                 <HorizontalStackLayout Spacing="12" VerticalOptions="Center" HorizontalOptions="Start">
-                    <Image Source="kandoologo.png"
+                    <Image Source="kandoo_logo.png"
                            WidthRequest="48"
                            HeightRequest="48"
                            VerticalOptions="Center"
