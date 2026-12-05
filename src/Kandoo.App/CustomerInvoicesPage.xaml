@@ -7,17 +7,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.CustomerInvoicesPage"
              Title="فاکتورهای من"
-             BackgroundColor="{StaticResource Wax}">
+             BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
         <Style x:Key="WhiteCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="White" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Stroke" Value="Transparent" />
         </Style>
         <Style x:Key="BoardInputStyle" TargetType="Entry">
-            <Setter Property="BackgroundColor" Value="White" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
-            <Setter Property="PlaceholderColor" Value="{StaticResource Ink}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
+            <Setter Property="PlaceholderColor" Value="{DynamicResource CS.Text}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="HeightRequest" Value="48" />
@@ -25,32 +25,32 @@
         <Style x:Key="StoreHeaderStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="CardTitleStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="CardDateStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="TextColor" Value="#5A4630" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Muted}" />
         </Style>
         <Style x:Key="BigAmountStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="20" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="NavLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="TextColor" Value="#8C7B5E" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.NavLabel}" />
             <Setter Property="HorizontalTextAlignment" Value="Center" />
         </Style>
         <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
     </ContentPage.Resources>
 
@@ -61,11 +61,11 @@
                 <Label Text="فاکتورهای من"
                        FontFamily="{StaticResource FontFamilyBold}"
                        FontSize="22"
-                       TextColor="{StaticResource Ink}" />
+                       TextColor="{DynamicResource CS.Text}" />
                 <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630">
+                       TextColor="{DynamicResource CS.Muted}">
                     <!-- Interim identity-chip actions (Q-C97-02; no board has logout copy):
                          tap = switch account (logout), double-tap = demo LAN URL setting. -->
                     <Label.GestureRecognizers>
@@ -89,7 +89,7 @@
                 <!-- Customer-New-Banner -->
                 <Border x:Name="NewInvoiceBanner"
                         IsVisible="False"
-                        BackgroundColor="{StaticResource Honey}"
+                        BackgroundColor="{DynamicResource CS.Honey}"
                         Stroke="Transparent"
                         Padding="14,12">
                     <Border.StrokeShape>
@@ -100,18 +100,18 @@
                     </Border.GestureRecognizers>
                     <Grid ColumnDefinitions="*,Auto">
                         <StackLayout Grid.Column="0" Orientation="Horizontal" Spacing="0">
-                            <Label Text="فاکتور جدید" FontAttributes="Bold" FontSize="16" TextColor="{StaticResource Ink}" />
-                            <Label x:Name="BannerStoreName" Text="" FontSize="16" TextColor="{StaticResource Ink}" />
+                            <Label Text="فاکتور جدید" FontAttributes="Bold" FontSize="16" TextColor="{DynamicResource CS.Text}" />
+                            <Label x:Name="BannerStoreName" Text="" FontSize="16" TextColor="{DynamicResource CS.Text}" />
                         </StackLayout>
                         <Label Grid.Column="1"
                                Text="‹"
                                FontSize="20"
-                               TextColor="{StaticResource Ink}" />
+                               TextColor="{DynamicResource CS.Text}" />
                     </Grid>
                 </Border>
 
                 <!-- Search -->
-                <Border Padding="14,0" Stroke="#E2D5AE" StrokeThickness="1.5" BackgroundColor="White">
+                <Border Padding="14,0" Stroke="{DynamicResource CS.Stroke}" StrokeThickness="1.5" BackgroundColor="{DynamicResource CS.Card}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
@@ -125,7 +125,7 @@
                 <Label x:Name="StatusLabel"
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       TextColor="#5A4630" />
+                       TextColor="{DynamicResource CS.Muted}" />
 
                 <!-- Store-grouped invoice cards -->
                 <VerticalStackLayout x:Name="InvoicesList" Spacing="12" />
@@ -153,7 +153,7 @@
                         <Label Text="وقتی از یک فروشگاه کندو خرید کنید و شماره‌ی شما را ثبت کنند، فاکتور همین‌جا ظاهر می‌شود."
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="#5A4630"
+                               TextColor="{DynamicResource CS.Muted}"
                                LineHeight="1.9"
                                HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
@@ -162,12 +162,12 @@
         </ScrollView>
 
         <!-- Bottom nav (Customer-Invoices-v2): فاکتورها / فروشگاه‌ها (به‌زودی، غیرفعال) / نقش‌ها -->
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="White">
-            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="#E2D5AE" HeightRequest="1" VerticalOptions="Start" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="{DynamicResource CS.NavSurface}">
+            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="{DynamicResource CS.CardStroke}" HeightRequest="1" VerticalOptions="Start" />
 
             <VerticalStackLayout Grid.Column="0" Spacing="2" Padding="0,6,0,0">
                 <Path Data="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h6"
-                      Stroke="{StaticResource Honey}"
+                      Stroke="{DynamicResource CS.Honey}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -181,7 +181,7 @@
             <!-- Disabled until after MVP («به‌زودی») -->
             <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
-                      Stroke="#8C7B5E"
+                      Stroke="{DynamicResource CS.NavLabel}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -197,7 +197,7 @@
                     <TapGestureRecognizer Tapped="OnRolesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
-                      Stroke="#8C7B5E"
+                      Stroke="{DynamicResource CS.NavLabel}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"

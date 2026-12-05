@@ -88,7 +88,9 @@ public sealed class C97CustomerBoardTextTests
     {
         // Board palette (docs/design/README.md + boards): honey, ink, cream, wax,
         // green, brown (Review). Screens must reference the shared tokens or the
-        // exact hex values from the boards.
+        // exact hex values from the boards. The invoice screens now consume the
+        // CustomerScreenPalette via CS.* theme keys (hexes pinned there and in
+        // CustomerInvoiceDarkModeTests); the login screen keeps the shared tokens.
         var screens = new[]
         {
             "src/Kandoo.App/CustomerOtpPage.xaml",
@@ -102,7 +104,9 @@ public sealed class C97CustomerBoardTextTests
                 xaml.Contains("Honey", StringComparison.Ordinal) || xaml.Contains("#F2A900", StringComparison.Ordinal),
                 $"{screen}: honey token missing");
             Assert.True(
-                xaml.Contains("Ink", StringComparison.Ordinal) || xaml.Contains("#2B1D0E", StringComparison.Ordinal),
+                xaml.Contains("Ink", StringComparison.Ordinal)
+                || xaml.Contains("#2B1D0E", StringComparison.Ordinal)
+                || xaml.Contains("CS.Text", StringComparison.Ordinal),
                 $"{screen}: ink token missing");
         }
     }
