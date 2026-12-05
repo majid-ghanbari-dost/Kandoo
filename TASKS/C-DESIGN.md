@@ -28,7 +28,7 @@
 - [x] Small PR (#86); two compile fixes (ColorHelper → Windows.UI.Color.FromArgb; CS0104 fully-qualified WinUI types; MAUI 10-only Window.IsMaximizable dropped)
 - [x] Self-merged when CI green (PM-31) — 17:39:54Z
 
-### 2. Setup wizard per spec section 2 and Setup.dc.html — DONE in PR (pending merge)
+### 2. Setup wizard per spec section 2 and Setup.dc.html — DONE (PR #91, merged a330aa0)
 - [x] Centered 560 px card (white, 1 px #E8D9AE border, radius 16, padding 32)
 - [x] Logo 72 px — board inline-SVG hexagon rasterized exactly (`Resources/Images/kandoohex.png`); NOT the PO asset — swap on `assets/brand/kandoo-logo-1024.png` landing; window icon still pending
 - [x] Real stepper (28 px circles, joined lines; done = green check, active = honey/ink, upcoming = wax muted; labels 13 px under)
@@ -40,17 +40,18 @@
 - [x] Behaviour: inline validation with field errors; progress caption + indicator while Hub starts; wrong code = inline error, stays on step; resend updates chip and tells user; fill button; "به کندو خوش آمدید" header
 - [x] Board-fidelity gate extended: 4 of 5 Q-C96-02 Setup texts now verbatim + gated (phone-label parenthetical deliberately omitted — honest demo wording, Q-C96-02 addendum)
 
-### 3. Shared control styles
-- [ ] Input (Entry)
-- [ ] Primary/secondary/danger buttons
-- [ ] Card
-- [ ] List row
-- [ ] Chips
-- [ ] Stepper
-- [ ] Dialog
-- [ ] Toast
-- [ ] Embed Vazirmatn (already done)
-- [ ] Replace every default platform control look
+### 3. Shared control styles — DONE in PR (pending merge)
+- [x] InputStyle (Entry) → white bg, ink text, muted placeholder, 48 min height, vertical-center
+- [x] PairingInputStyle (Editor) → same; new PickerStyle (white, 48 px, muted title)
+- [x] PrimaryButtonStyle → honey fill / ink bold text / radius 8 (was green/cream); SecondaryButtonStyle → 1 px ink outline transparent (was filled honey); DangerButtonStyle → review/cream w/ radius 8
+- [x] InputStyle/PairingInputStyle/PickerStyle → 44 px (board), radius note; CardStyle → white radius 12 padding 20 (board) / RowStyle list rows 56 px
+- [x] Chips: ChipStyle/ChipSuccessStyle/ChipWarningStyle/ChipDangerStyle (12 px bold, 12x4 padding)
+- [x] CheckBoxStyle unchanged (ink); DemoBannerStyle unchanged (cream on review, 6.6:1); AmountStyle unchanged (green)
+- [x] Vazirmatn already embedded + token colors Border (#D9C9A0), Muted (#6B5A3E) added in #91
+- [x] Fonts: no system font fallback needed — Vazirmatn embedded; min text 12 px
+- [x] Reconciled to the boards after the M-016 ruling (2026-11-29): button radius 8, input metrics 44 px, card padding 20 — board Setup.dc.html wins over the old spec §2 numbers
+- [ ] NOT styleable (documented in PR): platform Picker internals (the dropdown list), CheckBox glyph, DisplayAlert dialog, Toast (no MAUI control; needs CommunityToolkit or custom modal — needs owner decision, not a silent platform control in a Kandoo screen)
+- [ ] Stepper extracted as reusable component — currently wizard-local (working, RTL-tested); extraction deferred to avoid churn; tracked for task 5
 
 ### 4. Unit test of token color contrast (spec section 5.2) — DONE in this PR (light + dark)
 - [x] Automated contrast test over design-token color pairs (tests/Kandoo.App.Tests/DesignTokenThemeContrastTests.cs)

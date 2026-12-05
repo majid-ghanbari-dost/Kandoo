@@ -627,6 +627,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # M-017 (C-DESIGN): REAL light/dark captures of representative SHARED-STYLED screens
+      # (Main / Review queue / Products), reached through the REAL completion path
+      # (fresh wizard -> demo code from the real outbox -> finish -> Main). Needs the
+      # staged Hub, so it runs BEFORE the removal step. Advisory only.
+      - name: Capture styled app screens light+dark (M-017, C-DESIGN)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-StyledScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload styled app screenshots (M-017, C-DESIGN)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-styled-screens-c-design
+          path: artifacts/styled-screens/*
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Remove staged Hub (the app publish artifact must not contain a Hub)
         if: always()
         shell: pwsh

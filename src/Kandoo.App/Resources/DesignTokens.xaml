@@ -66,7 +66,7 @@
         <Setter Property="Spacing" Value="{StaticResource Space2}" />
     </Style>
     <Style x:Key="BodyStyle" TargetType="Label">
-        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
     </Style>
@@ -94,50 +94,95 @@
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
     </Style>
     <Style x:Key="InputStyle" TargetType="Entry">
-        <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
-        <Setter Property="TextColor" Value="{StaticResource Ink}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Ink}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+        <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
-        <Setter Property="MinimumHeightRequest" Value="{StaticResource TouchTarget}" />
+        <Setter Property="MinimumHeightRequest" Value="44" />
+        <Setter Property="VerticalTextAlignment" Value="Center" />
     </Style>
     <Style x:Key="PairingInputStyle" TargetType="Editor">
-        <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
-        <Setter Property="TextColor" Value="{StaticResource Ink}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Ink}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+        <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
-        <Setter Property="MinimumHeightRequest" Value="{StaticResource TouchTarget}" />
+        <Setter Property="MinimumHeightRequest" Value="44" />
     </Style>
+    <!-- Picker: 44 px (board input height), white, ink text, muted title. -->
+    <Style x:Key="PickerStyle" TargetType="Picker">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+        <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
+        <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+        <Setter Property="HeightRequest" Value="44" />
+        <Setter Property="VerticalTextAlignment" Value="Center" />
+    </Style>
+    <!-- Buttons (board Setup.dc.html): primary = honey fill, ink text, radius 8, min-height 48,
+         padding 0 24;
+         secondary = 1 px ink outline; disabled renders visibly lighter via platform dim. -->
     <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-        <Setter Property="BackgroundColor" Value="{StaticResource Green}" />
-        <Setter Property="TextColor" Value="{StaticResource Cream}" />
+        <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
+        <Setter Property="TextColor" Value="{StaticResource Ink}" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="MinimumHeightRequest" Value="{StaticResource TouchTarget}" />
         <Setter Property="MinimumWidthRequest" Value="{StaticResource TouchTarget}" />
-        <Setter Property="Padding" Value="{StaticResource PaddingSpace3}" />
+        <Setter Property="Padding" Value="24,0" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-        <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
-        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+        <Setter Property="BorderWidth" Value="1" />
     </Style>
     <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
         <Setter Property="BackgroundColor" Value="{StaticResource Review}" />
         <Setter Property="TextColor" Value="{StaticResource Cream}" />
     </Style>
+    <!-- Chips (spec §2: clearly marked chips; e.g. the demo-code chip, status chips). -->
+    <Style x:Key="ChipStyle" TargetType="Label">
+        <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" />
+        <Setter Property="Padding" Value="12,4" />
+    </Style>
+    <Style x:Key="ChipSuccessStyle" TargetType="Label" BasedOn="{StaticResource ChipStyle}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Green}" />
+        <Setter Property="TextColor" Value="{StaticResource Cream}" />
+    </Style>
+    <Style x:Key="ChipWarningStyle" TargetType="Label" BasedOn="{StaticResource ChipStyle}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
+        <Setter Property="TextColor" Value="{StaticResource Ink}" />
+    </Style>
+    <Style x:Key="ChipDangerStyle" TargetType="Label" BasedOn="{StaticResource ChipStyle}">
+        <Setter Property="BackgroundColor" Value="{StaticResource Review}" />
+        <Setter Property="TextColor" Value="{StaticResource Cream}" />
+    </Style>
     <Style x:Key="RowStyle" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
+        <Setter Property="Stroke" Value="{AppThemeBinding Light=#E8D9AE, Dark={StaticResource DarkBorder}}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
         <Setter Property="Padding" Value="{StaticResource PaddingSpace3}" />
+    </Style>
+    <Style x:Key="ListRowStyle" TargetType="Border" BasedOn="{StaticResource RowStyle}">
+        <Setter Property="MinimumHeightRequest" Value="56" />
     </Style>
 
     <Style x:Key="CheckBoxStyle" TargetType="CheckBox">
-        <Setter Property="Color" Value="{StaticResource Ink}" />
+        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
     </Style>
 
-    <!-- Style v2 card: wax background, subtle padding. -->
+    <!-- Style v2 card: white background, #E8D9AE border, radius 12 (spec §2 look). -->
     <Style x:Key="CardStyle" TargetType="Border">
-        <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
-        <Setter Property="Padding" Value="{StaticResource PaddingSpace3}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
+        <Setter Property="Stroke" Value="{AppThemeBinding Light=#E8D9AE, Dark={StaticResource DarkBorder}}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+        <Setter Property="Padding" Value="20" />
     </Style>
 </ResourceDictionary>
