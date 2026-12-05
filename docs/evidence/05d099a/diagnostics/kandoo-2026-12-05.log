@@ -1,0 +1,62 @@
+2026-12-05T16:06:45Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-05T16:06:53Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:06:53Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:06:54Z NOTE Sidebar pushed ProductsPage
+2026-12-05T16:06:55Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-05T16:06:57Z INFO Sidebar home clicked, stackCount=3
+2026-12-05T16:06:57Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:06:58Z NOTE Sidebar pushed InvoicesListPage
+2026-12-05T16:07:02Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:07:02Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:07:04Z NOTE Sidebar pushed ProductsPage
+2026-12-05T16:07:08Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:07:08Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:07:09Z NOTE Sidebar pushed ProductsPage
+2026-12-05T16:07:24Z NOTE Sidebar pushed CustomersPage
+2026-12-05T16:07:28Z INFO Sidebar home clicked, stackCount=3
+2026-12-05T16:07:28Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:07:29Z NOTE Sidebar pushed AccountingPage
+2026-12-05T16:07:33Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:07:33Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:07:35Z NOTE Sidebar pushed AccountingPage
+2026-12-05T16:07:47Z NOTE Sidebar pushed DevicesPage
+2026-12-05T16:07:51Z INFO Sidebar home clicked, stackCount=3
+2026-12-05T16:07:51Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:07:53Z NOTE Sidebar pushed SettingsPage
+2026-12-05T16:08:01Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:08:01Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:08:03Z NOTE Sidebar pushed SettingsPage
+2026-12-05T16:08:09Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:08:09Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:08:10Z NOTE Sidebar pushed SettingsPage
+2026-12-05T16:11:19Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-05T16:11:27Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:11:27Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:11:28Z NOTE Sidebar pushed ProductsPage
+2026-12-05T16:11:29Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-05T16:11:30Z INFO Sidebar home clicked, stackCount=3
+2026-12-05T16:11:30Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:11:32Z NOTE Sidebar pushed InvoicesListPage
+2026-12-05T16:11:36Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:11:36Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:11:37Z NOTE Sidebar pushed ProductsPage
+2026-12-05T16:11:41Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:11:41Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:11:43Z NOTE Sidebar pushed ProductsPage
+2026-12-05T16:11:57Z NOTE Sidebar pushed CustomersPage
+2026-12-05T16:12:01Z INFO Sidebar home clicked, stackCount=3
+2026-12-05T16:12:01Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:12:03Z NOTE Sidebar pushed AccountingPage
+2026-12-05T16:12:07Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:12:07Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:12:08Z NOTE Sidebar pushed AccountingPage
+2026-12-05T16:12:20Z NOTE Sidebar pushed DevicesPage
+2026-12-05T16:12:24Z INFO Sidebar home clicked, stackCount=3
+2026-12-05T16:12:24Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:12:26Z NOTE Sidebar pushed SettingsPage
+2026-12-05T16:12:34Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:12:34Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:12:36Z NOTE Sidebar pushed SettingsPage
+2026-12-05T16:12:42Z INFO Sidebar home clicked, stackCount=2
+2026-12-05T16:12:42Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-05T16:12:43Z NOTE Sidebar pushed SettingsPage
