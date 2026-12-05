@@ -48,12 +48,34 @@ internal sealed class HeaderlessNavigationViewHandler : NavigationViewHandler
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is WinFrame frame) SuppressAround(frame);
+        if (sender is WinFrame frame) SuppressNowAndAfterSettle(frame);
     }
 
     private void OnNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
-        if (sender is WinFrame frame) SuppressAround(frame);
+        if (sender is WinFrame frame) SuppressNowAndAfterSettle(frame);
+    }
+
+    private void SuppressNowAndAfterSettle(WinFrame frame)
+    {
+        SuppressAround(frame); // immediate, for the steady state
+        // Deferred at Low priority: MAUI applies the pushed page's toolbar/back-button state at
+        // Normal priority during the same pump cycle (SendHandlerUpdateAsync → appearing →
+        // mapper → bindings), so a Low-priority re-assert runs AFTER those updates and leaves
+        // the platform header collapsed when navigation settles. Exactly one extra pass per
+        // navigation and NO property-changed callbacks — callbacks looped forever against
+        // RootNavigationView.UpdateToolbarPlacement (Header==null ⇒ Header=Toolbar) and starved
+        // UI Automation in the fac99b8 evidence run.
+        try
+        {
+            frame.DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => SuppressAround(frame));
+        }
+        catch
+        {
+            // Best-effort: the immediate pass already ran.
+        }
     }
 
     private void SuppressAround(DependencyObject node)

@@ -508,7 +508,12 @@ public partial class SetupWizardPage : ContentPage
         // C-DESIGN: leave the fixed Setup chrome behind — main window is 1280 x 800, resizable.
         Kandoo.App.WinUI.WindowChrome.ApplyMainChrome();
 #endif
-        Application.Current!.MainPage = KandooNavigation.Create(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles), "فاکتور دیجیتال کندو");
+        // PM 2026-12-05 finding (الف): do NOT pass the Persian window title here — it overwrote
+        // the pinned ASCII «Kandoo» caption on the Main window (owner order 2026-12-03: the
+        // Persian caption rendered as «?» in the Win11 taskbar hover preview) and read as a
+        // duplicate shell title next to the platform back chevron. The caption stays «Kandoo»;
+        // the in-app brand text lives inside the pages.
+        Application.Current!.MainPage = KandooNavigation.Create(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
 
     private async Task WaitForHubAsync(TimeSpan timeout)
