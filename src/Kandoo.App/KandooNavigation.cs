@@ -27,10 +27,20 @@ internal static class KandooNavigation
         }
 
         bool dark = KandooTheme.Current() == AppTheme.Dark;
-        return new NavigationPage(root)
+        var navigation = new NavigationPage(root)
         {
             BarBackgroundColor = dark ? Color.FromArgb("#2A221C") : Color.FromArgb("#FFF8E7"),
             BarTextColor = dark ? Color.FromArgb("#F4EBDD") : Color.FromArgb("#2B1D0E"),
         };
+
+        // PM 2026-12-05 finding (الف): the rail PUSHES section pages (MainPage.xaml.cs) and a
+        // pushed page defaults to HasNavigationBar=true, so MAUI turned the platform toolbar
+        // visible on the Main window — painting the duplicate «فاکتور دیجیتال کندو» strip the
+        // PO ordered removed. The documented design above says EVERY page hides the platform
+        // bar, so hide it for every pushed page too (the toolbar tracker observes this
+        // property, so the change takes effect as soon as it is set). Navigation itself is
+        // untouched: the stack, PopAsync and the KandooTopBar «بازگشت» chip keep working.
+        navigation.Pushed += (_, args) => NavigationPage.SetHasNavigationBar(args.Page, false);
+        return navigation;
     }
 }
