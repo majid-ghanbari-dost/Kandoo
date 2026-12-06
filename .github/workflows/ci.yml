@@ -660,20 +660,32 @@ jobs:
       - name: Screen audit driver - parse check (M-027)
         shell: pwsh
         run: |
-          $failed = $false
-          foreach ($file in @('scripts/Capture-AuditScreens.ps1', 'scripts/AuditScreens.helpers.ps1')) {
-            $tokens = $null
-            $errors = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile(
-              (Resolve-Path -LiteralPath $file).ProviderPath, [ref]$tokens, [ref]$errors)
-            if ($errors.Count -eq 0) {
-              Write-Host "AUDIT_PARSE ok $file"
-              continue
+          # Wrapped so the check itself cannot fail silently: every outcome, including "the check
+          # blew up", becomes a named annotation with the exception text.
+          $failed = $files = $null
+          try {
+            Write-Host "AUDIT_PARSE_STEP cwd=$((Get-Location).Path)"
+            $files = @('scripts/Capture-AuditScreens.ps1', 'scripts/AuditScreens.helpers.ps1')
+            $failed = $false
+            foreach ($file in $files) {
+              $path = (Resolve-Path -LiteralPath $file).ProviderPath
+              $tokens = $null
+              $parseErrors = $null
+              $null = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$parseErrors)
+              if ($null -eq $parseErrors -or $parseErrors.Count -eq 0) {
+                Write-Host "AUDIT_PARSE ok $file lines=$(@($tokens).Count)"
+                continue
+              }
+              $failed = $true
+              foreach ($parseError in $parseErrors) {
+                Write-Host "::error file=$file,line=$($parseError.Extent.StartLineNumber),col=$($parseError.Extent.StartColumnNumber)::AUDIT_PARSE $($parseError.Message)"
+              }
             }
-            $failed = $true
-            foreach ($error in $errors) {
-              Write-Host "::error file=$file,line=$($error.Extent.StartLineNumber),col=$($error.Extent.StartColumnNumber)::AUDIT_PARSE $($error.Message)"
-            }
+            Write-Host "AUDIT_PARSE_DONE failed=$failed"
+          } catch {
+            Write-Host "::error::AUDIT_PARSE_STEP_THREW $($_.Exception.GetType().Name): $($_.Exception.Message)"
+            Write-Host ($_ | Out-String)
+            exit 1
           }
           if ($failed) { exit 1 }
 
@@ -682,11 +694,13 @@ jobs:
         run: |
           # A terminating error raised before the driver can log (a parse error, a missing path) is
           # caught here and named, so the run page says why instead of only "exit code 1".
+          Write-Host "::notice::AUDIT_SMOKE_STEP entry pid=$PID driver=$(Test-Path -LiteralPath 'scripts/Capture-AuditScreens.ps1')"
           try {
-            scripts/Capture-AuditScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 `
+            & (Join-Path $PWD 'scripts/Capture-AuditScreens.ps1') -AppDirectory artifacts/Kandoo.App-win-x64 `
               -HubDirectory artifacts/Kandoo.App-win-x64/hub -RawDirectory artifacts/audit-raw -Smoke
           } catch {
-            Write-Host "::error::AUDIT_SMOKE_THREW $($_.Exception.Message)"
+            Write-Host "::error::AUDIT_SMOKE_THREW $($_.Exception.GetType().Name): $($_.Exception.Message)"
+            Write-Host ($_ | Out-String)
             Write-Host $_.ScriptStackTrace
             exit 1
           }
