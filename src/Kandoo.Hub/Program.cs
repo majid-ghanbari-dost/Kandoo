@@ -239,6 +239,31 @@ if (app.Services.GetRequiredService<DemoHubOptions>().Mode)
     seeder.Seed();
 }
 
+// A 5xx is a Hub bug or a broken data file, and the owner's support call depends on the operational log
+// naming it. Before this, an unhandled exception produced "HTTP 500" with an empty body and left NOTHING
+// on disk (the evidence run could only report "Internal Server Error"), so the defect was undiagnosable
+// from the machine that had it. The response to the caller is unchanged; only the log gains the detail.
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next(context);
+    }
+    catch (Exception exception)
+    {
+        operationalLog.Write(FormattableString.Invariant(
+            $"REQUEST_FAILED {context.Request.Method} {context.Request.Path} " +
+            $"{exception.GetType().Name}: {exception.Message} at {FirstFrame(exception)}"));
+        throw;
+    }
+
+    if (context.Response.StatusCode >= 500)
+    {
+        operationalLog.Write(FormattableString.Invariant(
+            $"RESPONSE_{context.Response.StatusCode} {context.Request.Method} {context.Request.Path}"));
+    }
+});
+
 app.UseSwagger(options => options.RouteTemplate = "openapi/{documentName}.json");
 app.MapHubHostLocalPages();
 app.MapHubApiFirstEndpoints();
@@ -924,6 +949,18 @@ static HubAuthenticationResult Authenticate(HttpContext context, Guid storeId, I
     }
 
     return auth;
+}
+
+static string FirstFrame(Exception exception)
+{
+    var trace = exception.StackTrace;
+    if (string.IsNullOrWhiteSpace(trace))
+    {
+        return "no stack trace";
+    }
+
+    var line = trace.Split('\n')[0].Trim();
+    return line.Length <= 240 ? line : line[..240];
 }
 
 static bool IsOwner(HubAuthenticationResult auth) =>

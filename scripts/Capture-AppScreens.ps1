@@ -717,6 +717,37 @@ try {
 }
 catch {
     Write-Host "::warning::EVIDENCE_HUB_UNAVAILABLE $($_.Exception.Message); screens will be captured without data and the INDEX will say so"
+    # Keep the Hub's own log next to the evidence. Without it a 500 from the seeding call leaves the
+    # run with "Internal Server Error" and an empty body, and the actual stack trace is lost with the
+    # runner - which is exactly what happened when the demo draft could not be created.
+    try {
+        $hubLogs = Join-Path $appDataRoot 'logs'
+        if (Test-Path -LiteralPath $hubLogs) {
+            $logTarget = Join-Path $outDir 'hub-logs'
+            New-Item -ItemType Directory -Force -Path $logTarget | Out-Null
+            Copy-Item -Path (Join-Path $hubLogs '*') -Destination $logTarget -Recurse -Force -ErrorAction SilentlyContinue
+            foreach ($logFile in Get-ChildItem -Path $logTarget -File -ErrorAction SilentlyContinue) {
+                Write-Host "::notice::EVIDENCE_HUB_LOG $($logFile.FullName) bytes=$($logFile.Length)"
+            }
+        }
+
+        # The Hub's stdout/stderr for the port we tried: the developer exception page writes the stack
+        # trace there on a non-development host when logging is not configured to a file.
+        foreach ($stream in Get-ChildItem -Path $appDataRoot -Filter 'hub-*-*.log' -File -ErrorAction SilentlyContinue) {
+            Write-Host "::notice::EVIDENCE_HUB_STREAM $($stream.Name) bytes=$($stream.Length)"
+            Get-Content -LiteralPath $stream.FullName -Tail 80 -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "HUB_STREAM $_" }
+        }
+
+        if ($null -ne $hubStage -and -not $hubStage.Process.HasExited) { try { $hubStage.Process.Kill($true) } catch { } }
+        if ($null -ne $hubStage) {
+            $hubStage.Process.Refresh()
+            Write-Host "::notice::EVIDENCE_HUB_EXITED=$($hubStage.Process.HasExited) code=$(if ($hubStage.Process.HasExited) { $hubStage.Process.ExitCode } else { 'running' })"
+        }
+    }
+    catch {
+        Write-Host "::warning::EVIDENCE_HUB_LOG_UNAVAILABLE $($_.Exception.Message)"
+    }
 }
 
 # Applies the state a capture asks for (M-027 §1) by driving the real page: the product form's
