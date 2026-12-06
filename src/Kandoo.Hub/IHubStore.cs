@@ -10,6 +10,10 @@ public interface IHubTransaction : IDisposable
     void SaveProduct(Product product);
     IReadOnlyList<ProductOperatorField> GetProductOperatorFields(Guid storeId, string productId);
     void SaveProductOperatorFields(Guid storeId, string productId, IReadOnlyList<ProductOperatorField> fields);
+
+    /// <summary>Store-scoped group lookup, so an edit can reject an unknown group instead of storing it.</summary>
+    ProductGroup? GetProductGroup(Guid storeId, string groupId);
+
     void AppendInventory(InventoryEvent inventoryEvent);
     IReadOnlyList<InventoryEvent> GetInventoryEvents();
     Invoice? GetInvoice(Guid storeId, Guid invoiceId);

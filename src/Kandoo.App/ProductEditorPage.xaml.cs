@@ -25,6 +25,16 @@ public partial class ProductEditorPage : ContentPage
     private long _currentVersion = 1;
     private long _currentStockMillis;
     private string? _lastError;
+    private bool _popoverIsEdit;
+    private bool _popoverIsSubgroup;
+
+    // M-026 §2: rows built at runtime (custom fields) must follow the theme. A fixed white box
+    // on a dark card was one of the two defects the PO photographed.
+    private static bool IsDarkTheme => KandooTheme.Current() == AppTheme.Dark;
+    private static Color FieldSurface => IsDarkTheme ? Color.FromArgb("#322820") : Colors.White;
+    private static Color FieldStroke => IsDarkTheme ? Color.FromArgb("#8C7A68") : Color.FromArgb("#C9B88E");
+    private static Color FieldText => IsDarkTheme ? Color.FromArgb("#F4EBDD") : Color.FromArgb("#2B1D0E");
+    private static Color FieldPlaceholder => IsDarkTheme ? Color.FromArgb("#B9AC93") : Color.FromArgb("#5A4630");
 
     public ProductEditorPage(HubConnectionSettings? settings = null)
         : this(settings, existingProduct: null)
@@ -190,6 +200,8 @@ public partial class ProductEditorPage : ContentPage
             EditSubGroupPicker,
             selectedGroupKey: _editingProduct?.GroupId,
             isEdit: true);
+        UpdateGroupControlState(isEdit: false);
+        UpdateGroupControlState(isEdit: true);
     }
 
     private void PopulateCascadePickers(
@@ -233,7 +245,9 @@ public partial class ProductEditorPage : ContentPage
         }
 
         subPicker.Items.Clear();
-        subPicker.Items.Add("همه / بدون زیرگروه");
+        // M-026 §1: in the form the empty choices read «بدون گروه» / «بدون زیرگروه».
+        // The word «همه» belongs to the list filters only.
+        subPicker.Items.Add("بدون زیرگروه");
         var subIdx = 0;
         for (var i = 0; i < subGroups.Count; i++)
         {
@@ -246,54 +260,170 @@ public partial class ProductEditorPage : ContentPage
         }
 
         subPicker.SelectedIndex = subIdx;
-        subPicker.IsEnabled = subGroups.Count > 0;
+        // The subgroup field stays disabled until a group is selected, whatever the group has
+        // inside it (M-026 §1), so an operator never sees an empty subgroup box that looks usable.
+        subPicker.IsEnabled = selectedRootGroupId is not null;
     }
 
     private void OnCreateGroupChanged(object? sender, EventArgs e)
     {
         var rootId = GetSelectedRootGroupId(CreateGroupPicker);
         RefreshSubGroupPicker(rootId, CreateSubGroupPicker, selectedSubGroupId: null, isEdit: false);
-    }
-
-    private async void OnCreateNewGroupClicked(object? sender, EventArgs e)
-    {
-        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
-        if (!HasValidSettings(_settings))
-        {
-            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به هاب لازم است.", isError: true);
-            return;
-        }
-
-        var parentId = GetSelectedRootGroupId(CreateGroupPicker);
-        var parentName = parentId is not null
-            ? _rootGroups.FirstOrDefault(g => string.Equals(g.GroupId, parentId, StringComparison.Ordinal))?.LeafName
-            : null;
-        var promptTitle = parentId is null ? "تعریف گروه اصلی جدید" : $"تعریف زیرگروه در «{parentName}»";
-        var entered = await DisplayPromptAsync(promptTitle, "نام گروه یا زیرگروه را وارد کنید:", "ثبت", "انصراف");
-        if (string.IsNullOrWhiteSpace(entered))
-        {
-            return;
-        }
-
-        try
-        {
-            var source = new HubProductEditorDataSource(_httpClient, _settings!);
-            var created = await source.CreateGroupAsync(entered.Trim(), parentId, parentName);
-            await TryLoadGroupsAsync();
-            PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
-            ShowStatus($"گروه «{created.Name}» ثبت و انتخاب شد.", isError: false);
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
-        }
+        UpdateGroupControlState(isEdit: false);
     }
 
     private void OnEditGroupChanged(object? sender, EventArgs e)
     {
         var rootId = GetSelectedRootGroupId(EditGroupPicker);
         RefreshSubGroupPicker(rootId, EditSubGroupPicker, selectedSubGroupId: null, isEdit: true);
+        UpdateGroupControlState(isEdit: true);
+    }
+
+    /// <summary>M-026 §1: the subgroup field and «+ زیرگروه» are dimmed until a group is selected.</summary>
+    private void UpdateGroupControlState(bool isEdit)
+    {
+        var rootId = GetSelectedRootGroupId(isEdit ? EditGroupPicker : CreateGroupPicker);
+        var hasGroup = rootId is not null;
+        if (isEdit)
+        {
+            EditSubGroupPicker.IsEnabled = hasGroup;
+            EditNewSubgroupButton.IsEnabled = hasGroup;
+            EditGroupHint.IsVisible = !hasGroup;
+        }
+        else
+        {
+            CreateSubGroupPicker.IsEnabled = hasGroup;
+            CreateNewSubgroupButton.IsEnabled = hasGroup;
+            CreateGroupHint.IsVisible = !hasGroup;
+        }
+    }
+
+    // «+ گروه» always creates a TOP-LEVEL group, whatever is selected (M-026 §1).
+    private void OnCreateNewGroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: false, isSubgroup: false);
+
+    private void OnEditNewGroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: true, isSubgroup: false);
+
+    // «+ زیرگروه» creates a child of the group selected right now; the button is disabled otherwise.
+    private void OnCreateNewSubgroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: false, isSubgroup: true);
+
+    private void OnEditNewSubgroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: true, isSubgroup: true);
+
+    private void OpenGroupPopover(bool isEdit, bool isSubgroup)
+    {
+        _popoverIsEdit = isEdit;
+        _popoverIsSubgroup = isSubgroup;
+
+        var parentId = isSubgroup ? GetSelectedRootGroupId(isEdit ? EditGroupPicker : CreateGroupPicker) : null;
+        if (isSubgroup && parentId is null)
+        {
+            UpdateGroupControlState(isEdit);
+            return;
+        }
+
+        var parentName = parentId is null
+            ? null
+            : _rootGroups.FirstOrDefault(group => string.Equals(group.GroupId, parentId, StringComparison.Ordinal))?.LeafName;
+
+        var title = isSubgroup
+            ? (string.IsNullOrWhiteSpace(parentName) ? "زیرگروه تازه" : $"زیرگروه تازه در «{parentName}»")
+            : "گروه تازه (سطح اول)";
+        var entry = isEdit ? EditGroupNameEntry : CreateGroupNameEntry;
+        var error = isEdit ? EditGroupPopoverError : CreateGroupPopoverError;
+        var popover = isEdit ? EditGroupPopover : CreateGroupPopover;
+
+        (isEdit ? EditGroupPopoverTitle : CreateGroupPopoverTitle).Text = title;
+        entry.Text = string.Empty;
+        error.Text = string.Empty;
+        error.IsVisible = false;
+        popover.IsVisible = true;
+        entry.Focus();
+    }
+
+    private void OnCreateGroupNameCompleted(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnEditGroupNameCompleted(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnCreateGroupNameConfirmClicked(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnEditGroupNameConfirmClicked(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnCreateGroupCancelClicked(object? sender, EventArgs e) => CloseGroupPopover(isEdit: false);
+
+    private void OnEditGroupCancelClicked(object? sender, EventArgs e) => CloseGroupPopover(isEdit: true);
+
+    private void CloseGroupPopover(bool isEdit)
+    {
+        (isEdit ? EditGroupPopover : CreateGroupPopover).IsVisible = false;
+        (isEdit ? EditGroupPopoverError : CreateGroupPopoverError).IsVisible = false;
+        (isEdit ? EditGroupNameEntry : CreateGroupNameEntry).Text = string.Empty;
+    }
+
+    private async void SaveGroupFromPopover()
+    {
+        var isEdit = _popoverIsEdit;
+        var isSubgroup = _popoverIsSubgroup;
+        var entry = isEdit ? EditGroupNameEntry : CreateGroupNameEntry;
+        var error = isEdit ? EditGroupPopoverError : CreateGroupPopoverError;
+        var rootPicker = isEdit ? EditGroupPicker : CreateGroupPicker;
+
+        var parentId = isSubgroup ? GetSelectedRootGroupId(rootPicker) : null;
+        if (isSubgroup && parentId is null)
+        {
+            UpdateGroupControlState(isEdit);
+            return;
+        }
+
+        var siblings = isSubgroup
+            ? HubProductEditorDataSource.FilterSubGroups(_groupOptions, parentId).Select(group => group.LeafName)
+            : _rootGroups.Select(group => group.LeafName);
+        var message = ProductGroupNameRules.Validate(entry.Text, siblings);
+        if (message is not null)
+        {
+            error.Text = message;
+            error.IsVisible = true;
+            return;
+        }
+
+        error.IsVisible = false;
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به سرویس کندو لازم است.", isError: true);
+            return;
+        }
+
+        var parentName = parentId is null
+            ? null
+            : _rootGroups.FirstOrDefault(group => string.Equals(group.GroupId, parentId, StringComparison.Ordinal))?.LeafName;
+
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            var created = await source.CreateGroupAsync(entry.Text!.Trim(), parentId, parentName);
+            CloseGroupPopover(isEdit);
+            await TryLoadGroupsAsync();
+            // Auto-selection (M-026 §1): a new group becomes the selected group and clears the
+            // subgroup; a new subgroup becomes the selected subgroup of the current group.
+            if (isEdit)
+            {
+                PopulateCascadePickers(EditGroupPicker, EditSubGroupPicker, created.GroupId, isEdit: true);
+                UpdateGroupControlState(isEdit: true);
+            }
+            else
+            {
+                PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
+                UpdateGroupControlState(isEdit: false);
+            }
+
+            ShowStatus(
+                isSubgroup ? $"زیرگروه «{created.Name}» ثبت و انتخاب شد." : $"گروه «{created.Name}» ثبت و انتخاب شد.",
+                isError: false);
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
+            ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+        }
     }
 
     private string? GetSelectedRootGroupId(Picker rootPicker)
@@ -353,17 +483,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialKey,
             Placeholder = "[نام فیلد شما]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = FieldSurface,
+            TextColor = FieldText,
+            PlaceholderColor = FieldPlaceholder,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
             MinimumHeightRequest = 44
         };
         var keyBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = FieldSurface,
+            Stroke = FieldStroke,
             StrokeThickness = 1,
             Padding = new Thickness(6, 0),
             Content = keyEntry
@@ -374,17 +504,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialValue,
             Placeholder = "[مقدار]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = FieldSurface,
+            TextColor = FieldText,
+            PlaceholderColor = FieldPlaceholder,
             FontFamily = "Vazirmatn",
             FontSize = 16,
             MinimumHeightRequest = 44
         };
         var valueBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = FieldSurface,
+            Stroke = FieldStroke,
             StrokeThickness = 1,
             Padding = new Thickness(8, 0),
             Content = valueEntry
@@ -481,17 +611,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialKey,
             Placeholder = "[نام فیلد شما]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = FieldSurface,
+            TextColor = FieldText,
+            PlaceholderColor = FieldPlaceholder,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
             MinimumHeightRequest = 42
         };
         var keyBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = FieldSurface,
+            Stroke = FieldStroke,
             StrokeThickness = 1,
             Padding = new Thickness(6, 0),
             Content = keyEntry
@@ -502,17 +632,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialValue,
             Placeholder = "[مقدار]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = FieldSurface,
+            TextColor = FieldText,
+            PlaceholderColor = FieldPlaceholder,
             FontFamily = "Vazirmatn",
             FontSize = 15,
             MinimumHeightRequest = 42
         };
         var valueBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = FieldSurface,
+            Stroke = FieldStroke,
             StrokeThickness = 1,
             Padding = new Thickness(8, 0),
             Content = valueEntry

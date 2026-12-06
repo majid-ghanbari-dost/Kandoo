@@ -29,6 +29,12 @@ public partial class SettingsPage : ContentPage
 
         // M-024 §1: developer tools are visible only in a debug build or with KANDOO_DEV=1.
         DiagnosticsCard.IsVisible = DevToolsGate.Enabled;
+        // M-027 §3: the version hash, the cloud-queue detail and the log folder are developer
+        // detail now; the store user keeps status, last sync, last backup and disk space, and the
+        // same hidden values travel inside the copied report.
+        StatusDevDetails.IsVisible = DevToolsGate.Enabled;
+        LogsDirectoryRow.IsVisible = DevToolsGate.Enabled;
+        LogsDirectoryDivider.IsVisible = DevToolsGate.Enabled;
 
         LoadLocalSettings();
         if (DevToolsGate.Enabled)
@@ -37,8 +43,8 @@ public partial class SettingsPage : ContentPage
         }
 
         StatusLabel.Text = HasValidSettings(_settings)
-            ? "آماده بررسی وضعیت هاب."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            ? "آماده بررسی وضعیت سرویس کندو."
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
     }
 
     protected override async void OnAppearing()
@@ -198,6 +204,41 @@ public partial class SettingsPage : ContentPage
         SpoolDirectory: _loadedRecord?.SpoolDirectory ?? string.Empty,
         CaptureDirectory: _loadedRecord?.CaptureDirectory ?? string.Empty);
 
+    /// <summary>
+    /// M-027 §3: the store user gets one «کپی گزارش» button. It copies the four store lines plus
+    /// the developer detail that is hidden from the screen (version, cloud queue, log folder), so
+    /// support still receives the full picture.
+    /// </summary>
+    private async void OnCopyStatusReportClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await Clipboard.Default.SetTextAsync(BuildStatusReport());
+            ReportCopiedLabel.TextColor = StoreSidebarHelper.Green;
+            ReportCopiedLabel.Text = "گزارش کپی شد.";
+        }
+        catch (Exception)
+        {
+            ReportCopiedLabel.TextColor = StoreSidebarHelper.Review;
+            ReportCopiedLabel.Text = "کپی گزارش ناموفق بود.";
+        }
+    }
+
+    private string BuildStatusReport() => string.Join(Environment.NewLine, new[]
+    {
+        "گزارش وضعیت کندو",
+        FormattableString.Invariant($"زمان: {DateTimeOffset.Now:yyyy-MM-dd HH:mm}"),
+        $"وضعیت سرویس: {ServiceStateValueLabel.Text}",
+        $"آخرین همگام‌سازی: {HubLastSyncValueLabel.Text}",
+        $"آخرین پشتیبان‌گیری: {HubLastBackupValueLabel.Text}",
+        $"فضای خالی دیسک: {HubFreeDiskValueLabel.Text}",
+        $"نسخه سرویس: {HubVersionValueLabel.Text}",
+        $"نسخه برنامه: {CurrentAppVersion()}",
+        $"صف همگام‌سازی ابر: {SyncChipLabel.Text} — {SyncDetailValueLabel.Text}",
+        $"پوشه گزارش‌ها: {LogsDirectoryValueLabel.Text}",
+        _lastError is null ? "آخرین خطا: ندارد" : $"آخرین خطا: {_lastError}"
+    });
+
     private async void OnRefreshStatusClicked(object? sender, EventArgs e)
     {
         await RefreshStatusFromHubAsync();
@@ -208,8 +249,10 @@ public partial class SettingsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
+            ServiceStateValueLabel.Text = "در حال اجرا نیست";
+            ServiceStateValueLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 
@@ -231,6 +274,8 @@ public partial class SettingsPage : ContentPage
                 replication = null;
             }
 
+            ServiceStateValueLabel.Text = "در حال اجرا";
+            ServiceStateValueLabel.TextColor = StoreSidebarHelper.Green;
             HubVersionValueLabel.Text = status.VersionDisplay;
             HubLastSyncValueLabel.Text = status.LastSyncDisplay;
             HubLastBackupValueLabel.Text = status.LastBackupDisplay;
@@ -248,17 +293,19 @@ public partial class SettingsPage : ContentPage
             {
                 SyncChipLabel.Text = "در دسترس نیست";
                 SyncChipBadge.BackgroundColor = StoreSidebarHelper.MutedInk;
-                SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از هاب فعال نیست.";
+                SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از سرویس کندو فعال نیست.";
             }
 
             StatusLabel.TextColor = StoreSidebarHelper.Green;
             StatusLabel.Text = FormattableString.Invariant(
-                $"وضعیت هاب بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
+                $"وضعیت سرویس کندو بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
+            ServiceStateValueLabel.Text = "در حال اجرا نیست";
+            ServiceStateValueLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
@@ -312,7 +359,7 @@ public partial class SettingsPage : ContentPage
             {
                 BackupValueLabel.TextColor = StoreSidebarHelper.Review;
                 BackupValueLabel.Text =
-                    "فایل پایگاه دادهٔ محلی هاب (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر هاب روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه هاب اجرا شود.";
+                    "فایل پایگاه دادهٔ محلی سرویس کندو (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر سرویس کندو روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه اجرا شود.";
                 return;
             }
 
@@ -361,7 +408,7 @@ public partial class SettingsPage : ContentPage
         if (dbPath is null)
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
-            BackupValueLabel.Text = "پایگاه دادهٔ محلی هاب روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان هاب امکان‌پذیر است.";
+            BackupValueLabel.Text = "پایگاه دادهٔ محلی سرویس کندو روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان سرویس کندو امکان‌پذیر است.";
             return;
         }
 

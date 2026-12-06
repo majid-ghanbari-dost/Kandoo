@@ -401,7 +401,11 @@ public sealed class CWinBUiFidelityBoardAuditTests
         var settingsXaml = File.ReadAllText(Path.Combine(appDir, "SettingsPage.xaml"));
         foreach (var expected in new[]
                  {
-                     "تنظیمات", "وضعیت هاب", "نسخه", "آخرین هماهنگی", "آخرین پشتیبان‌گیری", "فضای خالی دیسک",
+                     // M-027 §3 (PM 2026-12-06): store-facing Settings says «سرویس کندو», keeps one
+                     // line each for service status / last sync / last backup / disk space plus a
+                     // copy-report button; version, cloud queue and log folder moved behind the dev flag.
+                     "تنظیمات", "وضعیت سرویس کندو", "وضعیت سرویس", "کپی گزارش",
+                     "نسخه", "آخرین هماهنگی", "آخرین پشتیبان‌گیری", "فضای خالی دیسک",
                      "صف همگام‌سازی ابر", "دریافت نسخهٔ جدید (بدون ردیابی)", "مشخصات فروشگاه",
                      "پیامک", "پشتیبان‌گیری", "پشتیبان‌گیری الان", "بازیابی از پشتیبان",
                      "چاپگر"

@@ -59,8 +59,9 @@ public static class HubPorts
             return false;
         }
 
-        // Uri.Port is -1 for http/https with no explicit port.
-        if (uri.Port is <= 0 or > 65535)
+        // A saved address with no explicit port means the scheme default (80/443), not the local
+        // Hub: Uri.Port reports that default rather than -1, so it must be rejected explicitly.
+        if (uri.IsDefaultPort || uri.Port is <= 0 or > 65535)
         {
             return false;
         }

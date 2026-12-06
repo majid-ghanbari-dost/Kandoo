@@ -178,6 +178,10 @@ public static partial class HubApiFirstEndpoints
             material = product.Material,
             brand = product.Brand,
             barcode = product.Barcode,
+            // M-024 §5 / PRODUCT-LOGIC §4: the list, its search and the product editor's
+            // cascading pickers all read the saved group from this field. Omitting it made a
+            // saved group invisible to every client (the list showed «بدون گروه» on every row).
+            group_id = product.GroupId,
             operator_fields = view.OperatorFields.Select((field, position) => new
             {
                 position,
