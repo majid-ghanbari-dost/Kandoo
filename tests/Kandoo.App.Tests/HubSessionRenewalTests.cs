@@ -277,7 +277,11 @@ public sealed class HubSessionRenewalHandlerTests
             () => new DeviceTokenRecord(currentToken(), storeId, Guid.NewGuid(), Guid.NewGuid()),
             () => settings,
             renew,
-            () => new HttpClient(stub),   // the retry creates a client; the transport is the same stub
+            // The retry creates a client over the SAME transport as InnerHandler. disposeHandler: false
+            // matters: HttpClient(handler) otherwise takes ownership, and disposing the retried response
+            // (ClientOwnedResponse disposes its client) would dispose the stub the handler still sends
+            // through - the next request on the same client then throws ObjectDisposedException.
+            () => new HttpClient(stub, disposeHandler: false),
             stub);                        // the first attempt goes through the handler's InnerHandler
         return (handler, stub);
     }
@@ -381,6 +385,32 @@ public sealed class HubSessionRenewalHandlerTests
     }
 
     [Fact]
+    public async Task TheRetriedResponseBody_IsStillReadable()
+    {
+        // The retried response wraps a one-shot client, and the wrapper disposes the inner message on the
+        // way in. If the body is not detached first, that dispose closes the stream: renewal reports
+        // success and the page still gets nothing, which is the DEF-10 symptom wearing a green check.
+        var storeId = Guid.NewGuid();
+        var (handler, _) = Build(
+            (_, call) => call == 1
+                ? Status(HttpStatusCode.Unauthorized)
+                : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"groups\":[{\"name\":\"لبنیات\"}]}", Encoding.UTF8, "application/json")
+                },
+            _ => "renewed",
+            () => "token",
+            storeId);
+
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:54573/") };
+        using var response = await client.GetAsync("/v1/stores/x/product-groups");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("لبنیات", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ANetworkFailure_IsNotASessionProblem_AndIsNeverRenewed()
     {
         // No response at all: the Hub is down. That is not a session problem, so nothing is renewed
@@ -392,7 +422,7 @@ public sealed class HubSessionRenewalHandlerTests
             () => new DeviceTokenRecord("token", storeId, Guid.NewGuid(), Guid.NewGuid()),
             () => new HubConnectionSettings("http://127.0.0.1:54573", storeId, "token"),
             _ => { renewals++; return "unused"; },
-            () => new HttpClient(stub),
+            () => new HttpClient(stub, disposeHandler: false),
             stub);   // never reached: the failure happens before any response exists
 
         using var client = new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:54573/") };

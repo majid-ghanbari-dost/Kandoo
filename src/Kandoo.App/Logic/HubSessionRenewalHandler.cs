@@ -172,12 +172,16 @@ public sealed class HubSessionRenewalHandler : DelegatingHandler
             Version = inner.Version;
             ReasonPhrase = inner.ReasonPhrase;
             RequestMessage = inner.RequestMessage;
-            Content = inner.Content;
             foreach (var header in inner.Headers)
             {
                 Headers.TryAddWithoutValidation(header.Key, header.Value);
             }
 
+            // Detach the body BEFORE disposing the inner message: HttpResponseMessage.Dispose() also
+            // disposes its Content, and the caller would then get a disposed stream. Renewal would look
+            // successful while the page still could not read its data - the DEF-10 symptom again.
+            Content = inner.Content;
+            inner.Content = null;
             inner.Dispose();
         }
 
