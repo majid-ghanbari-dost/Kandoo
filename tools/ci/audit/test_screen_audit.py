@@ -146,6 +146,21 @@ def run() -> int:
         report = audit.audit(audit.load_screens(path), tmp)
         check("fails when nothing was measured", not report["ok"], json.dumps(report)[:200])
 
+    # 7b. an EMPTY pack fails. A gate whose checks all iterate over nothing reports PASS when no
+    #     evidence exists at all — which is what the CI run with a broken capture lane produced.
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = Path(raw)
+        path = _pack(tmp, [], {})
+        report = audit.audit(audit.load_screens(path), tmp)
+        check("an empty pack FAILS instead of passing vacuously", not report["ok"],
+              json.dumps(report)[:300])
+        check("the empty pack is named in the failures",
+              any(f["check"] == "empty-pack" for e in report["screens"] for f in e["failures"]),
+              json.dumps(report)[:300])
+        index = audit.render_index(report, {"sha": "deadbee"})
+        check("the INDEX for an empty pack says FAIL", "**FAIL**" in index and "**PASS**" not in index,
+              index[:400])
+
     # 8. end-to-end CLI: writes INDEX.md and returns 1 on a defect
     with tempfile.TemporaryDirectory() as raw:
         tmp = Path(raw)
@@ -162,7 +177,7 @@ def run() -> int:
     if failures:
         print("SELFTEST_FAILED %d" % len(failures))
         return 1
-    print("SELFTEST_OK 8 scenarios")
+    print("SELFTEST_OK 11 scenarios")
     return 0
 
 

@@ -335,6 +335,19 @@ def load_screens(path: Path) -> list[Screen]:
 def audit(screens: list[Screen], root: Path, allow: dict[str, set[str]] | None = None) -> dict:
     allow = allow or {}
     results = []
+    if not screens:
+        # An empty pack must FAIL, not pass vacuously. This actually happened: the capture lane
+        # produced no frames, every check had nothing to iterate over, and the INDEX read "PASS"
+        # with 0 screens — a build-failing gate that is green precisely when the evidence is absent.
+        results.append({
+            "screen": "(pack)", "file": "(none)", "theme": "-", "scroll": "", "caption": "",
+            "checks": {}, "warnings": [],
+            "failures": [{"check": "empty-pack",
+                          "detail": "no screens in the pack — nothing was captured, so nothing was checked"}],
+        })
+        return {"ok": False, "screens": results, "failed_screens": ["(pack)"],
+                "totals": {"screens": 0, "elements": 0, "measured": 0, "contrast_failures": 0,
+                           "blank_text": 0, "clipped": 0, "inverted": 0, "technical": 0}}
     totals = {"screens": len(screens), "elements": 0, "measured": 0,
               "contrast_failures": 0, "blank_text": 0, "clipped": 0,
               "inverted": 0, "technical": 0}
@@ -494,8 +507,9 @@ def render_index(report: dict, meta: dict, palette: list[dict] | None = None) ->
         lines.append("## Declared theme colours (cross-check, not a gate)")
         lines.append("")
         lines.append("The gate above measures pixels. These are the colours the XAML declares, so a"
-                     " disagreement between the two is visible in one place. App values are read from"
-                     " `src/Kandoo.App/App.xaml` and `StoreSidebarHelper.cs`.")
+                     " disagreement between the two is visible in one place. Values are read from"
+                     " `src/Kandoo.App/Resources/DesignTokens.xaml` (the resource dictionary the"
+                     " pages and the sidebar actually bind their brushes to).")
         lines.append("")
         lines.append("| pair | foreground | background | ratio | bar | declared |")
         lines.append("|---|---|---|---|---|---|")
