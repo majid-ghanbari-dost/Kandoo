@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.SettingsPage"
              Title="تنظیمات"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -26,12 +16,12 @@
                 <!-- Header matching Settings.dc.html -->
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <Label Grid.Column="0"
-                           Style="{StaticResource ThemedTitleStyle}"
+                           Style="{StaticResource TitleStyle}"
                            Text="تنظیمات"
                            VerticalOptions="Center" />
                     <Button Grid.Column="1"
                             x:Name="RefreshStatusButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
+                            Style="{StaticResource SecondaryButtonStyle}"
                             CornerRadius="10"
                             Text="بررسی وضعیت هاب"
                             Clicked="OnRefreshStatusClicked" />
@@ -60,16 +50,16 @@
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <HorizontalStackLayout Spacing="10">
                             <Button x:Name="RetryStatusButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="تلاش دوباره"
                                     Clicked="OnRefreshStatusClicked" />
                             <Button x:Name="CopyReportButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="کپی گزارش خطا"
                                     Clicked="OnCopyReportClicked" />
@@ -129,7 +119,7 @@
                             </VerticalStackLayout>
                             <Border x:Name="SyncChipBadge"
                                     Grid.Column="1"
-                                    BackgroundColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedFill}}"
+                                    BackgroundColor="#5A4630"
                                     StrokeThickness="0"
                                     Padding="10,4"
                                     VerticalOptions="Center">
@@ -137,7 +127,7 @@
                                        Text="بررسی‌نشده"
                                        FontFamily="{StaticResource FontFamilyBold}"
                                        FontSize="13"
-                                       TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}" />
+                                       TextColor="#FFFFFF" />
                             </Border>
                         </Grid>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
@@ -153,9 +143,9 @@
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
                                     x:Name="OpenLatestReleaseButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     MinimumHeightRequest="40"
                                     Padding="14,6"
@@ -170,16 +160,16 @@
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
                                 <Label Text="پوشهٔ گزارش‌های خطا و تشخیصی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                                 <Label x:Name="LogsDirectoryValueLabel"
-                                       Style="{StaticResource ThemedDeviceIdStyle}"
+                                       Style="{StaticResource DeviceIdStyle}"
                                        FontSize="12.5"
                                        TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        SemanticProperties.Description="مسیر پوشه گزارش‌های خطا روی دستگاه" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
                                     x:Name="OpenCrashReportButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     MinimumHeightRequest="40"
                                     Padding="14,6"
@@ -203,9 +193,9 @@
                             </VerticalStackLayout>
                             <Button Grid.Column="1"
                                     x:Name="CheckVersionButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     MinimumHeightRequest="40"
                                     Padding="14,6"
@@ -292,16 +282,16 @@
 
                         <HorizontalStackLayout Spacing="12">
                             <Button x:Name="SaveStoreProfileButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="ذخیره مشخصات فروشگاه"
                                     Clicked="OnSaveStoreProfileClicked" />
                             <Button x:Name="OpenDevicesButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="دستگاه‌ها و دسترسی"
                                     Clicked="OnOpenDevicesClicked" />
@@ -377,9 +367,9 @@
 
                         <HorizontalStackLayout Spacing="12">
                             <Button x:Name="BackupNowButton"
-                                    Style="{StaticResource ThemedPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
                                     BackgroundColor="{StaticResource Green}"
-                                    TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
+                                    TextColor="#FFFFFF"
                                     CornerRadius="8"
                                     Text="پشتیبان‌گیری الان"
                                     Clicked="OnBackupClicked" />

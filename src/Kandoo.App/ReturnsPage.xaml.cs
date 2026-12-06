@@ -118,7 +118,7 @@ public sealed partial class ReturnsPage : ContentPage
             var check = new CheckBox
             {
                 IsChecked = true,
-                Color = StoreThemeColors.Honey
+                Color = StoreSidebarHelper.Honey
             };
             placeholderRow.Add(check);
             placeholderRow.Add(new Label
@@ -126,7 +126,7 @@ public sealed partial class ReturnsPage : ContentPage
                 Text = "کالای فاکتور انتخابی (بر اساس شماره فاکتور بالا)",
                 FontFamily = "Vazirmatn",
                 FontSize = 14,
-                TextColor = StoreThemeColors.MutedDeepText,
+                TextColor = StoreSidebarHelper.MutedInk,
                 VerticalOptions = LayoutOptions.Center
             });
             ReturnedItems.Add(placeholderRow);
@@ -139,7 +139,7 @@ public sealed partial class ReturnsPage : ContentPage
             var box = new CheckBox
             {
                 IsChecked = _lineCheckboxes.Count == 0,
-                Color = StoreThemeColors.Honey
+                Color = StoreSidebarHelper.Honey
             };
             box.CheckedChanged += (_, args) =>
             {
@@ -154,7 +154,7 @@ public sealed partial class ReturnsPage : ContentPage
                 Text = line.DisplayLabel,
                 FontFamily = "Vazirmatn",
                 FontSize = 15,
-                TextColor = StoreThemeColors.PrimaryText,
+                TextColor = StoreSidebarHelper.Ink,
                 VerticalOptions = LayoutOptions.Center
             });
             _lineCheckboxes.Add((box, line));
@@ -271,7 +271,7 @@ public sealed partial class ReturnsPage : ContentPage
                 Text = $"فاکتور {rec.InvoiceNumber} · {productText} × {rec.QuantityDisplay} · بازپرداخت {rec.RefundDisplay} · دلیل: {rec.Reason}",
                 FontFamily = "Vazirmatn",
                 FontSize = 13.5,
-                TextColor = StoreThemeColors.PrimaryText
+                TextColor = StoreSidebarHelper.Ink
             });
         }
     }
@@ -314,7 +314,7 @@ public sealed partial class ReturnsPage : ContentPage
     {
         StatusLabel.IsVisible = true;
         StatusLabel.Text = message;
-        StatusLabel.TextColor = isError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.GreenInlineText;
+        StatusLabel.TextColor = isError ? StoreSidebarHelper.Review : StoreSidebarHelper.Green;
         var showRecovery = allowCopyError && !string.IsNullOrWhiteSpace(_lastError);
         RetryReturnsButton.IsVisible = showRecovery;
         CopyErrorButton.IsVisible = showRecovery;

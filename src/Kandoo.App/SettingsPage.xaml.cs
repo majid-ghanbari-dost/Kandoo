@@ -208,7 +208,7 @@ public partial class SettingsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
             return;
         }
@@ -247,11 +247,11 @@ public partial class SettingsPage : ContentPage
             else
             {
                 SyncChipLabel.Text = "در دسترس نیست";
-                SyncChipBadge.BackgroundColor = StoreThemeColors.MutedFill;
+                SyncChipBadge.BackgroundColor = StoreSidebarHelper.MutedInk;
                 SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از هاب فعال نیست.";
             }
 
-            StatusLabel.TextColor = StoreThemeColors.GreenInlineText;
+            StatusLabel.TextColor = StoreSidebarHelper.Green;
             StatusLabel.Text = FormattableString.Invariant(
                 $"وضعیت هاب بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
         }
@@ -284,12 +284,12 @@ public partial class SettingsPage : ContentPage
             StoreNameEntry.Text = saved.StoreName;
             ManagerNameEntry.Text = saved.ManagerName;
             ManagerPhoneEntry.Text = saved.ManagerPhone;
-            StoreProfileStatusLabel.TextColor = StoreThemeColors.GreenInlineText;
+            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Green;
             StoreProfileStatusLabel.Text = "مشخصات فروشگاه و مدیر در تنظیمات محلی ذخیره شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            StoreProfileStatusLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Review;
             StoreProfileStatusLabel.Text = $"ذخیرهٔ مشخصات فروشگاه ناموفق بود: {exception.Message}";
         }
     }
@@ -310,7 +310,7 @@ public partial class SettingsPage : ContentPage
             var dbPath = FindLocalHubDatabasePath();
             if (dbPath is null)
             {
-                BackupValueLabel.TextColor = StoreThemeColors.ReviewInlineText;
+                BackupValueLabel.TextColor = StoreSidebarHelper.Review;
                 BackupValueLabel.Text =
                     "فایل پایگاه دادهٔ محلی هاب (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر هاب روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه هاب اجرا شود.";
                 return;
@@ -322,7 +322,7 @@ public partial class SettingsPage : ContentPage
                 HubStatusDataSource.BuildBackupFileName(DateTimeOffset.UtcNow));
             HubLocalBackupOperations.CreateSharedSnapshotCopy(dbPath, targetPath);
 
-            BackupValueLabel.TextColor = StoreThemeColors.GreenInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
             BackupValueLabel.Text = $"پشتیبان تازه ساخته شد: {targetPath}";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -332,7 +332,7 @@ public partial class SettingsPage : ContentPage
             ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
-            BackupValueLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود: {exception.Message}";
         }
     }
@@ -342,7 +342,7 @@ public partial class SettingsPage : ContentPage
         var backupDir = ResolveBackupDirectory();
         if (!Directory.Exists(backupDir))
         {
-            BackupValueLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"پوشهٔ پشتیبان یافت نشد: {backupDir}";
             return;
         }
@@ -352,7 +352,7 @@ public partial class SettingsPage : ContentPage
             .FirstOrDefault();
         if (latestBackup is null)
         {
-            BackupValueLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = "هیچ فایل پشتیبانی (*.db) در مسیر انتخاب‌شده یافت نشد.";
             return;
         }
@@ -360,7 +360,7 @@ public partial class SettingsPage : ContentPage
         var dbPath = FindLocalHubDatabasePath();
         if (dbPath is null)
         {
-            BackupValueLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = "پایگاه دادهٔ محلی هاب روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان هاب امکان‌پذیر است.";
             return;
         }
@@ -377,7 +377,7 @@ public partial class SettingsPage : ContentPage
             ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
-            BackupValueLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
             return;
         }
@@ -408,13 +408,13 @@ public partial class SettingsPage : ContentPage
                 "لغو");
             if (!secondConfirm)
             {
-                BackupValueLabel.TextColor = StoreThemeColors.MutedDeepText;
+                BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
                 BackupValueLabel.Text = $"بازیابی لغو شد. پشتیبان ایمنی حفظ شد: {safetyBackupPath}";
                 return;
             }
 
             HubLocalBackupOperations.RestoreValidatedBackupToDatabase(latestBackup, dbPath);
-            BackupValueLabel.TextColor = StoreThemeColors.GreenInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
             BackupValueLabel.Text = $"بازیابی از «{Path.GetFileName(latestBackup)}» انجام شد (پشتیبان قبلی: {Path.GetFileName(safetyBackupPath)}).";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -424,7 +424,7 @@ public partial class SettingsPage : ContentPage
             ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
-            BackupValueLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
         }
     }
@@ -694,7 +694,7 @@ public partial class SettingsPage : ContentPage
         try
         {
             var opened = await Launcher.Default.OpenAsync(releaseUri);
-            UpdateDownloadStatusLabel.TextColor = opened ? StoreThemeColors.GreenInlineText : StoreThemeColors.MutedDeepText;
+            UpdateDownloadStatusLabel.TextColor = opened ? StoreSidebarHelper.Green : StoreSidebarHelper.MutedInk;
             UpdateDownloadStatusLabel.Text = opened
                 ? $"صفحهٔ دانلود در مرورگر باز شد: {HubStatusDataSource.ManualDownloadReleaseUrl}"
                 : $"نشانی دانلود: {HubStatusDataSource.ManualDownloadReleaseUrl}";
@@ -704,12 +704,12 @@ public partial class SettingsPage : ContentPage
             try
             {
                 await Clipboard.Default.SetTextAsync(HubStatusDataSource.ManualDownloadReleaseUrl);
-                UpdateDownloadStatusLabel.TextColor = StoreThemeColors.GreenInlineText;
+                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.Green;
                 UpdateDownloadStatusLabel.Text = $"نشانی دانلود در حافظه موقت کپی شد: {HubStatusDataSource.ManualDownloadReleaseUrl}";
             }
             catch
             {
-                UpdateDownloadStatusLabel.TextColor = StoreThemeColors.MutedDeepText;
+                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.MutedInk;
                 UpdateDownloadStatusLabel.Text = HubStatusDataSource.ManualDownloadReleaseUrl;
             }
         }

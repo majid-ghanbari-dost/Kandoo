@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.DevicesPage"
              Title="دستگاه‌ها و دسترسی"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -23,12 +13,18 @@
                                  Spacing="20"
                                  MaximumWidthRequest="880"
                                  HorizontalOptions="Fill">
-                <!-- Header matching Devices.dc.html: the board draws the title only. -->
-                <Grid ColumnDefinitions="*" ColumnSpacing="10">
+                <!-- Header matching Devices.dc.html -->
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <Label Grid.Column="0"
-                           Style="{StaticResource ThemedTitleStyle}"
+                           Style="{StaticResource TitleStyle}"
                            Text="دستگاه‌ها و دسترسی"
                            VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            x:Name="RefreshDevicesButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            CornerRadius="10"
+                            Text="بروزرسانی"
+                            Clicked="OnRefreshDevicesClicked" />
                 </Grid>
 
                 <Label x:Name="StatusLabel"
@@ -78,7 +74,7 @@
 
                             <Button Grid.Column="1"
                                     x:Name="GeneratePairingCodeButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
@@ -112,7 +108,7 @@
 
                         <!-- Wax pairing code display box matching Devices.dc.html -->
                         <Border x:Name="PairingCodeBox"
-                                BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                                BackgroundColor="{StaticResource Wax}"
                                 StrokeThickness="0"
                                 Padding="16">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -122,7 +118,7 @@
                                     <Label Text="کد:"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="15"
-                                           TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                           TextColor="{StaticResource Ink}"
                                            VerticalOptions="Center" />
                                     <Label x:Name="PairingCodeLabel"
                                            FlowDirection="LeftToRight"
@@ -200,17 +196,17 @@
                                                        HorizontalOptions="Center">
                                     <Button x:Name="RetryDevicesButton"
                                             IsVisible="False"
-                                            Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
                                             BackgroundColor="{StaticResource Honey}"
                                             TextColor="{StaticResource Ink}"
                                             CornerRadius="8"
                                             Text="تلاش دوباره"
-                                            Clicked="OnRetryDevicesClicked" />
+                                            Clicked="OnRefreshDevicesClicked" />
                                     <Button x:Name="CopyReportButton"
                                             IsVisible="False"
-                                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Wax}"
+                                            TextColor="{StaticResource Ink}"
                                             CornerRadius="8"
                                             Text="کپی گزارش خطا"
                                             Clicked="OnCopyReportClicked" />

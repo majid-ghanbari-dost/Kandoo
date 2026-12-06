@@ -353,17 +353,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialKey,
             Placeholder = "[نام فیلد شما]",
-            BackgroundColor = StoreThemeColors.Card,
-            TextColor = StoreThemeColors.PrimaryText,
-            PlaceholderColor = StoreThemeColors.MutedDeepText,
+            BackgroundColor = Colors.White,
+            TextColor = StoreSidebarHelper.Ink,
+            PlaceholderColor = StoreSidebarHelper.MutedInk,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
             MinimumHeightRequest = 44
         };
         var keyBorder = new Border
         {
-            BackgroundColor = StoreThemeColors.Card,
-            Stroke = StoreThemeColors.FieldBorder,
+            BackgroundColor = Colors.White,
+            Stroke = StoreSidebarHelper.BorderTan,
             StrokeThickness = 1,
             Padding = new Thickness(6, 0),
             Content = keyEntry
@@ -374,17 +374,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialValue,
             Placeholder = "[مقدار]",
-            BackgroundColor = StoreThemeColors.Card,
-            TextColor = StoreThemeColors.PrimaryText,
-            PlaceholderColor = StoreThemeColors.MutedDeepText,
+            BackgroundColor = Colors.White,
+            TextColor = StoreSidebarHelper.Ink,
+            PlaceholderColor = StoreSidebarHelper.MutedInk,
             FontFamily = "Vazirmatn",
             FontSize = 16,
             MinimumHeightRequest = 44
         };
         var valueBorder = new Border
         {
-            BackgroundColor = StoreThemeColors.Card,
-            Stroke = StoreThemeColors.FieldBorder,
+            BackgroundColor = Colors.White,
+            Stroke = StoreSidebarHelper.BorderTan,
             StrokeThickness = 1,
             Padding = new Thickness(8, 0),
             Content = valueEntry
@@ -396,8 +396,8 @@ public partial class ProductEditorPage : ContentPage
             Text = "+",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 18,
-            BackgroundColor = StoreThemeColors.WaxSurface,
-            TextColor = StoreThemeColors.PrimaryText,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.Ink,
             CornerRadius = 8,
             MinimumWidthRequest = 44,
             MinimumHeightRequest = 44,
@@ -410,8 +410,8 @@ public partial class ProductEditorPage : ContentPage
             Text = "−",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 18,
-            BackgroundColor = StoreThemeColors.WaxSurface,
-            TextColor = StoreThemeColors.PrimaryText,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.Ink,
             CornerRadius = 8,
             MinimumWidthRequest = 44,
             MinimumHeightRequest = 44,
@@ -423,7 +423,7 @@ public partial class ProductEditorPage : ContentPage
             Text = "فیلد اضافه‌شده توسط شما",
             FontFamily = "Vazirmatn",
             FontSize = 13,
-            TextColor = StoreThemeColors.MutedDeepText,
+            TextColor = StoreSidebarHelper.MutedInk,
             VerticalOptions = LayoutOptions.Center
         };
 
@@ -481,17 +481,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialKey,
             Placeholder = "[نام فیلد شما]",
-            BackgroundColor = StoreThemeColors.Card,
-            TextColor = StoreThemeColors.PrimaryText,
-            PlaceholderColor = StoreThemeColors.MutedDeepText,
+            BackgroundColor = Colors.White,
+            TextColor = StoreSidebarHelper.Ink,
+            PlaceholderColor = StoreSidebarHelper.MutedInk,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
             MinimumHeightRequest = 42
         };
         var keyBorder = new Border
         {
-            BackgroundColor = StoreThemeColors.Card,
-            Stroke = StoreThemeColors.FieldBorder,
+            BackgroundColor = Colors.White,
+            Stroke = StoreSidebarHelper.BorderTan,
             StrokeThickness = 1,
             Padding = new Thickness(6, 0),
             Content = keyEntry
@@ -502,17 +502,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialValue,
             Placeholder = "[مقدار]",
-            BackgroundColor = StoreThemeColors.Card,
-            TextColor = StoreThemeColors.PrimaryText,
-            PlaceholderColor = StoreThemeColors.MutedDeepText,
+            BackgroundColor = Colors.White,
+            TextColor = StoreSidebarHelper.Ink,
+            PlaceholderColor = StoreSidebarHelper.MutedInk,
             FontFamily = "Vazirmatn",
             FontSize = 15,
             MinimumHeightRequest = 42
         };
         var valueBorder = new Border
         {
-            BackgroundColor = StoreThemeColors.Card,
-            Stroke = StoreThemeColors.FieldBorder,
+            BackgroundColor = Colors.White,
+            Stroke = StoreSidebarHelper.BorderTan,
             StrokeThickness = 1,
             Padding = new Thickness(8, 0),
             Content = valueEntry
@@ -524,8 +524,8 @@ public partial class ProductEditorPage : ContentPage
             Text = "−",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 18,
-            BackgroundColor = StoreThemeColors.WaxSurface,
-            TextColor = StoreThemeColors.PrimaryText,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.Ink,
             CornerRadius = 8,
             MinimumWidthRequest = 44,
             MinimumHeightRequest = 42,
@@ -610,14 +610,14 @@ public partial class ProductEditorPage : ContentPage
     private void HighlightMandatoryBorders()
     {
         CreateNameBorder.Stroke = string.IsNullOrWhiteSpace(CreateNameEntry.Text)
-            ? StoreThemeColors.ReviewInlineText
-            : StoreThemeColors.FieldBorder;
+            ? StoreSidebarHelper.Review
+            : StoreSidebarHelper.BorderTan;
         CreatePriceBorder.Stroke = string.IsNullOrWhiteSpace(CreatePriceEntry.Text)
-            ? StoreThemeColors.ReviewInlineText
-            : StoreThemeColors.FieldBorder;
+            ? StoreSidebarHelper.Review
+            : StoreSidebarHelper.BorderTan;
         CreateStockBorder.Stroke = string.IsNullOrWhiteSpace(CreateStockEntry.Text)
-            ? StoreThemeColors.ReviewInlineText
-            : StoreThemeColors.FieldBorder;
+            ? StoreSidebarHelper.Review
+            : StoreSidebarHelper.BorderTan;
     }
 
     private async void OnCreateSaveClicked(object? sender, EventArgs e) =>
@@ -755,9 +755,9 @@ public partial class ProductEditorPage : ContentPage
 
     private void HighlightMandatoryBordersToDefault()
     {
-        CreateNameBorder.Stroke = StoreThemeColors.FieldBorder;
-        CreatePriceBorder.Stroke = StoreThemeColors.FieldBorder;
-        CreateStockBorder.Stroke = StoreThemeColors.FieldBorder;
+        CreateNameBorder.Stroke = StoreSidebarHelper.BorderTan;
+        CreatePriceBorder.Stroke = StoreSidebarHelper.BorderTan;
+        CreateStockBorder.Stroke = StoreSidebarHelper.BorderTan;
     }
 
     private async void OnEditSaveClicked(object? sender, EventArgs e)
@@ -981,7 +981,7 @@ public partial class ProductEditorPage : ContentPage
     {
         StatusLabel.IsVisible = true;
         StatusLabel.Text = message;
-        StatusLabel.TextColor = isError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.GreenInlineText;
+        StatusLabel.TextColor = isError ? StoreSidebarHelper.Review : StoreSidebarHelper.Green;
         CopyErrorButton.IsVisible = allowCopyError && !string.IsNullOrWhiteSpace(_lastError);
         if (CopyErrorButton.IsVisible)
         {

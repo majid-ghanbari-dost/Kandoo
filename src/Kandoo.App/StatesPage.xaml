@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.StatesPage"
              Title="حالت‌های خالی و خطا"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -24,7 +14,7 @@
                                  MaximumWidthRequest="980"
                                  HorizontalOptions="Fill">
                 <!-- Header matching States.dc.html -->
-                <Label Style="{StaticResource ThemedTitleStyle}"
+                <Label Style="{StaticResource TitleStyle}"
                        Text="حالت‌های خالی و خطا" />
 
                 <Label x:Name="ProbeStatusLabel"
@@ -69,7 +59,7 @@
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="فاکتورهای جدید در صف می‌مانند و پس از اتصال دوباره ارسال می‌شوند. چیزی از دست نمی‌رود." />
                         <Button x:Name="RetryButton"
-                                Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                Style="{StaticResource SecondaryButtonStyle}"
                                 BackgroundColor="{StaticResource Honey}"
                                 TextColor="{StaticResource Ink}"
                                 CornerRadius="8"
@@ -96,9 +86,9 @@
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="برنامه با مشکل مواجه شد. گزارش خطا را کپی و برای پشتیبانی بفرستید." />
                         <Button x:Name="CopyReportButton"
-                                Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                BackgroundColor="{StaticResource Wax}"
+                                TextColor="{StaticResource Ink}"
                                 CornerRadius="8"
                                 HorizontalOptions="Start"
                                 Text="کپی گزارش خطا"

@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.ReturnsPage"
              Title="برگشت یا لغو فاکتور"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -24,7 +14,7 @@
                                  MaximumWidthRequest="980"
                                  HorizontalOptions="Fill">
                 <!-- Header matching Return.dc.html -->
-                <Label Style="{StaticResource ThemedTitleStyle}"
+                <Label Style="{StaticResource TitleStyle}"
                        Text="برگشت یا لغو فاکتور" />
 
                 <HorizontalStackLayout Spacing="12">
@@ -35,7 +25,7 @@
                            VerticalOptions="Center" />
                     <Button x:Name="RetryReturnsButton"
                             IsVisible="False"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
+                            Style="{StaticResource SecondaryButtonStyle}"
                             BackgroundColor="{StaticResource Honey}"
                             TextColor="{StaticResource Ink}"
                             CornerRadius="8"
@@ -45,9 +35,9 @@
                             Clicked="OnRetryReturnsClicked" />
                     <Button x:Name="CopyErrorButton"
                             IsVisible="False"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="8"
                             MinimumHeightRequest="38"
                             Padding="12,4"
@@ -88,9 +78,9 @@
                                 </Border>
                                 <Button Grid.Column="1"
                                         x:Name="LookupInvoiceButton"
-                                        Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                        BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        BackgroundColor="{StaticResource Wax}"
+                                        TextColor="{StaticResource Ink}"
                                         CornerRadius="8"
                                         Text="بررسی فاکتور"
                                         Clicked="OnLookupInvoiceClicked" />
@@ -210,9 +200,9 @@
 
                 <!-- Action button matching Return.dc.html (#9A3B0A) -->
                 <Button x:Name="SubmitReturnButton"
-                        Style="{StaticResource ThemedDangerButtonStyle}"
+                        Style="{StaticResource DangerButtonStyle}"
                         BackgroundColor="{StaticResource Review}"
-                        TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
+                        TextColor="#FFFFFF"
                         CornerRadius="8"
                         HorizontalOptions="Start"
                         MinimumWidthRequest="180"

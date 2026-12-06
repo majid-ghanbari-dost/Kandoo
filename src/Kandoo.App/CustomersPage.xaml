@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.CustomersPage"
              Title="مشتری‌ها"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -36,26 +26,26 @@
                 </Border>
 
                 <!-- Header -->
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
                       ColumnSpacing="10">
                     <Label Grid.Column="0"
-                           Style="{StaticResource ThemedTitleStyle}"
+                           Style="{StaticResource TitleStyle}"
                            Text="مشتری‌ها"
                            VerticalOptions="Center" />
                     <Button Grid.Column="1"
                             x:Name="OpenReceivablesButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="10"
                             Text="طلب از مشتری‌ها"
                             Clicked="OnOpenReceivablesClicked"
                             SemanticProperties.Description="نمایش صفحه طلب از مشتری‌ها" />
                     <Button Grid.Column="2"
                             x:Name="OpenReturnsButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="10"
                             Text="برگشت فاکتور"
                             Clicked="OnOpenReturnsClicked"
@@ -63,13 +53,20 @@
                     <Button Grid.Column="3"
                             x:Name="ToggleSyntheticButton"
                             IsVisible="False"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="10"
                             Text="پیش‌نمایش ساختگی"
                             Clicked="OnToggleSyntheticClicked"
                             SemanticProperties.Description="نمایش نمونه داده ساختگی برای بررسی چیدمان" />
+                    <Button Grid.Column="4"
+                            x:Name="LoadButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            CornerRadius="10"
+                            Text="بروزرسانی"
+                            Clicked="OnLoadClicked"
+                            SemanticProperties.Description="بارگذاری فهرست مشتری‌ها از هاب" />
                 </Grid>
 
                 <Label x:Name="StatusLabel"
@@ -150,17 +147,17 @@
                                 <HorizontalStackLayout Spacing="10"
                                                        HorizontalOptions="Center">
                                     <Button x:Name="RetryLoadButton"
-                                            Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
                                             BackgroundColor="{StaticResource Honey}"
                                             TextColor="{StaticResource Ink}"
                                             CornerRadius="8"
                                             Text="تلاش دوباره"
-                                            Clicked="OnRetryLoadClicked"
+                                            Clicked="OnLoadClicked"
                                             IsVisible="False" />
                                     <Button x:Name="CopyReportButton"
-                                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Wax}"
+                                            TextColor="{StaticResource Ink}"
                                             CornerRadius="8"
                                             Text="کپی گزارش خطا"
                                             Clicked="OnCopyReportClicked"

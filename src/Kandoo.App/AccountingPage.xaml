@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.AccountingPage"
              Title="حسابداری"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -24,11 +14,11 @@
                                  MaximumWidthRequest="980"
                                  HorizontalOptions="Fill">
                 <!-- Header row matching Accounting.dc.html + Pro-View.dc.html -->
-                <Grid ColumnDefinitions="*,Auto"
+                <Grid ColumnDefinitions="*,Auto,Auto"
                       ColumnSpacing="12">
                     <Label x:Name="PageTitleLabel"
                            Grid.Column="0"
-                           Style="{StaticResource ThemedTitleStyle}"
+                           Style="{StaticResource TitleStyle}"
                            Text="حسابداری"
                            SemanticProperties.Description="صفحه حسابداری"
                            VerticalOptions="Center" />
@@ -72,8 +62,8 @@
                             Text="گزارش فروش"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="14"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="16,8"
@@ -82,8 +72,8 @@
                             Text="طلب از مشتری‌ها"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="14"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="16,8"
@@ -92,8 +82,8 @@
                             Text="ارزش موجودی انبار"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="14"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="16,8"
@@ -123,16 +113,16 @@
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <HorizontalStackLayout Spacing="10">
                             <Button x:Name="RetryAccountingButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="تلاش دوباره"
-                                    Clicked="OnRetryClicked" />
+                                    Clicked="OnRefreshClicked" />
                             <Button x:Name="CopyReportButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="کپی گزارش خطا"
                                     Clicked="OnCopyReportClicked" />
@@ -157,8 +147,8 @@
                             Text="این هفته"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="15"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="18,8"
@@ -167,8 +157,8 @@
                             Text="این ماه"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="15"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="18,8"
@@ -177,8 +167,8 @@
                             Text="بازه‌ی دلخواه"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="15"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="18,8"
@@ -260,7 +250,7 @@
 
                     <!-- Wax notice from Accounting.dc.html -->
                     <Border x:Name="UnpricedProfitBanner"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                            BackgroundColor="{StaticResource Wax}"
                             StrokeThickness="0"
                             Padding="16,12">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -269,7 +259,7 @@
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="14"
                                    LineHeight="1.6"
-                                   TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                   TextColor="{StaticResource Ink}"
                                    VerticalOptions="Center"
                                    Text="سود فقط برای کالاهایی حساب می‌شود که قیمت خرید دارند." />
                             <Button Grid.Column="1"
@@ -299,14 +289,14 @@
                                      IsVisible="False"
                                      Spacing="14">
                     <Border x:Name="ProViewBadgeBorder"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                            BackgroundColor="{StaticResource Wax}"
                             StrokeThickness="0"
                             Padding="12,6"
                             HorizontalOptions="Start">
                         <Label Text="نمای حرفه‌ای روشن است"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="14"
-                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
+                               TextColor="{StaticResource Ink}" />
                     </Border>
 
                     <Border x:Name="ProLedgerTableCard"
@@ -330,9 +320,9 @@
                     </Border>
 
                     <Button x:Name="NewManualEntryButton"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="8"
                             HorizontalOptions="Start"
                             Text="سند دستی جدید"

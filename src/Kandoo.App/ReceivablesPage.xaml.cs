@@ -41,15 +41,14 @@ public sealed partial class ReceivablesPage : ContentPage
         }
     }
 
-    // Empty/error-state retry: the boards draw no refresh button, so reloading is offered through the state that needs it.
-    private async void OnRetryClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
+    private async void OnRefreshClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
 
     private async Task LoadFromHubAsync()
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.TextColor = StoreThemeColors.ReviewInlineText;
+            StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = "نشست فعال هاب برای مشاهدهٔ طلب از مشتری‌ها لازم است.";
             UpdateEmptyState(
                 isEmpty: true,
@@ -58,6 +57,7 @@ public sealed partial class ReceivablesPage : ContentPage
             return;
         }
 
+        RefreshButton.IsEnabled = false;
         _lastError = null;
         try
         {
@@ -82,7 +82,7 @@ public sealed partial class ReceivablesPage : ContentPage
                 : FormattableString.Invariant($"{summary.ReceivableInvoiceCount:N0} فاکتور دارای طلب");
 
             RenderDebtors(debtors, summary.ReceivableOutstandingRials);
-            StatusLabel.TextColor = StoreThemeColors.GreenInlineText;
+            StatusLabel.TextColor = StoreSidebarHelper.Green;
             StatusLabel.Text = "جمع طلب و بدهکاران از رویدادهای قطعی هاب بارگذاری شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -96,6 +96,10 @@ public sealed partial class ReceivablesPage : ContentPage
                 isEmpty: true,
                 errorMessage: exception.Message,
                 isHubOffline: isOffline);
+        }
+        finally
+        {
+            RefreshButton.IsEnabled = true;
         }
     }
 
@@ -113,7 +117,7 @@ public sealed partial class ReceivablesPage : ContentPage
 
         foreach (var debtor in debtors)
         {
-            ReceivableItems.Add(new BoxView { HeightRequest = 1, Color = StoreThemeColors.CardHairline });
+            ReceivableItems.Add(new BoxView { HeightRequest = 1, Color = StoreSidebarHelper.DividerCream });
             var grid = new Grid
             {
                 ColumnDefinitions =
@@ -127,18 +131,18 @@ public sealed partial class ReceivablesPage : ContentPage
                 Padding = new Thickness(16, 12),
                 ColumnSpacing = 8
             };
-            grid.Add(new Label { Text = debtor.Name, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreThemeColors.PrimaryText, VerticalOptions = LayoutOptions.Center }, 0, 0);
-            grid.Add(new Label { Text = debtor.Phone, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreThemeColors.MutedDeepText, VerticalOptions = LayoutOptions.Center }, 1, 0);
-            grid.Add(new Label { Text = debtor.OutstandingDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreThemeColors.ReviewInlineText, VerticalOptions = LayoutOptions.Center }, 2, 0);
-            grid.Add(new Label { Text = debtor.OldestUnpaidDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreThemeColors.MutedDeepText, VerticalOptions = LayoutOptions.Center }, 3, 0);
+            grid.Add(new Label { Text = debtor.Name, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 0, 0);
+            grid.Add(new Label { Text = debtor.Phone, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 1, 0);
+            grid.Add(new Label { Text = debtor.OutstandingDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Review, VerticalOptions = LayoutOptions.Center }, 2, 0);
+            grid.Add(new Label { Text = debtor.OldestUnpaidDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 3, 0);
 
             var settleBtn = new Button
             {
                 Text = "ثبت پرداخت",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
-                BackgroundColor = StoreThemeColors.WaxSurface,
-                TextColor = StoreThemeColors.PrimaryText,
+                BackgroundColor = StoreSidebarHelper.Wax,
+                TextColor = StoreSidebarHelper.Ink,
                 CornerRadius = 20,
                 MinimumHeightRequest = 38,
                 Padding = new Thickness(14, 4)

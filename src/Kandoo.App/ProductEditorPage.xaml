@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.ProductEditorPage"
              Title="ثبت کالای جدید"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -24,7 +14,7 @@
                                  MaximumWidthRequest="880"
                                  HorizontalOptions="Fill">
                 <Label x:Name="PageTitleLabel"
-                       Style="{StaticResource ThemedTitleStyle}"
+                       Style="{StaticResource TitleStyle}"
                        Text="ثبت کالای جدید" />
 
                 <HorizontalStackLayout Spacing="12">
@@ -35,9 +25,9 @@
                            VerticalOptions="Center" />
                     <Button x:Name="CopyErrorButton"
                             IsVisible="False"
-                            Style="{StaticResource ThemedSecondaryButtonStyle}"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="8"
                             MinimumHeightRequest="38"
                             Padding="12,4"
@@ -49,13 +39,13 @@
                 <VerticalStackLayout x:Name="CreateModeSection"
                                      Spacing="16">
                     <Border x:Name="HintCardBorder"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
+                            BackgroundColor="{StaticResource Wax}"
                             StrokeThickness="0"
                             Padding="16,14">
                         <Label FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="15"
                                LineHeight="1.5"
-                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                               TextColor="{StaticResource Ink}"
                                Text="کالا را ریز کنید. مثال: «بادکنک کرومی سبز» را این‌طور بنویسید: نام: بادکنک، نوع: کرومی، رنگ: سبز. هر چه ریزتر، پیدا کردن کالا هنگام صدور فاکتور آسان‌تر است." />
                     </Border>
 
@@ -186,8 +176,8 @@
                                         Text="+ گروه"
                                         FontFamily="{StaticResource FontFamilyBold}"
                                         FontSize="13"
-                                        BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                        BackgroundColor="{StaticResource Wax}"
+                                        TextColor="{StaticResource Ink}"
                                         CornerRadius="8"
                                         MinimumHeightRequest="44"
                                         Padding="12,0"
@@ -200,8 +190,8 @@
                                     Text="نمایش دوباره فیلدهای اختیاری بسته‌شده"
                                     FontFamily="{StaticResource FontFamilyRegular}"
                                     FontSize="13"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     MinimumHeightRequest="38"
                                     HorizontalOptions="Start"
@@ -212,15 +202,15 @@
                     <!-- Action row from Product.dc.html + UX spec §4 -->
                     <HorizontalStackLayout Spacing="12">
                         <Button x:Name="CreateSaveButton"
-                                Style="{StaticResource ThemedPrimaryButtonStyle}"
+                                Style="{StaticResource PrimaryButtonStyle}"
                                 BackgroundColor="{StaticResource Green}"
-                                TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
+                                TextColor="#FFFFFF"
                                 CornerRadius="10"
                                 Text="ثبت کالا"
                                 Clicked="OnCreateSaveClicked"
                                 SemanticProperties.Description="ثبت کالای جدید در هاب" />
                         <Button x:Name="CreateSaveAndNextButton"
-                                Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                Style="{StaticResource SecondaryButtonStyle}"
                                 BackgroundColor="{StaticResource Honey}"
                                 TextColor="{StaticResource Ink}"
                                 CornerRadius="10"
@@ -312,8 +302,8 @@
                                         Text="+ افزودن فیلد"
                                         FontFamily="{StaticResource FontFamilyBold}"
                                         FontSize="13"
-                                        BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                        BackgroundColor="{StaticResource Wax}"
+                                        TextColor="{StaticResource Ink}"
                                         CornerRadius="8"
                                         MinimumHeightRequest="38"
                                         Padding="12,4"
@@ -359,7 +349,7 @@
                             </Grid>
 
                             <Button x:Name="RecordStockAdjustmentButton"
-                                    Style="{StaticResource ThemedPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="10"
@@ -378,17 +368,17 @@
                     <!-- Save button from Product-Edit.dc.html -->
                     <HorizontalStackLayout Spacing="12">
                         <Button x:Name="EditSaveButton"
-                                Style="{StaticResource ThemedPrimaryButtonStyle}"
+                                Style="{StaticResource PrimaryButtonStyle}"
                                 BackgroundColor="{StaticResource Green}"
-                                TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
+                                TextColor="#FFFFFF"
                                 CornerRadius="10"
                                 Text="ذخیره"
                                 Clicked="OnEditSaveClicked"
                                 SemanticProperties.Description="ذخیره تغییرات کالا" />
                         <Button x:Name="BackToCatalogButton"
-                                Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                BackgroundColor="{StaticResource Wax}"
+                                TextColor="{StaticResource Ink}"
                                 CornerRadius="10"
                                 Text="بازگشت به کالاها"
                                 Clicked="OnBackToCatalogClicked" />

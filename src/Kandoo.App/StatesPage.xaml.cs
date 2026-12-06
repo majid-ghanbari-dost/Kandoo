@@ -86,6 +86,6 @@ public sealed partial class StatesPage : ContentPage
     {
         ProbeStatusLabel.IsVisible = true;
         ProbeStatusLabel.Text = message;
-        ProbeStatusLabel.TextColor = isError ? StoreThemeColors.ReviewInlineText : StoreThemeColors.GreenInlineText;
+        ProbeStatusLabel.TextColor = isError ? StoreSidebarHelper.Review : StoreSidebarHelper.Green;
     }
 }

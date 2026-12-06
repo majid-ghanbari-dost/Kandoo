@@ -93,7 +93,7 @@ public partial class ProductsPage : ContentPage
 
     private static void StyleChip(Button chip, bool active)
     {
-        chip.BackgroundColor = active ? StoreThemeColors.Honey : StoreThemeColors.WaxSurface;
+        chip.BackgroundColor = active ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
         chip.FontFamily = active ? "Vazirmatn-Bold" : "Vazirmatn";
     }
 
@@ -109,6 +109,7 @@ public partial class ProductsPage : ContentPage
             return;
         }
 
+        LoadButton.IsEnabled = false;
         _lastError = null;
         try
         {
@@ -145,6 +146,10 @@ public partial class ProductsPage : ContentPage
             StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : "خطا در دریافت فهرست کالاها.";
             UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
         }
+        finally
+        {
+            LoadButton.IsEnabled = true;
+        }
     }
 
     private void RenderFilteredRows()
@@ -170,7 +175,7 @@ public partial class ProductsPage : ContentPage
         container.Add(new BoxView
         {
             HeightRequest = 1,
-            Color = StoreThemeColors.CardHairline
+            Color = StoreSidebarHelper.DividerCream
         });
 
         var grid = new Grid
@@ -182,6 +187,7 @@ public partial class ProductsPage : ContentPage
                 new ColumnDefinition(new GridLength(140)),
                 new ColumnDefinition(new GridLength(100)),
                 new ColumnDefinition(new GridLength(140)),
+                new ColumnDefinition(new GridLength(90)),
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8
@@ -192,7 +198,7 @@ public partial class ProductsPage : ContentPage
             Text = row.CodeDisplay,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreThemeColors.PrimaryText,
+            TextColor = StoreSidebarHelper.Ink,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -206,7 +212,7 @@ public partial class ProductsPage : ContentPage
             Text = row.Name,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreThemeColors.PrimaryText
+            TextColor = StoreSidebarHelper.Ink
         });
         var subtitle = row.FormatVariantSubtitle(_groupNamesById);
         if (!string.IsNullOrWhiteSpace(subtitle))
@@ -216,7 +222,7 @@ public partial class ProductsPage : ContentPage
                 Text = subtitle,
                 FontFamily = "Vazirmatn",
                 FontSize = 12,
-                TextColor = StoreThemeColors.MutedDeepText
+                TextColor = StoreSidebarHelper.MutedInk
             });
         }
 
@@ -227,7 +233,7 @@ public partial class ProductsPage : ContentPage
             Text = row.TablePriceDisplay,
             FontFamily = row.IsIncompletePrice ? "Vazirmatn" : "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = row.IsIncompletePrice ? StoreThemeColors.MutedDeepText : StoreThemeColors.GreenInlineText,
+            TextColor = row.IsIncompletePrice ? StoreSidebarHelper.MutedInk : StoreSidebarHelper.Green,
             VerticalOptions = LayoutOptions.Center
         }, 2, 0);
 
@@ -236,7 +242,7 @@ public partial class ProductsPage : ContentPage
             Text = row.StockDisplay,
             FontFamily = "Vazirmatn",
             FontSize = 15,
-            TextColor = StoreThemeColors.PrimaryText,
+            TextColor = StoreSidebarHelper.Ink,
             VerticalOptions = LayoutOptions.Center
         }, 3, 0);
 
@@ -252,18 +258,30 @@ public partial class ProductsPage : ContentPage
                 Text = row.StatusBadgeText,
                 FontFamily = "Vazirmatn-Bold",
                 FontSize = 12.5,
-                TextColor = StoreThemeColors.OnFillText
+                TextColor = Colors.White
             }
         };
         StoreSidebarHelper.ApplyRoundedCorners(badge, 6);
         grid.Add(badge, 4, 0);
 
-        // Products.dc.html has no actions column: the row itself opens the editor, so editing stays
-        // reachable through an approved control instead of an unboarded button.
-        var editRow = new TapGestureRecognizer();
-        editRow.Tapped += async (_, _) => await Navigation.PushAsync(new ProductEditorPage(_settings, row));
-        grid.GestureRecognizers.Add(editRow);
-        SemanticProperties.SetDescription(grid, $"ویرایش کالای {row.Name}");
+        var editButton = new Button
+        {
+            Text = "ویرایش",
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 13,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.Ink,
+            CornerRadius = 8,
+            MinimumHeightRequest = 38,
+            Padding = new Thickness(10, 4),
+            VerticalOptions = LayoutOptions.Center
+        };
+        SemanticProperties.SetDescription(editButton, $"ویرایش کالای {row.Name}");
+        editButton.Clicked += async (_, _) =>
+        {
+            await Navigation.PushAsync(new ProductEditorPage(_settings, row));
+        };
+        grid.Add(editButton, 5, 0);
 
         container.Add(grid);
         return container;

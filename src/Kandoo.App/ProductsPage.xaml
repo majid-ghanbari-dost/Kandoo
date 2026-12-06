@@ -3,17 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.ProductsPage"
              Title="کالاها"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- C-WIN-B light+dark ladder; see StoreTheme.xaml (light values = board values). -->
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
-
+             Style="{StaticResource PageStyle}">
     <Grid ColumnDefinitions="Auto,*">
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
@@ -24,20 +14,19 @@
                                  MaximumWidthRequest="1020"
                                  HorizontalOptions="Fill">
                 <!-- Header row matching Products.dc.html -->
-                <!-- Products.dc.html: title + two actions only (no refresh button), .b radius 8 -->
-                <Grid ColumnDefinitions="*,Auto,Auto"
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
                       ColumnSpacing="10">
                     <Label Grid.Column="0"
-                           Style="{StaticResource ThemedTitleStyle}"
+                           Style="{StaticResource TitleStyle}"
                            Text="کالاها"
                            SemanticProperties.Description="صفحه کالاها"
                            VerticalOptions="Center" />
                     <Button Grid.Column="1"
                             x:Name="NewProductButton"
-                            Style="{StaticResource ThemedPrimaryButtonStyle}"
+                            Style="{StaticResource PrimaryButtonStyle}"
                             BackgroundColor="{StaticResource Green}"
-                            TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#FFF8E7}"
-                            CornerRadius="8"
+                            TextColor="#FFFFFF"
+                            CornerRadius="10"
                             Text="کالای جدید"
                             Clicked="OnNewProductClicked"
                             SemanticProperties.Description="ثبت کالای جدید" />
@@ -94,8 +83,8 @@
                             Text="قیمت ناقص"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="14"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="16,8"
@@ -104,8 +93,8 @@
                             Text="موجودی تأییدنشده"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="14"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="16,8"
@@ -114,8 +103,8 @@
                             Text="موجودی کم"
                             FontFamily="{StaticResource FontFamilyRegular}"
                             FontSize="14"
-                            BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                            BackgroundColor="{StaticResource Wax}"
+                            TextColor="{StaticResource Ink}"
                             CornerRadius="20"
                             MinimumHeightRequest="40"
                             Padding="16,8"
@@ -176,7 +165,7 @@
                         <HorizontalStackLayout Spacing="10"
                                                HorizontalOptions="Center">
                             <Button x:Name="RetryLoadButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
                                     TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
@@ -185,9 +174,9 @@
                                     IsVisible="False"
                                     SemanticProperties.Description="تلاش دوباره برای اتصال به هاب" />
                             <Button x:Name="CopyReportButton"
-                                    Style="{StaticResource ThemedSecondaryButtonStyle}"
-                                    BackgroundColor="{AppThemeBinding Light=#F5E9C8, Dark={StaticResource DarkWax}}"
-                                    TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
                                     CornerRadius="8"
                                     Text="کپی گزارش خطا"
                                     Clicked="OnCopyReportClicked"
