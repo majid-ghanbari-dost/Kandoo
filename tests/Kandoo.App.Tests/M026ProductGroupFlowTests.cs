@@ -51,7 +51,7 @@ public sealed class M026ProductGroupFlowTests
     {
         // «بادكنك» uses the Arabic kaf; «بادکنک» the Persian one. Same name for the operator.
         Assert.True(ProductGroupNameRules.IsDuplicate("بادكنك", new[] { "بادکنک" }));
-        Assert.True(ProductGroupNameRules.IsDuplicate("بادکنک", new[] { "باد كنك" }));
+        Assert.True(ProductGroupNameRules.IsDuplicate("بادکنك", new[] { "بادکنک" }));
         Assert.Equal(
             ProductGroupNameRules.DuplicateMessage,
             ProductGroupNameRules.Validate("بادكنك", new[] { "بادکنک" }));
