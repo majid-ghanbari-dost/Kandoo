@@ -137,13 +137,13 @@ if (Test-Path -LiteralPath $manifestPath) {
     # capture the steps the checkpoint does not list.
     $previous = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     if ($previous.window -eq "$($WindowWidth)x$($WindowHeight)" -and $previous.app_commit -eq "$env:GITHUB_SHA") {
-        $manifest.completed = @{}
+        $manifest['completed'] = @{}
         if ($null -ne $previous.completed) {
             foreach ($property in $previous.completed.PSObject.Properties) {
                 $manifest.completed[$property.Name] = @($property.Value)
             }
         }
-        $manifest.screens = @($previous.screens)
+        $manifest['screens'] = @($previous.screens)
         $script:AuditScreens = [System.Collections.Generic.List[object]]::new()
         foreach ($screen in @($previous.screens)) {
             [void]$script:AuditScreens.Add($screen)
@@ -245,7 +245,7 @@ function Add-AuditStoreData {
                 -ContentType 'application/json' -TimeoutSec 30 -Body ($body | ConvertTo-Json -Compress))
             $groupIds[$group.name] = $groupId
         } catch {
-            $created.errors++
+            $created['errors'] = $created['errors'] + 1
             Write-Host "::warning::AUDIT_SEED group «$($group.name)»: $($_.Exception.Message)"
         }
     }
@@ -276,9 +276,9 @@ function Add-AuditStoreData {
             if ($item.sub -and $groupIds.Contains($item.sub)) { $body['group_id'] = [string]$groupIds[$item.sub] }
             [void](Invoke-RestMethod -Method POST -Uri "$storeBase/products" -Headers $headers `
                 -ContentType 'application/json' -TimeoutSec 30 -Body ($body | ConvertTo-Json -Compress))
-            $created.products++
+            $created['products'] = $created['products'] + 1
         } catch {
-            $created.errors++
+            $created['errors'] = $created['errors'] + 1
             Write-Host "::warning::AUDIT_SEED product «$($item.name)»: $($_.Exception.Message)"
         }
     }
@@ -311,9 +311,9 @@ function Add-AuditStoreData {
                     operation_id = "m027-issue-$([guid]::NewGuid().ToString('N'))"
                     service_type = 'SALE'
                 } | ConvertTo-Json -Compress))
-            $created.invoices++
+            $created['invoices'] = $created['invoices'] + 1
         } catch {
-            $created.errors++
+            $created['errors'] = $created['errors'] + 1
             # ${index}, not $index: a "$name:" inside an expandable string is read as a SCOPE
             # qualifier, and that is a PARSE error — the whole script refused to load.
             Write-Host "::warning::AUDIT_SEED invoice ${index}: $($_.Exception.Message)"
@@ -334,8 +334,13 @@ function Add-AuditStoreData {
 # a made-up store id that leaves every list page empty while the run looks successful.
 
 function Save-AuditManifest {
+    # The manifest is an [ordered] dictionary. Its members are assigned with the INDEXER
+    # ($manifest['screens'] = ...), never $manifest.screens = ...: an OrderedDictionary exposes no
+    # settable .NET property with those names, and PowerShell's property-setter fallback raises
+    # "ArgumentException: Argument types do not match" — which is how the first smoke run died
+    # AFTER it had already captured a good frame.
     param([switch]$Force)
-    $manifest.screens = @($script:AuditScreens)
+    $manifest['screens'] = @($script:AuditScreens)
     $path = Join-Path $rawDir 'manifest.json'
     $manifest | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path -Encoding utf8
     Write-Host "AUDIT_MANIFEST $path screens=$(@($script:AuditScreens).Count)"
@@ -461,12 +466,12 @@ if ($Smoke) {
                 [System.Windows.Automation.Condition]::TrueCondition)
             $names = @($all | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 40)
         }
-        $manifest.smoke = [ordered]@{
+        $manifest['smoke'] = [ordered]@{
             window    = "$($segment.client -join ',')"
             elements  = @($segment.elements).Count
             names     = $names
         }
-        $manifest.screens = @()
+        $manifest['screens'] = @()
         Save-AuditManifest
         # The smoke pass proves TWO things: the window/UIA path works on this runner, and the driver
         # really walks the app (a tree with one node would make every screen "captured" and empty).
@@ -480,8 +485,10 @@ if ($Smoke) {
         # Name the exception TYPE, the message and the script line it came from: "Argument types do
         # not match" alone says nothing about which call raised it, and the CI log is not always
         # readable from outside the run.
-        Write-Host "::error::AUDIT_SMOKE_FAILED $($_.Exception.GetType().Name): $($_.Exception.Message)"
-        Write-Host "AUDIT_SMOKE_AT $($_.InvocationInfo.PositionMessage)"
+        # One annotation, not three log lines: an annotation is what a reviewer (and this repo's
+        # tooling) can read from the run page, and it carries the file:line in the message itself.
+        $where = "$($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) $($_.InvocationInfo.Line.Trim())"
+        Write-Host "::error::AUDIT_SMOKE_FAILED $($_.Exception.GetType().Name): $($_.Exception.Message) @ $where"
         Write-Host $_.ScriptStackTrace
         exit 1
     } finally {
