@@ -1386,6 +1386,96 @@ jobs:
           Write-Host "SMOKE_STEP=4_maui PASS"
           Write-Host "::notice::SMOKE_STEP=4_maui PASS"
 
+          # 4a. M-025 item 3: the installed APP must own the Hub lifecycle. Before M-025 only the
+          # setup wizard and --self-check ever started a Hub, so after closing and reopening the app
+          # the saved URL pointed at a stopped process ("actively refused it (localhost:49545)").
+          # This is the regression gate: the app starts the Hub itself on ONE fixed port, and the
+          # Hub answers /health again within 15 s after the app is closed and reopened.
+          $localAppData = $env:LOCALAPPDATA
+          if (-not $localAppData) { $localAppData = Join-Path $env:USERPROFILE 'AppData\Local' }
+          $hubUrlFile = Join-Path $localAppData 'kandoo.hub-url.v1.txt'
+
+          function Get-SavedHubUrl { if (Test-Path -LiteralPath $hubUrlFile) { return ([string](Get-Content -LiteralPath $hubUrlFile -Raw)).Trim() } return '' }
+          function Test-HubHealth([string]$BaseUrl) {
+            if ([string]::IsNullOrWhiteSpace($BaseUrl)) { return $false }
+            try { return ((Invoke-WebRequest -Uri ($BaseUrl.TrimEnd('/') + '/health') -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) }
+            catch { return $false }
+          }
+          function Wait-HubHealthFromSavedUrl([int]$Seconds) {
+            $deadline = (Get-Date).AddSeconds($Seconds)
+            while ((Get-Date) -lt $deadline) {
+              $u = Get-SavedHubUrl
+              if (Test-HubHealth $u) { return $u }
+              Start-Sleep -Milliseconds 500
+            }
+            return $null
+          }
+          function Stop-KandooProcesses($AppProc) {
+            if ($AppProc -and -not $AppProc.HasExited) { try { $AppProc.Kill($true); [void]$AppProc.WaitForExit(15000) } catch { } }
+            Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
+            Start-Sleep -Seconds 1
+          }
+
+          # Clean slate: kill any Hub still running from step 3, drop the saved URL, so "the app
+          # started it" is proven rather than assumed.
+          Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
+          Start-Sleep -Seconds 1
+          Remove-Item -LiteralPath $hubUrlFile -ErrorAction SilentlyContinue
+
+          $app1 = $null; $app2 = $null
+          try {
+            $app1 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+            $url1 = Wait-HubHealthFromSavedUrl -Seconds 15
+            if (-not $url1) {
+              # Self-diagnosing failure: say EVERYTHING that distinguishes "the app started nothing"
+              # from "something started but is not serving", so one run is enough to fix it.
+              $logDir = Join-Path (Join-Path $localAppData 'Kandoo') 'logs'
+              $trail = @()
+              $trail += "savedUrl='$(Get-SavedHubUrl)'"
+              $trail += "savedUrlFileExists=$(Test-Path -LiteralPath $hubUrlFile)"
+              $trail += "appExited=$($app1.HasExited)"
+              if ($app1.HasExited) { $trail += "appExitCode=$($app1.ExitCode)" }
+              $hubs = @(Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue)
+              $trail += "hubProcesses=$($hubs.Count)"
+              foreach ($candidate in @(54573,54574,54575,54576,54577)) {
+                try {
+                  $r = Invoke-WebRequest -Uri "http://localhost:$candidate/health" -UseBasicParsing -TimeoutSec 2
+                  $trail += "port$candidate=HTTP$($r.StatusCode)"
+                }
+                catch { $trail += "port$candidate=$($_.Exception.GetType().Name)" }
+              }
+              if (Test-Path -LiteralPath $logDir) {
+                $latest = Get-ChildItem -LiteralPath $logDir -Filter 'hub-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if ($latest) { $trail += 'hubLog=' + ((Get-Content -LiteralPath $latest.FullName -Tail 8 -ErrorAction SilentlyContinue) -join ' / ') }
+              }
+              # The legacy-database guard is the most likely silent refusal, so show the folder.
+              $hubDir = Join-Path $installDir 'hub'
+              foreach ($db in @((Join-Path $hubDir 'kandoo-hub.db'), (Join-Path $localAppData 'Kandoo\hub.db'), (Join-Path $localAppData 'Kandoo\kandoo-hub.db'))) {
+                $trail += "db[$db]=$(Test-Path -LiteralPath $db)"
+              }
+              throw "M025_APP_START_FAILED the app did not serve Hub /health within 15 s :: " + ($trail -join ' | ')
+            }
+            $port1 = ([uri]$url1).Port
+            Write-Host "::notice::M025_LAUNCH1 url=$url1 health=200 within15s"
+
+            Stop-KandooProcesses -AppProc $app1
+            $hubStoppedOnClose = -not (Test-HubHealth $url1)
+
+            $app2 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+            $url2 = Wait-HubHealthFromSavedUrl -Seconds 15
+            if (-not $url2) { throw "M025_REOPEN_FAILED the Hub did not answer /health within 15 s after reopening the app (firstUrl='$url1', savedUrl='$(Get-SavedHubUrl)')" }
+            $port2 = ([uri]$url2).Port
+            if ($port2 -ne $port1) { throw "M025_PORT_UNSTABLE first=$port1 second=$port2 (M-025 requires ONE fixed port)" }
+
+            Write-Host "SMOKE_STEP=4a_app_hub PASS port=$port1 closedOnClose=$hubStoppedOnClose reopen=$url2"
+            Write-Host "::notice::SMOKE_STEP=4a_app_hub PASS port=$port1 closedOnClose=$hubStoppedOnClose reopen=$url2"
+          }
+          finally {
+            Stop-KandooProcesses -AppProc $app1
+            Stop-KandooProcesses -AppProc $app2
+            Copy-Item -LiteralPath $hubUrlFile -Destination "$env:GITHUB_WORKSPACE\artifacts\saved-hub-url.txt" -Force -ErrorAction SilentlyContinue
+          }
+
           # 4b. Upgrade over an existing install (C-PLAT backlog item 2). This is the failure the
           # owner would actually hit: run setup.exe again over a working installation. It must
           # keep the data and shortcuts, and must not lose the database by moving the data folder.

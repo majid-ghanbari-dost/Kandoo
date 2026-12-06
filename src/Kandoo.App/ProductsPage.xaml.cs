@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class ProductsPage : ContentPage
@@ -141,7 +143,7 @@ public partial class ProductsPage : ContentPage
             _allRows = Array.Empty<ProductRow>();
             ProductItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
-            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت فهرست کالاها.";
+            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : "خطا در دریافت فهرست کالاها.";
             UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
         }
         finally
@@ -295,9 +297,9 @@ public partial class ProductsPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyReportButton.Text = "گزارش کپی شد";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyReportButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
@@ -316,7 +318,7 @@ public partial class ProductsPage : ContentPage
         CopyReportButton.IsVisible = hasError;
         CopyReportButton.Text = "کپی گزارش خطا";
         EmptyStateTitleLabel.Text = hasError
-            ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
+            ? (isHubOffline ? HubServiceMessages.UnavailableTitle : HubServiceMessages.UnexpectedTitle)
             : "هیچ کالایی یافت نشد";
         // PO defect (empty state unreadable in light theme): the title color is owned by the
         // XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyStateTitleLabel. Setting it
@@ -326,11 +328,12 @@ public partial class ProductsPage : ContentPage
         // stroke below plus the Review/DarkReview EmptyStateErrorLabel.
         EmptyStateSubtitleLabel.Text = hasError
             ? (isHubOffline
-                ? "ارتباط شبکه با هاب فروشگاه برقرار نشد. پس از بررسی اجرای هاب، «تلاش دوباره» را بزنید."
-                : "بارگذاری کالاها با مشکل مواجه شد. گزارش خطا را کپی کنید یا دوباره تلاش کنید.")
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle)
             : "کالایی مطابق جست‌وجو یا فیلتر انتخابی وجود ندارد. با دکمهٔ «کالای جدید» اولین کالا را ثبت کنید.";
-        EmptyStateErrorLabel.Text = errorMessage ?? string.Empty;
-        EmptyStateErrorLabel.IsVisible = hasError;
+        // M-025 item 4: no exception text (and no port number) on screen.
+        EmptyStateErrorLabel.Text = string.Empty;
+        EmptyStateErrorLabel.IsVisible = false;
     }
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
