@@ -135,3 +135,40 @@ public sealed class GroupNameDuplicateRuleTests
         }
     }
 }
+
+/// <summary>
+/// The name rule must not break idempotency: a retry of an applied create is a replay, not a duplicate.
+/// This is what the first CI run of the rule caught in ProductGroupServiceTests.
+/// </summary>
+public sealed class GroupNameReplayTests
+{
+    private static readonly Guid StoreId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    private static readonly Guid DeviceId = Guid.Parse("33333333-3333-4333-8333-333333333333");
+
+    [Fact]
+    public void ReplayingAnAppliedCreate_ReturnsCreated_NotDuplicate()
+    {
+        using var store = new SqliteHubStore("Data Source=:memory:;Pooling=False");
+        var catalog = new HubProductCatalogService(store);
+
+        Assert.Equal("CREATED", catalog.CreateProductGroup(StoreId, DeviceId, "op-1", "G1", null, "غذا"));
+        // The same operation id and the same content: the store replays its response.
+        Assert.Equal("CREATED", catalog.CreateProductGroup(StoreId, DeviceId, "op-1", "G1", null, "غذا"));
+
+        // ...and the operation id with DIFFERENT content still conflicts (that guard is unchanged).
+        Assert.Throws<InvalidOperationException>(
+            () => catalog.CreateProductGroup(StoreId, DeviceId, "op-1", "G1", null, "غذا دیگر"));
+    }
+
+    [Fact]
+    public void ANewOperationWithTheSameName_IsStillADuplicate()
+    {
+        using var store = new SqliteHubStore("Data Source=:memory:;Pooling=False");
+        var catalog = new HubProductCatalogService(store);
+
+        Assert.Equal("CREATED", catalog.CreateProductGroup(StoreId, DeviceId, "op-1", "G1", null, "غذا"));
+        // A different operation id (i.e. a new user action) must not slip through.
+        Assert.Equal("DUPLICATE_GROUP_NAME",
+            catalog.CreateProductGroup(StoreId, DeviceId, "op-2", "G2", null, "غذا"));
+    }
+}

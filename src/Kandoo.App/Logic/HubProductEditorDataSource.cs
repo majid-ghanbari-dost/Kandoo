@@ -325,14 +325,44 @@ public sealed class HubProductEditorDataSource
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new InvalidOperationException(
-                $"Hub group creation failed with HTTP {(int)response.StatusCode}: {errorBody}.");
+            // The Hub's error code is kept: the page turns DUPLICATE_GROUP_NAME into one Persian sentence
+            // (M-026 §1) instead of parsing prose, and everything else stays behind "copy report".
+            var code = ReadErrorCode(errorBody);
+            throw new InvalidOperationException(FormattableString.Invariant(
+                $"Hub group creation failed with HTTP {(int)response.StatusCode}" +
+                (string.IsNullOrWhiteSpace(code) ? string.Empty : $": {code}") + "."));
         }
 
         var display = !string.IsNullOrWhiteSpace(parentGroupName)
             ? $"{parentGroupName.Trim()} / {trimmedName}"
             : trimmedName;
         return new GroupOption(effectiveGroupId, display, effectiveParentId, trimmedName);
+    }
+
+    /// <summary>
+    /// The Hub error body's <c>code</c> ("DUPLICATE_GROUP_NAME", "UNKNOWN_PARENT_GROUP", …), or null.
+    /// Read without throwing: a non-JSON error page must not turn a 409 into a different failure.
+    /// </summary>
+    public static string? ReadErrorCode(string? errorBody)
+    {
+        if (string.IsNullOrWhiteSpace(errorBody))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(errorBody);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                   document.RootElement.TryGetProperty("code", out var code) &&
+                   code.ValueKind == JsonValueKind.String
+                ? code.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public static IReadOnlyList<GroupOption> ParseGroupOptions(JsonElement root)

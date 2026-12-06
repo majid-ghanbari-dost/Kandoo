@@ -12,6 +12,17 @@ namespace Kandoo.App.Tests;
 public sealed class ProductGroupFlowTests
 {
     [Fact]
+    public void TheDataLayerKeepsTheHubErrorCode_SoThePageCanWordIt()
+    {
+        // The wording depends on the CODE, not on matching English prose out of a JSON body.
+        Assert.Equal("DUPLICATE_GROUP_NAME",
+            HubProductEditorDataSource.ReadErrorCode("{\"code\":\"DUPLICATE_GROUP_NAME\",\"message\":\"...\"}"));
+        Assert.Null(HubProductEditorDataSource.ReadErrorCode("<html>gateway error</html>"));
+        Assert.Null(HubProductEditorDataSource.ReadErrorCode(null));
+        Assert.Null(HubProductEditorDataSource.ReadErrorCode(""));
+    }
+
+    [Fact]
     public void ADuplicateAtTheSameLevel_ReadsAsASentence_NotAsAStatus()
     {
         var (text, allowCopy) = ProductGroupErrorWording.Explain(

@@ -174,6 +174,22 @@ public sealed class ProductGroupApiTests : IDisposable
     }
 
     [Fact]
+    public async Task ReplayingTheSameCreateOperation_IsNotADuplicate()
+    {
+        // The app's 401 retry (DEF-10) re-sends the SAME operation after a successful create. That must
+        // be a replay, never a "this name already exists" for the group it just made.
+        var operationId = Guid.NewGuid().ToString("D");
+
+        Assert.Equal("CREATED", (await CreateAsync("g-drinks", null, "نوشیدنی", operationId)).Body.GetProperty("status").GetString());
+
+        var replay = await CreateAsync("g-drinks", null, "نوشیدنی", operationId);
+
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal("CREATED", replay.Body.GetProperty("status").GetString());
+        Assert.Single(await ListNamesAsync());
+    }
+
+    [Fact]
     public async Task DuplicateGroupId_IsStillRejected()
     {
         // The M-026 name rule must not replace the pre-existing id rule.

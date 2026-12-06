@@ -1,3 +1,4 @@
+using Kandoo.App.Logic;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace Kandoo.App;
