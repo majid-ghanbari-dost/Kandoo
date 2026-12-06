@@ -114,7 +114,7 @@ public partial class CustomerInvoicesPage : ContentPage
     {
         var card = new Border
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Padding = new Thickness(16),
             Stroke = Colors.Transparent,
         };

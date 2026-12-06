@@ -18,23 +18,24 @@ public static class LanUrlPrompt
             Text = initialValue,
             Keyboard = Keyboard.Url,
             HeightRequest = 48,
-            BackgroundColor = Colors.White,
-            TextColor = Colors.Black,
+            BackgroundColor = StoreSidebarHelper.FieldBackground,
+            TextColor = StoreSidebarHelper.FieldText,
+            PlaceholderColor = StoreSidebarHelper.FieldPlaceholder,
         };
 
         var save = new Button { Text = "ذخیره" };
         var cancel = new Button { Text = "انصراف" };
         var page = new ContentPage
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Content = new VerticalStackLayout
             {
                 Padding = new Thickness(24),
                 Spacing = 12,
                 Children =
                 {
-                    new Label { Text = "LAN URL (دمو)", FontAttributes = FontAttributes.Bold, FontSize = 18 },
-                    new Label { Text = CustomerLocalConfig.FileName, FontSize = 12 },
+                    new Label { Text = "LAN URL (دمو)", FontAttributes = FontAttributes.Bold, FontSize = 18, TextColor = StoreSidebarHelper.FieldText },
+                    new Label { Text = CustomerLocalConfig.FileName, FontSize = 12, TextColor = StoreSidebarHelper.SecondaryText },
                     entry,
                     save,
                     cancel,

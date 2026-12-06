@@ -34,6 +34,86 @@ internal static class StoreSidebarHelper
     public static readonly Color DividerCream = Color.FromArgb("#F0E4C2");
     public static readonly Color CardWhite = Color.FromArgb("#FFFFFF");
 
+    // Dark-surface fallbacks — mirror the Dark* tokens in Resources/DesignTokens.xaml; used
+    // when a page's resource dictionary is not reachable (M-026 §2 dark-theme contrast).
+    private static readonly Color DarkCardFallback = Color.FromArgb("#2A221C");
+    private static readonly Color DarkPageFallback = Color.FromArgb("#1F1710");
+    private static readonly Color DarkInputFallback = Color.FromArgb("#322820");
+    private static readonly Color DarkTextFallback = Color.FromArgb("#F4EBDD");
+    private static readonly Color DarkMutedFallback = Color.FromArgb("#B9AC93");
+    private static readonly Color DarkMutedDeepFallback = Color.FromArgb("#CDBC9F");
+    private static readonly Color DarkReviewFallback = Color.FromArgb("#F19B6C");
+    private static readonly Color DarkGreenFallback = Color.FromArgb("#6FD096");
+    private static readonly Color DarkBorderFallback = Color.FromArgb("#8C7A68");
+    private static readonly Color DarkWaxFallback = Color.FromArgb("#3D3225");
+
+    /// <summary>True when the app is currently rendering the dark theme.</summary>
+    public static bool IsDarkTheme =>
+        Application.Current?.RequestedTheme == AppTheme.Dark;
+
+    /// <summary>
+    /// Resolves a design-token color from the application resource dictionary (so XAML token
+    /// edits flow here), falling back to the mirrored constant when resources are not
+    /// reachable (unit tests, very early startup). Never throws.
+    /// </summary>
+    private static Color ResolveToken(string key, Color fallback)
+    {
+        try
+        {
+            if (Application.Current?.Resources is { } resources
+                && resources.TryGetValue(key, out var value)
+                && value is Color color)
+            {
+                return color;
+            }
+        }
+        catch
+        {
+            // Resource lookup must never break row construction.
+        }
+        return fallback;
+    }
+
+    /// <summary>Card background: White in light, DarkCard in dark.</summary>
+    public static Color CardSurface =>
+        IsDarkTheme ? ResolveToken("DarkCard", DarkCardFallback) : CardWhite;
+
+    /// <summary>Page background: Cream in light, DarkPage in dark.</summary>
+    public static Color PageSurface =>
+        IsDarkTheme ? ResolveToken("DarkPage", DarkPageFallback) : Cream;
+
+    /// <summary>Field input background: White in light, DarkInput in dark.</summary>
+    public static Color FieldBackground =>
+        IsDarkTheme ? ResolveToken("DarkInput", DarkInputFallback) : CardWhite;
+
+    /// <summary>Primary text on fields/surfaces: Ink in light, DarkText in dark.</summary>
+    public static Color FieldText =>
+        IsDarkTheme ? ResolveToken("DarkText", DarkTextFallback) : Ink;
+
+    /// <summary>Placeholder text: Muted in light, DarkMuted in dark (>= 4.5:1 on fields).</summary>
+    public static Color FieldPlaceholder =>
+        IsDarkTheme ? ResolveToken("DarkMuted", DarkMutedFallback) : UnconfirmedBrown;
+
+    /// <summary>Secondary/helper text: MutedDeep in light, DarkMutedDeep in dark.</summary>
+    public static Color SecondaryText =>
+        IsDarkTheme ? ResolveToken("DarkMutedDeep", DarkMutedDeepFallback) : MutedInk;
+
+    /// <summary>Field border: BorderTan in light, DarkBorder in dark.</summary>
+    public static Color FieldBorder =>
+        IsDarkTheme ? ResolveToken("DarkBorder", DarkBorderFallback) : BorderTan;
+
+    /// <summary>Wax chip/row background: Wax in light, DarkWax in dark.</summary>
+    public static Color WaxSurface =>
+        IsDarkTheme ? ResolveToken("DarkWax", DarkWaxFallback) : Wax;
+
+    /// <summary>Warning/error status text: Review in light, DarkReview in dark.</summary>
+    public static Color StatusReview =>
+        IsDarkTheme ? ResolveToken("DarkReview", DarkReviewFallback) : Review;
+
+    /// <summary>Success/amount status text: Green in light, DarkGreen in dark.</summary>
+    public static Color StatusGreen =>
+        IsDarkTheme ? ResolveToken("DarkGreen", DarkGreenFallback) : Green;
+
     public static Func<HubConnectionSettings?, Page>? AccountingPageFactory { get; set; }
 
     public static readonly TimeSpan DefaultLanHttpTimeout = TimeSpan.FromSeconds(8);

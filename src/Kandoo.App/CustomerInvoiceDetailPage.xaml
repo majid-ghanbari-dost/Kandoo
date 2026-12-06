@@ -7,7 +7,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.CustomerInvoiceDetailPage"
              Title="فاکتور"
-             BackgroundColor="{StaticResource Wax}">
+             BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}">
     <ContentPage.Resources>
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
@@ -187,7 +187,7 @@
 
             <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
-                      Stroke="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkBorder}}"
+                      Stroke="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkBorder}}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -203,7 +203,7 @@
                     <TapGestureRecognizer Tapped="OnRolesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
-                      Stroke="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkBorder}}"
+                      Stroke="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkBorder}}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"

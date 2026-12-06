@@ -45,14 +45,14 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         _outbox = storeId == Guid.Empty ? null : new AndroidStoreProductOutbox(storeId);
         Title = "کالاها";
         FlowDirection = FlowDirection.RightToLeft;
-        BackgroundColor = StoreSidebarHelper.Cream;
+        BackgroundColor = StoreSidebarHelper.PageSurface;
 
         var heading = new Label
         {
             Text = "کالاها",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 24,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         };
         var createButton = CreateButton("کالای جدید", StoreSidebarHelper.Green, Colors.White);
@@ -76,9 +76,9 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         _searchEntry = new Entry
         {
             Placeholder = "جست‌وجو: نام یا کد کالا",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = StoreSidebarHelper.FieldBackground,
+            TextColor = StoreSidebarHelper.FieldText,
+            PlaceholderColor = StoreSidebarHelper.FieldPlaceholder,
             FontFamily = "Vazirmatn",
             FontSize = 16,
             MinimumHeightRequest = 48,
@@ -100,20 +100,20 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             FontFamily = "Vazirmatn",
             FontSize = 13,
-            TextColor = StoreSidebarHelper.MutedInk
+            TextColor = StoreSidebarHelper.SecondaryText
         };
         _countLabel = new Label
         {
             FontFamily = "Vazirmatn",
             FontSize = 12,
-            TextColor = StoreSidebarHelper.MutedInk
+            TextColor = StoreSidebarHelper.SecondaryText
         };
         _emptyLabel = new Label
         {
             Text = "هنوز کالایی در فهرست نیست.",
             FontFamily = "Vazirmatn",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.MutedInk,
+            TextColor = StoreSidebarHelper.SecondaryText,
             HorizontalTextAlignment = TextAlignment.Center,
             VerticalTextAlignment = TextAlignment.Center,
             IsVisible = false
@@ -401,7 +401,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             FontFamily = "Vazirmatn-Bold",
             FontSize = 17,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             LineBreakMode = LineBreakMode.TailTruncation
         };
         title.SetBinding(Label.TextProperty, nameof(ProductRow.Name));
@@ -410,7 +410,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             FontFamily = "Vazirmatn-Bold",
             FontSize = 12,
-            TextColor = StoreSidebarHelper.Review
+            TextColor = StoreSidebarHelper.StatusReview
         };
         badgeText.SetBinding(Label.TextProperty, nameof(ProductRow.StatusBadgeText));
 
@@ -430,21 +430,21 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             FontFamily = "Vazirmatn",
             FontSize = 13,
-            TextColor = StoreSidebarHelper.MutedInk
+            TextColor = StoreSidebarHelper.SecondaryText
         };
         detail.SetBinding(Label.TextProperty, nameof(ProductRow.CodeDisplay), stringFormat: "کد {0}");
         var stock = new Label
         {
             FontFamily = "Vazirmatn",
             FontSize = 13,
-            TextColor = StoreSidebarHelper.MutedInk
+            TextColor = StoreSidebarHelper.SecondaryText
         };
         stock.SetBinding(Label.TextProperty, nameof(ProductRow.StockDisplay), stringFormat: "موجودی {0}");
         var price = new Label
         {
             FontFamily = "Vazirmatn-Bold",
             FontSize = 16,
-            TextColor = StoreSidebarHelper.Green
+            TextColor = StoreSidebarHelper.StatusGreen
         };
         price.SetBinding(Label.TextProperty, nameof(ProductRow.TablePriceDisplay));
 
@@ -455,7 +455,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         };
         var card = new Border
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Stroke = StoreSidebarHelper.DividerCream,
             StrokeThickness = 1,
             Padding = 14,
@@ -483,8 +483,8 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         Text = text,
         FontFamily = "Vazirmatn",
         FontSize = 14,
-        BackgroundColor = StoreSidebarHelper.Wax,
-        TextColor = StoreSidebarHelper.Ink,
+        BackgroundColor = StoreSidebarHelper.WaxSurface,
+        TextColor = StoreSidebarHelper.FieldText,
         CornerRadius = 20,
         MinimumHeightRequest = 40,
         Padding = new Thickness(16, 7)

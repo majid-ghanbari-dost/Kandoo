@@ -57,7 +57,7 @@
                 <HorizontalStackLayout Spacing="20" VerticalOptions="Center" HorizontalOptions="Start">
                     <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                         <Border x:Name="Step1Circle" Style="{StaticResource StepCircleStyle}" BackgroundColor="{StaticResource Honey}">
-                            <Label x:Name="Step1Number" Style="{StaticResource StepNumberStyle}" Text="۱" TextColor="{StaticResource Ink}" FontFamily="{StaticResource FontFamilyBold}" />
+                            <Label x:Name="Step1Number" Style="{StaticResource StepNumberStyle}" Text="۱" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyBold}" />
                         </Border>
                         <Label x:Name="Step1Caption" Style="{StaticResource StepCaptionStyle}" Text="اطلاعات فروشگاه" FontFamily="{StaticResource FontFamilyBold}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                     </HorizontalStackLayout>
@@ -146,7 +146,7 @@
                                             <Label Text="کد نمایشی"
                                                    FontFamily="{StaticResource FontFamilyBold}"
                                                    FontSize="12"
-                                                   TextColor="{StaticResource Ink}" />
+                                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                         </Border>
                                         <Label x:Name="DemoCodeText"
                                                Text="······"

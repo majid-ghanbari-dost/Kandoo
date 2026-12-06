@@ -106,15 +106,15 @@
                                     IsVisible="False"
                                     Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
-                                    TextColor="{StaticResource Ink}"
+                                    TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                     CornerRadius="8"
                                     Text="تلاش دوباره"
                                     Clicked="OnRefreshClicked" />
                             <Button x:Name="CopyReportButton"
                                     IsVisible="False"
                                     Style="{StaticResource SecondaryButtonStyle}"
-                                    BackgroundColor="{StaticResource Wax}"
-                                    TextColor="{StaticResource Ink}"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                    TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                     CornerRadius="8"
                                     Text="کپی گزارش خطا"
                                     Clicked="OnCopyReportClicked" />
