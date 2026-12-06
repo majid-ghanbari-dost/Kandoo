@@ -190,7 +190,11 @@ public sealed partial class DevicesPage : ContentPage
     {
         EmptyState.IsVisible = isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
-        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.Stroke = hasError
+            ? StoreSidebarHelper.Review
+            : (KandooTheme.Current() == AppTheme.Dark
+                ? Color.FromArgb("#3D3225")
+                : StoreSidebarHelper.DividerCream);
         EmptyState.StrokeThickness = hasError ? 2 : 1;
         RetryDevicesButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
@@ -198,7 +202,12 @@ public sealed partial class DevicesPage : ContentPage
         EmptyTitleLabel.Text = hasError
             ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
             : "هنوز دستگاه متصلی دریافت نشده است";
-        EmptyTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
+        // PO defect round (empty state unreadable in one theme): the title color is owned by
+        // the XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyTitleLabel — same fix
+        // as the Products/Customers empty states. An imperative assignment here painted a
+        // fixed color that went STALE after a runtime Moon/Sun toggle (dark ink on the dark
+        // card) and kept the binding from updating. The error accent stays with the Review
+        // stroke plus the Review/DarkReview EmptyErrorLabel.
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
                 ? "ارتباط با هاب فروشگاه قطع است. پس از بررسی سرویس هاب، «تلاش دوباره» را بزنید."
@@ -341,7 +350,8 @@ public sealed partial class DevicesPage : ContentPage
 
     private async Task ConfirmAndRevokeAsync(DeviceRow device)
     {
-        var confirmed = await DisplayAlert(
+        var confirmed = await KandooDialog.ShowAsync(
+            this,
             "قطع دسترسی دستگاه",
             $"آیا مطمئن هستید که دسترسی دستگاه «{device.Label}» فوراً قطع شود؟ نشست‌های فعال این گوشی بلافاصله باطل می‌شوند.",
             "بله، قطع دسترسی",

@@ -23,6 +23,7 @@ public partial class CustomerOtpPage : ContentPage
     public CustomerOtpPage()
     {
         InitializeComponent();
+        KandooTopBar.Attach(this);
     }
 
     protected override async void OnAppearing()
@@ -53,7 +54,7 @@ public partial class CustomerOtpPage : ContentPage
         }
 
         SendCodeButton.IsEnabled = false;
-        StatusLabel.Text = "در حال ارسال کد تایید…";
+        StatusLabel.Text = "در حال ارسال کد تأیید…";
         try
         {
             using var client = NewClient();
@@ -65,7 +66,7 @@ public partial class CustomerOtpPage : ContentPage
                     _requestedPhone = phone;
                     _challengeId = result.Value?.ChallengeId;
                     LoginButton.IsEnabled = _challengeId is not null;
-                    StatusLabel.Text = "کد تایید ارسال شد. کد را وارد کنید.";
+                    StatusLabel.Text = "کد تأیید ارسال شد. کد را وارد کنید.";
                     break;
                 case CustomerApiStatus.Telegram:
                     ShowLockedState();
@@ -101,12 +102,12 @@ public partial class CustomerOtpPage : ContentPage
 
         if (_challengeId is null)
         {
-            StatusLabel.Text = "ابتدا کد تایید را درخواست کنید.";
+            StatusLabel.Text = "ابتدا کد تأیید را درخواست کنید.";
             return;
         }
 
         LoginButton.IsEnabled = false;
-        StatusLabel.Text = "در حال تایید…";
+        StatusLabel.Text = "در حال تأیید…";
         try
         {
             using var client = NewClient();

@@ -698,7 +698,8 @@ public partial class ProductEditorPage : ContentPage
             }
             catch (ProductNearDuplicateException nearDup)
             {
-                var confirmNear = await DisplayAlert(
+                var confirmNear = await KandooDialog.ShowAsync(
+                    this,
                     "هشدار کالای مشابه",
                     $"{nearDup.Message}\nآیا این کالا مجزا است و می‌خواهید با وجود تشابه ثبت شود؟",
                     "بله، ثبت شود",

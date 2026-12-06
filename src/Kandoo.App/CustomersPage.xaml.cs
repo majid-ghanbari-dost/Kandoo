@@ -339,7 +339,11 @@ public partial class CustomersPage : ContentPage
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
-        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.Stroke = hasError
+            ? StoreSidebarHelper.Review
+            : (KandooTheme.Current() == AppTheme.Dark
+                ? Color.FromArgb("#3D3225")
+                : StoreSidebarHelper.DividerCream);
         EmptyState.StrokeThickness = hasError ? 2 : 1;
         RetryLoadButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
@@ -347,7 +351,11 @@ public partial class CustomersPage : ContentPage
         EmptyTitleLabel.Text = hasError
             ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
             : "هیچ مشتری ثبت نشده است";
-        EmptyTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
+        // PO defect (empty state unreadable in light theme): the title color is owned by the
+        // XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyTitleLabel — same fix as the
+        // Products empty state. An imperative assignment here kept the pre-toggle theme color
+        // after a runtime Moon/Sun switch (cream on the white card, 1.18:1). The error accent
+        // stays with the Review stroke plus the Review/DarkReview EmptyStateErrorLabel.
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
                 ? "ارتباط با سرویس هاب فروشگاه برقرار نشد. پس از بررسی هاب، «تلاش دوباره» را بزنید."

@@ -9,6 +9,7 @@ public partial class RoleSelectionPage : ContentPage
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         InitializeComponent();
+        KandooTopBar.Attach(this);
 #if WINDOWS
         _isWindows = true;
 #else
