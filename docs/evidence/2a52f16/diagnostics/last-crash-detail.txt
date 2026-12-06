@@ -1,0 +1,9 @@
+Kandoo crash report
+UTC: 2026-12-06T14:11:07.4122184+00:00
+Source: TaskScheduler
+
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (نشست مالک ایجاد نشد (HTTP 403): {"code":"OWNER_BOOTSTRAP_INVALID","message":"The owner bootstrap proof is invalid.","retry_hint":"NONE"})
+ ---> System.InvalidOperationException: نشست مالک ایجاد نشد (HTTP 403): {"code":"OWNER_BOOTSTRAP_INVALID","message":"The owner bootstrap proof is invalid.","retry_hint":"NONE"}
+   at Kandoo.App.SetupWizardPage.ConfigureShopAsync(String storeName) in D:\a\Kandoo\Kandoo\src\Kandoo.App\SetupWizardPage.xaml.cs:line 468
+   at Kandoo.App.SetupWizardPage.InitializeInBackgroundAsync(String storeName) in D:\a\Kandoo\Kandoo\src\Kandoo.App\SetupWizardPage.xaml.cs:line 374
+   --- End of inner exception stack trace ---
