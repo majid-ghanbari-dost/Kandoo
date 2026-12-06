@@ -12,104 +12,30 @@
          card = fields + button only, white, radius 12, padding 20, gap 12, NO border; field =
          14 px semibold label, 44 px input, radius 8, 1 px #C9B88E border, 16 px text; button =
          honey, ink text, 16 px semibold, min height 48, radius 8, padding 0 24, auto width,
-         aligned to start; footer 13 px #5A4630, line height 1.8, start-aligned. -->
-    <ContentPage.Resources>
-        <Style x:Key="BoardPrimaryButtonStyle" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
-            <Setter Property="TextColor" Value="{StaticResource Ink}" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="HeightRequest" Value="48" />
-            <Setter Property="MinimumHeightRequest" Value="48" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="24,0" />
-            <Setter Property="HorizontalOptions" Value="Start" />
-        </Style>
-        <Style x:Key="BoardSecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource BoardPrimaryButtonStyle}">
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-            <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-            <Setter Property="BorderWidth" Value="1" />
-        </Style>
-        <!-- Labels above inputs: 14 px semibold (board). Errors: 12 px, review token. -->
-        <Style x:Key="FieldLabelStyle" TargetType="Label">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-        </Style>
-        <Style x:Key="FieldErrorStyle" TargetType="Label" BasedOn="{StaticResource FieldLabelStyle}">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style x:Key="FieldHelperStyle" TargetType="Label" BasedOn="{StaticResource FieldLabelStyle}">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}" />
-        </Style>
-        <!-- Input wrapper (board): white, 1 px #C9B88E border, radius 8, 44 px high,
-             16 px text; stroke swaps to 2 px honey while the inner Entry has focus (code-behind). -->
-        <Style x:Key="FieldBorderStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" />
-            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource BorderStrong}, Dark={StaticResource DarkBorder}}" />
-            <Setter Property="StrokeThickness" Value="1" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 8" />
-            <Setter Property="HeightRequest" Value="44" />
-            <Setter Property="Padding" Value="12,0" />
-        </Style>
-        <Style x:Key="FieldEntryStyle" TargetType="Entry">
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="VerticalTextAlignment" Value="Center" />
-        </Style>
-        <!-- Board card: holds only the fields and the button. White, radius 12, padding 20,
-             gap 12; board defines NO border in light; the dark variant keeps a 1 px border
-             for card definition (owner to review). -->
-        <Style x:Key="BoardCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
-            <Setter Property="Stroke" Value="{AppThemeBinding Light=Transparent, Dark={StaticResource DarkBorder}}" />
-            <Setter Property="StrokeThickness" Value="1" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
-            <Setter Property="Padding" Value="20" />
-        </Style>
-        <!-- Stepper (board): one row, gap 20; 32 px circle, label beside it (gap 8). -->
-        <Style x:Key="StepCircleStyle" TargetType="Border">
-            <Setter Property="WidthRequest" Value="32" />
-            <Setter Property="HeightRequest" Value="32" />
-            <Setter Property="StrokeThickness" Value="0" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" />
-            <Setter Property="HorizontalOptions" Value="Center" />
-        </Style>
-        <Style x:Key="StepNumberStyle" TargetType="Label">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
-            <Setter Property="HorizontalOptions" Value="Center" />
-            <Setter Property="VerticalOptions" Value="Center" />
-        </Style>
-        <Style x:Key="StepCaptionStyle" TargetType="Label">
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
-            <Setter Property="VerticalOptions" Value="Center" />
-        </Style>
-    </ContentPage.Resources>
+         aligned to start; footer 13 px #5A4630, line height 1.8, start-aligned.
+         Shared styles (PO 2026-12-01 §3): the board metrics live in Resources/DesignTokens.xaml —
+         FieldBorderStyle/FieldEntryStyle/FieldLabelStyle/BoardCardStyle/StepCircleStyle/
+         PrimaryButtonStyle/OutlinedButtonStyle — do NOT re-declare them locally. -->
 
+    <!-- PM 2026-12-05 finding (ب): at the fixed 880x720 Setup chrome the wizard column overflowed
+         the viewport and the footer line rendered clipped at the window's bottom edge. The column
+         is compacted (padding 32->24, gap 20->14, footer line height 1.8->1.5, demo-code chip
+         padding 16,12->12,8) so every step — header, stepper, card AND the footer — fits the
+         viewport without scrolling; the ScrollView stays as the safety net for smaller windows. -->
     <ScrollView>
-        <Grid Padding="32" VerticalOptions="Center">
-            <VerticalStackLayout WidthRequest="560"
+        <Grid Padding="24" VerticalOptions="Center">
+            <VerticalStackLayout x:Name="ContentColumn"
                                 HorizontalOptions="Center"
                                 VerticalOptions="Center"
-                                Spacing="20">
+                                Spacing="14">
 
-                <!-- Header (board): owner logo 48 px at start, title 26 bold, subtitle 14 #5A4630; gap 12. -->
+                <!-- Header (board): owner logo 48 px at start, title 26 bold, subtitle 14 #5A4630; gap 12.
+                     PM 2026-12-05 finding (Setup logo): use the single compiled MauiImage asset
+                     id "kandoo_logo.png" (build-injected from assets/brand/kandoo-logo-*.png, the
+                     official hexagonal mark). The old "kandoologo.png" was never declared a
+                     MauiImage, so it was not compiled in and the header rendered blank. -->
                 <HorizontalStackLayout Spacing="12" VerticalOptions="Center" HorizontalOptions="Start">
-                    <Image Source="kandoologo.png"
+                    <Image Source="kandoo_logo.png"
                            WidthRequest="48"
                            HeightRequest="48"
                            VerticalOptions="Center"
@@ -191,7 +117,7 @@
                             </VerticalStackLayout>
 
                             <Button x:Name="StartShopButton"
-                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}" HorizontalOptions="Start"
                                     Text="ارسال کد تأیید نمایشی"
                                     Clicked="OnStartShopClicked" />
                         </VerticalStackLayout>
@@ -209,7 +135,7 @@
                                     Stroke="{StaticResource Honey}"
                                     StrokeThickness="1"
                                     StrokeShape="RoundRectangle 12"
-                                    Padding="16,12">
+                                    Padding="12,8">
                                 <VerticalStackLayout Spacing="8">
                                     <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
                                         <Border BackgroundColor="{StaticResource Honey}"
@@ -248,7 +174,7 @@
                                     </Border>
                                     <Button x:Name="FillDemoCodeButton"
                                             Grid.Column="1"
-                                            Style="{StaticResource BoardSecondaryButtonStyle}"
+                                            Style="{StaticResource OutlinedButtonStyle}"
                                             HeightRequest="44"
                                             MinimumHeightRequest="44"
                                             Padding="16,0"
@@ -269,11 +195,11 @@
                                    IsVisible="False" />
 
                             <Button x:Name="VerifyCodeButton"
-                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}" HorizontalOptions="Start"
                                     Text="تأیید کد"
                                     Clicked="OnVerifyCodeClicked" />
                             <Button x:Name="ResendCodeButton"
-                                    Style="{StaticResource BoardSecondaryButtonStyle}"
+                                    Style="{StaticResource OutlinedButtonStyle}"
                                     Text="ارسال دوباره کد نمایشی"
                                     Clicked="OnResendCodeClicked" />
                         </VerticalStackLayout>
@@ -295,20 +221,32 @@
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabelStyle}" Text="برنامه پشتیبان‌گیری" />
-                                <Border Style="{StaticResource FieldBorderStyle}">
-                                    <Picker x:Name="BackupSchedulePicker"
-                                            Title="برنامه را انتخاب کنید"
-                                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                            TitleColor="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}"
-                                            BackgroundColor="Transparent"
-                                            FontFamily="{StaticResource FontFamilyRegular}"
-                                            FontSize="16"
-                                            VerticalTextAlignment="Center">
-                                        <Picker.Items>
-                                            <x:String>روزانه</x:String>
-                                            <x:String>هفتگی</x:String>
-                                        </Picker.Items>
-                                    </Picker>
+                                <!-- Defect 13 (kando-test01/تصاویر/13.png): the collapsed Picker kept
+                                     showing the placeholder "برنامه را انتخاب کنید" instead of the
+                                     selected value. Always-visible radio buttons show the current
+                                     choice and keep it readable in both themes. -->
+                                <Border Style="{StaticResource FieldBorderStyle}" Padding="12,8">
+                                    <HorizontalStackLayout Spacing="28" FlowDirection="RightToLeft">
+                                        <RadioButton x:Name="BackupDailyRadioButton"
+                                                     Content="روزانه"
+                                                     Value="daily"
+                                                     GroupName="BackupSchedule"
+                                                     IsChecked="True"
+                                                     FlowDirection="RightToLeft"
+                                                     TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                                     FontFamily="{StaticResource FontFamilyRegular}"
+                                                     FontSize="16"
+                                                     MinimumHeightRequest="44" />
+                                        <RadioButton x:Name="BackupWeeklyRadioButton"
+                                                     Content="هفتگی"
+                                                     Value="weekly"
+                                                     GroupName="BackupSchedule"
+                                                     FlowDirection="RightToLeft"
+                                                     TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                                     FontFamily="{StaticResource FontFamilyRegular}"
+                                                     FontSize="16"
+                                                     MinimumHeightRequest="44" />
+                                    </HorizontalStackLayout>
                                 </Border>
                             </VerticalStackLayout>
 
@@ -316,7 +254,7 @@
                                    Text="مسیر و برنامه فقط ذخیره می‌شوند؛ پشتیبان‌گیری خودکار هنوز فعال نیست و فعلاً فایلی ساخته نمی‌شود." />
 
                             <Button x:Name="FinishButton"
-                                    Style="{StaticResource BoardPrimaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}" HorizontalOptions="Start"
                                     Text="ذخیره و ورود به برنامه"
                                     Clicked="OnFinishClicked" />
                         </VerticalStackLayout>
@@ -328,7 +266,7 @@
                                TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
                                IsVisible="False" />
                         <Button x:Name="CopyReportButton"
-                                Style="{StaticResource BoardSecondaryButtonStyle}"
+                                Style="{StaticResource OutlinedButtonStyle}"
                                 HeightRequest="44"
                                 MinimumHeightRequest="44"
                                 Padding="16,0"
@@ -343,11 +281,12 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Footer (board): 13 px #5A4630, line height 1.8, start-aligned -->
+                <!-- Footer (board): 13 px #5A4630, start-aligned; line height trimmed 1.8->1.5
+                     (PM 2026-12-05 ب) so the whole line fits the fixed Setup viewport. -->
                 <Label Text="اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود."
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
-                       LineHeight="1.8"
+                       LineHeight="1.5"
                        TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
                        HorizontalTextAlignment="Start" />
             </VerticalStackLayout>

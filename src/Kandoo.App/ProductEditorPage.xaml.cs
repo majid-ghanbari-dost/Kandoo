@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Kandoo.Core;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class ProductEditorPage : ContentPage
@@ -698,7 +700,8 @@ public partial class ProductEditorPage : ContentPage
             }
             catch (ProductNearDuplicateException nearDup)
             {
-                var confirmNear = await DisplayAlert(
+                var confirmNear = await KandooDialog.ShowAsync(
+                    this,
                     "هشدار کالای مشابه",
                     $"{nearDup.Message}\nآیا این کالا مجزا است و می‌خواهید با وجود تشابه ثبت شود؟",
                     "بله، ثبت شود",
@@ -954,9 +957,9 @@ public partial class ProductEditorPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyErrorButton.Text = "گزارش کپی شد";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyErrorButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyErrorButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

@@ -17,7 +17,7 @@ public partial class SetupWizardPage : ContentPage
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
     private HttpClient _http = new();
     private string? _lastError;
-    private Process? _hubProcess;
+    private HubSupervisor? _hubProcess;
     private string? _hubBaseUrl;
     private LocalUserProfile? _shopProfile;
     private DeviceTokenRecord? _pendingToken;
@@ -34,9 +34,14 @@ public partial class SetupWizardPage : ContentPage
         // _http.BaseAddress is set dynamically in ConfigureShopAsync after a
         // free port is chosen for this run.
         InitializeComponent();
+        KandooTopBar.Attach(this);
         BackupPathEntry.Text = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
-        BackupSchedulePicker.SelectedIndex = 0;
+        // Defect 13: the visible radio group shows the current choice; restore a previously
+        // saved one so re-running setup does not silently reset it.
+        var savedSchedule = _configurationStore.Load()?.BackupSchedule;
+        BackupDailyRadioButton.IsChecked = savedSchedule != "weekly";
+        BackupWeeklyRadioButton.IsChecked = savedSchedule == "weekly";
 
         // Board (Setup.dc.html): inputs get a 1 px #C9B88E border that becomes 2 px honey while focused.
         WireFieldFocus(StoreNameEntry, StoreNameBorder);
@@ -46,6 +51,18 @@ public partial class SetupWizardPage : ContentPage
         WireFieldFocus(BackupPathEntry, BackupPathBorder);
 
         SetStep(1);
+    }
+
+    /// <summary>Responsive column (PO 2026-12-01 §2 responsive behaviour): the board column is
+    /// 560 px on wide windows and shrinks on narrow ones instead of clipping. The setup window
+    /// enforces 800 x 600 minimum, so this also covers the min frame.</summary>
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (width > 0 && ContentColumn is not null)
+        {
+            ContentColumn.WidthRequest = Math.Max(280, Math.Min(560, width - 64));
+        }
     }
 
     private static readonly Color HoneyColor = Color.FromArgb("#F2A900");
@@ -61,13 +78,13 @@ public partial class SetupWizardPage : ContentPage
     private static readonly Color DarkTextColor = Color.FromArgb("#F4EBDD");
     private static readonly Color DarkMutedColor = Color.FromArgb("#B9AC93");
     private static readonly Color DarkMutedDeepColor = Color.FromArgb("#CDBC9F");
-    private static readonly Color DarkBorderColor = Color.FromArgb("#4A3E31");
+    private static readonly Color DarkBorderColor = Color.FromArgb("#8C7A68"); // matches DesignTokens DarkBorder (WCAG 1.4.11, >= 3:1)
     private static readonly Color DarkReviewColor = Color.FromArgb("#F19B6C");
     private static readonly Color LightBorderStrongColor = Color.FromArgb("#C9B88E");
     private static readonly Color ReviewLightColor = Color.FromArgb("#9A3B0A");
     private static readonly Color MutedDeepLightColor = Color.FromArgb("#5A4630");
 
-    private static bool IsDark => Application.Current?.RequestedTheme == AppTheme.Dark;
+    private static bool IsDark => KandooTheme.Current() == AppTheme.Dark;
     private static Color ThemedUpcomingCircle => IsDark ? DarkWaxColor : WaxColor;
     private static Color ThemedUpcomingText => IsDark ? DarkMutedColor : MutedColor;
     private static Color ThemedBodyText => IsDark ? DarkTextColor : InkColor;
@@ -377,45 +394,41 @@ public partial class SetupWizardPage : ContentPage
         // Without an installed configuration, use the same per-user default as the kit.
         // Refuse to silently abandon the pre-provisioning database if one exists.
         var dataDirectory = GetHubDataDirectory();
-        var databasePath = SetupHubDataPath.Resolve(dataDirectory, hubDir);
+        // The supervisor derives the SQLite connection string from this same data folder. Passing
+        // the configured folder tells the legacy-database guard that this IS the owner's shop.
+        SetupHubDataPath.Resolve(dataDirectory, hubDir, configuredDataDirectory: dataDirectory);
         Directory.CreateDirectory(dataDirectory);
 
         // C-95: Generate OwnerBootstrapProof so the First-Run Setup can configure
         // owner bootstrap without editing JSON or using PowerShell.
         var bootstrapProof = Guid.NewGuid().ToString("D");
 
-        // C-95: Pick a free random localhost port so this run never binds to a
-        // port already held by a Hub from an earlier click/test with a
-        // different proof.
-        var hubPort = GetFreePort();
-        _hubBaseUrl = $"http://localhost:{hubPort}";
-        _http.BaseAddress = new Uri(_hubBaseUrl + "/");
-
-        // C-95: Start Hub.exe as a background process with OwnerBootstrapProof
-        // passed via environment variable and ASPNETCORE_URLS on the chosen port.
-        var startInfo = new ProcessStartInfo
+        // M-025 item 2: ONE fixed local port (with a short ordered fallback) through the shared
+        // supervisor, so setup and every later app launch start the SAME Hub on the SAME address.
+        // The old code picked an ephemeral port here and started a private Hub process, which is
+        // why the saved URL went stale the moment a later launch read it.
+        try
         {
-            FileName = hubExe,
-            WorkingDirectory = hubDir,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            // Undrained redirected pipes can fill and block the Hub.
-            RedirectStandardOutput = false,
-            RedirectStandardError = false,
-        };
-        startInfo.EnvironmentVariables["ConnectionStrings__HubSqlite"] = SetupHubDataPath.ConnectionString(databasePath);
-        startInfo.EnvironmentVariables["Hub__OwnerBootstrapProof"] = bootstrapProof;
-        startInfo.EnvironmentVariables["ASPNETCORE_URLS"] = _hubBaseUrl;
-
-        _hubProcess = Process.Start(startInfo);
-        if (_hubProcess is null)
+            HubConnectionResolver.SaveBootstrapProof(bootstrapProof);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            throw new InvalidOperationException("نمی‌توان Kandoo.Hub.exe را راه‌اندازی کرد.");
+            // Setup still works; only a later restart would lose owner bootstrap.
+            _lastError = exception.Message;
         }
 
-        // C-95: Wait for Hub to become available on the chosen port.
+        var supervisor = new HubSupervisor(
+            resolveHubExe: () => hubExe,
+            resolveDataRoot: () => dataDirectory);
+        _hubBaseUrl = supervisor.EnsureStarted(waitTimeout: TimeSpan.FromSeconds(30));
+        if (_hubBaseUrl is null)
+        {
+            throw new InvalidOperationException(
+                "سرویس کندو در زمان راه‌اندازی در دسترس نشد. دوباره تلاش کنید.");
+        }
 
-        await WaitForHubAsync(TimeSpan.FromSeconds(30));
+        _hubProcess = supervisor;
+        _http.BaseAddress = new Uri(_hubBaseUrl + "/");
 
         // C-87: Create a store ID for this shop and issue an owner session.
         // M-005 item 3c: the endpoint reads HubDeviceId/OwnerUserId/BootstrapProof
@@ -469,12 +482,9 @@ public partial class SetupWizardPage : ContentPage
         if (_pendingToken is null || _hubBaseUrl is null) return;
         try
         {
-            var schedule = BackupSchedulePicker.SelectedIndex switch
-            {
-                0 => "daily",
-                1 => "weekly",
-                _ => null
-            };
+            var schedule = BackupWeeklyRadioButton.IsChecked ? "weekly"
+                : BackupDailyRadioButton.IsChecked ? "daily"
+                : null;
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
                 ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
             _configurationStore.Save(configuration);
@@ -494,29 +504,12 @@ public partial class SetupWizardPage : ContentPage
         // C-DESIGN: leave the fixed Setup chrome behind — main window is 1280 x 800, resizable.
         Kandoo.App.WinUI.WindowChrome.ApplyMainChrome();
 #endif
-        Application.Current!.MainPage = new NavigationPage(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
-    }
-
-    private async Task WaitForHubAsync(TimeSpan timeout)
-    {
-        var deadline = DateTimeOffset.UtcNow.Add(timeout);
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            try
-            {
-                using var health = await _http.GetAsync("/health");
-                if (health.IsSuccessStatusCode)
-                {
-                    return;
-                }
-            }
-            catch
-            {
-                // Hub not yet available; keep waiting.
-            }
-            await Task.Delay(500);
-        }
-        throw new InvalidOperationException("سرویس هاب در زمان انتظار در دسترس نشد.");
+        // PM 2026-12-05 finding (الف): do NOT pass the Persian window title here — it overwrote
+        // the pinned ASCII «Kandoo» caption on the Main window (owner order 2026-12-03: the
+        // Persian caption rendered as «?» in the Win11 taskbar hover preview) and read as a
+        // duplicate shell title next to the platform back chevron. The caption stays «Kandoo»;
+        // the in-app brand text lives inside the pages.
+        Application.Current!.MainPage = KandooNavigation.Create(new MainPage(_shopProfile ?? new LocalUserProfile(AppUserRole.Store), _profiles));
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)
@@ -529,26 +522,22 @@ public partial class SetupWizardPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyStatusLabel.Text = "گزارش کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
+            CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
-    /// <summary>Stops the Hub process started by a previous run of this setup, if any.</summary>
+    /// <summary>Stops the Hub started by a previous attempt of this setup, if any.</summary>
     private void StopPreviousHub()
     {
-        if (_hubProcess is not null && !_hubProcess.HasExited)
+        try
         {
-            try
-            {
-                _hubProcess.Kill();
-                _hubProcess.WaitForExit(5000);
-            }
-            catch
-            {
-                // Best-effort kill; if the process is already gone, that is fine.
-            }
+            _hubProcess?.Stop();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Best-effort stop; if the process is already gone, that is fine.
         }
 
         _hubProcess = null;
@@ -570,16 +559,6 @@ public partial class SetupWizardPage : ContentPage
         }
 #endif
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo");
-    }
-
-    /// <summary>Returns a free TCP port on localhost.</summary>
-    private static int GetFreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     /// <summary>Persists the chosen Hub base URL so Kandoo.App can read it.</summary>

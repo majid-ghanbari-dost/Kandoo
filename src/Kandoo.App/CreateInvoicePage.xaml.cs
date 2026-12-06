@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class CreateInvoicePage : ContentPage
@@ -13,6 +15,7 @@ public partial class CreateInvoicePage : ContentPage
     {
         _settings = settings;
         InitializeComponent();
+        KandooTopBar.Attach(this);
         CreateButton.IsEnabled = _settings is not null;
         StatusLabel.Text = _settings is null
             ? "تنظیمات هاب لازم است."
@@ -57,7 +60,7 @@ public partial class CreateInvoicePage : ContentPage
         var label = new Label
         {
             Text = $"{ProductIdEntry.Text} × {quantity} = {item.TotalDisplay}",
-            Style = Resources["BodyStyle"] as Style
+            Style = KandooStyles.Find(this, "BodyStyle")
         };
         ItemsList.Add(label);
 
@@ -118,6 +121,7 @@ public partial class CreateInvoicePage : ContentPage
             }
 
             // Navigate back with result
+            LocalInvoiceHistory.MarkIssued();
             await Navigation.PopAsync();
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -138,9 +142,9 @@ public partial class CreateInvoicePage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyStatusLabel.Text = "گزارش کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
+            CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

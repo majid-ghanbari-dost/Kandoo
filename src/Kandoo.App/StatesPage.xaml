@@ -28,8 +28,8 @@
                        Text="حالت‌های خالی و خطا" />
 
                 <Label x:Name="ProbeStatusLabel"
-                       Style="{StaticResource ThemedCaptionStyle}"
-                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                        IsVisible="False" />
 
                 <!-- Card 1: Empty state matching States.dc.html -->
@@ -42,12 +42,12 @@
                                          HorizontalOptions="Center">
                         <Label FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="همه‌چیز بررسی شده است"
                                HorizontalTextAlignment="Center" />
                         <Label FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="15"
-                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                Text="فاکتوری منتظر تأیید نیست."
                                HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
@@ -56,17 +56,17 @@
                 <!-- Card 2: Hub disconnected matching States.dc.html -->
                 <Border x:Name="HubDownCard"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                        Stroke="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
+                        Stroke="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                         StrokeThickness="2"
                         Padding="20">
                     <VerticalStackLayout Spacing="10">
                         <Label FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
-                               TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                Text="ارتباط با هاب قطع است" />
                         <Label FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="فاکتورهای جدید در صف می‌مانند و پس از اتصال دوباره ارسال می‌شوند. چیزی از دست نمی‌رود." />
                         <Button x:Name="RetryButton"
                                 Style="{StaticResource ThemedSecondaryButtonStyle}"
@@ -83,17 +83,17 @@
                 <!-- Card 3: Unexpected error matching States.dc.html -->
                 <Border x:Name="CrashErrorCard"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                        Stroke="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
+                        Stroke="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                         StrokeThickness="2"
                         Padding="20">
                     <VerticalStackLayout Spacing="10">
                         <Label FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
-                               TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                Text="خطای غیرمنتظره" />
                         <Label FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="برنامه با مشکل مواجه شد. گزارش خطا را کپی و برای پشتیبانی بفرستید." />
                         <Button x:Name="CopyReportButton"
                                 Style="{StaticResource ThemedSecondaryButtonStyle}"

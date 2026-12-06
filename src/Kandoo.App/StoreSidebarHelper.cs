@@ -5,6 +5,7 @@ namespace Kandoo.App;
 public enum StoreSidebarSection
 {
     None,
+    Home,
     Review,
     Invoices,
     Products,
@@ -61,6 +62,8 @@ internal static class StoreSidebarHelper
         ArgumentNullException.ThrowIfNull(sidebarContainer);
         ArgumentNullException.ThrowIfNull(settingsAccessor);
 
+        KandooTopBar.Attach(hostPage, isSectionPage: true);
+
         sidebarContainer.Children.Clear();
         sidebarContainer.BackgroundColor = Ink;
         sidebarContainer.WidthRequest = 220;
@@ -76,8 +79,11 @@ internal static class StoreSidebarHelper
             Margin = new Thickness(4, 0, 4, 16)
         });
 
+        // PO 2026-12-01 Stage-2 §6: nav carries «خانه» (back to the store workspace),
+        // and Active vs Hover must be visually distinct.
         var items = new (StoreSidebarSection Section, string Label)[]
         {
+            (StoreSidebarSection.Home, "خانه"),
             (StoreSidebarSection.Review, "صف بازبینی"),
             (StoreSidebarSection.Invoices, "فاکتورها"),
             (StoreSidebarSection.Products, "کالاها"),
@@ -89,24 +95,92 @@ internal static class StoreSidebarHelper
             (StoreSidebarSection.Settings, "تنظیمات"),
         };
 
+        var hoverFill = Color.FromArgb("#3B2F22");
         foreach (var (section, label) in items)
         {
+            var isHome = section == StoreSidebarSection.Home;
+            // Home is a real section: on the workspace root it is the highlighted rail item
+            // (the root hosts the review-queue summary), so the active state is not
+            // reserved for non-Home sections anymore.
             var isActive = section == activeSection;
-            var navButton = new Button
+
+            // Accessibility fix (PO 2026-12-02 closure order §5): the rail item must be a REAL
+            // Button. A Border+TapGestureRecognizer exposes no UIA automation peer, so screen
+            // readers, keyboards and UI Automation could never invoke the rail; the resting
+            // visual is unchanged (same colors, typography, padding, 8px corners).
+            var item = new Button
             {
                 Text = label,
                 FontFamily = isActive ? "Vazirmatn-Bold" : "Vazirmatn",
                 FontSize = 15,
-                BackgroundColor = isActive ? Honey : Colors.Transparent,
                 TextColor = isActive ? Ink : Cream,
+                BackgroundColor = isActive ? Honey : Colors.Transparent,
+                BorderWidth = 0,
                 CornerRadius = 8,
+                Padding = new Thickness(12, 10),
+                MinimumWidthRequest = 0,
                 MinimumHeightRequest = 44,
-                Padding = new Thickness(12, 8),
-                HorizontalOptions = LayoutOptions.Fill
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Center,
+                LineBreakMode = LineBreakMode.NoWrap
             };
-            SemanticProperties.SetDescription(navButton, $"رفتن به {label}");
-            navButton.Clicked += async (_, _) =>
+#if WINDOWS
+            // WinUI buttons center their content and this MAUI version has no Button text
+            // alignment API; the board rail is start-aligned (right in RTL), so align the
+            // native content once the handler exists.
+            item.HandlerChanged += (_, _) =>
             {
+                if (item.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Button nativeButton)
+                {
+                    nativeButton.HorizontalContentAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Right;
+                }
+            };
+#endif
+            SemanticProperties.SetDescription(item, isHome ? "رفتن به خانهٔ فروشگاه" : $"رفتن به {label}");
+
+            void SetHover(bool hovering)
+            {
+                if (isActive)
+                {
+                    return;
+                }
+
+                item.BackgroundColor = hovering ? hoverFill : Colors.Transparent;
+                item.TextColor = Cream;
+            }
+
+            var pointer = new PointerGestureRecognizer();
+            pointer.PointerEntered += (_, _) => SetHover(true);
+            pointer.PointerExited += (_, _) => SetHover(false);
+            item.GestureRecognizers.Add(pointer);
+
+            item.Clicked += async (_, _) =>
+            {
+                if (isHome)
+                {
+                    try
+                    {
+                        // Stage-2 evidence: the installed app must show WHY a Home tap did or
+                        // did not reach the workspace root (a silent no-op here failed the
+                        // evidence pass with zero diagnostics).
+                        var stackCount = hostPage.Navigation?.NavigationStack?.Count ?? 0;
+                        AppCrashReports.Log?.Write("INFO", "Sidebar", $"home clicked, stackCount={stackCount}");
+                        if (stackCount > 1)
+                        {
+                            await hostPage.Navigation.PopToRootAsync();
+                            AppCrashReports.Log?.Write("INFO", "Sidebar",
+                                $"home PopToRoot done, stackCount={hostPage.Navigation?.NavigationStack?.Count ?? 0}");
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"sidebar home failed: {exception.Message}");
+                        AppCrashReports.Log?.Error("Sidebar", "home PopToRoot failed", exception);
+                    }
+
+                    return;
+                }
+
                 if (section == activeSection)
                 {
                     return;
@@ -114,7 +188,7 @@ internal static class StoreSidebarHelper
 
                 await NavigateAsync(hostPage, section, settingsAccessor());
             };
-            sidebarContainer.Add(navButton);
+            sidebarContainer.Add(item);
         }
 
 #if ANDROID
@@ -141,11 +215,8 @@ internal static class StoreSidebarHelper
         var settings = HubConnectionResolver.Resolve(rawSettings) ?? rawSettings;
         Page? destination = target switch
         {
-            StoreSidebarSection.Review => new ReviewQueuePage(
-                new ReviewQueueCoordinator(
-                    new FakeReviewQueueDataSource(),
-                    s => new HubReviewQueueDataSource(CreateHubHttpClient(), s)),
-                settings),
+            StoreSidebarSection.Home => null,
+            StoreSidebarSection.Review => CreateReviewPage(settings),
             StoreSidebarSection.Invoices => new InvoicesListPage(settings),
             StoreSidebarSection.Products => new ProductsPage(settings),
             StoreSidebarSection.Customers => new CustomersPage(settings),
@@ -157,10 +228,27 @@ internal static class StoreSidebarHelper
 
         if (destination is null)
         {
-            await current.DisplayAlert("حسابداری", "صفحهٔ حسابداری مدیریتی در حال آماده‌سازی است.", "متوجه شدم");
+            await KandooDialog.ShowAsync(current, "کندو", "این بخش هنوز در دسترس نیست.", "متوجه شدم");
             return;
         }
 
         await current.Navigation.PushAsync(destination);
+        AppCrashReports.LogNote("Sidebar", $"pushed {destination.GetType().Name}");
+    }
+
+    private static ReviewQueuePage CreateReviewPage(HubConnectionSettings? settings)
+    {
+        // PO 2026-12-03: «صف بازبینی» must open the SAME page from every rail entry. Respect
+        // the persisted demo/real choice exactly like the workspace root (MainPage) does, so
+        // the queue never silently switches data sources depending on the entry path.
+        var coordinator = new ReviewQueueCoordinator(
+            new FakeReviewQueueDataSource(),
+            s => new HubReviewQueueDataSource(CreateHubHttpClient(), s));
+        if (ReviewModeStore.ShouldRunReal())
+        {
+            coordinator.UseReal();
+        }
+
+        return new ReviewQueuePage(coordinator, settings);
     }
 }

@@ -130,7 +130,8 @@ internal static class AndroidStorePhoneChrome
             ColumnDefinitions =
             {
                 new ColumnDefinition(GridLength.Auto),
-                new ColumnDefinition(GridLength.Star)
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
             },
             ColumnSpacing = 10
         };
@@ -161,6 +162,8 @@ internal static class AndroidStorePhoneChrome
         };
         header.Add(backButton, 0, 0);
         header.Add(titleLabel, 1, 0);
+        // PO 2026-12-01 Stage-2 §4: fixed-position theme toggle at the far end of every page.
+        header.Add(BuildHeaderThemeToggle(), 2, 0);
 
         var root = new Grid
         {
@@ -175,6 +178,29 @@ internal static class AndroidStorePhoneChrome
         root.Add(body, 0, 1);
         root.Add(CreateBottomNavigation(host, settingsAccessor, activeTab), 0, 2);
         return root;
+    }
+
+    /// <summary>Moon/Sun toggle bound to the persisted app theme (Stage-2 PO 2026-12-01 §4).</summary>
+    private static Button BuildHeaderThemeToggle()
+    {
+        var toggle = new Button
+        {
+            Text = KandooTheme.Current() == AppTheme.Dark ? "☀️" : "🌙",
+            FontSize = 20,
+            WidthRequest = 44,
+            HeightRequest = 44,
+            Padding = 0,
+            BackgroundColor = Colors.Transparent,
+            TextColor = StoreSidebarHelper.Cream
+        };
+        SemanticProperties.SetDescription(toggle, "تغییر تم روشن/تاریک");
+        toggle.Clicked += (_, _) =>
+        {
+            var next = KandooTheme.Toggle();
+            toggle.Text = next == AppTheme.Dark ? "☀️" : "🌙";
+            KandooTopBar.RefreshAll();
+        };
+        return toggle;
     }
 
     private static ReviewQueuePage CreateReviewPage(HubConnectionSettings? settings) =>

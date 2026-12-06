@@ -32,8 +32,8 @@
                 </Grid>
 
                 <Label x:Name="StatusLabel"
-                       Style="{StaticResource ThemedCaptionStyle}"
-                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
 
                 <!-- Summary card matching Receivables.dc.html -->
                 <Border x:Name="SummaryCard"
@@ -45,16 +45,16 @@
                         <Label Text="جمع طلب"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
-                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                         <Label x:Name="TotalReceivablesLabel"
                                Text="۰ ریال"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="30"
-                               TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
                         <Label x:Name="ReceivablesSubNoteLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="13"
-                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -67,12 +67,12 @@
                     <VerticalStackLayout Spacing="0">
                         <Grid ColumnDefinitions="2*,130,140,140,120"
                               Padding="16,12"
-                             >
-                            <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
-                            <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
-                            <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
-                            <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
-                            <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                              BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                            <Label Grid.Column="0" Text="مشتری" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="2" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="3" Text="قدیمی‌ترین فاکتور" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="4" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                         </Grid>
                         <VerticalStackLayout x:Name="ReceivableItems" Spacing="0" />
                     </VerticalStackLayout>
@@ -88,17 +88,20 @@
                     <VerticalStackLayout Spacing="10"
                                          HorizontalOptions="Center">
                         <Label x:Name="EmptyTitleLabel"
-                               Style="{StaticResource ThemedSectionTitleStyle}"
+                               Style="{StaticResource SectionTitleStyle}"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                Text="طلب باز از مشتری‌ها وجود ندارد"
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptySubtitleLabel"
-                               Style="{StaticResource ThemedBodyStyle}"
-                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
+                               Style="{StaticResource BodyStyle}"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                Text="همهٔ فاکتورهای صادرشده تسویه شده‌اند."
                                HorizontalTextAlignment="Center" />
                         <Label x:Name="EmptyErrorLabel"
-                               Style="{StaticResource ThemedCaptionStyle}"
-                               TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
+                               Style="{StaticResource CaptionStyle}"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                HorizontalTextAlignment="Center"
                                MaxLines="4" />
                         <HorizontalStackLayout Spacing="10"

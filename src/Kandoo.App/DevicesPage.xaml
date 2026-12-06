@@ -32,8 +32,8 @@
                 </Grid>
 
                 <Label x:Name="StatusLabel"
-                       Style="{StaticResource ThemedCaptionStyle}"
-                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
 
                 <!-- Card 1: Add phone / pairing grant matching Devices.dc.html -->
                 <Border x:Name="AddPhoneCard"
@@ -45,7 +45,7 @@
                         <Label Text="افزودن گوشی"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
 
                         <Grid ColumnDefinitions="*,Auto"
                               ColumnSpacing="14">
@@ -53,15 +53,15 @@
                                 <Label Text="سطح دسترسی"
                                        FontFamily="{StaticResource FontFamilyBold}"
                                        FontSize="14"
-                                       TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                 <Border x:Name="RolePickerBorder"
-                                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                                        Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}"
+                                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                        Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                                         StrokeThickness="1"
                                         Padding="8,0">
                                     <Picker x:Name="RolePicker"
-                                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                                            TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                             FontFamily="{StaticResource FontFamilyRegular}"
                                             FontSize="15"
                                             MinimumHeightRequest="44">
@@ -92,16 +92,16 @@
                             <Label Text="نشانی شبکه محلی هاب برای گوشی (HTTPS غیر از localhost)"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13"
-                                   TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}" />
+                                   TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             <Border x:Name="LanEndpointBorder"
-                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkFieldBorder}}"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                                     StrokeThickness="1"
                                     Padding="8,0">
                                 <Entry x:Name="LanEndpointEntry"
                                        FlowDirection="LeftToRight"
-                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                                       TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                        PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                        FontFamily="{StaticResource FontFamilyRegular}"
                                        FontSize="15"
@@ -129,13 +129,13 @@
                                            Text="—"
                                            FontFamily="{StaticResource FontFamilyBold}"
                                            FontSize="22"
-                                           TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                            VerticalOptions="Center" />
                                     <Label x:Name="PairingExpiryNoteLabel"
                                            Text="فقط برای مدت کوتاه معتبر است."
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="14"
-                                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
+                                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                            VerticalOptions="Center" />
                                 </HorizontalStackLayout>
 
@@ -146,7 +146,7 @@
                                         FontFamily="{StaticResource FontFamilyBold}"
                                         FontSize="13"
                                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
-                                        TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                         CornerRadius="8"
                                         MinimumHeightRequest="38"
                                         Padding="12,4"
@@ -166,7 +166,7 @@
                         <Label Text="دستگاه‌های متصل"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
-                               TextColor="{AppThemeBinding Light=#2B1D0E, Dark={StaticResource DarkText}}" />
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         <VerticalStackLayout x:Name="DeviceItems"
                                              Spacing="10" />
 
@@ -180,17 +180,20 @@
                             <VerticalStackLayout Spacing="8"
                                                  HorizontalOptions="Center">
                                 <Label x:Name="EmptyTitleLabel"
-                                       Style="{StaticResource ThemedSectionTitleStyle}"
+                                       Style="{StaticResource SectionTitleStyle}"
+                                       FontFamily="{StaticResource FontFamilyBold}"
+                                       FontSize="18"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                        Text="دستگاه متصلی یافت نشد"
                                        HorizontalTextAlignment="Center" />
                                 <Label x:Name="EmptySubtitleLabel"
-                                       Style="{StaticResource ThemedBodyStyle}"
-                                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMutedDeep}}"
+                                       Style="{StaticResource BodyStyle}"
+                                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
                                        Text="با صدور کد جفت‌سازی در بالا، گوشی فروشنده یا اپراتور را متصل کنید."
                                        HorizontalTextAlignment="Center" />
                                 <Label x:Name="EmptyErrorLabel"
-                                       Style="{StaticResource ThemedCaptionStyle}"
-                                       TextColor="{AppThemeBinding Light=#9A3B0A, Dark={StaticResource DarkReview}}"
+                                       Style="{StaticResource CaptionStyle}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
                                        HorizontalTextAlignment="Center"
                                        MaxLines="4" />
                                 <HorizontalStackLayout Spacing="10"

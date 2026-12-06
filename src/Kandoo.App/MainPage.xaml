@@ -3,381 +3,189 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.MainPage"
              Title="فاکتور دیجیتال کندو"
-             Style="{StaticResource PageStyle}"
-             BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark=#1F1710}">
-    <!-- Owner round 8 (DEF-04/DEF-06): every text is themed on the #111 ladder (the shared light-only
-         styles made the dashboard unreadable in dark mode), and the action list is a compact tile grid
-         instead of full-width buttons. Behaviour is unchanged: same x:Name set, same handlers. -->
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="StoreTheme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </ContentPage.Resources>
+             Style="{StaticResource PageStyle}">
+    <!-- PO executive order 2026-12-01 (§4): this page is the STORE WORKSPACE
+         (docs/design/Review.dc.html) — 220 px ink rail on the RIGHT (RTL), 32 px content
+         padding, one page title, the pending-review invoice queue with contextual actions.
+         Raw Hub settings, tokens and data-mode toggles do NOT live here anymore; they are
+         in «عیب‌یابی و ابزار توسعه‌دهنده» on the Settings page (nothing was deleted). -->
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
 
-    <Grid RowDefinitions="Auto,*">
-        <Label x:Name="DemoBanner"
-               Grid.Row="0"
-               Style="{StaticResource ThemedBannerStyle}"
-               Text="داده نمایشی — این اطلاعات واقعی نیست"
-               SemanticProperties.Description="هشدار دائمی داده نمایشی" />
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout x:Name="DashboardRoot"
-                                 Padding="24"
-                                 Spacing="16"
-                                 MaximumWidthRequest="1080"
-                                 HorizontalOptions="Center">
-                <!-- ===== Header: brand mark + title + role/version captions ===== -->
-                <Grid ColumnDefinitions="Auto,*"
-                      ColumnSpacing="16">
-                    <Image Grid.Column="0"
-                           Source="kandoo_logo.png"
-                           WidthRequest="56"
-                           HeightRequest="56"
-                           VerticalOptions="Center"
-                           SemanticProperties.Description="نشان کندو" />
-                    <VerticalStackLayout Grid.Column="1"
-                                         Spacing="2"
-                                         VerticalOptions="Center">
-                        <Label Style="{StaticResource ThemedTitleStyle}"
-                               FontSize="24"
-                               Text="فاکتور دیجیتال کندو" />
-                        <Label x:Name="AndroidAppVersionLabel"
-                               Style="{StaticResource ThemedMutedCaptionStyle}"
-                               IsVisible="False"
-                               SemanticProperties.Description="نسخهٔ برنامه" />
-                        <Label x:Name="RoleLabel"
-                               Style="{StaticResource ThemedMutedCaptionStyle}" />
-                    </VerticalStackLayout>
-                </Grid>
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="32"
+                                 Spacing="20"
+                                 MaximumWidthRequest="1200">
 
-                <VerticalStackLayout x:Name="StoreWorkspace"
-                                     Spacing="16">
-                    <!-- ===== Primary work: two compact tiles per row ===== -->
-                    <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                           FontSize="16"
-                           Text="کارهای اصلی" />
-                    <Grid ColumnDefinitions="*,*"
-                          RowDefinitions="Auto,Auto"
-                          ColumnSpacing="12"
-                          RowSpacing="12">
-                        <Button Grid.Row="0"
-                                Grid.Column="0"
-                                x:Name="CreateInvoiceButton"
-                                Style="{StaticResource ThemedAccentTileButtonStyle}"
-                                Text="ساخت فاکتور"
-                                Clicked="OnCreateInvoiceClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="ساخت فاکتور جدید" />
-                        <Button Grid.Row="0"
-                                Grid.Column="1"
-                                x:Name="ReviewQueueButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="صف بازبینی"
-                                Clicked="OnReviewQueueClicked"
-                                SemanticProperties.Description="صفحهٔ کامل صف بازبینی با اصلاح و صدور" />
-                        <Button Grid.Row="1"
-                                Grid.Column="0"
-                                x:Name="ProductsButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="فهرست کالاها"
-                                Clicked="OnProductsClicked"
-                                SemanticProperties.Description="نمایش فهرست کالا از هاب واقعی" />
-                        <Button Grid.Row="1"
-                                Grid.Column="1"
-                                x:Name="LoadButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="بارگذاری صف"
-                                Clicked="OnLoadClicked"
-                                SemanticProperties.Description="بارگذاری صف بررسی" />
-                    </Grid>
+                <!-- Honest demo indicator (only when demo data is actually shown) -->
+                <Label x:Name="DemoBanner"
+                       Style="{StaticResource DemoBannerStyle}"
+                       Text="داده نمایشی — این اطلاعات واقعی نیست"
+                       IsVisible="False"
+                       SemanticProperties.Description="هشدار داده نمایشی" />
 
-                    <!-- ===== Status panel ===== -->
-                    <Border x:Name="StatusPanel"
-                            Style="{StaticResource ThemedPanelStyle}">
-                        <VerticalStackLayout Spacing="8">
-                            <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                                   FontSize="16"
-                                   Text="وضعیت" />
-                            <Label x:Name="StatusLabel"
-                                   Style="{StaticResource ThemedBodyStyle}"
-                                   Text="آماده" />
-                            <Label x:Name="ModeLabel"
-                                   Style="{StaticResource ThemedMutedCaptionStyle}" />
-                            <Button x:Name="CopyReportButton"
-                                    Style="{StaticResource ThemedTileButtonStyle}"
-                                    Text="کپی گزارش خطا"
-                                    Clicked="OnCopyReportClicked"
-                                    IsVisible="False"
-                                    SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
-                            <Label x:Name="CopyStatusLabel"
-                                   Style="{StaticResource ThemedMutedCaptionStyle}" />
-                        </VerticalStackLayout>
-                    </Border>
+                <!-- Page header (board Review.dc.html) -->
+                <Label Style="{StaticResource TitleStyle}"
+                       Text="فاکتورهای منتظر تأیید" />
+                <Label Style="{StaticResource BodyStyle}"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
+                       Text="کندو در این فاکتورها مطمئن نبود. بررسی کنید و بفرستید." />
 
-                    <!-- ===== Data source panel ===== -->
-                    <Border x:Name="DataSourcePanel"
-                            Style="{StaticResource ThemedPanelStyle}">
-                        <VerticalStackLayout Spacing="12">
-                            <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                                   FontSize="16"
-                                   Text="منبع داده" />
-                            <Grid ColumnDefinitions="*,*"
-                                  ColumnSpacing="12">
-                                <Button Grid.Column="0"
-                                        x:Name="FakeModeButton"
-                                        Style="{StaticResource ThemedTileButtonStyle}"
-                                        Text="داده نمایشی"
-                                        Clicked="OnFakeModeClicked"
-                                        SemanticProperties.Description="انتخاب داده نمایشی" />
-                                <Button Grid.Column="1"
-                                        x:Name="RealModeButton"
-                                        Style="{StaticResource ThemedTileButtonStyle}"
-                                        Text="داده واقعی Hub"
-                                        Clicked="OnRealModeClicked"
-                                        SemanticProperties.Description="انتخاب داده واقعی هاب" />
-                            </Grid>
+                <Label x:Name="AndroidAppVersionLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       IsVisible="False"
+                       SemanticProperties.Description="نسخهٔ برنامه" />
 
-                            <VerticalStackLayout x:Name="RealSettings"
-                                                 Style="{StaticResource RowStackStyle}">
-                                <Label Style="{StaticResource ThemedMutedCaptionStyle}"
-                                       Text="تنظیمات اتصال Hub" />
-                                <Entry x:Name="HubBaseUrlEntry"
-                                       Style="{StaticResource ThemedInputStyle}"
-                                       Placeholder="نشانی Hub، مانند https://hub.lan"
-                                       Keyboard="Url"
-                                       SemanticProperties.Description="نشانی پایه هاب" />
-                                <Entry x:Name="StoreIdEntry"
-                                       Style="{StaticResource ThemedInputStyle}"
-                                       Placeholder="شناسه فروشگاه"
-                                       SemanticProperties.Description="شناسه فروشگاه هاب" />
-                                <Entry x:Name="SessionTokenEntry"
-                                       Style="{StaticResource ThemedInputStyle}"
-                                       Placeholder="نشست دستگاه"
-                                       IsPassword="True"
-                                       SemanticProperties.Description="رمز نشست دستگاه" />
-                            </VerticalStackLayout>
+                <!-- Pending-review queue (board): invoice cards with contextual actions -->
+                <VerticalStackLayout x:Name="QueueItems"
+                                     Spacing="16" />
 
-                            <VerticalStackLayout x:Name="PairingSection"
-                                                 Style="{StaticResource RowStackStyle}"
-                                                 IsVisible="False">
-                                <Label Style="{StaticResource ThemedMutedCaptionStyle}"
-                                       Text="اتصال به فروشگاه" />
-                                <Label Style="{StaticResource ThemedMutedCaptionStyle}"
-                                       Text="کد جفت‌سازی را از صفحهٔ دستگاه‌ها در ویندوز مرکزی فروشگاه دریافت کنید. فعلاً محتوای کامل QR را جای‌گذاری کنید؛ این کد یک‌بارمصرف است و اتصال با Hub واقعی انجام می‌شود." />
-                                <Entry x:Name="PairingLabelEntry"
-                                       Style="{StaticResource ThemedInputStyle}"
-                                       Text="گوشی فروشگاه"
-                                       Placeholder="نام این دستگاه"
-                                       SemanticProperties.Description="نامی برای شناسایی این گوشی فروشگاه" />
-                                <Editor x:Name="PairingCodeEntry"
-                                        Style="{StaticResource ThemedPairingInputStyle}"
-                                        Placeholder="محتوای کد QR جفت‌سازی"
-                                        AutoSize="TextChanges"
-                                        SemanticProperties.Description="محتوای کد کیوآر یک‌بارمصرف فروشگاه" />
-                                <Button x:Name="PairButton"
-                                        Style="{StaticResource ThemedAccentTileButtonStyle}"
-                                        Text="اتصال به فروشگاه"
-                                        Clicked="OnPairClicked"
-                                        SemanticProperties.Description="اتصال امن این گوشی به فروشگاه با کد یک‌بارمصرف" />
-                                <Label x:Name="PairingStatusLabel"
-                                       Style="{StaticResource ThemedBodyStyle}"
-                                       Text="کد جفت‌سازی را وارد کنید." />
-                            </VerticalStackLayout>
-
-                            <VerticalStackLayout x:Name="DevicesSection"
-                                                 Style="{StaticResource RowStackStyle}"
-                                                 IsVisible="False">
-                                <Label Style="{StaticResource ThemedMutedCaptionStyle}"
-                                       Text="دستگاه‌ها — مالک Windows" />
-                                <Button x:Name="LoadDevicesButton"
-                                        Style="{StaticResource ThemedTileButtonStyle}"
-                                        Text="بارگذاری دستگاه‌ها"
-                                        Clicked="OnLoadDevicesClicked"
-                                        SemanticProperties.Description="بارگذاری فهرست دستگاه‌ها با نشست مالک" />
-                                <Label x:Name="DevicesStatusLabel"
-                                       Style="{StaticResource ThemedMutedCaptionStyle}"
-                                       Text="نشست مالک لازم است." />
-                                <VerticalStackLayout x:Name="DeviceItems"
-                                                     Style="{StaticResource RowStackStyle}">
-                                    <BindableLayout.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Style="{StaticResource ThemedCardStyle}">
-                                                <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                                                    <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                                                           FontSize="16"
-                                                           Text="{Binding Label}" />
-                                                    <Label Style="{StaticResource ThemedBodyStyle}"
-                                                           Text="{Binding DetailsDisplay}" />
-                                                    <Label Style="{StaticResource ThemedDeviceIdStyle}"
-                                                           Text="{Binding DeviceIdDisplay}" />
-                                                    <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
-                                                        <Button Style="{StaticResource ThemedTileButtonStyle}"
-                                                                Text="SELLER"
-                                                                CommandParameter="{Binding DeviceId}"
-                                                                IsEnabled="{Binding CanAdminister}"
-                                                                Clicked="OnSellerClicked"
-                                                                SemanticProperties.Description="تغییر سطح دستگاه به فروشنده" />
-                                                        <Button Style="{StaticResource ThemedTileButtonStyle}"
-                                                                Text="OPERATOR"
-                                                                CommandParameter="{Binding DeviceId}"
-                                                                IsEnabled="{Binding CanAdminister}"
-                                                                Clicked="OnOperatorClicked"
-                                                                SemanticProperties.Description="تغییر سطح دستگاه به اپراتور" />
-                                                        <Button Style="{StaticResource ThemedTileButtonStyle}"
-                                                                Text="MANAGER"
-                                                                CommandParameter="{Binding DeviceId}"
-                                                                IsEnabled="{Binding CanAdminister}"
-                                                                Clicked="OnManagerClicked"
-                                                                SemanticProperties.Description="تغییر سطح دستگاه به مدیر" />
-                                                        <Button Style="{StaticResource ThemedDangerTileButtonStyle}"
-                                                                Text="لغو دستگاه"
-                                                                CommandParameter="{Binding DeviceId}"
-                                                                IsEnabled="{Binding CanAdminister}"
-                                                                Clicked="OnRevokeClicked"
-                                                                SemanticProperties.Description="لغو دستگاه همراه" />
-                                                    </HorizontalStackLayout>
-                                                </VerticalStackLayout>
-                                            </Border>
-                                        </DataTemplate>
-                                    </BindableLayout.ItemTemplate>
-                                </VerticalStackLayout>
-                            </VerticalStackLayout>
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!-- ===== Quick access: three compact tiles per row ===== -->
-                    <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                           FontSize="16"
-                           Text="دسترسی سریع" />
-                    <Grid ColumnDefinitions="*,*,*"
-                          RowDefinitions="Auto,Auto,Auto"
-                          ColumnSpacing="12"
-                          RowSpacing="12">
-                        <Button Grid.Row="0"
-                                Grid.Column="0"
-                                x:Name="ProductEditorButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="ویرایش محصول"
-                                Clicked="OnProductEditorClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="ساخت یا ویرایش محصول" />
-                        <Button Grid.Row="0"
-                                Grid.Column="1"
-                                x:Name="CustomersButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="مشتریان"
-                                Clicked="OnCustomersClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="فهرست مشتریان" />
-                        <Button Grid.Row="0"
-                                Grid.Column="2"
-                                x:Name="InvoicesButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="فاکتورها"
-                                Clicked="OnInvoicesClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="فهرست فاکتورها" />
-                        <Button Grid.Row="1"
-                                Grid.Column="0"
-                                x:Name="ReturnsButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="برگشت‌ها"
-                                Clicked="OnReturnsClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="صف برگشت کالاها" />
-                        <Button Grid.Row="1"
-                                Grid.Column="1"
-                                x:Name="DevicesButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="دستگاه‌ها"
-                                Clicked="OnDevicesClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="مدیریت دستگاه‌ها و دسترسی" />
-                        <Button Grid.Row="1"
-                                Grid.Column="2"
-                                x:Name="SettingsButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="تنظیمات"
-                                Clicked="OnSettingsClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="تنظیمات برنامه" />
-                        <Button Grid.Row="2"
-                                Grid.Column="0"
-                                x:Name="StatesButton"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="حالت‌ها و خطاها"
-                                Clicked="OnStatesClicked"
-                                IsEnabled="False"
-                                SemanticProperties.Description="نمایش حالت‌های خالی و خطا" />
-                    </Grid>
-
-                    <!-- ===== Queue ===== -->
-                    <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                           FontSize="16"
-                           Text="فاکتورها" />
-                    <VerticalStackLayout x:Name="QueueItems"
-                                         Style="{StaticResource RowStackStyle}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource ThemedCardStyle}">
-                                    <VerticalStackLayout Style="{StaticResource RowStackStyle}">
-                                        <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                                               FontSize="16"
-                                               Text="{Binding InvoiceNumber}" />
-                                        <Label Style="{StaticResource ThemedMutedCaptionStyle}"
-                                               Text="{Binding JalaliDate}" />
-                                        <Label Style="{StaticResource ThemedBodyStyle}"
-                                               Text="{Binding QueueStatus}" />
-                                        <Label Style="{StaticResource ThemedAmountStyle}"
-                                               Text="{Binding AmountDisplay}" />
-                                    </VerticalStackLayout>
-                                </Border>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-
-                    <!-- ===== Account / settings actions ===== -->
-                    <Grid ColumnDefinitions="*,*"
-                          ColumnSpacing="12">
-                        <Button Grid.Column="0"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="تنظیمات نقش"
-                                Clicked="OnRoleSettingsClicked"
-                                SemanticProperties.Description="تغییر نقش فروشگاه یا مشتری" />
-                        <Button Grid.Column="1"
-                                Style="{StaticResource ThemedTileButtonStyle}"
-                                Text="گزارش آخرین خطا"
-                                Clicked="OnCrashReportClicked"
-                                SemanticProperties.Description="نمایش و کپی آخرین گزارش خطای برنامه" />
-                    </Grid>
+                <!-- Empty / unreachable state -->
+                <VerticalStackLayout x:Name="EmptyState"
+                                     IsVisible="False"
+                                     HorizontalOptions="Center"
+                                     VerticalOptions="Center"
+                                     Spacing="12"
+                                     Padding="24">
+                    <Label x:Name="EmptyTitleLabel"
+                           Style="{StaticResource SectionTitleStyle}"
+                           Text="هیچ فاکتور منتظری نیست"
+                           SemanticProperties.Description="هیچ فاکتور منتظری نیست"
+                           HorizontalTextAlignment="Center" />
+                    <Label x:Name="EmptySubtitleLabel"
+                           Style="{StaticResource BodyStyle}"
+                           Text="همهٔ فاکتورها بررسی و ارسال شده‌اند."
+                           HorizontalTextAlignment="Center" />
+                    <Button x:Name="RetryButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Text="تلاش دوباره"
+                            Clicked="OnRetryClicked"
+                            HorizontalOptions="Center"
+                            IsVisible="False"
+                            SemanticProperties.Description="تلاش دوباره برای بارگذاری صف بازبینی" />
+                    <Button x:Name="CreateFirstInvoiceButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Text="ساخت فاکتور"
+                            Clicked="OnCreateInvoiceClicked"
+                            HorizontalOptions="Center"
+                            IsVisible="False"
+                            SemanticProperties.Description="ساخت اولین فاکتور فروشگاه" />
                 </VerticalStackLayout>
 
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       IsVisible="False" />
+
+                <!-- Compact quick actions — deliberately small, start-aligned, wrapping
+                     (DEF-06: no page-filling giant buttons). Everything here stays reachable
+                     via the rail too. -->
+                <Label Style="{StaticResource SectionTitleStyle}"
+                       Text="عملیات سریع" />
+                <FlexLayout Wrap="Wrap"
+                            Direction="Row"
+                            AlignItems="Center"
+                            JustifyContent="Start"
+                            AlignContent="Start">
+                    <Button x:Name="CreateInvoiceButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="ساخت فاکتور"
+                            Clicked="OnCreateInvoiceClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="ساخت فاکتور جدید" />
+                    <Button x:Name="ProductEditorButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="ویرایش محصول"
+                            Clicked="OnProductEditorClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="ساخت یا ویرایش محصول" />
+                    <Button x:Name="CustomersButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="مشتریان"
+                            Clicked="OnCustomersClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="فهرست مشتریان" />
+                    <Button x:Name="InvoicesButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="فاکتورها"
+                            Clicked="OnInvoicesClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="فهرست فاکتورها" />
+                    <Button x:Name="ReturnsButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="برگشت‌ها"
+                            Clicked="OnReturnsClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="صف برگشت کالاها" />
+                </FlexLayout>
+
+                <!-- Customer entry (customer / both roles) -->
                 <Border x:Name="CustomerPanel"
-                        Style="{StaticResource ThemedPanelStyle}"
+                        Style="{StaticResource CardStyle}"
                         IsVisible="False">
-                    <VerticalStackLayout Spacing="12">
-                        <Label Style="{StaticResource ThemedSectionTitleStyle}"
-                               FontSize="16"
-                               Text="حساب مشتری" />
-                        <Grid ColumnDefinitions="*,*"
-                              ColumnSpacing="12">
-                            <Button Grid.Column="0"
-                                    x:Name="CustomerOtpButton"
-                                    Style="{StaticResource ThemedAccentTileButtonStyle}"
-                                    Text="ورود به حساب مشتری"
-                                    Clicked="OnCustomerOtpClicked"
-                                    SemanticProperties.Description="ورود به حساب مشتری با کد تایید پیامک" />
-                            <Button Grid.Column="1"
-                                    x:Name="CustomerInvoicesButton"
-                                    Style="{StaticResource ThemedTileButtonStyle}"
-                                    Text="فاکتورهای من"
-                                    Clicked="OnCustomerInvoicesClicked"
-                                    SemanticProperties.Description="مشاهده فهرست فاکتورهای مشتری" />
-                        </Grid>
+                    <VerticalStackLayout Style="{StaticResource RowStackStyle}">
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="حساب مشتری" />
+                        <Button x:Name="CustomerOtpButton"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Text="ورود به حساب مشتری"
+                                HorizontalOptions="Start"
+                                Clicked="OnCustomerOtpClicked"
+                                SemanticProperties.Description="ورود به حساب مشتری با کد تأیید پیامک" />
+                        <Button x:Name="CustomerInvoicesButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Text="فاکتورهای من"
+                                HorizontalOptions="Start"
+                                Clicked="OnCustomerInvoicesClicked"
+                                SemanticProperties.Description="مشاهده فهرست فاکتورهای مشتری" />
                     </VerticalStackLayout>
                 </Border>
+
+                <!-- Android-only: pair this phone with the store (board Phone-Pair.dc.html).
+                     Hidden on Windows, where pairing is a wizard/first-run concern. -->
+                <VerticalStackLayout x:Name="PairingSection"
+                                     Style="{StaticResource RowStackStyle}"
+                                     IsVisible="False">
+                    <Label Style="{StaticResource SectionTitleStyle}"
+                           Text="اتصال به فروشگاه" />
+                    <Label Style="{StaticResource BodyStyle}"
+                           Text="کد جفت‌سازی را از صفحه‌ی «دستگاه‌ها» در ویندوز مرکزی فروشگاه بخوانید و اینجا بنویسید." />
+                    <Label Style="{StaticResource BodyStyle}"
+                           Text="سطح دسترسی شما را مدیر فروشگاه هنگام صدور کد تعیین کرده است." />
+                    <Entry x:Name="PairingLabelEntry"
+                           Style="{StaticResource InputStyle}"
+                           Text="گوشی فروشگاه"
+                           Placeholder="نام این دستگاه"
+                           SemanticProperties.Description="نامی برای شناسایی این گوشی فروشگاه" />
+                    <Editor x:Name="PairingCodeEntry"
+                            Style="{StaticResource PairingInputStyle}"
+                            Placeholder="محتوای کد QR جفت‌سازی"
+                            AutoSize="TextChanges"
+                            SemanticProperties.Description="محتوای کد کیوآر یک‌بارمصرف فروشگاه" />
+                    <Button x:Name="PairButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            HorizontalOptions="Start"
+                            Text="اتصال"
+                            Clicked="OnPairClicked"
+                            SemanticProperties.Description="اتصال امن این گوشی به فروشگاه با کد یک‌بارمصرف" />
+                    <Label x:Name="PairingStatusLabel"
+                           Style="{StaticResource BodyStyle}"
+                           Text="کد جفت‌سازی را وارد کنید." />
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

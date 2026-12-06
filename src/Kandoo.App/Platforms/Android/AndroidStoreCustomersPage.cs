@@ -163,7 +163,7 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
                     : string.Join("\n", customer.Invoices.Select(invoice => $"{invoice.InvoiceNumber} — {invoice.AmountDisplay}"));
                 var page = Application.Current?.Windows.FirstOrDefault()?.Page;
                 if (page is not null)
-                    await page.DisplayAlert(customer.Name, $"{customer.Phone}\nجمع خرید: {customer.TotalDisplay}\nطلب: {customer.OutstandingDisplay}\n{invoices}", "بستن");
+                    await KandooDialog.ShowAsync(page, customer.Name, $"{customer.Phone}\nجمع خرید: {customer.TotalDisplay}\nطلب: {customer.OutstandingDisplay}\n{invoices}", "بستن");
             }
         };
         nameAndStatus.Add(detailButton, 1, 0);
