@@ -149,6 +149,10 @@ public sealed class CWinBDesktopBoardFidelityTests
             var expected = (boardFileName, phrase) switch
             {
                 ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
+                // M-027 §3 (PM 2026-12-06) renames the store-facing service: the word «هاب» is
+                // replaced by «سرویس کندو» in every store-facing string. The board is PM-owned and
+                // is updated afterwards, so the gate enforces the approved replacement.
+                ("Settings.dc.html", "وضعیت هاب") => "وضعیت سرویس کندو",
                 ("Inventory-Value.dc.html", "موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.") =>
                     "موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.",
                 _ => phrase
