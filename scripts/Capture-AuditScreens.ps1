@@ -56,6 +56,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Everything below this point can only fail with an exit code, and the CI log is not always
+# readable from outside. A marker before each phase means the death of this script is always
+# attributable: an annotation the workflow run itself shows, not just a red X on a step.
+Write-Host "::notice::AUDIT_STAGE load"
 $workspace = if ($env:GITHUB_WORKSPACE) { $env:GITHUB_WORKSPACE } else { (Get-Location).Path }
 function Resolve-AuditPath {
     param([string]$Path)
@@ -71,16 +75,20 @@ $hubExe = Join-Path $hubRoot 'Kandoo.Hub.exe'
 
 Write-Host "AUDIT_DRIVER start app=$appRoot hub=$hubRoot raw=$rawDir theme=$Theme window=${WindowWidth}x${WindowHeight}"
 if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) {
+    Write-Host "::error::AUDIT_PREFLIGHT_MISSING app=$appExe"
     throw "app not found at $appExe"
 }
 if (-not (Test-Path -LiteralPath $hubExe -PathType Leaf)) {
     # Without the staged Hub the app cannot start its service, and every list page would be
     # captured in the error state — a pack that looks complete and proves nothing.
+    Write-Host "::error::AUDIT_PREFLIGHT_MISSING hub=$hubExe"
     throw "Hub not found at $hubExe (it is staged beside the app publish for this lane)"
 }
 
+Write-Host "::notice::AUDIT_STAGE helpers"
 . (Join-Path $PSScriptRoot 'AuditScreens.helpers.ps1')
 
+Write-Host "::notice::AUDIT_STAGE workarea"
 $workArea = Get-AuditWorkArea
 Write-Host "AUDIT_WORKING_AREA $($workArea.Width)x$($workArea.Height)"
 # The frame must fit this screen, otherwise the title bar or the rail is off-screen in every capture
@@ -94,6 +102,7 @@ if ($WindowWidth -le 0 -or $WindowHeight -le 0) {
     Write-Host "AUDIT_WINDOW resolved ${WindowWidth}x${WindowHeight} (default 1280x800 clamped to the work area)"
 }
 if ($WindowWidth -gt $workArea.Width -or $WindowHeight -gt $workArea.Height) {
+    Write-Host "::error::AUDIT_WINDOW_TOO_LARGE requested=${WindowWidth}x${WindowHeight} work_area=$($workArea.Width)x$($workArea.Height)"
     throw "requested window ${WindowWidth}x${WindowHeight} does not fit the $($workArea.Width)x$($workArea.Height) work area"
 }
 
@@ -424,6 +433,7 @@ function Remove-AuditHubDemoEnvironment {
 }
 
 if ($Smoke) {
+    Write-Host "::notice::AUDIT_STAGE smoke"
     $env:Hub__Demo__Mode = 'true'
     $env:Hub__Demo__BaseUrl = 'http://localhost:54573'
     $env:Hub__Demo__OutboxDirectory = $outboxDir

@@ -17,7 +17,11 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 
 if (-not ('AuditNative' -as [type])) {
-Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+# Bare -TypeDefinition, like every other capture script here: the P/Invoke class needs no assembly
+# reference, and the CI runner's pwsh 7 does not resolve the PS 5.1 name "System.Drawing" for
+# -ReferencedAssemblies (it is System.Drawing.Common there), which failed this script at LOAD time
+# — before a single capture line ran, with no log line of its own.
+Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
