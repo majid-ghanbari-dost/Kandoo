@@ -328,9 +328,9 @@ public sealed class HubProductEditorDataSource
             // The Hub's error code is kept: the page turns DUPLICATE_GROUP_NAME into one Persian sentence
             // (M-026 §1) instead of parsing prose, and everything else stays behind "copy report".
             var code = ReadErrorCode(errorBody);
-            throw new InvalidOperationException(FormattableString.Invariant(
+            throw new InvalidOperationException(
                 $"Hub group creation failed with HTTP {(int)response.StatusCode}" +
-                (string.IsNullOrWhiteSpace(code) ? string.Empty : $": {code}") + "."));
+                (string.IsNullOrWhiteSpace(code) ? string.Empty : $": {code}") + ".");
         }
 
         var display = !string.IsNullOrWhiteSpace(parentGroupName)
