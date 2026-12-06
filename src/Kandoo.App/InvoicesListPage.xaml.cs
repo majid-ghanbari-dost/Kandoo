@@ -12,6 +12,12 @@ public partial class InvoicesListPage : ContentPage
     {
         _settings = settings;
         InitializeComponent();
+        StoreSidebarHelper.AttachSidebar(
+            this,
+            SidebarHost,
+            StoreSidebarSection.Invoices,
+            () => _settings);
+        StoreSidebarHelper.ApplyRoundedCorners(EmptyState, 12);
         LoadButton.IsEnabled = _settings is not null;
         StatusLabel.Text = _settings is null
             ? "تنظیمات هاب فراهم نشده است."

@@ -61,6 +61,15 @@ OutputBaseFilename={#InstallerName}
 ; The setup.exe's own icon in Explorer and in the Start Menu's "Uninstall" entry (M-015 §3).
 ; Without this the installer shows Inno Setup's default icon, not the owner's brand.
 SetupIconFile={#BrandIcon}
+; DEF-07: the icon on the Control Panel / Settings → Apps entry ("اینستال" to the owner). Inno
+; writes both Add/Remove Programs values — DisplayIcon and UninstallDisplayIcon — from this one
+; directive, pointing at {app}\app\kandoo.ico (the copy Kandoo.App.csproj publishes next to the
+; exe, the same file #114 wired to setup.exe and the shortcuts). Before this line the ARP entry
+; had no icon at all, which is what the owner saw.
+; Path choice: an installed {app}\... file rather than the icon embedded in setup.exe, because
+; setup.exe lives in the install cache and the entry must keep its icon after the download is
+; gone; and not assets\brand\kandoo.ico, which exists only in the repo, never on the owner's PC.
+UninstallDisplayIcon={app}\app\kandoo.ico
 ; Upgrade discipline. UsePreviousAppDir keeps an installation the owner moved to another drive;
 ; UsePreviousTasks keeps their desktop-icon choice. Without the latter an upgrade silently
 ; re-applies the [Tasks] default (unchecked) and can add or remove a shortcut they did not ask for.

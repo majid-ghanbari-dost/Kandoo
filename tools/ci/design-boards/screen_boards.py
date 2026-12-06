@@ -42,6 +42,12 @@ SCREEN_BOARDS: dict[str, tuple[list[str], str, str]] = {
         "CWinBDesktopBoardFidelityTests (one page renders four accounting views)",
     ),
     "StatesPage.xaml": (["States.dc.html"], "fidelity-test", "CWinBDesktopBoardFidelityTests"),
+    # --- PO 2026-12-01 §4: MainPage IS the store workspace (Review.dc.html) --------------
+    "MainPage.xaml": (
+        ["Review.dc.html"],
+        "fidelity-test",
+        "MainPageWorkspaceBoardTextTests (store workspace per PO executive order 2026-12-01 §4)",
+    ),
     # --- page Title equals the board title in canvas.json --------------------------------
     "SetupWizardPage.xaml": (["Setup.dc.html"], "canvas-title", "both titled راه‌اندازی اولیه"),
     "ReviewQueuePage.xaml": (["Review.dc.html"], "canvas-title", "both titled صف بازبینی"),
@@ -77,7 +83,6 @@ SCREEN_BOARDS: dict[str, tuple[list[str], str, str]] = {
 # Screens that are deliberately NOT mapped to a board, with the reason. Listing them keeps
 # "every shipped screen" falsifiable: they are reported, not dropped.
 NON_BOARD_SCREENS: dict[str, str] = {
-    "MainPage.xaml": "root shell/navigation host; its content is the workspace page it loads",
     "CrashReportPage.xaml": "diagnostic surface reachable from any error page; no approved board",
     "CustomerOtpPage.xaml": "OTP entry inside the customer login flow; no board of its own",
     "InvoiceDetailsPage.xaml": "store-side invoice drill-in; the customer board does not apply",

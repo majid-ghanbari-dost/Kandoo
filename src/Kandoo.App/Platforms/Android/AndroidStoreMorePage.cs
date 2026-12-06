@@ -27,11 +27,11 @@ internal sealed class AndroidStoreMorePage : ContentPage
             await Navigation.PushAsync(new SettingsPage(_settings)));
         AddMenuItem(menu, "راهنما", "راهنمای استفاده از برنامه", async () =>
         {
-            await DisplayAlert("راهنما", "برای کمک بیشتر با مدیر فروشگاه تماس بگیرید.", "باشه");
+            await KandooDialog.ShowAsync(this, "راهنما", "برای کمک بیشتر با مدیر فروشگاه تماس بگیرید.", "باشه");
         });
         AddMenuItem(menu, "دربارهٔ کندو", $"نسخهٔ {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})", async () =>
         {
-            await DisplayAlert("دربارهٔ کندو", $"نسخهٔ {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})", "باشه");
+            await KandooDialog.ShowAsync(this, "دربارهٔ کندو", $"نسخهٔ {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})", "باشه");
         });
 
         var scroller = new ScrollView { Content = menu };

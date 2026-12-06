@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Shared Kandoo modal dialog (§3): the ONE dialog look in both themes. Replaces every
+     DisplayAlert so confirmations are on-brand, RTL and readable (ink on cream / darkText
+     on dark card) instead of platform chrome. Same modal semantics as DisplayAlert:
+     accept = true, cancel/back = false. -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Kandoo.App.KandooDialogPage"
+             BackgroundColor="Transparent"
+             FlowDirection="RightToLeft">
+
+    <Grid Style="{StaticResource DialogScrimStyle}">
+        <Border Style="{StaticResource DialogCardStyle}">
+            <VerticalStackLayout Spacing="16">
+                <Label x:Name="TitleLabel" Style="{StaticResource DialogTitleStyle}" />
+                <Label x:Name="MessageLabel" Style="{StaticResource DialogBodyStyle}" />
+                <HorizontalStackLayout Spacing="12" HorizontalOptions="End">
+                    <Button x:Name="CancelButton"
+                            Style="{StaticResource OutlinedButtonStyle}"
+                            Clicked="OnCancelClicked" />
+                    <Button x:Name="AcceptButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Clicked="OnAcceptClicked" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

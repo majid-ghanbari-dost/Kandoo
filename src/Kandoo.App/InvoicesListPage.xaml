@@ -4,35 +4,62 @@
              x:Class="Kandoo.App.InvoicesListPage"
              Title="فاکتورها"
              Style="{StaticResource PageStyle}">
-    <ScrollView>
-        <Border Style="{StaticResource CardStyle}">
-            <VerticalStackLayout Style="{StaticResource RootStackStyle}">
-                <Label Style="{StaticResource TitleStyle}" Text="فهرست فاکتورها" />
-                <Label Style="{StaticResource BodyStyle}" Text="فاکتورهای صادره در فروشگاه." />
+    <!-- The invoices page is a first-class store section: keep the same right-hand rail
+         as Products, Customers and Settings instead of rendering one oversized card. -->
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
+
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="32,28"
+                                 Spacing="16"
+                                 MaximumWidthRequest="860"
+                                 HorizontalOptions="Fill">
+                <Label Style="{StaticResource TitleStyle}"
+                       Text="فاکتورها" />
+                <Label Style="{StaticResource BodyStyle}"
+                       Text="فاکتورهای صادرشده در فروشگاه." />
 
                 <Button x:Name="LoadButton"
-                        Style="{StaticResource PrimaryButtonStyle}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        HorizontalOptions="Start"
+                        HeightRequest="44"
+                        Padding="18,0"
                         Text="بارگذاری فاکتورها"
                         Clicked="OnLoadClicked"
                         SemanticProperties.Description="بارگذاری فهرست فاکتورها از هاب" />
-                <Label x:Name="StatusLabel" Style="{StaticResource CaptionStyle}" />
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
-                <VerticalStackLayout x:Name="InvoicesList" Style="{StaticResource RowStackStyle}" />
+                <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout x:Name="InvoicesList"
+                                         Style="{StaticResource RowStackStyle}" />
+                </Border>
 
-                <!-- Empty state -->
-                <VerticalStackLayout x:Name="EmptyState"
-                                     IsVisible="False"
-                                     HorizontalOptions="Center"
-                                     VerticalOptions="Center"
-                                     Spacing="{StaticResource Space3}">
-                    <Label Style="{StaticResource SectionTitleStyle}"
-                           Text="هیچ فاکتور یافت نشد"
-                           HorizontalTextAlignment="Center" />
-                    <Label Style="{StaticResource BodyStyle}"
-                           Text="فهرست فاکتورها خالی است."
-                           HorizontalTextAlignment="Center" />
-                </VerticalStackLayout>
+                <Border x:Name="EmptyState"
+                        IsVisible="False"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                        StrokeThickness="1"
+                        Padding="24">
+                    <VerticalStackLayout HorizontalOptions="Center"
+                                         Spacing="{StaticResource Space3}">
+                        <Label Style="{StaticResource SectionTitleStyle}"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                               Text="هیچ فاکتوری یافت نشد"
+                               HorizontalTextAlignment="Center" />
+                        <Label Style="{StaticResource BodyStyle}"
+                               Text="فهرست فاکتورها خالی است."
+                               HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
-        </Border>
-    </ScrollView>
+        </ScrollView>
+    </Grid>
 </ContentPage>
