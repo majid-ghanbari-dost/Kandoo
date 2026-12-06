@@ -410,6 +410,7 @@ it does not change product identity, pricing, stock, or invoice behavior.
 | `store_id` | UUID | Yes | Owning store and numbering scope. |
 | `sale_id` | UUID | Conditional | Required for native Mode `A`; null for Mode `B` unless an explicit native workflow says otherwise. |
 | `customer_id` | UUID | No | Same-store customer, if identified. |
+| `customer_phone_declined` | Boolean | Yes; defaults false | True only when the operator explicitly accepts the per-sale no-number choice; persisted through issue. |
 | `display_number` | Integer or null | Conditional / Hub-derived | Null before successful issuance; a positive, gapless, store-sequential human-readable number allocated atomically at successful `ISSUE`. |
 | `status` | Canonical lifecycle | Yes | `DRAFT \| EXTRACTED \| VALIDATED \| ISSUED \| REVOKED \| SUPERSEDED`. |
 | `retired_at` | Instant | No | Pre-issuance cancellation/timeout time; a retired draft can never be issued. |
@@ -432,6 +433,7 @@ it does not change product identity, pricing, stock, or invoice behavior.
 - `invoice_id` is globally unique. `display_number` is null for every pre-issuance or retired draft; `(store_id, display_number)` is unique when non-null, and an issued number is never reused.
 - Draft creation, validation, cancellation, timeout, a failed `ISSUE`, and an idempotent replay do not allocate or advance a display number. Only the successful `ISSUE` transition allocates the next number and advances the store high watermark in the same Hub transaction.
 - External printed POS numbers remain untrusted Canonical header data and never populate `invoice_id` or `display_number`.
+- `customer_phone_declined=true` is accepted only with an omitted/empty customer phone plus the explicit decline flag; it is stored on the draft and issued invoice. Such an invoice receives no customer digital delivery and is excluded from Cloud's public customer projection.
 - Valid lifecycle transitions are those allowed by Canonical Invoice v0. Retirement is only pre-issuance and does not add a canonical status.
 - After `ISSUED`, invoice content and items are immutable. Only `REVOKED` or `SUPERSEDED` plus a new replacement invoice are permitted correction paths.
 - A pre-issuance mutation requires the active owning per-phone lock whenever a customer phone is present.
@@ -535,7 +537,7 @@ it does not change product identity, pricing, stock, or invoice behavior.
 
 ### 2.15 Lock
 
-**Description:** The Hub-owned lease binding one active phone-associated `DRAFT` invoice to one device within one store.
+**Description:** The Hub-owned lease binding one active `DRAFT` invoice to one device within one store. Phone-associated drafts lock by normalized customer phone; an explicitly declined phone uses a per-draft/device lock.
 
 **Key fields**
 
@@ -543,7 +545,7 @@ it does not change product identity, pricing, stock, or invoice behavior.
 | --- | --- | --- | --- |
 | `lock_id` | UUID | Yes | Immutable lock identifier. |
 | `store_id` | UUID | Yes | Tenant scope. |
-| `customer_phone` | String | Yes | Normalized phone; uniqueness scope together with store. |
+| `customer_phone` | String or null | Conditional | Normalized phone for a phone-associated draft; null only when `customer_phone_declined=true` was explicitly accepted. Anonymous lock identity is the invoice + owning device. |
 | `invoice_id` | UUID | Yes | The single active draft protected by this lock. |
 | `device_id` | UUID | Yes | Active device currently allowed to mutate the draft. |
 | `acquired_at` | Instant | Yes | Hub acquisition time. |
@@ -557,12 +559,13 @@ it does not change product identity, pricing, stock, or invoice behavior.
 **Relationships**
 
 - Belongs to one `Store`, one `Invoice`, and one `Device`, all store-consistent.
-- Historical released locks are retained; at most one lock is active for a store/phone pair.
+- Historical released locks are retained; at most one lock is active for a store/phone pair. Explicitly anonymous drafts do not participate in a phone lock namespace.
 
 **Constraints**
 
-- At most one `ACTIVE` lock exists for `(store_id, customer_phone)`, and it references exactly one non-retired `DRAFT`.
-- Only the owning device with an active, unexpired lock can mutate, cancel, or issue that phone-associated draft.
+- At most one `ACTIVE` lock exists for `(store_id, normalized customer_phone)` for phone-associated drafts, and it references exactly one non-retired `DRAFT`.
+- If the operator explicitly submits `customer_phone_declined=true` with no phone, the Hub creates a unique lock keyed by `(store_id, device_id, invoice_id)`; missing phone without the explicit flag is a validation error.
+- Only the owning device with an active, unexpired lock can mutate, cancel, or issue the protected draft.
 - Issue, cancel, explicit disconnect, and timeout release the lock. Timeout/cancel also retires the affected pre-issuance draft as appropriate.
 - A lock is evaluated against Hub time; an expired owner has no residual write privilege.
 - The same phone in another store is an independent lock namespace.
@@ -673,6 +676,7 @@ Every row names its concrete Section 7 scenario and the required expected result
 | **D11-R9** | Timeout must release the lock and retire the abandoned unnumbered draft; acquiring a new lock must not restore write rights to the old device/draft. | `TC-D11-R9` | A new device can create a fresh unnumbered draft, while old add-item/issue commands fail with no effects and no number is consumed by the timed-out draft. |
 | **D11-R10** | Sequential purchases for the same phone must be allowed immediately after each prior lock is released. | `TC-D11-R10` | Two successive issued invoices for one phone succeed with distinct IDs and gapless increasing display numbers allocated at their respective successful `ISSUE` transitions. |
 | **D11-R11** | Phone locks must be store-scoped; identical phones in different stores must not block or reveal each other's locks. | `TC-D11-R11` | `S1` and `S2` locks coexist; releasing one leaves the other unchanged. |
+| **D11-R12 (M-021)** | A draft with no customer phone is valid only with `customer_phone_declined=true`; it uses a per-draft/device lock, issues without SMS, and never creates a customer-visible public invoice. | `TC-D11-R12` | Missing flag is rejected; explicit decline issues normally, has no phone lock/SMS, and Cloud stores no public token. |
 
 ### 4.4 D12 — Internal ID and Hub-sequential display number
 

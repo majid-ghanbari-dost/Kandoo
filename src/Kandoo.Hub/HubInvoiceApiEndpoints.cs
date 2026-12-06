@@ -7,7 +7,8 @@ public sealed record HubInvoiceDraftRequest(
     string? OperationId,
     string? ServiceType,
     string? CustomerPhone,
-    string? ExternalInvoiceNumber);
+    string? ExternalInvoiceNumber,
+    bool CustomerPhoneDeclined = false);
 
 public sealed record HubInvoiceItemRequest(
     string? OperationId,
@@ -83,9 +84,12 @@ public static partial class HubApiFirstEndpoints
                 return AuthError(auth.Code);
             }
 
-            if (request is null || string.IsNullOrWhiteSpace(request.OperationId) || string.IsNullOrWhiteSpace(request.CustomerPhone))
+            if (request is null || string.IsNullOrWhiteSpace(request.OperationId) ||
+                (request.CustomerPhoneDeclined
+                    ? !string.IsNullOrWhiteSpace(request.CustomerPhone)
+                    : string.IsNullOrWhiteSpace(request.CustomerPhone)))
             {
-                return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id, service_type, and customer_phone are required.");
+                return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id, service_type, and either customer_phone or customer_phone_declined=true are required.");
             }
 
             if (ServiceTypeError(request.ServiceType) is { } disabled)
@@ -95,9 +99,13 @@ public static partial class HubApiFirstEndpoints
 
             var values = new Dictionary<string, object?>
             {
-                ["customer_phone"] = request.CustomerPhone,
+                ["customer_phone_declined"] = request.CustomerPhoneDeclined,
                 ["service_type"] = "SALE"
             };
+            if (!request.CustomerPhoneDeclined)
+            {
+                values["customer_phone"] = request.CustomerPhone;
+            }
             if (request.ExternalInvoiceNumber is not null)
             {
                 values["external_invoice_number"] = request.ExternalInvoiceNumber;

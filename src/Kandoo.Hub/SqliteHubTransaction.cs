@@ -283,7 +283,7 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             SELECT store_id, invoice_id, created_operation_id, created_by_device_id,
                    created_at, external_invoice_number, display_number, status,
                    retired_at, retirement_reason, issued_at, issued_payload,
-                   issued_content_sha256, customer_id
+                   issued_content_sha256, customer_id, customer_phone_declined
             FROM invoices WHERE store_id = $store AND invoice_id = $invoice;
             """))
         {
@@ -348,9 +348,9 @@ internal sealed class SqliteHubTransaction : IHubTransaction
                 (store_id, invoice_id, created_operation_id, created_by_device_id,
                  created_at, external_invoice_number, display_number, status,
                  retired_at, retirement_reason, issued_at, issued_payload,
-                 issued_content_sha256, customer_id)
+                 issued_content_sha256, customer_id, customer_phone_declined)
             VALUES ($store, $invoice, $operation, $device, $created, $external,
-                    $display, $status, $retired, $retirement, $issued, $payload, $digest, $customer)
+                    $display, $status, $retired, $retirement, $issued, $payload, $digest, $customer, $phoneDeclined)
             ON CONFLICT(store_id, invoice_id) DO UPDATE SET
                 created_operation_id = excluded.created_operation_id,
                 created_by_device_id = excluded.created_by_device_id,
@@ -358,7 +358,8 @@ internal sealed class SqliteHubTransaction : IHubTransaction
                 display_number = excluded.display_number, status = excluded.status,
                 retired_at = excluded.retired_at, retirement_reason = excluded.retirement_reason,
                 issued_at = excluded.issued_at, issued_payload = excluded.issued_payload,
-                issued_content_sha256 = excluded.issued_content_sha256, customer_id = excluded.customer_id;
+                issued_content_sha256 = excluded.issued_content_sha256, customer_id = excluded.customer_id,
+                customer_phone_declined = excluded.customer_phone_declined;
             """))
         {
             Add(command, "$store", Uuid(invoice.StoreId));
@@ -375,6 +376,7 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             Add(command, "$payload", invoice.IssuedPayload);
             Add(command, "$digest", invoice.IssuedContentSha256);
             Add(command, "$customer", invoice.CustomerId is Guid customer ? Uuid(customer) : null);
+            Add(command, "$phoneDeclined", invoice.CustomerPhoneDeclined ? 1 : 0);
             command.ExecuteNonQuery();
         }
 
@@ -881,7 +883,8 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             row.IssuedAt is null ? null : ParseDate(row.IssuedAt),
             row.IssuedPayload,
             row.IssuedContentSha256,
-            row.CustomerId);
+            row.CustomerId,
+            row.CustomerPhoneDeclined);
         return invoice;
     }
 
@@ -927,7 +930,7 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         var draftLock = new DraftLock(
             Guid.Parse(reader.GetString(1)),
             Guid.Parse(reader.GetString(0)),
-            reader.GetString(2),
+            reader.IsDBNull(2) ? null : reader.GetString(2),
             Guid.Parse(reader.GetString(3)),
             Guid.Parse(reader.GetString(4)),
             ParseDate(reader.GetString(5)),
@@ -954,7 +957,8 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         reader.IsDBNull(10) ? null : reader.GetString(10),
         reader.IsDBNull(11) ? null : reader.GetString(11),
         reader.IsDBNull(12) ? null : reader.GetString(12),
-        reader.IsDBNull(13) ? null : Guid.Parse(reader.GetString(13)));
+        reader.IsDBNull(13) ? null : Guid.Parse(reader.GetString(13)),
+        reader.GetInt32(14) != 0);
 
     private static string Uuid(Guid value) => value.ToString("D");
     private static string Date(DateTimeOffset value) => value.ToString("O", CultureInfo.InvariantCulture);
@@ -975,7 +979,8 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         string? IssuedAt,
         string? IssuedPayload,
         string? IssuedContentSha256,
-        Guid? CustomerId);
+        Guid? CustomerId,
+        bool CustomerPhoneDeclined);
 }
 
 public sealed record ProductGroup(

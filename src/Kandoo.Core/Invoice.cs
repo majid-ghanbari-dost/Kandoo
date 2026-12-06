@@ -60,7 +60,14 @@ public sealed class Invoice
     public string? IssuedPayload { get; private set; }
     public string? IssuedContentSha256 { get; private set; }
     public Guid? CustomerId { get; private set; }
+    public bool CustomerPhoneDeclined { get; private set; }
     public IReadOnlyList<InvoiceItem> Items => _items.ToArray();
+
+    public void SetCustomerPhoneDeclined(bool declined)
+    {
+        EnsureMutable();
+        CustomerPhoneDeclined = declined;
+    }
 
     public void AddItem(InvoiceItem item)
     {
@@ -144,7 +151,8 @@ public sealed class Invoice
         DateTimeOffset? issuedAt,
         string? issuedPayload,
         string? issuedContentSha256,
-        Guid? customerId)
+        Guid? customerId,
+        bool customerPhoneDeclined = false)
     {
         DisplayNumber = displayNumber;
         Status = status;
@@ -154,6 +162,7 @@ public sealed class Invoice
         IssuedPayload = issuedPayload;
         IssuedContentSha256 = issuedContentSha256;
         CustomerId = customerId;
+        CustomerPhoneDeclined = customerPhoneDeclined;
     }
 
     public void Revoke()

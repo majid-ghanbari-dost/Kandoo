@@ -77,6 +77,67 @@ public sealed class C98DemoSmsTests : IDisposable
     }
 
     [Fact]
+    public async Task C98_NoNumberSaleRequiresExplicitDeclineAndNeverWritesSms()
+    {
+        using var factory = new HubApiFactory(_outboxDirectory);
+        using var api = new HubApiClient(factory);
+        var storeId = Guid.NewGuid();
+        var owner = await api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+        var paired = await api.Pair(owner, storeId, Guid.NewGuid());
+
+        var missingFlag = await api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "no-number-missing-flag",
+            service_type = "SALE"
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, missingFlag.StatusCode);
+        Assert.Equal("VALIDATION_ERROR", missingFlag.Body.GetProperty("code").GetString());
+
+        var draft = await api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "no-number-draft",
+            service_type = "SALE",
+            customer_phone_declined = true
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var invoiceId = ReadInvoiceId(draft.Body);
+        Assert.Equal(JsonValueKind.Null, draft.Body.GetProperty("response").GetProperty("lock").GetProperty("customer_phone").ValueKind);
+
+        // Two active anonymous drafts on one device use distinct per-draft locks.
+        var secondDraft = await api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "no-number-draft-2",
+            service_type = "SALE",
+            customer_phone_declined = true
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, secondDraft.StatusCode);
+        Assert.NotEqual(invoiceId, ReadInvoiceId(secondDraft.Body));
+
+        var item = await api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/items", new
+        {
+            operation_id = "no-number-item",
+            service_type = "SALE",
+            description = "Anonymous sale",
+            quantity_millis = 1000,
+            unit_price_rials = 5000
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, item.StatusCode);
+
+        var issued = await api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/issue", new
+        {
+            operation_id = "no-number-issue",
+            service_type = "SALE"
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+        Assert.Equal("NO_CUSTOMER_PHONE", issued.Body.GetProperty("response").GetProperty("demo_sms").GetString());
+        var issuedInvoice = factory.Store.GetInvoice(storeId, invoiceId)!;
+        Assert.Equal(InvoiceStatus.Issued, issuedInvoice.Status);
+        Assert.True(issuedInvoice.CustomerPhoneDeclined);
+        Assert.False(File.Exists(Path.Combine(_outboxDirectory, "demo-sms.log")));
+
+    }
+
+    [Fact]
     public async Task C98_IssueStillSucceedsWhenTheOutboxCannotBeWritten()
     {
         // Point the outbox at a path that cannot be created: a regular file stands where a

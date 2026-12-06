@@ -14,12 +14,14 @@ info:
     - header: X-Device-Key
       deprecated_in: P-27
       removed_in: C-83
-      reason: Device secret must be sent only via Authorization: Bearer (DeviceBearer scheme).
+      reason: >-
+        Device secret must be sent only via Authorization: Bearer (DeviceBearer scheme).
         Sending device_secret in the JSON body or X-Device-Key header is deprecated and rejected by Cloud.
     - header: device_secret (JSON body field on ReplicationBatch)
       deprecated_in: P-27
       removed_in: C-83
-      reason: Device secret must not be serialized in the request body. It is sent only via
+      reason: >-
+        Device secret must not be serialized in the request body. It is sent only via
         Authorization: Bearer header per the DeviceBearer security scheme.
   license:
     name: Proprietary
@@ -1975,7 +1977,12 @@ components:
       properties:
         lock_id: *id005
         store_id: *id005
-        customer_phone: *id010
+        customer_phone:
+          type:
+          - string
+          - 'null'
+          pattern: ^\+[1-9][0-9]{7,14}$
+          description: Normalized E.164 phone; null only for an explicitly declined customer number.
         invoice_id: *id005
         device_id: *id005
         acquired_at: *id009
@@ -2012,7 +2019,6 @@ components:
       required:
       - lock_id
       - store_id
-      - customer_phone
       - invoice_id
       - device_id
       - acquired_at
