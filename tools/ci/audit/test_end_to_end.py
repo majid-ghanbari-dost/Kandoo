@@ -37,28 +37,34 @@ LABELS = ["کالاها", "نام کالا الزامی است.", "ثبت کال
           "هیچ کالایی یافت نشد", "مشتری‌ها", "فاکتورها", "مبلغ کل"]
 
 
-def frame(theme: str, rows: int = 8, height: int = 800, dim_label: bool = False) -> tuple[Image.Image, list[dict]]:
+# The frames are the size the CI runner can actually give: its desktop is 1024 x 720, so the app's
+# 1280 x 800 default is clamped to that. A fixture that only passes at 1280 x 800 would be testing a
+# window CI never produces (that mismatch is exactly what killed the first capture run).
+FRAME_W, FRAME_H, CHROME_H = 1024, 720, 64
+
+
+def frame(theme: str, rows: int = 8, height: int = FRAME_H, dim_label: bool = False) -> tuple[Image.Image, list[dict]]:
     palette = THEMES[theme]
-    img = Image.new("RGB", (1280, height), palette["page"])
+    img = Image.new("RGB", (FRAME_W, height), palette["page"])
     draw = ImageDraw.Draw(img)
-    # 0..64 is the window's title band; the client area starts under it, exactly like a real frame
-    # captured with PrintWindow (the offset Get-AuditClientOffset computes).
-    draw.rectangle([0, 0, 1280, 64], fill="#F2A900")
+    # 0..CHROME_H is the window's title band; the client area starts under it, exactly like a real
+    # frame captured with PrintWindow (the offset Get-AuditClientOffset computes).
+    draw.rectangle([0, 0, FRAME_W, CHROME_H], fill="#F2A900")
     elements = []
 
     def label(text: str, x: int, y: int, w: int, colour: str, size: float = 15) -> None:
         draw.text((x + 6, y + 6), text, fill=colour)
         elements.append({"name": text, "kind": "text", "rect": [x, y, w, 28], "font_px": size, "visible": True})
 
-    label("کندو", 20, 72, 80, palette["ink"])
+    label("کندو", 20, CHROME_H + 8, 80, palette["ink"])
     for index in range(rows):
         y = 130 + index * 60
-        draw.rectangle([24, y, 1230, y + 48], fill=palette["card"])
+        draw.rectangle([24, y, FRAME_W - 50, y + 48], fill=palette["card"])
         ink = palette["ink"]
         if dim_label and index == 1:
             ink = palette["card"]   # invisible on its own card: the "you cannot read this" defect
         label(LABELS[index % len(LABELS)], 40, y + 10, 420, ink)
-        label("۱۲٬۵۰۰ ریال", 900, y + 10, 200, palette["muted"])
+        label("۱۲٬۵۰۰ ریال", 700, y + 10, 200, palette["muted"])
     return img, elements
 
 
@@ -79,25 +85,27 @@ def build_raw(root: Path, dim: bool = False) -> Path:
             image, elements = frame(theme, dim_label=dim and theme == "dark" and key == "List-Products")
             # Full-height screens are scrolled: the second frame repeats the last rows of the first.
             if key in full_height_keys:
-                tall = frame(theme, rows=22, height=1700, dim_label=dim and theme == "dark" and key == "List-Products")
+                tall = frame(theme, rows=22, height=1640, dim_label=dim and theme == "dark" and key == "List-Products")
                 page, page_elements = tall
                 # Two window-sized frames that overlap by 300 px, exactly like five wheel notches.
-                top = page.crop((0, 0, 1280, 800))
-                bottom = page.crop((0, 500, 1280, 1300))
+                top = page.crop((0, 0, FRAME_W, FRAME_H))
+                bottom = page.crop((0, 420, FRAME_W, 420 + FRAME_H))
                 top.save(raw / ("%s-%s-0.png" % (key, theme)))
                 bottom.save(raw / ("%s-%s-1.png" % (key, theme)))
-                top_elements = [el for el in page_elements if el["rect"][1] < 800 and el["rect"][1] + el["rect"][3] <= 800]
+                top_elements = [el for el in page_elements
+                                if el["rect"][1] < FRAME_H and el["rect"][1] + el["rect"][3] <= FRAME_H]
                 # Elements below the seam are recorded against the SECOND frame (frame coordinates).
                 # ...and only what the second frame actually shows (the driver clips at the frame
                 # edge; the fixture must do the same or it invents elements in empty space).
-                bottom_elements = [dict(el, rect=[el["rect"][0], el["rect"][1] - 500, el["rect"][2], el["rect"][3]])
-                                   for el in page_elements if 500 <= el["rect"][1] and el["rect"][1] + el["rect"][3] <= 1300]
+                bottom_elements = [dict(el, rect=[el["rect"][0], el["rect"][1] - 420, el["rect"][2], el["rect"][3]])
+                                   for el in page_elements
+                                   if 420 <= el["rect"][1] and el["rect"][1] + el["rect"][3] <= 420 + FRAME_H]
                 screens.append({
                     "key": key, "name": key, "theme": theme, "scroll": "end",
                     "caption": "full height page", "store_facing": True, "required": True,
                     "segments": [
-                        {"file": "%s-%s-0.png" % (key, theme), "client": [0, 64, 1280, 736], "elements": top_elements},
-                        {"file": "%s-%s-1.png" % (key, theme), "client": [0, 64, 1280, 736], "elements": bottom_elements},
+                        {"file": "%s-%s-0.png" % (key, theme), "client": [0, CHROME_H, FRAME_W, FRAME_H], "elements": top_elements},
+                        {"file": "%s-%s-1.png" % (key, theme), "client": [0, CHROME_H, FRAME_W, FRAME_H], "elements": bottom_elements},
                     ],
                 })
             else:
@@ -106,9 +114,9 @@ def build_raw(root: Path, dim: bool = False) -> Path:
                     "key": key, "name": key, "theme": theme, "scroll": "",
                     "caption": "screen with data", "store_facing": True, "required": True,
                     "segments": [{"file": "%s-%s-0.png" % (key, theme),
-                                  "client": [0, 64, 1280, 736], "elements": elements}],
+                                  "client": [0, CHROME_H, FRAME_W, FRAME_H], "elements": elements}],
                 })
-    manifest = {"sha": "abc1234", "run": "1", "app_commit": "abc1234", "window": "1280x800",
+    manifest = {"sha": "abc1234", "run": "1", "app_commit": "abc1234", "window": "%dx%d" % (FRAME_W, FRAME_H),
                 "theme_order": "light,dark", "hub": "demo mode", "dataset": "synthetic", "screens": screens}
     (raw / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     return raw

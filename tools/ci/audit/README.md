@@ -30,7 +30,9 @@ Windows lane (windows-app)                       Ubuntu lane (screen-audit job)
 ──────────────────────────                       ──────────────────────────────
 scripts/Capture-AuditScreens.ps1                 tools/ci/audit/pack_build.py
   installed app + Hub in demo mode                 stitch scrolled pages -> one PNG per page
-  light + dark, 1280 x 800, WITH DATA              prune every other docs/evidence/<sha>/
+  light + dark, WITH DATA                          prune every other docs/evidence/<sha>/
+  window = the app's 1280 x 800 default, clamped
+  to the runner's work area (1024 x 720 there)
   one PNG per frame + UIA elements per frame       write screens.json + pack.json
         │                                              │
         └── artifact kandoo-screen-audit-raw ──────────┘

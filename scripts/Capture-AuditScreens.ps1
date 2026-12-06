@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Runs the app publish this run built, with the Hub publish staged beside it in demo mode, in both
-    themes, at the default window size (1280 x 800), and captures exactly the screens M-027 §1 says:
+    themes, at the app's default window size clamped to the runner's work area (the runner desktop is
+    1024 x 720, so that is the frame), and captures exactly the screens M-027 §1 says:
 
       * product form: new, edit, custom-field row added, group + subgroup chosen, validation error
       * invoice issue: with lines, customer number filled / empty, paper-print ticked
@@ -35,8 +36,11 @@ param(
     [string]$HubDirectory = 'artifacts\Kandoo.App-win-x64\hub',
     [string]$RawDirectory = 'artifacts\audit-raw',
     [string]$Theme = 'both',                      # light | dark | both
-    [int]$WindowWidth = 1280,
-    [int]$WindowHeight = 800,
+    # 0 = use the window's own default size (1280 x 800), clamped by the runner's work area. A
+    # fixed 1280 x 800 request is wrong: the GitHub Windows runner's desktop is 1024 x 720, and
+    # demanding a larger frame than the screen made the driver throw before it launched anything.
+    [int]$WindowWidth = 0,
+    [int]$WindowHeight = 0,
     [string]$ShopName = 'فروشگاه نمونه کندو',
     [string]$ManagerName = 'مدیر نمونه',
     [string]$ManagerPhone = '09120000000',
@@ -79,9 +83,16 @@ if (-not (Test-Path -LiteralPath $hubExe -PathType Leaf)) {
 
 $workArea = Get-AuditWorkArea
 Write-Host "AUDIT_WORKING_AREA $($workArea.Width)x$($workArea.Height)"
-# The runner's screen has to show the whole frame, otherwise the title bar or the rail is off-screen
-# in every capture and the audit measures a cropped window. A smaller screen is not a reason to
-# capture a different window: the requested size is the default size under test.
+# The frame must fit this screen, otherwise the title bar or the rail is off-screen in every capture
+# and the audit measures a cropped window. The app's own default is 1280 x 800, but the Windows
+# runner's desktop is 1024 x 720, so the size under test is "the default, clamped to the work area".
+# The size actually used is resolved here and recorded in the manifest; the gate reads the WINDOW
+# out of the frames, never a hard-coded number.
+if ($WindowWidth -le 0 -or $WindowHeight -le 0) {
+    $WindowWidth = [Math]::Min(1280, [int]$workArea.Width)
+    $WindowHeight = [Math]::Min(800, [int]$workArea.Height)
+    Write-Host "AUDIT_WINDOW resolved ${WindowWidth}x${WindowHeight} (default 1280x800 clamped to the work area)"
+}
 if ($WindowWidth -gt $workArea.Width -or $WindowHeight -gt $workArea.Height) {
     throw "requested window ${WindowWidth}x${WindowHeight} does not fit the $($workArea.Width)x$($workArea.Height) work area"
 }
@@ -454,7 +465,9 @@ if ($Smoke) {
     } finally {
         Stop-AuditProcesses -Names @('Kandoo.App', 'Kandoo.Hub')
         Remove-AuditHubDemoEnvironment
-        Remove-Item Env:Hub__Demo__Mode, Env:Hub__Demo__BaseUrl, Env:Hub__Demo__OutboxDirectory -ErrorAction SilentlyContinue
+        Remove-Item Env:Hub__Demo__Mode -ErrorAction SilentlyContinue
+        Remove-Item Env:Hub__Demo__BaseUrl -ErrorAction SilentlyContinue
+        Remove-Item Env:Hub__Demo__OutboxDirectory -ErrorAction SilentlyContinue
     }
 }
 
@@ -509,7 +522,8 @@ foreach ($themeName in $themes) {
                 $env:Hub__LogDirectory = Join-Path $hubRoot 'logs'
                 $hubProcess = Start-Process -FilePath $hubExe -WorkingDirectory $hubRoot -PassThru `
                     -ArgumentList @('--urls', $existingConnection.BaseUrl)
-                Remove-Item Env:ConnectionStrings__HubSqlite, Env:Hub__LogDirectory -ErrorAction SilentlyContinue
+                Remove-Item Env:ConnectionStrings__HubSqlite -ErrorAction SilentlyContinue
+                Remove-Item Env:Hub__LogDirectory -ErrorAction SilentlyContinue
                 if ($null -ne $previousConnection) { $env:ConnectionStrings__HubSqlite = $previousConnection }
                 if ($null -ne $previousLogDirectory) { $env:Hub__LogDirectory = $previousLogDirectory }
                 for ($ping = 0; $ping -lt 60 -and -not $reachable; $ping++) {

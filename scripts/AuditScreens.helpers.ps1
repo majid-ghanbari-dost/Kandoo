@@ -167,14 +167,23 @@ function Get-AuditRoot {
 }
 
 function Resize-AuditWindow {
+    # Placed CENTRED in the work area, not at a fixed (40, 40): the audit window is deliberately as
+    # large as the runner's desktop (1024 x 720 there), and a fixed origin would push its right and
+    # bottom edges off-screen, so the PrintWindow fallback and the recorded rectangles would both
+    # describe a window the screen cannot show.
     param([System.Diagnostics.Process]$Process, [int]$Width, [int]$Height)
     $handle = Resolve-AuditWindowHandle -Process $Process
     [void][AuditNative]::ShowWindow($handle, [AuditNative]::SW_RESTORE)
     Start-Sleep -Milliseconds 300
-    [void][AuditNative]::SetWindowPos($handle, [IntPtr]::Zero, 40, 40, $Width, $Height,
+    $area = Get-AuditWorkArea
+    $x = [int]$area.Left + [Math]::Max(0, [int](($area.Width - $Width) / 2))
+    $y = [int]$area.Top + [Math]::Max(0, [int](($area.Height - $Height) / 2))
+    [void][AuditNative]::SetWindowPos($handle, [IntPtr]::Zero, $x, $y, $Width, $Height,
         [AuditNative]::SWP_NOZORDER)
     Start-Sleep -Milliseconds 900
-    return (Get-AuditWindowBounds -Process $Process)
+    $bounds = Get-AuditWindowBounds -Process $Process
+    Write-Host "AUDIT_RESIZE requested=${Width}x${Height} at=${x},${y} actual=$($bounds.Width)x$($bounds.Height)"
+    return $bounds
 }
 
 function Capture-AuditWindow {
