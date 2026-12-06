@@ -137,8 +137,18 @@ public sealed class HubSessionRenewalTests
         public HttpMethod? LastMethod { get; private set; }
         public string? LastUri { get; private set; }
 
+        // DEF-10: HubSessionRenewalClient.Renew sends SYNCHRONOUSLY (it is called from a
+        // DelegatingHandler on the request path). HttpMessageHandler's default Send throws
+        // NotSupportedException, so a stub that only overrides SendAsync fails every renewal test
+        // instead of exercising the client - override both and share the one response builder.
+        protected override HttpResponseMessage Send(
+            HttpRequestMessage request, CancellationToken cancellationToken) => Respond(request);
+
         protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
+            HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(Respond(request));
+
+        private HttpResponseMessage Respond(HttpRequestMessage request)
         {
             Calls++;
             LastMethod = request.Method;
@@ -148,10 +158,10 @@ public sealed class HubSessionRenewalTests
                 throw _throw;
             }
 
-            return Task.FromResult(new HttpResponseMessage(_status!.Value)
+            return new HttpResponseMessage(_status!.Value)
             {
                 Content = new StringContent(_body ?? string.Empty, Encoding.UTF8, "application/json")
-            });
+            };
         }
     }
 }
