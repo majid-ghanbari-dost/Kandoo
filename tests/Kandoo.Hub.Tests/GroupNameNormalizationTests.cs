@@ -161,6 +161,25 @@ public sealed class GroupNameReplayTests
     }
 
     [Fact]
+    public void ReCreatingTheSameGroup_IsCreated_SoTheDemoSeederCanRunOnEveryStartup()
+    {
+        // The demo seeder calls this for its groups on EVERY startup (demo mode), with a new operation
+        // id each time (it hashes the legacy code, so "demo-group-LAC-001" is stable but the store also
+        // replays by content). Once the name rule existed, the second startup got DUPLICATE_GROUP_NAME
+        // for its own group - which is not what happened, and the seeder is right to ignore the answer.
+        using var store = new SqliteHubStore("Data Source=:memory:;Pooling=False");
+        var catalog = new HubProductCatalogService(store);
+
+        Assert.Equal("CREATED", catalog.CreateProductGroup(StoreId, DeviceId, "demo-group-g1", "G1", null, "لبنیات"));
+        Assert.Equal("CREATED", catalog.CreateProductGroup(StoreId, DeviceId, "demo-group-g1", "G1", null, "لبنیات"));
+
+        // Only one group exists, and a DIFFERENT group with the same name is still refused.
+        Assert.Single(catalog.GetProductGroups(StoreId));
+        Assert.Equal("DUPLICATE_GROUP_NAME",
+            catalog.CreateProductGroup(StoreId, DeviceId, "op-new", "G2", null, "لبنیات"));
+    }
+
+    [Fact]
     public void ANewOperationWithTheSameName_IsStillADuplicate()
     {
         using var store = new SqliteHubStore("Data Source=:memory:;Pooling=False");

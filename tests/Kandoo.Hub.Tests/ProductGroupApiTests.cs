@@ -190,6 +190,16 @@ public sealed class ProductGroupApiTests : IDisposable
     }
 
     [Fact]
+    public async Task ReCreatingTheSameGroup_OverHttp_IsStillCreated()
+    {
+        // The demo seeder and the app's retry both re-send a group that already exists at that id.
+        Assert.Equal("CREATED", (await CreateAsync("g-dairy", null, "لبنیات")).Body.GetProperty("status").GetString());
+        Assert.Equal("CREATED", (await CreateAsync("g-dairy", null, "لبنیات")).Body.GetProperty("status").GetString());
+
+        Assert.Single(await ListNamesAsync());
+    }
+
+    [Fact]
     public async Task DuplicateGroupId_IsStillRejected()
     {
         // The M-026 name rule must not replace the pre-existing id rule.

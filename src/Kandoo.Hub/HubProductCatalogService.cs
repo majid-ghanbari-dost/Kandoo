@@ -209,14 +209,30 @@ public sealed class HubProductCatalogService
         // answers it (replay of an applied operation, DUPLICATE_GROUP_ID, or OPERATION_ID_CONFLICT).
         // Running the name rule first would turn a legitimate retry - the app's own 401 retry (DEF-10), or
         // a client that lost the response - into a DUPLICATE_GROUP_NAME for the group it just created.
-        var groupIdTaken = _store.GetProductGroup(storeId, groupId) is not null;
+        var existingGroup = _store.GetProductGroup(storeId, groupId);
+        var groupIdTaken = existingGroup is not null;
 
         // M-026 §1 name rule: no duplicate at the same level, compared after trimming and after
         // normalising Arabic ي/ك to Persian ی/ک and Persian/Latin digits. Uniqueness is per store AND per
         // level: the same word may name a category and one of its own subcategories.
+        //
+        // BUT: this rule is about a user typing a name that is already taken. It must not fire for the
+        // SAME group re-sent with the same name - the demo seeder re-creates its groups on every startup,
+        // and a legitimate retry re-sends one it already created. Those get the pre-existing answer for a
+        // group that already exists at that id (CREATED when the content is identical, so the caller can
+        // carry on; DUPLICATE_GROUP_ID / OPERATION_ID_CONFLICT otherwise) instead of being told the name
+        // is taken, which is not what happened.
+        var identicalContent = existingGroup is not null &&
+            string.Equals(existingGroup.Name, name, StringComparison.Ordinal) &&
+            string.Equals(existingGroup.ParentGroupId, parentGroupId, StringComparison.Ordinal);
         if (!groupIdTaken && IsDuplicateGroupName(storeId, parentGroupId, name))
         {
             return "DUPLICATE_GROUP_NAME";
+        }
+
+        if (identicalContent)
+        {
+            return "CREATED";
         }
 
         var payload = HubJson.Element(new

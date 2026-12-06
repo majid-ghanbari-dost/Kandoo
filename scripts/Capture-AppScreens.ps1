@@ -281,10 +281,16 @@ function Get-ContrastRatio {
 # instead of being reported as a failure.
 function Measure-RegionContrast {
     param([System.Drawing.Bitmap]$Bitmap, $Bounds)
-    $left = [Math]::Max(0, [int]$Bounds.Left)
-    $top = [Math]::Max(0, [int]$Bounds.Top)
-    $right = [Math]::Min($Bitmap.Width - 1, [int]($Bounds.Left + $Bounds.Width))
-    $bottom = [Math]::Min($Bitmap.Height - 1, [int]($Bounds.Top + $Bounds.Height))
+    # Sample the element's INTERIOR. A bounding rectangle is not the element: a rounded button's corners
+    # contain the page behind it, and a label's rectangle can clip a neighbouring surface. b8d7175's
+    # remaining "3.41:1 '−'" and "1.25:1 'تعداد اولیه...'" were exactly that - the farthest pixel was the
+    # white page visible past the button's corner, not anything the reader sees inside the control.
+    $insetX = [Math]::Max(2, [int]($Bounds.Width * 0.18))
+    $insetY = [Math]::Max(2, [int]($Bounds.Height * 0.18))
+    $left = [Math]::Max(0, [int]($Bounds.Left + $insetX))
+    $top = [Math]::Max(0, [int]($Bounds.Top + $insetY))
+    $right = [Math]::Min($Bitmap.Width - 1, [int]($Bounds.Left + $Bounds.Width - $insetX))
+    $bottom = [Math]::Min($Bitmap.Height - 1, [int]($Bounds.Top + $Bounds.Height - $insetY))
     if ($right -le $left -or $bottom -le $top) {
         return [pscustomobject]@{ Ratio = [double]::NaN; Background = $null; Text = $null; Measurable = $false }
     }
@@ -618,7 +624,27 @@ function Invoke-HubJson {
     if ($Token) { $headers['Authorization'] = "Bearer $Token" }
     $arguments = @{ Method = $Method; Uri = $Uri; Headers = $headers; ContentType = 'application/json'; TimeoutSec = 30 }
     if ($null -ne $Body) { $arguments['Body'] = ($Body | ConvertTo-Json -Depth 6) }
-    return Invoke-RestMethod @arguments
+    try {
+        return Invoke-RestMethod @arguments
+    }
+    catch {
+        # The Hub's own error body says WHY (a 500 from a validation path carries a domain code). Without
+        # this the only evidence was "Response status code does not indicate success: 500", which is what
+        # the second evidence run reported while the seeding step silently degraded to no data.
+        $status = try { [int]$_.Exception.Response.StatusCode } catch { 0 }
+        $detail = ''
+        if ($null -ne $_.Exception.Response) {
+            try {
+                $reader = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+                $detail = $reader.ReadToEnd()
+            }
+            catch { $detail = '' }
+        }
+        $summary = ($detail -replace '\s+', ' ').Trim()
+        if ($summary.Length -gt 500) { $summary = $summary.Substring(0, 500) + '...' }
+        Write-Host "::error::EVIDENCE_HUB_REQUEST $Method $Uri -> HTTP $status $summary"
+        throw
+    }
 }
 
 function New-EvidenceStoreData {
@@ -638,11 +664,20 @@ function New-EvidenceStoreData {
     $draft = Invoke-HubJson -Method Post -Uri "$BaseUrl/v1/stores/$demoStoreId/invoices/drafts" -Token $token -Body @{
         operation_id = [guid]::NewGuid().ToString(); service_type = 'SALE'; customer_phone = '09120000000'
     }
-    $invoiceId = $draft.invoice.invoice_id
-    if ($invoiceId) {
-        $null = Invoke-HubJson -Method Post -Uri "$BaseUrl/v1/stores/$demoStoreId/invoices/$invoiceId/items" -Token $token -Body @{
+    # The operation envelope is {"status": …, "response": {"invoice": {"invoice_id": …}}}; reading
+    # $draft.invoice at the top level silently found nothing, so no invoice ever got a line and the
+    # invoice screens had nothing to show. Read the envelope, and say so when it is not there.
+    $invoiceId = $draft.response.invoice.invoice_id
+    if (-not $invoiceId) {
+        Write-Host "::warning::EVIDENCE_DRAFT_RESPONSE the draft response carried no response.invoice.invoice_id; the invoice screen will show an empty draft"
+    }
+    else {
+        $line = Invoke-HubJson -Method Post -Uri "$BaseUrl/v1/stores/$demoStoreId/invoices/$invoiceId/items" -Token $token -Body @{
             operation_id = [guid]::NewGuid().ToString(); service_type = 'SALE'
             description = 'ماست عسل'; quantity_millis = 1000; unit_price_rials = 18000
+        }
+        if ($line.status -ne 'SUCCEEDED') {
+            Write-Host "::warning::EVIDENCE_INVOICE_LINE adding a line to the demo draft returned $($line.status) $($line.result_status)"
         }
     }
 

@@ -115,6 +115,11 @@
                                 <HorizontalStackLayout Grid.Column="0"
                                                        Spacing="10"
                                                        VerticalOptions="Center">
+                                    <!-- The pairing box is Wax (cream) in BOTH themes, so ink is correct
+                                         here - but it was the same hard Ink as the dark-page labels, and
+                                         the evidence run measured the pair at 1.11:1 because the LABEL
+                                         was on the dark card. Keep ink and say why: this label sits on
+                                         the cream box, not on the page. -->
                                     <Label Text="کد:"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="15"
