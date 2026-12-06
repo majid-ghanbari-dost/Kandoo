@@ -314,7 +314,9 @@ function Add-AuditStoreData {
             $created.invoices++
         } catch {
             $created.errors++
-            Write-Host "::warning::AUDIT_SEED invoice $index: $($_.Exception.Message)"
+            # ${index}, not $index: a "$name:" inside an expandable string is read as a SCOPE
+            # qualifier, and that is a PARSE error — the whole script refused to load.
+            Write-Host "::warning::AUDIT_SEED invoice ${index}: $($_.Exception.Message)"
         }
     }
     Write-Host "AUDIT_SEED invoices=$($created.invoices) errors=$($created.errors)"

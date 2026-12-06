@@ -1752,6 +1752,16 @@ jobs:
         with:
           python-version: '3.11'
 
+      # Runs FIRST and needs no artifact: a capture driver that does not parse can never produce a
+      # pack, and this names the exact file and line instead of a bare exit code on the Windows
+      # lane. It caught the real defect ($index: in an expandable string) that three Windows runs
+      # only reported as "exit code 1" in zero seconds.
+      - name: Lint the capture scripts for load-time errors
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/audit/lint_powershell.py scripts/*.ps1
+
       - name: Install Pillow
         shell: bash
         run: |

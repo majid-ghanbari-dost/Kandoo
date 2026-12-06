@@ -74,6 +74,13 @@ test scripts run in CI BEFORE the real pack:
 | `test_screen_audit.py` | a readable frame passes; dim text, invisible text, text cut by the frame, a white slab on a dark page, raw socket/port/token text, and an empty capture all FAIL |
 | `test_pack_build.py` | a tall page cut into window-sized frames stitches back to the EXACT original pixels; a repeated frame is dropped; the §1 coverage gate rejects a pack missing one screen |
 | `test_end_to_end.py` | raw pack -> stitched pack -> gate -> INDEX -> coverage, then the same pack with ONE dim label and the build fails naming that frame |
+| `test_lint_powershell.py` | the capture scripts contain no load-time trap (`$name:` inside a string, continuation with trailing spaces), and every `scripts/*.ps1` is clean |
+
+`lint_powershell.py` exists because of a real three-run failure: `"... invoice $index: ..."` in the
+capture driver is a PARSE error (`$index:` is a scope qualifier), so PowerShell refused to load the
+file and the step reported only "exit code 1" in zero seconds — no marker, no line, nothing from
+inside the script. A script that cannot parse cannot report its own death, so the check runs on the
+Ubuntu lane, before the pack, over every script.
 
 `SAMPLE-INDEX.md` and `SAMPLE-INDEX-FAILING.md` are the exact format a reviewer sees in
 `docs/evidence/<sha>/INDEX.md`, one passing and one failing, so the report can be read without a
