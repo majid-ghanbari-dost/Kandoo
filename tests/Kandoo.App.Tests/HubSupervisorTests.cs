@@ -23,11 +23,15 @@ public sealed class HubSupervisorTests
     {
         var install = Path.Combine(Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"));
         var exe = hubExe ?? Path.Combine(install, "Kandoo.Hub.exe");
-        // The data root must be OUTSIDE the install folder: KandooDataPaths refuses a root inside it
-        // ("uninstalling removes the install folder"), so data-inside-install made every start fail
-        // with "Hub data folder is unusable" and the supervisor never launched anything. Both are
-        // siblings under the temp folder, exactly like the real installer layout.
-        var dataRoot = Path.Combine(Path.GetTempPath(), "kandoo-data-" + Guid.NewGuid().ToString("N"));
+        // The data root must be OUTSIDE the INSTALL folder, and the install folder is the PARENT of the
+        // folder holding Kandoo.Hub.exe (SetupHubDataPath), not the folder itself. A data root under the
+        // temp folder is therefore still inside the install ({temp} is the parent of {temp}/kandoo-hub-x),
+        // and KandooDataPaths refuses it ("uninstalling removes the install folder") - which made every
+        // start fail with "Hub data folder is unusable". This root sits beside the temp folder instead,
+        // like %LOCALAPPDATA%\Kandoo does on a real install, and nothing creates it.
+        var dataRoot = Path.Combine(
+            Path.GetPathRoot(Path.GetTempPath()) ?? Path.DirectorySeparatorChar.ToString(),
+            "kandoo-data-" + Guid.NewGuid().ToString("N"));
         // A clock that advances on every read: the health loop must terminate even when the probe
         // never succeeds, and a frozen clock would spin forever here (a CI hang, not a red test).
         var reads = 0;
@@ -158,7 +162,9 @@ public sealed class HubSupervisorTests
 
         var url = supervisor.EnsureStarted();
 
-        Assert.Equal(HubPorts.BaseUrl(HubPorts.Preferred), url);
+        Assert.True(
+            HubPorts.BaseUrl(HubPorts.Preferred) == url,
+            $"expected {HubPorts.BaseUrl(HubPorts.Preferred)}, got {url ?? "(null)"}; LastError: {supervisor.LastError}");
         Assert.Equal(2, launcher.Attempts);
     }
 
@@ -171,7 +177,9 @@ public sealed class HubSupervisorTests
         var supervisor = new HubSupervisor(
             resolveHubExe: () => throw new FileNotFoundException("missing", missing),
             // Outside the install folder, so the only reason this can fail is the missing executable.
-            resolveDataRoot: () => Path.Combine(Path.GetTempPath(), "kandoo-data-" + Guid.NewGuid().ToString("N")),
+            resolveDataRoot: () => Path.Combine(
+                Path.GetPathRoot(Path.GetTempPath()) ?? Path.DirectorySeparatorChar.ToString(),
+                "kandoo-data-" + Guid.NewGuid().ToString("N")),
             launcher: launcher,
             probe: new FakeProbe(),
             utcNow: () => DateTimeOffset.UnixEpoch,
