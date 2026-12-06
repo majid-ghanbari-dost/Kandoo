@@ -21,7 +21,10 @@ public sealed class HubSupervisorTests
         List<string>? persisted = null,
         string? hubExe = null)
     {
-        var exe = hubExe ?? Path.Combine(Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"), "Kandoo.Hub.exe");
+        var exe = hubExe ?? Path.Combine(
+            // Realistic layout: {install}\hub\Kandoo.Hub.exe, so the data root below is NOT
+            // inside the install folder (KandooDataPaths.Resolve refuses containment).
+            Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"), "hub", "Kandoo.Hub.exe");
         // A clock that advances on every read: the health loop must terminate even when the probe
         // never succeeds, and a frozen clock would spin forever here (a CI hang, not a red test).
         var reads = 0;
@@ -80,8 +83,8 @@ public sealed class HubSupervisorTests
         var clock = new AdvancingClock();
         var persisted = new List<string>();
         var supervisor = new HubSupervisor(
-            resolveHubExe: () => Path.Combine(Path.GetTempPath(), "unused-Kandoo.Hub.exe"),
-            resolveDataRoot: () => Path.GetTempPath(),
+            resolveHubExe: () => Path.Combine(Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"), "hub", "unused-Kandoo.Hub.exe"),
+            resolveDataRoot: () => Path.Combine(Path.GetTempPath(), "kandoo-data-" + Guid.NewGuid().ToString("N")),
             launcher: launcher,
             probe: probe,
             utcNow: () => clock.Now,
@@ -459,11 +462,16 @@ public sealed class HubStartupWiringTests
     {
         var wizard = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/SetupWizardPage.xaml.cs"), Encoding.UTF8);
 
-        Assert.Contains("HubPorts.SelectFreePort()", wizard, StringComparison.Ordinal);
-        Assert.Contains("HubPorts.BaseUrl(", wizard, StringComparison.Ordinal);
+        // The wizard starts the Hub through the shared supervisor, whose constructor defaults
+        // wire the fixed-port policy (selectPort: HubPorts.SelectFreePort, persisted base URL).
+        Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
+        Assert.Contains("supervisor.EnsureStarted(", wizard, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
         Assert.DoesNotContain("new TcpListener(IPAddress.Loopback, 0)", wizard, StringComparison.Ordinal);
+        // The policy itself stays pinned at its source:
+        var supervisor = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/Logic/HubSupervisor.cs"), Encoding.UTF8);
+        Assert.Contains("HubPorts.SelectFreePort(candidates)", supervisor, StringComparison.Ordinal);
     }
 
     [Fact]
