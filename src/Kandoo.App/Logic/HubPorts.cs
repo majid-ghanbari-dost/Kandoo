@@ -59,8 +59,9 @@ public static class HubPorts
             return false;
         }
 
-        // Uri.Port is -1 for http/https with no explicit port.
-        if (uri.Port is <= 0 or > 65535)
+        // Uri.Port substitutes the scheme default (80/443) when the URL carries no explicit
+        // port; the stored URL must name the Hub's port explicitly, so reject those.
+        if (uri.IsDefaultPort || uri.Port is <= 0 or > 65535)
         {
             return false;
         }
