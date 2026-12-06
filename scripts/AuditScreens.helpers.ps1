@@ -520,11 +520,12 @@ function Invoke-AuditElement {
 
 function Set-AuditText {
     <#
-        Types into a text field. A MAUI Entry's UIA Name is its VALUE once it has one and its
-        PLACEHOLDER before that, and FieldLabels are separate Text elements — so the field is
-        resolved by value, then by placeholder, and finally by its position among the page's Edit
-        controls. Every miss is a warning, never a silent no-op: a form captured with empty fields
-        would otherwise pass the audit while showing the wrong screen.
+        Types into a text field. Resolution order: the declared Edit index, then the value, then the
+        placeholder, then the index again. The index comes FIRST because a MAUI Entry's UIA Name is
+        its VALUE once it has one and its PLACEHOLDER before that, and FieldLabels are separate Text
+        elements — so a name lookup can bind to a different field that already holds the text being
+        searched for. Every miss is a warning, never a silent no-op: a form captured with empty
+        fields would otherwise pass the audit while showing the wrong screen.
     #>
     param(
         [System.Diagnostics.Process]$Process,
@@ -533,7 +534,19 @@ function Set-AuditText {
         [int]$EditIndex = -1
     )
     $root = Get-AuditRoot -Process $Process
-    $target = Find-AuditElement -Root $root -Name $Text
+    # The declared EDIT INDEX wins over name matching. A MAUI Entry's UIA Name is its VALUE once it
+    # has one and its placeholder before that, so a name lookup can silently resolve to a different
+    # field that already holds the text being searched for. Position among the page's Edit controls
+    # is what the proven capture scripts use, and it is the only unambiguous handle here.
+    $target = $null
+    if ($EditIndex -ge 0) {
+        $edits = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            (New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Edit)))
+        if ($edits.Count -gt $EditIndex) { $target = $edits[$EditIndex] }
+    }
+    if ($null -eq $target) { $target = Find-AuditElement -Root $root -Name $Text }
     if ($null -eq $target) { $target = Find-AuditElement -Root $root -Name $Placeholder }
     if ($null -eq $target -and $EditIndex -ge 0) {
         $edits = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,

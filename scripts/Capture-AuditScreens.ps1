@@ -706,8 +706,20 @@ foreach ($themeName in $themes) {
                     Add-AuditFailure "setup-step2-$themeName"
                 } else {
                     Write-Host "AUDIT_SETUP demo-code=yes"
-                    [void](Invoke-AuditElement -Process $process -Name 'پر کردن' -TimeoutSeconds 20)
+                    # The wizard's own «پر کردن» button also writes the code, but it goes through a
+                    # Button whose content is a Border (possible empty UIA rect) and it only works
+                    # while the code is still 'active' in the page's memory. The code read from the
+                    # outbox is the same value, so it is typed straight into the code field; the
+                    # button is then only a fallback. Verify is the real gate either way.
+                    $typed = Set-AuditText -Process $process -Placeholder '۶ رقمی' -Text $code -EditIndex 0
+                    Write-Host "AUDIT_SETUP code-typed=$typed"
+                    if (-not $typed) { [void](Invoke-AuditElement -Process $process -Name 'پر کردن' -TimeoutSeconds 20) }
+                    Start-Sleep -Milliseconds 500
                     [void](Invoke-AuditElement -Process $process -Name 'تأیید کد' -TimeoutSeconds 20)
+                    # Report what the wizard itself says after verify: 'کد تأیید نشد' means the wrong
+                    # digits, anything else means the wizard advanced and the Hub setup is pending.
+                    Start-Sleep -Seconds 3
+                    Write-Host "AUDIT_SETUP after-verify names=$(Get-AuditVisibleNames -Process $process -Limit 18)"
                     # Step 3 has to be VISIBLE first: the finish button only exists on that panel, so
                     # pressing it earlier presses nothing and the run then waits 90s for a workspace
                     # that was never asked to open.
