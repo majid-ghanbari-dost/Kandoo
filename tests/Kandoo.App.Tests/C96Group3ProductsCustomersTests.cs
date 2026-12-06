@@ -124,6 +124,16 @@ public sealed class C96Group3ProductsCustomersTests
         Assert.Equal(12_500, stockMillis);
         Assert.Equal(180_000, purchasePrice);
         Assert.Null(tagNumber);
+
+        Assert.True(HubProductEditorDataSource.TryValidateCreateForm(
+            "بادکنک", "۲۵۰۰۰۰", "۱۲.۵", null, "۱۰۹۰",
+            out _, out _, out _, out var explicitTag, out _));
+        Assert.Equal(1090, explicitTag);
+
+        Assert.False(HubProductEditorDataSource.TryValidateCreateForm(
+            "بادکنک", "۲۵۰۰۰۰", "۱۲.۵", null, "۰",
+            out _, out _, out _, out _, out var invalidTagError));
+        Assert.Contains("تگ رقمی", invalidTagError);
     }
 
     [Fact]
