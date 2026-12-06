@@ -442,13 +442,18 @@ if ($Smoke) {
     $process = $null
     try {
         Set-AuditTheme -Name 'light'
+        Write-Host "::notice::AUDIT_SMOKE_STEP hub-demo-env"
         Add-AuditHubDemoEnvironment
+        Write-Host "::notice::AUDIT_SMOKE_STEP starting-app"
         $process = Start-Process -FilePath $appExe -PassThru -WorkingDirectory $appRoot
         [void](Wait-AuditWindow -Process $process -TimeoutSeconds 120)
+        Write-Host "::notice::AUDIT_SMOKE_STEP window-found"
         [void](Resize-AuditWindow -Process $process -Width $WindowWidth -Height $WindowHeight)
         Enter-AuditForeground -Process $process
         Start-Sleep -Seconds 3
+        Write-Host "::notice::AUDIT_SMOKE_STEP capturing"
         $segment = Save-AuditSegment -Process $process -Path (Join-Path $rawDir 'Smoke-0.png')
+        Write-Host "::notice::AUDIT_SMOKE_STEP captured elements=$(@($segment.elements).Count)"
         $root = Get-AuditRoot -Process $process
         $names = @()
         if ($null -ne $root) {
@@ -472,7 +477,12 @@ if ($Smoke) {
         Write-Host "AUDIT_SMOKE ok elements=$(@($segment.elements).Count) names=$($names.Count)"
         exit 0
     } catch {
-        Write-Host "::error::AUDIT_SMOKE_FAILED $($_.Exception.Message)"
+        # Name the exception TYPE, the message and the script line it came from: "Argument types do
+        # not match" alone says nothing about which call raised it, and the CI log is not always
+        # readable from outside the run.
+        Write-Host "::error::AUDIT_SMOKE_FAILED $($_.Exception.GetType().Name): $($_.Exception.Message)"
+        Write-Host "AUDIT_SMOKE_AT $($_.InvocationInfo.PositionMessage)"
+        Write-Host $_.ScriptStackTrace
         exit 1
     } finally {
         Stop-AuditProcesses -Names @('Kandoo.App', 'Kandoo.Hub')
