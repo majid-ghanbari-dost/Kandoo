@@ -259,7 +259,12 @@ public sealed class HubSupervisor
         {
             // Same rule the First-Run Setup applies: never silently open a different database than
             // the one the owner's shop lives in.
-            databasePath = SetupHubDataPath.Resolve(dataRoot, hubDirectory);
+            // The configured folder (when the installer recorded one) proves the shop is not a
+            // stray kandoo-hub.db in the Hub folder; see SetupHubDataPath.Resolve.
+            databasePath = SetupHubDataPath.Resolve(
+                dataRoot,
+                hubDirectory,
+                configuredDataDirectory: HubDataRoot.ReadConfiguredDirectory());
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {

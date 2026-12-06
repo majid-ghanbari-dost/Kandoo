@@ -394,8 +394,9 @@ public partial class SetupWizardPage : ContentPage
         // Without an installed configuration, use the same per-user default as the kit.
         // Refuse to silently abandon the pre-provisioning database if one exists.
         var dataDirectory = GetHubDataDirectory();
-        // The supervisor derives the SQLite connection string from this same data folder.
-        SetupHubDataPath.Resolve(dataDirectory, hubDir);
+        // The supervisor derives the SQLite connection string from this same data folder. Passing
+        // the configured folder tells the legacy-database guard that this IS the owner's shop.
+        SetupHubDataPath.Resolve(dataDirectory, hubDir, configuredDataDirectory: dataDirectory);
         Directory.CreateDirectory(dataDirectory);
 
         // C-95: Generate OwnerBootstrapProof so the First-Run Setup can configure
