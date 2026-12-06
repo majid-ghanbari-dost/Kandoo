@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class MainPage : ContentPage

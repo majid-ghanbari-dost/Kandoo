@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class CreateInvoicePage : ContentPage
@@ -140,7 +142,7 @@ public partial class CreateInvoicePage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyStatusLabel.Text = "گزارش کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }

@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public sealed partial class ReceivablesPage : ContentPage
@@ -209,7 +211,7 @@ public sealed partial class ReceivablesPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyReportButton.Text = "گزارش کپی شد";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
         }

@@ -521,7 +521,7 @@ public partial class SetupWizardPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyStatusLabel.Text = "گزارش کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
@@ -534,7 +534,7 @@ public partial class SetupWizardPage : ContentPage
         {
             _hubProcess?.Stop();
         }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             // Best-effort stop; if the process is already gone, that is fine.
         }

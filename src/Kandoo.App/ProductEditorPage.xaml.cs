@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Kandoo.Core;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class ProductEditorPage : ContentPage
@@ -172,7 +174,7 @@ public partial class ProductEditorPage : ContentPage
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
             _groupOptions = await source.LoadGroupOptionsAsync();
         }
-        catch (Exception exception) when (IsExpected(exception))
+        catch (Exception) when (IsExpected(exception))
         {
             _groupOptions = Array.Empty<GroupOption>();
         }
@@ -955,7 +957,7 @@ public partial class ProductEditorPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyErrorButton.Text = "گزارش کپی شد";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             CopyErrorButton.Text = HubServiceMessages.CopyReportFailed;
         }

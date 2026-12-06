@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Kandoo.Core;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class SettingsPage : ContentPage
@@ -164,7 +166,7 @@ public partial class SettingsPage : ContentPage
                     current.BackupDirectory, code));
             }
         }
-        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             // Best effort only; the local store already holds the choice.
             BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
@@ -605,7 +607,7 @@ public partial class SettingsPage : ContentPage
             await Clipboard.Default.SetTextAsync(bundle);
             DiagnosticsStatusLabel.Text = "گزارش عیب‌یابی در حافظه موقت کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             DiagnosticsStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
@@ -728,7 +730,7 @@ public partial class SettingsPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyStatusLabel.Text = "گزارش خطا در حافظه موقت کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
