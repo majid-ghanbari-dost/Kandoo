@@ -205,18 +205,16 @@ public sealed class HubProductCatalogService
             throw new ArgumentException("A parent group ID is limited to 128 characters.", nameof(parentGroupId));
         }
 
-        // Idempotency comes first. Re-sending an operation the store already applied must return the
-        // original outcome (the store replays by operation_id); running the name rule first would turn a
-        // legitimate retry - the app's own 401 retry, or a client that lost the response - into a
-        // DUPLICATE_GROUP_NAME, i.e. the group it just created. The rule only applies to NEW writes.
-        var alreadyApplied = _store.GetProductGroup(storeId, groupId) is { } existing &&
-            string.Equals(existing.Name.Trim(), name.Trim(), StringComparison.Ordinal) &&
-            string.Equals(existing.ParentGroupId, parentGroupId, StringComparison.Ordinal);
+        // Idempotency comes first. If this group id already exists, the write creates nothing: the store
+        // answers it (replay of an applied operation, DUPLICATE_GROUP_ID, or OPERATION_ID_CONFLICT).
+        // Running the name rule first would turn a legitimate retry - the app's own 401 retry (DEF-10), or
+        // a client that lost the response - into a DUPLICATE_GROUP_NAME for the group it just created.
+        var groupIdTaken = _store.GetProductGroup(storeId, groupId) is not null;
 
         // M-026 §1 name rule: no duplicate at the same level, compared after trimming and after
         // normalising Arabic ي/ك to Persian ی/ک and Persian/Latin digits. Uniqueness is per store AND per
         // level: the same word may name a category and one of its own subcategories.
-        if (!alreadyApplied && IsDuplicateGroupName(storeId, parentGroupId, name))
+        if (!groupIdTaken && IsDuplicateGroupName(storeId, parentGroupId, name))
         {
             return "DUPLICATE_GROUP_NAME";
         }

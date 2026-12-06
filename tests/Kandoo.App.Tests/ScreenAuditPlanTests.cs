@@ -110,8 +110,8 @@ public sealed class ScreenAuditPlanTests
             Assert.Contains(construction, launcher, StringComparison.Ordinal);
         }
 
-        // Every branch returns a Page, and an unknown name returns null (the caller's fallback).
-        Assert.Contains("_: null", launcher.TrimEnd(), StringComparison.Ordinal);
+        // An unknown name returns null so the caller can fall back to the role home.
+        Assert.Contains("_ => null", launcher, StringComparison.Ordinal);
     }
 
     [Fact]

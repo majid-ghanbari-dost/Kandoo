@@ -459,11 +459,20 @@ public sealed class HubStartupWiringTests
     {
         var wizard = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/SetupWizardPage.xaml.cs"), Encoding.UTF8);
 
-        Assert.Contains("HubPorts.SelectFreePort()", wizard, StringComparison.Ordinal);
-        Assert.Contains("HubPorts.BaseUrl(", wizard, StringComparison.Ordinal);
+        // The wizard asks the ONE supervisor for the Hub instead of picking a port itself; the supervisor
+        // owns the fixed-port policy (HubPorts) and the adoption logic. Pinning the wizard to
+        // HubPorts.SelectFreePort() was wrong: that call lives in the supervisor, and the wizard going
+        // through it is exactly the wiring that keeps a single address for both the app and the Hub.
+        Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
+        Assert.Contains("EnsureStarted(", wizard, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
         Assert.DoesNotContain("new TcpListener(IPAddress.Loopback, 0)", wizard, StringComparison.Ordinal);
+
+        // ...and the policy itself is pinned where it now lives.
+        var supervisor = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/Logic/HubSupervisor.cs"), Encoding.UTF8);
+        Assert.Contains("HubPorts.SelectFreePort(", supervisor, StringComparison.Ordinal);
+        Assert.Contains("HubPorts.BaseUrl(", supervisor, StringComparison.Ordinal);
     }
 
     [Fact]
