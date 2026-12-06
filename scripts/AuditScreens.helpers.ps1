@@ -494,20 +494,23 @@ function Invoke-AuditElement {
         $root = Get-AuditRoot -Process $Process
         $element = Find-AuditElement -Root $root -Name $Name
         if ($null -ne $element) {
-            try {
-                $rect = $element.Current.BoundingRectangle
-                if (-not $rect.IsEmpty -and -not $element.Current.IsOffscreen) {
-                    try {
-                        $pattern = $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-                        $pattern.Invoke()
-                        Start-Sleep -Milliseconds 600
-                        return $true
-                    } catch {
+            # IsOffscreen, NOT BoundingRectangle: a WinUI button whose content is a Border reports an
+            # EMPTY rect, so requiring a rect skipped the InvokePattern entirely and then fell
+            # through to "element not clickable" — which is exactly how the first pack run failed to
+            # press the wizard's send button while the element was right there.
+            if (-not $element.Current.IsOffscreen) {
+                try {
+                    $element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Milliseconds 600
+                    return $true
+                } catch {
+                    $rect = $element.Current.BoundingRectangle
+                    if (-not $rect.IsEmpty -and $rect.Width -gt 1 -and $rect.Height -gt 1) {
                         Click-AuditScreenPoint -X ([int]($rect.X + $rect.Width / 2)) -Y ([int]($rect.Y + $rect.Height / 2))
                         return $true
                     }
                 }
-            } catch { }
+            }
         }
         Start-Sleep -Milliseconds 400
     }
@@ -560,6 +563,26 @@ function Set-AuditText {
             return $false
         }
     }
+}
+
+function Wait-AuditDemoCode {
+    <# The demo SMS code is a real 6-digit code the Hub writes to outbox/demo-sms.log. Waiting for
+       it is a HARDER signal than waiting for a button to appear: it proves the Hub started, the
+       wizard posted to it, and step 2 is really reachable. The proven setup capture uses the same
+       file, so the two scripts cannot disagree about what "step 2" means. #>
+    param([string]$OutboxDirectory, [int]$TimeoutSeconds = 90)
+    $log = Join-Path $OutboxDirectory 'demo-sms.log'
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-Path -LiteralPath $log) {
+            $match = Select-String -LiteralPath $log -Pattern '\d{6}' -AllMatches | Select-Object -Last 1
+            if ($null -ne $match -and $match.Matches.Count -gt 0) {
+                return $match.Matches[$match.Matches.Count - 1].Value
+            }
+        }
+        Start-Sleep -Seconds 1
+    }
+    return $null
 }
 
 function Wait-AuditMarker {

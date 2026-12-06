@@ -654,24 +654,58 @@ foreach ($themeName in $themes) {
         if (-not (Test-AuditGlobalStep -Step 'setup') -and
             ($null -ne (Find-AuditElement -Root $root -Name 'ارسال کد تأیید نمایشی') -or
              $null -ne (Find-AuditElement -Root $root -Name 'ذخیره و ورود به برنامه'))) {
-            [void](Set-AuditText -Process $process -Placeholder 'نام فروشگاه' -Text $ShopName -EditIndex 0)
-            [void](Set-AuditText -Process $process -Placeholder 'نام مدیر' -Text $ManagerName -EditIndex 1)
-            [void](Set-AuditText -Process $process -Placeholder '۰۹…' -Text $ManagerPhone -EditIndex 2)
-            [void](Invoke-AuditElement -Process $process -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 25)
-            $advanced = Wait-AuditMarker -Process $process -Names @('تأیید کد') -TimeoutSeconds 60
-            if ($advanced) {
+            # The three required fields are filled BY POSITION among the Edit controls, in tree
+            # order (store, manager, phone) — the same way Capture-SetupScreens.ps1 does it, because
+            # a MAUI Entry's UIA Name is its value once set and its placeholder before that, so a
+            # name lookup is not reliable on an empty wizard.
+            $edits = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                (New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::Edit)))
+            Write-Host "AUDIT_SETUP edits=$($edits.Count)"
+            foreach ($index in 0..2) {
+                if ($edits.Count -le $index) { break }
+                $value = @($ShopName, $ManagerName, $ManagerPhone)[$index]
+                try {
+                    $edits[$index].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
+                } catch {
+                    Write-Host "::warning::AUDIT_SETUP could not fill edit[$index]: $($_.Exception.Message)"
+                }
+            }
+            Start-Sleep -Seconds 1
+            $sent = Invoke-AuditElement -Process $process -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30
+            Write-Host "AUDIT_SETUP send-clicked=$sent"
+            # The demo code in the outbox proves the Hub started and the wizard really posted to it;
+            # a button appearing is not the same evidence.
+            $code = $null
+            if ($sent) { $code = Wait-AuditDemoCode -OutboxDirectory $outboxDir -TimeoutSeconds 90 }
+            if ($null -ne $code) {
+                Write-Host "AUDIT_SETUP demo-code=yes"
                 [void](Invoke-AuditElement -Process $process -Name 'پر کردن' -TimeoutSeconds 20)
                 [void](Invoke-AuditElement -Process $process -Name 'تأیید کد' -TimeoutSeconds 20)
                 [void](Wait-AuditMarker -Process $process -Names @('ذخیره و ورود به برنامه') -TimeoutSeconds 60)
                 [void](Invoke-AuditElement -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30)
                 Set-AuditGlobalStep -Step 'setup'
             } else {
+                Write-Host "::error::AUDIT_SETUP_NO_DEMO_CODE theme=$themeName sent=$sent — the Hub did not write outbox/demo-sms.log"
                 Add-AuditFailure "setup-step2-$themeName"
             }
         }
 
-        $ready = Wait-AuditMarker -Process $process -Names @('ساخت فاکتور جدید', 'صف بازبینی فاکتورها') -TimeoutSeconds 90
+        # What actually proves the workspace: the SETUP COMPLETION FILE the wizard writes, plus the
+        # token and Hub URL it saved. Waiting for a rail label was not enough — the wizard's
+        # Finish/Save button can be pressed while the page has not navigated yet, and the audit then
+        # reported "workspace not reached" for a setup that had in fact succeeded.
+        $ready = (Test-Path -LiteralPath (Join-Path $localAppData 'kandoo.setup.v1.json')) -and
+            ($null -ne (Get-AuditStoreConnection))
+        $deadline = (Get-Date).AddSeconds(90)
+        while (-not $ready -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 2
+            $ready = (Test-Path -LiteralPath (Join-Path $localAppData 'kandoo.setup.v1.json')) -and
+                ($null -ne (Get-AuditStoreConnection))
+        }
         if (-not $ready) {
+            Write-Host "::error::AUDIT_WORKSPACE_NOT_REACHED theme=$themeName setup_file=$(Test-Path -LiteralPath (Join-Path $localAppData 'kandoo.setup.v1.json')) connection=$($null -ne (Get-AuditStoreConnection))"
             Add-AuditFailure "workspace-not-reached-$themeName"
             Save-AuditManifest
             continue
