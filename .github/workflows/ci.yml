@@ -653,11 +653,44 @@ jobs:
       # Hard, not advisory: a capture that cannot be taken is a hole in the evidence, and the gate
       # behind it would then pass on a smaller pack. The smoke pass runs first so a driver problem
       # costs a minute, not a full two-theme pack.
+      # A script that does not PARSE cannot print anything: PowerShell fails at invocation, the step
+      # reports a bare "exit code 1" in under a second, and no marker from inside the file appears.
+      # That is indistinguishable from a crash on line 1 unless the parser is asked directly, so it
+      # is asked directly, and every error is an annotation with a line number.
+      - name: Screen audit driver - parse check (M-027)
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in @('scripts/Capture-AuditScreens.ps1', 'scripts/AuditScreens.helpers.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path -LiteralPath $file).ProviderPath, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -eq 0) {
+              Write-Host "AUDIT_PARSE ok $file"
+              continue
+            }
+            $failed = $true
+            foreach ($error in $errors) {
+              Write-Host "::error file=$file,line=$($error.Extent.StartLineNumber),col=$($error.Extent.StartColumnNumber)::AUDIT_PARSE $($error.Message)"
+            }
+          }
+          if ($failed) { exit 1 }
+
       - name: Screen audit capture - smoke (M-027)
         shell: pwsh
         run: |
-          scripts/Capture-AuditScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 `
-            -HubDirectory artifacts/Kandoo.App-win-x64/hub -RawDirectory artifacts/audit-raw -Smoke
+          # A terminating error raised before the driver can log (a parse error, a missing path) is
+          # caught here and named, so the run page says why instead of only "exit code 1".
+          try {
+            scripts/Capture-AuditScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 `
+              -HubDirectory artifacts/Kandoo.App-win-x64/hub -RawDirectory artifacts/audit-raw -Smoke
+          } catch {
+            Write-Host "::error::AUDIT_SMOKE_THREW $($_.Exception.Message)"
+            Write-Host $_.ScriptStackTrace
+            exit 1
+          }
+          exit $LASTEXITCODE
 
       - name: Screen audit capture - full pack, light + dark (M-027 §1)
         shell: pwsh
