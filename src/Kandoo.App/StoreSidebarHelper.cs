@@ -34,6 +34,10 @@ internal static class StoreSidebarHelper
     public static readonly Color BorderTan = Color.FromArgb("#C9B88E");
     public static readonly Color DividerCream = Color.FromArgb("#F0E4C2");
     public static readonly Color CardWhite = Color.FromArgb("#FFFFFF");
+    public static readonly Color DarkText = Color.FromArgb("#F4EBDD");
+    public static readonly Color DarkInput = Color.FromArgb("#322820");
+    public static readonly Color DarkMuted = Color.FromArgb("#B9AC93");
+    public static readonly Color DarkBorder = Color.FromArgb("#8C7A68");
 
     public static Func<HubConnectionSettings?, Page>? AccountingPageFactory { get; set; }
 
@@ -49,6 +53,21 @@ internal static class StoreSidebarHelper
     {
         Timeout = DefaultLanHttpTimeout
     };
+
+    /// <summary>True when the app is rendering dark (PO Moon switch, or KANDOO_THEME=dark in CI).</summary>
+    public static bool IsDarkTheme() => KandooTheme.Current() == AppTheme.Dark;
+
+    /// <summary>A field fill that follows the theme: dark input on a dark page, white on a light one.</summary>
+    public static Color FieldBackground() => IsDarkTheme() ? DarkInput : CardWhite;
+
+    /// <summary>The text colour that belongs on <see cref="FieldBackground"/>.</summary>
+    public static Color FieldText() => IsDarkTheme() ? DarkText : Ink;
+
+    /// <summary>The placeholder colour that belongs on <see cref="FieldBackground"/>.</summary>
+    public static Color FieldPlaceholder() => IsDarkTheme() ? DarkMuted : MutedInk;
+
+    /// <summary>The stroke colour that belongs on <see cref="FieldBackground"/>.</summary>
+    public static Color FieldStroke() => IsDarkTheme() ? DarkBorder : BorderTan;
 
     public static void ApplyRoundedCorners(Border border, double cornerRadius = 16)
     {

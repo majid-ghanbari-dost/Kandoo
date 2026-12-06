@@ -170,3 +170,89 @@ public sealed class ProductGroupFlowTests
         return count;
     }
 }
+
+/// <summary>
+/// M-027 §1 defects found by the first evidence run (b8d7175) on the product form. The pack exists so the
+/// PO does not have to install a build to find these; each one was measured from the frame, so each one
+/// is pinned to the code that produced it.
+/// </summary>
+public sealed class ProductEditorThemeDefectTests
+{
+    private static string Xaml() => File.ReadAllText(
+        P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/ProductEditorPage.xaml"), Encoding.UTF8);
+
+    private static string Code() => File.ReadAllText(
+        P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/ProductEditorPage.xaml.cs"), Encoding.UTF8);
+
+    [Fact]
+    public void EveryFieldLabel_IsLegibleOnADarkPage()
+    {
+        // Measured 1.05:1 on Product-dark.png: the row labels were hard-coded Ink (#2B1D0E) on the
+        // #2A221C dark card, so «نوع کالا», «رنگ», «قیمت» and the rest were invisible.
+        var xaml = Xaml();
+
+        Assert.DoesNotContain(
+            "FontSize=\"15\" TextColor=\"{StaticResource Ink}\"", xaml, StringComparison.Ordinal);
+
+        foreach (var label in new[] { "نام کالا", "نوع کالا", "رنگ", "قیمت", "قیمت خرید", "تگ رقمی", "گروه / زیرگروه" })
+        {
+            var row = System.Text.RegularExpressions.Regex.Match(
+                xaml, "Text=\"" + System.Text.RegularExpressions.Regex.Escape(label) + "\"[^\\n]*");
+            Assert.True(row.Success, $"{label} row not found");
+            Assert.Contains("Dark={StaticResource DarkText}", row.Value, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ButtonsOnCreamKeepInk_InBothThemes()
+    {
+        // The other half of the same rule: ink on a cream pill is 14.8:1 in BOTH themes, so a blanket
+        // "no static Ink" change would have made every +/− and group button white-on-cream (1.14:1).
+        var xaml = Xaml();
+        var creamButtons = System.Text.RegularExpressions.Regex.Matches(
+            xaml, "<Button[^>]*BackgroundColor=\"\\{StaticResource Wax\\}\"[\\s\\S]{0,400}?/>");
+
+        Assert.True(creamButtons.Count >= 8, $"expected the Wax buttons to be present, found {creamButtons.Count}");
+        foreach (System.Text.RegularExpressions.Match button in creamButtons)
+        {
+            Assert.Contains("TextColor=\"{StaticResource Ink}\"", button.Value, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void TheCustomFieldRowsFollowTheTheme_InCreateAndEdit()
+    {
+        // The PO's "white custom-field box": these rows are built in code with Colors.White, so neither
+        // AppThemeBinding nor the XAML fix reaches them. Measured: white boxes and a 1.75:1 placeholder
+        // on the dark form.
+        var code = Code();
+
+        Assert.DoesNotContain("BackgroundColor = Colors.White", code, StringComparison.Ordinal);
+
+        // Both builders (create and edit) ask the theme: two Entries and four Borders (fill + stroke)
+        // each, which is why the fill count is higher than the text count.
+        Assert.Equal(8, Count(code, "BackgroundColor = StoreSidebarHelper.FieldBackground(),"));
+        Assert.Equal(4, Count(code, "TextColor = StoreSidebarHelper.FieldText(),"));
+        Assert.Equal(5, Count(code, "PlaceholderColor = StoreSidebarHelper.FieldPlaceholder(),") +
+                         Count(code, "TextColor = StoreSidebarHelper.FieldPlaceholder(),"));
+
+        // The remaining ink is the +/− buttons on a Wax pill, which keep ink in both themes.
+        var waxButtons = Count(code, "BackgroundColor = StoreSidebarHelper.Wax,");
+        Assert.True(waxButtons >= 2, $"expected the Wax +/− buttons, found {waxButtons}");
+        Assert.True(Count(code, "TextColor = StoreSidebarHelper.Ink,") >= waxButtons,
+            "every Wax button in the code-built rows must keep ink text (ink on cream is 14.8:1 in both themes)");
+    }
+
+    private static int Count(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
+    }
+}

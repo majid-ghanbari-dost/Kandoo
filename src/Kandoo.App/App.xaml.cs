@@ -65,6 +65,23 @@ public partial class App : Application
         // theme opposite to the OS — so KandooNavigation hides the bar on the root and
         // themes the bar that remains for pushed pages. (Real-install evidence, PR #123.)
         MainPage = KandooNavigation.Create(startPage);
+
+        // M-027 §1 "every page scrolled to its end": a second state of the SAME screen. The scroll is
+        // queued on the page's own dispatcher because a ScrollView does not know its content height
+        // until it has been laid out; the harness waits for the page to settle before capturing.
+        if (ScreenAuditPlan.IsCaptureRequested() && ScreenAuditPlan.IsEndScrollRequested())
+        {
+            startPage.Dispatcher.Dispatch(async () =>
+            {
+                await Task.Delay(600);
+                if (!ScreenAuditLauncher.ScrollToEnd(startPage))
+                {
+                    // Technical note for the run log; the capture still happens (a short page has
+                    // nothing to scroll, and saying so is better than a silently duplicated frame).
+                    System.Diagnostics.Debug.WriteLine("ScreenAudit: page has no ScrollView; end state not applicable");
+                }
+            });
+        }
     }
 
     // M-005 item 3a: keep window chrome (minimize/close) on the RIGHT on Windows

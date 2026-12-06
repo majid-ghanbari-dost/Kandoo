@@ -649,6 +649,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # M-027 §1-2: one launch per screen (KANDOO_SCREEN), full-height frames, dark+light, against a
+      # real Hub with demo data. It runs BEFORE the staged Hub is removed: in the first evidence run
+      # (b8d7175) it ran after, found no Kandoo.Hub.exe, and every list screen was captured without
+      # data - the job "passed" the capture while the INDEX had to say the data set was missing. The script now MEASURES the three §2 checks and exits non-zero when
+      # one fails, so continue-on-error is gone on purpose: a contrast/clipping/leak regression is a
+      # red build, not a warning nobody reads. Numbers per screen are in docs/evidence/<sha>/INDEX.md.
+      - name: Capture app screens light+dark and run visual checks (M-027 §1-2)
+        shell: pwsh
+        run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
+
       - name: Remove staged Hub (the app publish artifact must not contain a Hub)
         if: always()
         shell: pwsh
@@ -666,14 +676,6 @@ jobs:
       # Advisory like C-96 on purpose: this host cannot navigate the app, and a missing capture
       # must show up as a missing evidence item, not as a red build caused by a screenshot.
       # The hard gate is the ubuntu design-evidence-all-screens job.
-      # M-027 §1-2: one launch per screen (KANDOO_SCREEN), full-height frames, dark+light, against a
-      # real Hub with demo data. The script now MEASURES the three §2 checks and exits non-zero when
-      # one fails, so continue-on-error is gone on purpose: a contrast/clipping/leak regression is a
-      # red build, not a warning nobody reads. Numbers per screen are in docs/evidence/<sha>/INDEX.md.
-      - name: Capture app screens light+dark and run visual checks (M-027 §1-2)
-        shell: pwsh
-        run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
-
       - name: Upload app design-evidence captures (M-017)
         if: always()
         uses: actions/upload-artifact@v4

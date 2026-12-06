@@ -45,4 +45,59 @@ public static class ScreenAuditLauncher
             _ => null
         };
     }
+
+    /// <summary>
+    /// Scrolls the page to its end when the harness asked for it (M-027 §1: "every page scrolled to its
+    /// end"). Runs after the page has been laid out, because a ScrollView only knows its content height
+    /// once its children are measured. Returns true when a scroll actually happened, so the harness logs
+    /// a page that has nothing to scroll instead of silently capturing the same frame twice.
+    /// </summary>
+    public static bool ScrollToEnd(VisualElement? page)
+    {
+        if (page is null)
+        {
+            return false;
+        }
+
+        var scroll = FindScrollView(page);
+        if (scroll is null)
+        {
+            return false;
+        }
+
+        // The last element at the end of a ScrollView: ScrollToAsync positions it just past the last
+        // pixel of content, which is what "the end of the page" means for a capture.
+        var content = scroll.Content as Element;
+        var last = content is null ? null : Descendants(content).LastOrDefault();
+        if (last is null)
+        {
+            return false;
+        }
+
+        _ = scroll.ScrollToAsync(last, ScrollToPosition.End, animated: false);
+        return true;
+    }
+
+    // The public visual-tree interface: Element.LogicalChildren is protected and cannot be read from
+    // here, while this is the same walk the platform performs (and is what a ScrollView's content is
+    // reachable through).
+    private static ScrollView? FindScrollView(Element element) =>
+        Descendants(element).OfType<ScrollView>().FirstOrDefault();
+
+    private static IEnumerable<Element> Descendants(Element parent)
+    {
+        if (parent is not IVisualTreeElement visual)
+        {
+            yield break;
+        }
+
+        foreach (var child in visual.GetVisualChildren().OfType<Element>())
+        {
+            yield return child;
+            foreach (var grandchild in Descendants(child))
+            {
+                yield return grandchild;
+            }
+        }
+    }
 }

@@ -57,6 +57,18 @@ public static class ScreenAuditPlan
     public static IReadOnlyList<string> ScreenNames { get; } =
         new[] { "Main", "Products", "Product", "Customers", "Invoices", "Invoice", "Review", "Devices", "Settings", "Accounting", "Receivables", "States", "Returns" };
 
+    /// <summary>
+    /// KANDOO_SCROLL=end asks the open page to scroll to its end before the frame is taken (M-027 §1:
+    /// "every page scrolled to its end, not only the top"). A separate switch, because it is a second
+    /// state of the SAME page, not another screen.
+    /// </summary>
+    public const string ScrollVariable = "KANDOO_SCROLL";
+
+    /// <summary>True when the harness asked for the end-of-page state.</summary>
+    public static bool IsEndScrollRequested(string? value = null) =>
+        string.Equals((value ?? Environment.GetEnvironmentVariable(ScrollVariable))?.Trim(), "end",
+            StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when this process was started by the screenshot harness to open one screen.</summary>
     public static bool IsCaptureRequested(string? value = null) =>
         !string.IsNullOrWhiteSpace(value ?? Environment.GetEnvironmentVariable(ScreenVariable));
@@ -87,6 +99,14 @@ public static class ScreenAuditPlan
     /// <summary>The evidence file name for a screen/theme pair (matches docs/evidence naming).</summary>
     public static string EvidenceFileName(string screen, string theme) =>
         FormattableString.Invariant($"{ResolveScreenName(screen) ?? screen}-{theme.Trim().ToLowerInvariant()}.png");
+
+    /// <summary>
+    /// The evidence file name for the END-of-page state of a screen/theme pair (M-027 §1). A separate
+    /// name, because it is a second frame of the same page: two files with one name would silently
+    /// overwrite each other and the INDEX would cite a frame that no longer exists.
+    /// </summary>
+    public static string EndStateEvidenceFileName(string screen, string theme) =>
+        FormattableString.Invariant($"{ResolveScreenName(screen) ?? screen}-end-{theme.Trim().ToLowerInvariant()}.png");
 
     /// <summary>
     /// Screens whose data set must be loaded before capture. The audit pack is about populated screens,
@@ -155,6 +175,32 @@ public static class VisualCheckRules
     /// True when a dark screen carries a near-white box (or a light screen a near-black one): the "white
     /// card on a dark page" defect DEF-04/DEF-10 reported, measured rather than eyeballed.
     /// </summary>
+    /// <summary>
+    /// Share of a frame that may be the opposite theme's surface colour before the page counts as
+    /// rendered in the wrong theme. Accent buttons and the navigation rail live there by design.
+    /// </summary>
+    public const double MaximumInvertedFrameShare = 0.25;
+
+    /// <summary>
+    /// How much a pixel must differ from its region's background before it counts as glyph text. Above
+    /// anti-aliasing noise, below any contrast a reader could use. A region with nothing this far from
+    /// its background has no text of its own (a container, a spacer, a row of colour) and is not sampled.
+    /// </summary>
+    public const double MinimumGlyphLuminanceDistance = 0.05;
+
+    /// <summary>True when a region contains its own glyph text and can therefore be measured.</summary>
+    public static bool HasMeasurableText(double farthestLuminanceDistance) =>
+        !double.IsNaN(farthestLuminanceDistance) && farthestLuminanceDistance >= MinimumGlyphLuminanceDistance;
+
+    /// <summary>
+    /// The share of a text run's pixels that are background before the region is trusted as a text run.
+    /// </summary>
+    public const double MinimumBackgroundShare = 0.5;
+
+    /// <summary>
+    /// True when a whole frame is inverted, as opposed to carrying the product's accents.</summary>
+    public static bool FailsInvertedFrameShare(double share) => share > MaximumInvertedFrameShare;
+
     public static bool IsInvertedBox(int red, int green, int blue, bool darkPage)
     {
         var luminance = RelativeLuminance(red, green, blue);
@@ -163,6 +209,10 @@ public static class VisualCheckRules
 
     /// <summary>True when an element's bounds cross the capture edge by more than the tolerance.</summary>
     public static bool FailsClipping(double elementWidth, double elementTop, double elementHeight, double imageHeight) =>
+        // Only a run that is PARTLY on screen is cut: an element entirely below the frame is further
+        // down the page, not clipped. (The first evidence run reported every row under the fold of the
+        // product form as clipped, which made a correct page red.)
+        elementTop < imageHeight &&
         elementTop + elementHeight > imageHeight + ClippingTolerancePixels;
 
     /// <summary>

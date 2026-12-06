@@ -78,6 +78,11 @@ public sealed class ScreenAuditPlanTests
     {
         Assert.Equal("Product-dark.png", ScreenAuditPlan.EvidenceFileName("product", "DARK"));
         Assert.Equal("Settings-light.png", ScreenAuditPlan.EvidenceFileName("Settings", "light"));
+        // The end-of-page frame must not overwrite the top frame.
+        Assert.Equal("Products-end-dark.png", ScreenAuditPlan.EndStateEvidenceFileName("products", "DARK"));
+        Assert.NotEqual(
+            ScreenAuditPlan.EvidenceFileName("Products", "dark"),
+            ScreenAuditPlan.EndStateEvidenceFileName("Products", "dark"));
     }
 
     [Fact]
@@ -131,6 +136,56 @@ public sealed class ScreenAuditPlanTests
 
         Assert.Equal(ScreenAuditPlan.ScreenNames.OrderBy(n => n, StringComparer.Ordinal),
             scripted.OrderBy(n => n, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void EveryScreenAlsoHasAnEndOfPageFrame()
+    {
+        // M-027 §1: "every page scrolled to its end (not only the top)". The first evidence run proved
+        // what a missing end frame looks like: the product form's group row sat 172px below the frame
+        // and the checks reported it as "clipped". The end frame comes from the same launch with
+        // KANDOO_SCROLL=end, so the plan must expose that switch and the script must use it.
+        var script = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("scripts/Capture-AppScreens.ps1"), Encoding.UTF8);
+
+        Assert.True(ScreenAuditPlan.IsEndScrollRequested("end"));
+        Assert.False(ScreenAuditPlan.IsEndScrollRequested("top"));
+        Assert.False(ScreenAuditPlan.IsEndScrollRequested(null));
+
+        Assert.Contains("$env:KANDOO_SCROLL", script, StringComparison.Ordinal);
+        Assert.Contains("Scroll = 'end'", script, StringComparison.Ordinal);
+        Assert.Contains("\"$screen-end\"", script, StringComparison.Ordinal);
+
+        // The app side must honour it, on the page it just opened.
+        var appCs = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/App.xaml.cs"), Encoding.UTF8);
+        Assert.Contains("ScreenAuditPlan.IsEndScrollRequested()", appCs, StringComparison.Ordinal);
+        Assert.Contains("ScreenAuditLauncher.ScrollToEnd(startPage)", appCs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AHublessCaptureCannotSilentlyPass()
+    {
+        // M-027 §1 requires the list pages WITH DATA. The b8d7175 run had no Hub, wrote a note in the
+        // INDEX, and still exited 0 - so the job was green while proving nothing about the data set.
+        var script = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("scripts/Capture-AppScreens.ps1"), Encoding.UTF8);
+
+        Assert.Contains("EVIDENCE_HUB_MISSING", script, StringComparison.Ordinal);
+        Assert.Contains("if ($hubMissing) { exit 1 }", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCaptureRunsBeforeTheStagedHubIsDeleted()
+    {
+        // The b8d7175 run captured after "Remove staged Hub" and reported EVIDENCE_HUB_UNAVAILABLE:
+        // every list screen was photographed empty. The order is part of the evidence contract.
+        var workflow = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile(".github/workflows/ci.yml"), Encoding.UTF8);
+
+        var capture = workflow.IndexOf("Capture app screens light+dark and run visual checks", StringComparison.Ordinal);
+        var removal = workflow.IndexOf("Remove staged Hub (the app publish artifact must not contain a Hub)", StringComparison.Ordinal);
+        Assert.True(capture > 0 && removal > 0, "the capture or the Hub-removal step was renamed");
+        Assert.True(capture < removal, "the M-027 capture runs after the staged Hub is deleted, so it has no data");
     }
 
     [Fact]
@@ -206,10 +261,31 @@ public sealed class VisualCheckRulesTests
     [Fact]
     public void TextBeyondTheCapturedEdge_CountsAsClipped()
     {
-        // Full-height capture is the rule; an element that runs past the frame is the defect.
+        // Full-height capture is the rule; an element that is PARTLY past the frame is the defect.
         Assert.True(VisualCheckRules.FailsClipping(elementWidth: 200, elementTop: 790, elementHeight: 40, imageHeight: 800));
         Assert.False(VisualCheckRules.FailsClipping(elementWidth: 200, elementTop: 700, elementHeight: 40, imageHeight: 800));
     }
+
+    [Fact]
+    public void A_RowBelowTheFrame_IsNotClipped()
+    {
+        // The first evidence run (b8d7175) failed Product-*.png for rows that were simply further down the
+        // ScrollView ("بدون گروه runs 172px past the captured bottom"). A page taller than the window is
+        // normal; only a run the edge cuts through is a defect.
+        Assert.False(VisualCheckRules.FailsClipping(elementWidth: 200, elementTop: 972, elementHeight: 40, imageHeight: 720));
+        Assert.True(VisualCheckRules.FailsClipping(elementWidth: 200, elementTop: 700, elementHeight: 40, imageHeight: 720));
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.05)]
+    [InlineData(0.25)]
+    public void AccentsAndTheNavigationRail_AreNotAWrongTheme(double share) =>
+        Assert.False(VisualCheckRules.FailsInvertedFrameShare(share));
+
+    [Fact]
+    public void AWholeFrameInTheOppositeTheme_IsAWrongTheme() =>
+        Assert.True(VisualCheckRules.FailsInvertedFrameShare(0.6));
 
     [Theory]
     [InlineData("http://localhost:62720")]                 // the owner's DEF-10 port on screen
@@ -262,6 +338,41 @@ public sealed class VisualCheckRulesTests
     [Fact]
     public void ANearBlackBoxOnALightPage_IsDetected() =>
         Assert.True(VisualCheckRules.IsInvertedBox(0x00, 0x00, 0x00, darkPage: false));
+
+    [Fact]
+    public void ARegionWithoutItsOwnText_IsNotASample()
+    {
+        // The b8d7175 report failed Settings-dark at "1:1 'مسیر پوشه گزارش‌های خطا روی دستگاه'": the
+        // element was a flat container, so darkest == lightest and the check saw an unreadable label that
+        // was never on screen. A region must contain a pixel clearly away from its own background.
+        Assert.False(VisualCheckRules.HasMeasurableText(0.0));
+        Assert.False(VisualCheckRules.HasMeasurableText(0.04));
+        Assert.True(VisualCheckRules.HasMeasurableText(0.05));
+        Assert.True(VisualCheckRules.HasMeasurableText(0.6));
+        Assert.False(VisualCheckRules.HasMeasurableText(double.NaN));
+    }
+
+    [Fact]
+    public void TheSameRuleKeepsTheRealDefectsMeasurable()
+    {
+        // The two defects that WERE real in b8d7175 have to stay measurable, or fixing the false
+        // positives would silently hide them:
+        //   * dark row label Ink #2B1D0E on the dark card #2A221C -> 1.04:1, distance ~0.0 -> caught by
+        //     the box/label test above, not by the "is there text" gate;
+        //   * the custom-field placeholder #5A4630 on white -> 8.9:1? no: white box ON A DARK PAGE, which
+        //     is the inverted-box rule.
+        // A glyph on its own background must always clear the gate, whatever the ratio.
+        var inkOnDarkCard = VisualCheckRules.ContrastRatio(0x2B, 0x1D, 0x0E, 0x2A, 0x22, 0x1C);
+        Assert.True(inkOnDarkCard < 1.1);
+
+        var placeholderOnWhite = VisualCheckRules.ContrastRatio(0x5A, 0x46, 0x30, 0xFF, 0xFF, 0xFF);
+        Assert.True(placeholderOnWhite >= 4.5);
+        Assert.True(VisualCheckRules.IsInvertedBox(0xFF, 0xFF, 0xFF, darkPage: true));
+
+        // Ink on the cream accent (the buttons the first version wrongly failed at 1.38:1).
+        var inkOnWax = VisualCheckRules.ContrastRatio(0x2B, 0x1D, 0x0E, 0xF5, 0xE9, 0xC8);
+        Assert.True(inkOnWax >= 4.5);
+    }
 
     [Fact]
     public void AnUnmeasurablePair_FailsClosed()

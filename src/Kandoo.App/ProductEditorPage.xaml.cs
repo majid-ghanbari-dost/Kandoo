@@ -419,21 +419,25 @@ public partial class ProductEditorPage : ContentPage
             ColumnSpacing = 10
         };
 
+        // M-027 §1 defect (evidence b8d7175): these rows were hard-coded white with near-black text, so
+        // on a dark page they were the PO's "white custom-field box" and their placeholder measured
+        // 1.75:1. The rows are built in code, so they cannot use AppThemeBinding like the markup rows;
+        // they ask the theme instead. Both the create and the edit builder use the same helpers.
         var keyEntry = new Entry
         {
             Text = initialKey,
             Placeholder = "[نام فیلد شما]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            TextColor = StoreSidebarHelper.FieldText(),
+            PlaceholderColor = StoreSidebarHelper.FieldPlaceholder(),
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
             MinimumHeightRequest = 44
         };
         var keyBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            Stroke = StoreSidebarHelper.FieldStroke(),
             StrokeThickness = 1,
             Padding = new Thickness(6, 0),
             Content = keyEntry
@@ -444,17 +448,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialValue,
             Placeholder = "[مقدار]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            TextColor = StoreSidebarHelper.FieldText(),
+            PlaceholderColor = StoreSidebarHelper.FieldPlaceholder(),
             FontFamily = "Vazirmatn",
             FontSize = 16,
             MinimumHeightRequest = 44
         };
         var valueBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            Stroke = StoreSidebarHelper.FieldStroke(),
             StrokeThickness = 1,
             Padding = new Thickness(8, 0),
             Content = valueEntry
@@ -493,7 +497,7 @@ public partial class ProductEditorPage : ContentPage
             Text = "فیلد اضافه‌شده توسط شما",
             FontFamily = "Vazirmatn",
             FontSize = 13,
-            TextColor = StoreSidebarHelper.MutedInk,
+            TextColor = StoreSidebarHelper.FieldPlaceholder(),
             VerticalOptions = LayoutOptions.Center
         };
 
@@ -551,17 +555,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialKey,
             Placeholder = "[نام فیلد شما]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            TextColor = StoreSidebarHelper.FieldText(),
+            PlaceholderColor = StoreSidebarHelper.FieldPlaceholder(),
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
             MinimumHeightRequest = 42
         };
         var keyBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            Stroke = StoreSidebarHelper.FieldStroke(),
             StrokeThickness = 1,
             Padding = new Thickness(6, 0),
             Content = keyEntry
@@ -572,17 +576,17 @@ public partial class ProductEditorPage : ContentPage
         {
             Text = initialValue,
             Placeholder = "[مقدار]",
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            TextColor = StoreSidebarHelper.FieldText(),
+            PlaceholderColor = StoreSidebarHelper.FieldPlaceholder(),
             FontFamily = "Vazirmatn",
             FontSize = 15,
             MinimumHeightRequest = 42
         };
         var valueBorder = new Border
         {
-            BackgroundColor = Colors.White,
-            Stroke = StoreSidebarHelper.BorderTan,
+            BackgroundColor = StoreSidebarHelper.FieldBackground(),
+            Stroke = StoreSidebarHelper.FieldStroke(),
             StrokeThickness = 1,
             Padding = new Thickness(8, 0),
             Content = valueEntry

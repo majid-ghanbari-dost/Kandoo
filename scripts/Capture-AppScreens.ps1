@@ -80,6 +80,9 @@ $navScreens = @('Main', 'Products', 'Product', 'Customers', 'Invoices', 'Invoice
 # a new invoice. Driving a list row would be a guess about its automation control type, so it is not
 # faked here. The demo draft is visible on Invoices-<theme>.png and the draft itself is created through
 # the Hub API before capture; the issue-state capture follows once the hook accepts "Invoice:<id>".
+# M-027 §1 also asks for "every page scrolled to its end (not only the top)". That is a SECOND frame of
+# the same page, so it is built from $navScreens below (KANDOO_SCROLL=end) instead of being listed as
+# another screen: one entry here would have needed a duplicate page name in the plan.
 $extraStates = @(
     @{ Screen = 'Product'; State = 'validation-error'; File = 'Product-validation-error'; Label = 'new form, submitted empty (inline validation)' },
     @{ Screen = 'Product'; State = 'custom-field';    File = 'Product-custom-field';    Label = 'new form with an extra store field row added' },
@@ -229,6 +232,14 @@ Add-Type -AssemblyName UIAutomationTypes
 
 $MinimumContrastRatio = 4.5
 $ClippingTolerancePixels = 2
+# Share of the frame allowed to be the opposite theme's surface colour: accent buttons and the
+# navigation rail live there; a whole page in the wrong theme is what this catches. The rule itself is
+# pinned by VisualCheckRules.FailsInvertedFrameShare (ScreenAuditPlanTests) so the value cannot drift
+# from the tested one without the build saying so.
+$MaximumInvertedFrameShare = 0.25
+# How far a pixel must sit from its region's background to count as glyph text. Mirrors
+# VisualCheckRules.MinimumGlyphLuminanceDistance.
+$MinimumGlyphLuminanceDistance = 0.05
 
 $PortPattern = '(localhost|127\.0\.0\.1|0\.0\.0\.0)\s*:\s*\d{2,5}'
 $ExceptionPattern = '\b(System\.)?[A-Za-z]+Exception\b|\bat [A-Za-z0-9_.]+\(|HTTP \d{3}|Bearer\s+[A-Za-z0-9]'
@@ -255,10 +266,19 @@ function Get-ContrastRatio {
     return ($a + 0.05) / ($b + 0.05)
 }
 
-# A dirty rectangle (text / glyph pixels) is separated from its own local background by taking the
-# darkest and lightest pixels over the element's bounds. That is the pair WCAG is about, and it is
-# computed from RENDERED pixels — no theme token, no markup, nothing the app could have got right
-# in the source while rendering wrong on screen.
+# Contrast of ONE text run, measured the way WCAG means it: the GLYPH colour against the box the glyph
+# sits in.
+#
+# The first version of this took the darkest and lightest pixel over the element's bounds, which is not
+# the same pair. The evidence run b8d7175 showed both failure modes it caused:
+#   * an element whose whole box is one flat colour (a transparent container, an empty row) gave 1:1 -
+#     a FAIL for a box that has no text in it at all (Settings-dark "1:1");
+#   * a label over a cream pill has its cream background edge inside its own bounds, so the measured
+#     "pair" was cream/white and reported 1.38:1 for perfectly readable ink-on-cream text.
+# Here the box colour is the DOMINANT colour in the element's bounds (the background, because glyphs
+# always cover less than half of a text run) and the glyph colour is the pixel farthest from it. That is
+# the pair a reader actually sees, and a region with no pixels far from its background is skipped
+# instead of being reported as a failure.
 function Measure-RegionContrast {
     param([System.Drawing.Bitmap]$Bitmap, $Bounds)
     $left = [Math]::Max(0, [int]$Bounds.Left)
@@ -266,30 +286,55 @@ function Measure-RegionContrast {
     $right = [Math]::Min($Bitmap.Width - 1, [int]($Bounds.Left + $Bounds.Width))
     $bottom = [Math]::Min($Bitmap.Height - 1, [int]($Bounds.Top + $Bounds.Height))
     if ($right -le $left -or $bottom -le $top) {
-        return [pscustomobject]@{ Ratio = [double]::NaN; Darkest = $null; Lightest = $null }
+        return [pscustomobject]@{ Ratio = [double]::NaN; Background = $null; Text = $null; Measurable = $false }
     }
 
-    $darkest = $null
-    $lightest = $null
-    $darkestLuminance = 2.0
-    $lightestLuminance = -1.0
-    # Sample every 2nd pixel: enough for a text run, 4x cheaper than a full scan on a tall frame.
+    # 1. Background = most common coarse colour (16 levels per channel), so anti-aliasing cannot split
+    #    one flat background into thousands of "unique" colours.
+    $counts = @{}
     for ($y = $top; $y -le $bottom; $y += 2) {
         for ($x = $left; $x -le $right; $x += 2) {
             $colour = $Bitmap.GetPixel($x, $y)
-            $luminance = Get-RelativeLuminance $colour
-            if ($luminance -lt $darkestLuminance) { $darkestLuminance = $luminance; $darkest = $colour }
-            if ($luminance -gt $lightestLuminance) { $lightestLuminance = $luminance; $lightest = $colour }
+            $key = '{0},{1},{2}' -f [int]($colour.R / 16), [int]($colour.G / 16), [int]($colour.B / 16)
+            if ($counts.ContainsKey($key)) { $counts[$key]++ } else { $counts[$key] = 1 }
         }
     }
 
-    if ($null -eq $darkest -or $null -eq $lightest) {
-        return [pscustomobject]@{ Ratio = [double]::NaN; Darkest = $null; Lightest = $null }
+    if ($counts.Count -eq 0) {
+        return [pscustomobject]@{ Ratio = [double]::NaN; Background = $null; Text = $null; Measurable = $false }
     }
+
+    $dominant = ($counts.GetEnumerator() | Sort-Object -Property Value -Descending | Select-Object -First 1).Key
+    $parts = $dominant.Split(',')
+    $background = [System.Drawing.Color]::FromArgb(
+        [Math]::Min(255, ([int]$parts[0] * 16) + 8),
+        [Math]::Min(255, ([int]$parts[1] * 16) + 8),
+        [Math]::Min(255, ([int]$parts[2] * 16) + 8))
+    $backgroundLuminance = Get-RelativeLuminance $background
+
+    # 2. Text = the pixel farthest from that background. Needs a real distance to count as text: an
+    #    anti-aliasing halo or a 1px border is not a glyph, and treating it as one is how a clean screen
+    #    gets a red check.
+    $farthest = $null
+    $farthestDistance = -1.0
+    for ($y = $top; $y -le $bottom; $y += 2) {
+        for ($x = $left; $x -le $right; $x += 2) {
+            $colour = $Bitmap.GetPixel($x, $y)
+            $distance = [Math]::Abs((Get-RelativeLuminance $colour) - $backgroundLuminance)
+            if ($distance -gt $farthestDistance) { $farthestDistance = $distance; $farthest = $colour }
+        }
+    }
+
+    # Below this the element has no text of its own (a container, a spacer, an empty row).
+    if ($null -eq $farthest -or $farthestDistance -lt $MinimumGlyphLuminanceDistance) {
+        return [pscustomobject]@{ Ratio = [double]::NaN; Background = $background; Text = $null; Measurable = $false }
+    }
+
     return [pscustomobject]@{
-        Ratio = Get-ContrastRatio $darkest $lightest
-        Darkest = $darkest
-        Lightest = $lightest
+        Ratio = Get-ContrastRatio $farthest $background
+        Background = $background
+        Text = $farthest
+        Measurable = $true
     }
 }
 
@@ -368,9 +413,13 @@ function Invoke-VisualChecks {
         foreach ($element in $elements) {
             $name = ''
             $bounds = $null
+            $isInputControl = $false
             try {
                 $name = $element.Current.Name
                 $bounds = $element.Current.BoundingRectangle
+                $controlType = $element.Current.ControlType
+                $isInputControl = ($controlType -eq [System.Windows.Automation.ControlType]::Edit -or
+                                   $controlType -eq [System.Windows.Automation.ControlType]::ComboBox)
             }
             catch { continue }   # element vanished mid-scan (list re-render): not evidence either way.
 
@@ -381,15 +430,22 @@ function Invoke-VisualChecks {
             if ($name -match $PortPattern) { $leaks.Add(("port number: '{0}'" -f $name.Trim())) }
             elseif ($name -match $ExceptionPattern) { $leaks.Add(("technical text: '{0}'" -f $name.Trim())) }
 
-            # Clipping: bounds relative to the window, against the captured frame's height.
+            # Clipping is a text run cut by the edge of a SCROLL AREA, not a row below the fold: a page
+            # taller than the window is normal (the first run reported "بدون گروه runs 172px past the
+            # captured bottom" for rows that were simply further down a ScrollView). So the comparison is
+            # against the visible rectangle the element is scrolled inside, and an element entirely
+            # below the frame is skipped rather than failed.
             if ($null -ne $bounds -and $bounds.Height -gt 0) {
                 $relativeTop = $bounds.Top - $rect.Top
                 $relativeLeft = $bounds.Left - $rect.Left
                 $relativeRight = $bounds.Right - $rect.Left
-                if ($relativeTop + $bounds.Height -gt $bitmap.Height + $ClippingTolerancePixels) {
-                    $clipped.Add(("'{0}' runs {1}px past the captured bottom" -f $name.Trim(), [int]($relativeTop + $bounds.Height - $bitmap.Height)))
+                $relativeBottom = $bounds.Bottom - $rect.Top
+                if ($relativeTop -lt $bitmap.Height -and $relativeBottom -gt $bitmap.Height + $ClippingTolerancePixels) {
+                    # Half on screen: the element IS being cut by the frame.
+                    $clipped.Add(("'{0}' runs {1}px past the captured bottom" -f $name.Trim(), [int]($relativeBottom - $bitmap.Height)))
                 }
-                if ($relativeLeft -lt -$ClippingTolerancePixels -or $relativeRight -gt $bitmap.Width + $ClippingTolerancePixels) {
+                if ($relativeTop -lt $bitmap.Height -and $relativeBottom -gt 0 -and
+                    ($relativeLeft -lt -$ClippingTolerancePixels -or $relativeRight -gt $bitmap.Width + $ClippingTolerancePixels)) {
                     $clipped.Add(("'{0}' is cut off horizontally" -f $name.Trim()))
                 }
 
@@ -399,7 +455,9 @@ function Invoke-VisualChecks {
                     Width = $bounds.Width; Height = $bounds.Height
                 }
                 $measurement = Measure-RegionContrast -Bitmap $bitmap -Bounds $local
-                if (-not [double]::IsNaN($measurement.Ratio)) {
+                # Measurable only when the region has glyph pixels on a dominant background. A container
+                # or an empty row has no text of its own and must not be counted (or failed) as one.
+                if ($measurement.Measurable) {
                     $checked++
                     if ($measurement.Ratio -lt $worstRatio) { $worstRatio = $measurement.Ratio }
                     if ($measurement.Ratio -lt $MinimumContrastRatio) {
@@ -407,10 +465,17 @@ function Invoke-VisualChecks {
                     }
                 }
 
-                # "Any near-white box on a dark page, and the reverse" (M-027 §2): measured on the box's
-                # OWN background, so a light card on a dark page is caught even when its text is legible.
+                # "Any near-white box on a dark page, and the reverse" (M-027 §2), measured on the box's
+                # OWN background so a light card on a dark page is caught even when its text is readable.
+                #
+                # It is applied to the controls that must follow the theme (inputs and pickers), because
+                # that is the defect that was reported: the PO's white custom-field box on a dark card.
+                # Buttons are deliberately cream-on-dark throughout the design boards (and the navigation
+                # rail is deliberately dark-on-light), so flagging those would fail every dark screen for
+                # the product's own accent colour and the rule would be turned off instead of fixed. The
+                # whole-frame share below still catches a page rendered in the wrong theme entirely.
                 $box = Measure-RegionBackground -Bitmap $bitmap -Bounds $local
-                if ($null -ne $box) {
+                if ($null -ne $box -and $isInputControl) {
                     $boxLuminance = Get-RelativeLuminance $box
                     $boxIsInverted = if ($darkPage) { $boxLuminance -gt 0.85 } else { $boxLuminance -lt 0.02 }
                     if ($boxIsInverted) {
@@ -434,6 +499,11 @@ function Invoke-VisualChecks {
             }
         }
         $invertedShare = if ($sampled -gt 0) { $inverted / $sampled } else { 0 }
+        # A quarter of the frame on the wrong side is a page rendered in the wrong theme; the accent
+        # buttons and the navigation rail sit far below this and are reported as the number they are.
+        if ($invertedShare -gt $MaximumInvertedFrameShare) {
+            $invertedBoxes.Add(("frame is {0:P1} the opposite theme's surface colour" -f $invertedShare))
+        }
 
         return [pscustomobject]@{
             Screen = $Screen
@@ -605,6 +675,7 @@ function Save-EvidenceAppState {
 
 $hubStage = $null
 $storeData = $null
+$hubMissing = $false
 try {
     $hubStage = Start-EvidenceHub -HubDirectory (Join-Path $appDir 'hub') -DataDirectory $appDataRoot
     $storeData = New-EvidenceStoreData -BaseUrl $hubStage.BaseUrl
@@ -703,10 +774,13 @@ function Write-EvidenceIndex {
     }
     $lines.Add('## Declared gaps')
     $lines.Add('')
-    $lines.Add('- Invoice issue states (draft with lines -> issued): the screen hook opens a new invoice, so the transition needs the hook to accept an invoice id. The demo draft is visible on the invoice list.')
-    $lines.Add('- Rows scrolled inside a virtualised list: the window is grown to full height, but a list longer than the window needs in-page scrolling, which this harness does not drive yet.')
+    $lines.Add('- Invoice issue states (M-027 §1: with lines, the customer-number switch ON and OFF, the paper-print checkbox): NOT CAPTURED. The screen hook opens a NEW invoice, and these states need an invoice opened by id (the draft is created through the Hub API before capture). Recorded here instead of producing a frame named "issue-ready" that shows a blank form.')
+    $lines.Add('- Every page scrolled to its end IS captured now: each screen has a second frame, `<Screen>-end-<theme>.png`, from the same launch with KANDOO_SCROLL=end. A page with nothing to scroll produces the same frame and the duplicate guard drops it; those screens are listed under "Not captured".')
+    $lines.Add('- Lists longer than one window still only show their first window of rows: the end frame scrolls to the last element, but a virtualised list does not render the rows in between.')
     $lines.Add('')
-    $lines.Add(("- Screens captured: {0} of {1} planned screen/theme pairs" -f $Results.Count, ($navScreens.Count * 2 + $extraStates.Count * 2)))
+    # Top + end frame for every screen, plus the extra states, in both themes.
+    $planned = ($navScreens.Count * 2 + $extraStates.Count) * 2
+    $lines.Add(("- Screens captured: {0} of {1} planned screen/theme pairs" -f $Results.Count, $planned))
     $lines.Add('')
     if ($skipped.Count -gt 0) {
         $lines.Add('## Not captured')
@@ -730,6 +804,13 @@ foreach ($theme in @('light', 'dark')) {
     $captures = @()
     foreach ($screen in $navScreens) { $captures += @{ Screen = $screen; State = $null; File = $screen } }
     $captures += $extraStates
+    # The end-of-page frame of every screen (M-027 §1). Captured AFTER the top frame so the duplicate
+    # guard compares two different states of one launch instead of discarding the pair.
+    foreach ($screen in $navScreens) {
+        # `<Screen>-end-<theme>.png`: ScreenAuditPlan.EndStateEvidenceFileName, so the two frames of one
+        # page can never share a name.
+        $captures += @{ Screen = $screen; State = $null; File = "$screen-end"; Scroll = 'end'; Label = 'scrolled to the end of the page' }
+    }
 
     foreach ($capture in $captures) {
         Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -737,6 +818,9 @@ foreach ($theme in @('light', 'dark')) {
 
         $env:KANDOO_THEME = $theme
         $env:KANDOO_SCREEN = $capture.Screen
+        # Only the end frames ask for a scroll: the top frame must stay at the top.
+        if ($capture.ContainsKey('Scroll') -and $capture.Scroll) { $env:KANDOO_SCROLL = $capture.Scroll }
+        else { Remove-Item Env:KANDOO_SCROLL -ErrorAction SilentlyContinue }
         $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
         try {
             $deadline = (Get-Date).AddSeconds($StartupSeconds)
@@ -755,7 +839,9 @@ foreach ($theme in @('light', 'dark')) {
             Start-Sleep -Milliseconds $SettleMilliseconds
 
             $null = Set-ScreenState -Process $process -State $capture.State
-            Start-Sleep -Milliseconds 600
+            # The end-of-page scroll is queued on the page's dispatcher after layout; give it the time to
+            # run before the frame is taken, or the capture is the top frame under a misleading name.
+            Start-Sleep -Milliseconds $(if ($capture.ContainsKey('Scroll')) { 1600 } else { 600 })
 
             # <Screen>-<theme>.png in both places: the artifact name the manifest expects and the
             # evidence file the INDEX names are the SAME file, so a row can never cite another frame.
@@ -815,6 +901,14 @@ $hubNote = if ($null -ne $storeData) {
 else {
     'NO - the Hub could not be started, so the list screens show their store-facing error/empty state; that is the state in these frames, not a captured data set'
 }
+
+# A run without the Hub is not evidence for the §1 requirement "every list page WITH DATA", and saying
+# so in a note nobody reads is how the first run passed while proving nothing. The capture still
+# happens and is still committed (the empty/error states are required evidence too), but the build fails.
+if ($null -eq $storeData -and -not $ChecksReportOnly) {
+    Write-Host '::error::EVIDENCE_HUB_MISSING the capture ran without the Hub, so no list screen shows the demo data set (M-027 §1 requires the pages with data); the empty/error frames are still committed'
+    $hubMissing = $true
+}
 Write-EvidenceIndex -Path (Join-Path $evidenceDir 'INDEX.md') -Results $checkResults -HubNote $hubNote
 
 $report = [pscustomobject]@{
@@ -835,4 +929,5 @@ if ($failed.Count -gt 0 -and -not $ChecksReportOnly) {
     Write-Host "::error::VISUAL_CHECKS_FAILED $($failed.Count) screen(s): $((($failed | ForEach-Object { $_.File }) -join ', ')) - see docs/evidence/$commitSha/INDEX.md"
     exit 1
 }
+if ($hubMissing) { exit 1 }
 exit 0
