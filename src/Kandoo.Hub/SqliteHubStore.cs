@@ -650,6 +650,7 @@ public sealed partial class SqliteHubStore : IHubStore, IHubAccessStore, IHubRep
                 issued_payload TEXT NULL,
                 issued_content_sha256 TEXT NULL,
                 customer_id TEXT NULL,
+                customer_phone_declined INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (store_id, invoice_id)
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ux_invoices_display_number
@@ -687,7 +688,7 @@ public sealed partial class SqliteHubStore : IHubStore, IHubAccessStore, IHubRep
             CREATE TABLE IF NOT EXISTS draft_locks (
                 store_id TEXT NOT NULL,
                 lock_id TEXT NOT NULL,
-                customer_phone TEXT NOT NULL,
+                customer_phone TEXT NULL,
                 invoice_id TEXT NOT NULL,
                 device_id TEXT NOT NULL,
                 acquired_at TEXT NOT NULL,
@@ -701,7 +702,7 @@ public sealed partial class SqliteHubStore : IHubStore, IHubAccessStore, IHubRep
                 FOREIGN KEY (store_id, invoice_id) REFERENCES invoices(store_id, invoice_id)
             );
             CREATE UNIQUE INDEX IF NOT EXISTS ux_draft_locks_active_phone
-                ON draft_locks(store_id, customer_phone) WHERE state = 0;
+                ON draft_locks(store_id, customer_phone) WHERE state = 0 AND customer_phone IS NOT NULL;
             CREATE TABLE IF NOT EXISTS operation_outbox (
                 store_id TEXT NOT NULL,
                 operation_seq INTEGER NOT NULL,
@@ -769,6 +770,8 @@ public sealed partial class SqliteHubStore : IHubStore, IHubAccessStore, IHubRep
             BEGIN SELECT RAISE(ABORT, 'DISPLAY_NUMBER_REGRESSION'); END;
             """;
         command.ExecuteNonQuery();
+        EnsureDraftLockCustomerPhoneNullable();
+        EnsureColumn("invoices", "customer_phone_declined", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn("products", "product_tag_number", "INTEGER NULL");
         EnsureColumn("products", "category", "TEXT NULL");
         EnsureColumn("products", "color", "TEXT NULL");
@@ -813,6 +816,64 @@ public sealed partial class SqliteHubStore : IHubStore, IHubAccessStore, IHubRep
                 ON product_groups(store_id, name, is_active);
             """;
         tagCommand.ExecuteNonQuery();
+    }
+
+    private void EnsureDraftLockCustomerPhoneNullable()
+    {
+        using var inspect = _connection.CreateCommand();
+        inspect.CommandText = "PRAGMA table_info(draft_locks);";
+        using var reader = inspect.ExecuteReader();
+        var customerPhoneRequired = false;
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), "customer_phone", StringComparison.OrdinalIgnoreCase))
+            {
+                customerPhoneRequired = reader.GetInt32(3) != 0;
+                break;
+            }
+        }
+
+        reader.Close();
+        if (!customerPhoneRequired)
+        {
+            return;
+        }
+
+        using var transaction = _connection.BeginTransaction();
+        using var migrate = _connection.CreateCommand();
+        migrate.Transaction = transaction;
+        migrate.CommandText = """
+            DROP INDEX IF EXISTS ux_draft_locks_active_phone;
+            ALTER TABLE draft_locks RENAME TO draft_locks_legacy;
+            CREATE TABLE draft_locks (
+                store_id TEXT NOT NULL,
+                lock_id TEXT NOT NULL,
+                customer_phone TEXT NULL,
+                invoice_id TEXT NOT NULL,
+                device_id TEXT NOT NULL,
+                acquired_at TEXT NOT NULL,
+                last_activity_at TEXT NOT NULL,
+                timeout_seconds INTEGER NOT NULL,
+                state INTEGER NOT NULL,
+                release_reason INTEGER NULL,
+                released_at TEXT NULL,
+                PRIMARY KEY (store_id, lock_id),
+                UNIQUE (store_id, invoice_id),
+                FOREIGN KEY (store_id, invoice_id) REFERENCES invoices(store_id, invoice_id)
+            );
+            INSERT INTO draft_locks
+                (store_id, lock_id, customer_phone, invoice_id, device_id,
+                 acquired_at, last_activity_at, timeout_seconds, state, release_reason, released_at)
+            SELECT store_id, lock_id, customer_phone, invoice_id, device_id,
+                   acquired_at, last_activity_at, timeout_seconds, state, release_reason, released_at
+            FROM draft_locks_legacy;
+            DROP TABLE draft_locks_legacy;
+            CREATE UNIQUE INDEX ux_draft_locks_active_phone
+                ON draft_locks(store_id, customer_phone)
+                WHERE state = 0 AND customer_phone IS NOT NULL;
+            """;
+        migrate.ExecuteNonQuery();
+        transaction.Commit();
     }
 
     private void EnsureColumn(string table, string column, string definition)

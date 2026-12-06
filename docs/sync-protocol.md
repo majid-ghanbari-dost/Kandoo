@@ -194,6 +194,8 @@ The Cloud never assigns a different `operation_id`, `request_hash`, display numb
 
 A phone-associated `invoice.draft_create` operation includes the customer phone in its payload. The Hub normalizes the phone before evaluating `(store_id, customer_phone)` and atomically creates the null-numbered draft and active Lock without advancing the issued-only display-number high watermark.
 
+**M-021 extension — explicitly declined customer number:** `invoice.draft_create` may omit `customer_phone` only when it carries `customer_phone_declined=true`; omission without that explicit flag is a validation error. Such a draft stores the decline on its invoice and uses a per-draft/device lock `(store_id, device_id, invoice_id)`, not a phone lock. Issue remains Hub-local for customer delivery: no demo/real SMS is sent and Cloud must not create a public customer invoice/token for it. The normal phone-associated lock rules below are unchanged.
+
 - If another device owns an active, unexpired lock, a different acquisition operation returns `DRAFT_LOCK_CONFLICT`; no second draft/lock or display number is created.
 - A different operation from the same device cannot create a second concurrent draft for that phone.
 - An exact replay of the original acquisition follows Section 2.5 idempotency before lock-conflict evaluation and returns the original invoice/lock response.
