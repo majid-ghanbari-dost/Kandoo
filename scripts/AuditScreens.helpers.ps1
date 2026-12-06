@@ -567,19 +567,27 @@ function Set-AuditText {
 
 function Wait-AuditStep3 {
     # Setup's finish button lives only on step 3 (Step3Panel), so "press finish" before step 3 is
-    # visible presses nothing at all. Step 3 is identified the way the proven chrome capture does:
-    # by its ComboBox (the backup program), which is the first one the wizard offers.
+    # visible presses nothing at all.
+    #
+    # Step 3 is identified by its OWN text, not by a ComboBox: the backup program used to be a
+    # Picker and is now an always-visible pair of radio buttons (SetupWizardPage.xaml, defect 13),
+    # and a ComboBox search therefore never matches on this build. That single stale assumption is
+    # why both proven capture scripts keep reporting "step 3 did not become visible" on a wizard
+    # that is in fact on step 3.
     param([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds = 60)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         try {
             $root = Get-AuditRoot -Process $Process
-            $condition = New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                [System.Windows.Automation.ControlType]::ComboBox)
-            $combo = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-            if ($null -ne $combo -and -not $combo.Current.IsOffscreen -and
-                $combo.Current.BoundingRectangle.Height -gt 0) { return $true }
+            if ($null -eq $root) { Start-Sleep -Milliseconds 700; continue }
+            $visibleElements = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($marker in @('مسیر پوشه پشتیبان', 'برنامه پشتیبان‌گیری', 'ذخیره و ورود به برنامه')) {
+                $hit = $visibleElements | Where-Object {
+                    $_.Current.Name -eq $marker -and -not $_.Current.IsOffscreen
+                } | Select-Object -First 1
+                if ($null -ne $hit) { return $true }
+            }
         } catch { }
         Start-Sleep -Milliseconds 700
     }
@@ -613,9 +621,20 @@ function Wait-AuditDemoCode {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         if (Test-Path -LiteralPath $log) {
-            $match = Select-String -LiteralPath $log -Pattern '\d{6}' -AllMatches | Select-Object -Last 1
-            if ($null -ne $match -and $match.Matches.Count -gt 0) {
-                return $match.Matches[$match.Matches.Count - 1].Value
+            # The code is the LAST 6-digit group on the line, and the line is
+            #   <ISO-8601 timestamp>\t<phone>\tکد تأیید نمایشی کندو: <code>
+            # A plain \d{6} match picks up a fragment of the timestamp or the phone number, so the
+            # wizard is handed a code that cannot verify — which is exactly what happened: the log
+            # had the right code, the driver typed the wrong digits, and the UI fell back to
+            # "ارسال دوباره کد نمایشی".
+            $match = Select-String -LiteralPath $log -Pattern '\d{6}\s*$' | Select-Object -Last 1
+            if ($null -ne $match) { return ([regex]::Match($match.Line, '\d{6}\s*$').Value).Trim() }
+            # Fall back to the on-screen code the wizard displays (SetupDemoVerification exposes it),
+            # so a changed log format does not silently hand over the wrong digits again.
+            $phoneMatch = Select-String -LiteralPath $log -Pattern '\t\d{10,11}\t' | Select-Object -Last 1
+            if ($null -ne $phoneMatch) {
+                $live = [regex]::Matches($phoneMatch.Line, '\d{6}')
+                if ($live.Count -gt 0) { return $live[$live.Count - 1].Value }
             }
         }
         Start-Sleep -Seconds 1
