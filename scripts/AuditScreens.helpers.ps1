@@ -565,6 +565,44 @@ function Set-AuditText {
     }
 }
 
+function Wait-AuditStep3 {
+    # Setup's finish button lives only on step 3 (Step3Panel), so "press finish" before step 3 is
+    # visible presses nothing at all. Step 3 is identified the way the proven chrome capture does:
+    # by its ComboBox (the backup program), which is the first one the wizard offers.
+    param([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds = 60)
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $root = Get-AuditRoot -Process $Process
+            $condition = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::ComboBox)
+            $combo = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($null -ne $combo -and -not $combo.Current.IsOffscreen -and
+                $combo.Current.BoundingRectangle.Height -gt 0) { return $true }
+        } catch { }
+        Start-Sleep -Milliseconds 700
+    }
+    return $false
+}
+
+function Get-AuditVisibleNames {
+    # A one-line inventory of what the app is showing. When a click cannot find its target, this is
+    # the difference between "the label was renamed" and "the page never advanced".
+    param([System.Diagnostics.Process]$Process, [int]$Limit = 25)
+    try {
+        $root = Get-AuditRoot -Process $Process
+        if ($null -eq $root) { return '(no root)' }
+        $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition)
+        $names = @($all | ForEach-Object { $_.Current.Name } |
+            Where-Object { $_ -and $_.Trim() } | Select-Object -Unique -First $Limit)
+        return ($names -join ' | ')
+    } catch {
+        return "(dump failed: $($_.Exception.Message))"
+    }
+}
+
 function Wait-AuditDemoCode {
     <# The demo SMS code is a real 6-digit code the Hub writes to outbox/demo-sms.log. Waiting for
        it is a HARDER signal than waiting for a button to appear: it proves the Hub started, the

@@ -683,9 +683,22 @@ foreach ($themeName in $themes) {
                 Write-Host "AUDIT_SETUP demo-code=yes"
                 [void](Invoke-AuditElement -Process $process -Name 'پر کردن' -TimeoutSeconds 20)
                 [void](Invoke-AuditElement -Process $process -Name 'تأیید کد' -TimeoutSeconds 20)
-                [void](Wait-AuditMarker -Process $process -Names @('ذخیره و ورود به برنامه') -TimeoutSeconds 60)
-                [void](Invoke-AuditElement -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30)
-                Set-AuditGlobalStep -Step 'setup'
+                # Step 3 has to be VISIBLE first: the finish button only exists on that panel, so
+                # pressing it earlier presses nothing and the run then waits 90s for a workspace
+                # that was never asked to open.
+                $step3 = Wait-AuditStep3 -Process $process -TimeoutSeconds 60
+                Write-Host "AUDIT_SETUP step3-visible=$step3"
+                $finished = $false
+                if ($step3) {
+                    $finished = Invoke-AuditElement -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30
+                }
+                Write-Host "AUDIT_SETUP finish-clicked=$finished"
+                if ($finished) {
+                    Set-AuditGlobalStep -Step 'setup'
+                } else {
+                    Write-Host "::error::AUDIT_SETUP_NO_FINISH theme=$themeName step3=$step3 names=$(Get-AuditVisibleNames -Process $process)"
+                    Add-AuditFailure "setup-finish-$themeName"
+                }
             } else {
                 Write-Host "::error::AUDIT_SETUP_NO_DEMO_CODE theme=$themeName sent=$sent — the Hub did not write outbox/demo-sms.log"
                 Add-AuditFailure "setup-step2-$themeName"
