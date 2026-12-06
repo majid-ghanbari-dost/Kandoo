@@ -410,7 +410,9 @@ public partial class SetupWizardPage : ContentPage
 
         // C-95: Generate OwnerBootstrapProof so the First-Run Setup can configure
         // owner bootstrap without editing JSON or using PowerShell.
-        var bootstrapProof = Guid.NewGuid().ToString("D");
+        // Reuse the proof an earlier attempt saved: the running Hub keeps the proof from its own
+        // start environment, so minting a new one per attempt makes every retry fail 403.
+        var bootstrapProof = HubConnectionResolver.LoadBootstrapProof() ?? Guid.NewGuid().ToString("D");
 
         // M-025 item 2: ONE fixed local port (with a short ordered fallback) through the shared
         // supervisor, so setup and every later app launch start the SAME Hub on the SAME address.
@@ -429,7 +431,8 @@ public partial class SetupWizardPage : ContentPage
         var supervisor = new HubSupervisor(
             resolveHubExe: () => hubExe,
             resolveDataRoot: () => dataDirectory);
-        _hubBaseUrl = supervisor.EnsureStarted(waitTimeout: TimeSpan.FromSeconds(30));
+        // The Hub must run with THIS proof; an adopted Hub may carry an older one or none at all.
+        _hubBaseUrl = supervisor.EnsureStartedWithCurrentProof(waitTimeout: TimeSpan.FromSeconds(30));
         if (_hubBaseUrl is null)
         {
             throw new InvalidOperationException(

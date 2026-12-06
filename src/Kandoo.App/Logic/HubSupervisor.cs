@@ -133,6 +133,34 @@ public sealed class HubSupervisor
         TimeSpan? waitTimeout = null,
         int maxAttempts = MaxStartAttempts)
     {
+        return EnsureStartedCore(storedHubUrl, waitTimeout, maxAttempts, evictListeningHub: false);
+    }
+
+    /// <summary>
+    /// First-Run Setup path: the wizard must talk to a Hub that was started with the CURRENT owner
+    /// bootstrap proof. The proof reaches the Hub only through its start environment
+    /// (<c>Hub__OwnerBootstrapProof</c>), and an adopted Hub may carry an older proof — or none
+    /// when the launch path started it before the wizard saved one. There is no way to ask a
+    /// running Hub which proof it has (it is a secret), so adoption is impossible to trust here:
+    /// evict whatever listens, then start fresh. The de44d5a/2a52f16 evidence runs showed the
+    /// failure: 503 OWNER_BOOTSTRAP_UNAVAILABLE on the first attempt (Hub started proofless at
+    /// app launch), then 403 OWNER_BOOTSTRAP_INVALID on every retry (wizard minted a new proof
+    /// while the adopted Hub kept the old one) — setup could never complete.
+    /// </summary>
+    public string? EnsureStartedWithCurrentProof(
+        string? storedHubUrl = null,
+        TimeSpan? waitTimeout = null,
+        int maxAttempts = MaxStartAttempts)
+    {
+        return EnsureStartedCore(storedHubUrl, waitTimeout, maxAttempts, evictListeningHub: true);
+    }
+
+    private string? EnsureStartedCore(
+        string? storedHubUrl,
+        TimeSpan? waitTimeout,
+        int maxAttempts,
+        bool evictListeningHub)
+    {
         var timeout = waitTimeout ?? TimeSpan.FromSeconds(15);
         var attempts = Math.Max(1, maxAttempts);
 
@@ -149,7 +177,7 @@ public sealed class HubSupervisor
                 // proved it: /health answered nothing yet, the saved URL had not been written, and
                 // killing it looked like "the app never started the Hub"). Wait for health first and
                 // only treat it as stale once it stays unhealthy for the whole budget.
-                if (WaitForHealth(HubPorts.BaseUrl(existingPort), timeout))
+                if (!evictListeningHub && WaitForHealth(HubPorts.BaseUrl(existingPort), timeout))
                 {
                     lock (_gate)
                     {

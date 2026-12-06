@@ -105,6 +105,35 @@ public sealed class HubSupervisorTests
     }
 
     [Fact]
+    public void EnsureStartedWithCurrentProof_EvictsAHealthyListeningHub_AndStartsFresh()
+    {
+        // 2a52f16 evidence: the wizard adopted a Hub an earlier launch had started with NO proof
+        // (503 OWNER_BOOTSTRAP_UNAVAILABLE), and every retry minted a new proof against the
+        // adopted Hub's old one (403 OWNER_BOOTSTRAP_INVALID). The proof reaches the Hub only via
+        // its start environment and cannot be queried, so the setup path must restart, not adopt.
+        var launcher = new FakeLauncher();
+        var probe = new FakeProbe { Healthy = true };
+        var persisted = new List<string>();
+
+        var url = Build(launcher, probe, findListening: _ => HubPorts.Preferred, persisted: persisted)
+            .EnsureStartedWithCurrentProof();
+
+        Assert.Equal(HubPorts.BaseUrl(HubPorts.Preferred), url);
+        // Restarted, not adopted: exactly one fresh process carries the current proof.
+        Assert.Single(launcher.Started);
+        Assert.Equal(new[] { HubPorts.BaseUrl(HubPorts.Preferred) }, persisted);
+    }
+
+    [Fact]
+    public void BootstrapProof_SavedProofIsReloaded_SoRetriesDoNotMintAMismatch()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "kandoo-proof-" + Guid.NewGuid().ToString("N"));
+        HubConnectionResolver.SaveBootstrapProof("proof-123", folder);
+
+        Assert.Equal("proof-123", HubConnectionResolver.LoadBootstrapProof(folder));
+    }
+
+    [Fact]
     public void EnsureStarted_ReturnsNull_WhenNoCandidatePortIsFree()
     {
         var launcher = new FakeLauncher();
@@ -465,7 +494,9 @@ public sealed class HubStartupWiringTests
         // The wizard starts the Hub through the shared supervisor, whose constructor defaults
         // wire the fixed-port policy (selectPort: HubPorts.SelectFreePort, persisted base URL).
         Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
-        Assert.Contains("supervisor.EnsureStarted(", wizard, StringComparison.Ordinal);
+        // Setup must NOT adopt a Hub whose bootstrap-proof environment it cannot verify
+        // (2a52f16 evidence: adopted proofless/older-proof Hub -> 503/403, setup never completes).
+        Assert.Contains("supervisor.EnsureStartedWithCurrentProof(", wizard, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
         Assert.DoesNotContain("new TcpListener(IPAddress.Loopback, 0)", wizard, StringComparison.Ordinal);
