@@ -42,7 +42,7 @@ param(
     [string]$ArtifactDirectory = 'artifacts',
     [string]$EvidenceCopyDirectory = '',
     [int]$Step2TimeoutSeconds = 90,
-    [int]$Step3TimeoutSeconds = 60,
+    [int]$Step3TimeoutSeconds = 220,
     [int]$NavigateSeconds = 45
 )
 

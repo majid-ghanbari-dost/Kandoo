@@ -311,7 +311,8 @@ public sealed class HubSupervisor
         }
 
         var deadline = _utcNow() + timeout;
-        while (_utcNow() < deadline)
+        var graceUsed = false;
+        while (true)
         {
             if (handle.HasExited)
             {
@@ -327,6 +328,20 @@ public sealed class HubSupervisor
             if (_probe.IsHealthy(baseUrl))
             {
                 return baseUrl;
+            }
+
+            if (_utcNow() >= deadline)
+            {
+                if (graceUsed)
+                {
+                    break;
+                }
+
+                // Cold first boot on a slow machine (AV scan, JIT, database creation) can outlast
+                // the caller's budget. A LIVE, still-warming process earns one grace extension:
+                // killing it and restarting from zero is how the Hub never finishes booting.
+                graceUsed = true;
+                deadline = _utcNow() + timeout;
             }
 
             _sleep(TimeSpan.FromMilliseconds(250));

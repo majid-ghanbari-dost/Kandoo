@@ -337,6 +337,15 @@ public partial class SetupWizardPage : ContentPage
         try
         {
             ShowStatus("کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…");
+            // A faulted background setup (a slow first Hub boot that outlasted the wait budget)
+            // must not brick the wizard: restart it, so every «تأیید کد» is a real retry.
+            if (_setupTask?.IsFaulted == true)
+            {
+                SetupActivityIndicator.IsRunning = true;
+                SetupActivityIndicator.IsVisible = true;
+                SetupProgressCaption.IsVisible = true;
+                _setupTask = InitializeInBackgroundAsync(StoreNameEntry.Text?.Trim() ?? string.Empty);
+            }
             await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی هاب شروع نشده است."));
             AdvanceToStep3();
         }
