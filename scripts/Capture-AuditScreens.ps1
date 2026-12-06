@@ -118,7 +118,12 @@ $manifestPath = Join-Path $rawDir 'manifest.json'
 # Set by Add-AuditStoreData; declared here so StrictMode never reads an undefined variable when the
 # seeding step is skipped (a resumed pass, or a store the wizard already created).
 $script:AuditSeedResult = $null
-$manifest = [ordered]@{
+# The manifest is assembled at SAVE time from this immutable header plus the script state
+# ($script:AuditScreens and $script:AuditCompleted). It is deliberately not a mutable dictionary:
+# assigning members of an [ordered] dictionary here raised
+# "ArgumentException: Argument types do not match" on the runner AFTER a good frame had already been
+# captured, which made a healthy capture look like a broken one.
+$manifestHeader = [ordered]@{
     sha         = "$env:GITHUB_SHA"
     run         = "$env:GITHUB_RUN_ID"
     app_commit  = "$env:GITHUB_SHA"
@@ -126,12 +131,12 @@ $manifest = [ordered]@{
     theme_order = ($themes -join ',')
     hub         = 'demo mode, Kandoo.Hub from the installed package'
     dataset     = 'the wizard''s own store, seeded through the store API (8 products in 4 groups, 2 issued invoices)'
-    screens     = @()
-    # Per-theme checkpoint of completed steps, so a second workflow run on the same commit resumes
-    # instead of starting over: the whole pack (two themes, ~30 screens, several clicks each) is
-    # too long for one job and must never be shrunk to fit.
-    completed   = @{}
 }
+# Per-theme checkpoint of completed steps, so a second workflow run on the same commit resumes
+# instead of starting over: the whole pack (two themes, ~30 screens, several clicks each) is too
+# long for one job and must never be shrunk to fit. '*' holds the once-per-RUN steps.
+$script:AuditCompleted = @{}
+$script:AuditSmoke = $null
 if (Test-Path -LiteralPath $manifestPath) {
     # Resume: the same commit + the same window produced the earlier frames; keep them and only
     # capture the steps the checkpoint does not list.
@@ -143,8 +148,7 @@ if (Test-Path -LiteralPath $manifestPath) {
                 $restored[$property.Name] = @($property.Value)
             }
         }
-        $manifest['completed'] = $restored
-        $manifest['screens'] = @($previous.screens)
+        $script:AuditCompleted = $restored
         $script:AuditScreens = [System.Collections.Generic.List[object]]::new()
         foreach ($screen in @($previous.screens)) {
             [void]$script:AuditScreens.Add($screen)
@@ -352,9 +356,9 @@ function Get-AuditBucket {
 
 function Test-AuditStepDone {
     param([Parameter(Mandatory = $true)][string]$Step)
-    $bucket = Get-AuditBucket
-    if (-not $manifest['completed'].Contains($bucket.Theme)) { return $false }
-    return (@($manifest['completed'][$bucket.Theme]) -contains $Step)
+    $bucket = (Get-AuditBucket).Theme
+    if (-not $script:AuditCompleted.ContainsKey($bucket)) { return $false }
+    return (@($script:AuditCompleted[$bucket]) -contains $Step)
 }
 
 function Get-AuditStepSkip {
@@ -367,9 +371,9 @@ function Get-AuditStepSkip {
 function Set-AuditStepDone {
     param([Parameter(Mandatory = $true)][string]$Step, [switch]$RunWide)
     $bucket = if ($RunWide) { (Get-AuditBucket).All } else { (Get-AuditBucket).Theme }
-    $done = if ($manifest['completed'].Contains($bucket)) { @($manifest['completed'][$bucket]) } else { @() }
+    $done = if ($script:AuditCompleted.ContainsKey($bucket)) { @($script:AuditCompleted[$bucket]) } else { @() }
     if ($done -notcontains $Step) { $done = @($done) + $Step }
-    $manifest['completed'][$bucket] = @($done)
+    $script:AuditCompleted[$bucket] = @($done)
     Save-AuditManifest
     Write-Host "AUDIT_CHECKPOINT $bucket $Step"
 }
@@ -378,8 +382,8 @@ function Test-AuditGlobalStep {
     # A step that must happen once per RUN (setup, seeding), not once per theme.
     param([Parameter(Mandatory = $true)][string]$Step)
     $all = (Get-AuditBucket).All
-    if (-not $manifest['completed'].Contains($all)) { return $false }
-    return (@($manifest['completed'][$all]) -contains $Step)
+    if (-not $script:AuditCompleted.ContainsKey($all)) { return $false }
+    return (@($script:AuditCompleted[$all]) -contains $Step)
 }
 
 function Set-AuditGlobalStep {
@@ -388,24 +392,21 @@ function Set-AuditGlobalStep {
 }
 
 function Save-AuditManifest {
-    # The manifest is an [ordered] dictionary. Its members are assigned with the INDEXER
-    # ($manifest['screens'] = ...), never $manifest.screens = ...: an OrderedDictionary exposes no
-    # settable .NET property with those names, and PowerShell's property-setter fallback raises
-    # "ArgumentException: Argument types do not match" — which is how the first smoke run died
-    # AFTER it had already captured a good frame.
+    # Built fresh on every save from the header + the current script state, never by mutating a
+    # shared dictionary: the runner raised "ArgumentException: Argument types do not match" on a
+    # member assignment here, after the frame it was recording had already been captured.
     param([switch]$Force)
-    # Rebuild the checkpoint into a plain hashtable of string -> string[] before serialising. The
-    # buckets are created by Get-AuditBucket as an [ordered] dictionary indexed by strings, while a
-    # resumed run restores them as a hashtable, and the two do not serialise the same way; making
-    # the shape explicit here means the manifest on disk cannot depend on which path produced it.
     $completed = @{}
-    foreach ($bucket in @($manifest['completed'].Keys)) {
-        $completed[[string]$bucket] = @($manifest['completed'][$bucket] | ForEach-Object { [string]$_ })
+    foreach ($bucket in @($script:AuditCompleted.Keys)) {
+        $completed[[string]$bucket] = @($script:AuditCompleted[$bucket] | ForEach-Object { [string]$_ })
     }
-    $manifest['completed'] = $completed
-    $manifest['screens'] = @($script:AuditScreens)
+    $document = [ordered]@{}
+    foreach ($key in $manifestHeader.Keys) { $document[$key] = $manifestHeader[$key] }
+    $document['screens'] = @($script:AuditScreens)
+    $document['completed'] = $completed
+    if ($null -ne $script:AuditSmoke) { $document['smoke'] = $script:AuditSmoke }
     $path = Join-Path $rawDir 'manifest.json'
-    $manifest | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path -Encoding utf8
+    $document | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path -Encoding utf8
     Write-Host "AUDIT_MANIFEST $path screens=$(@($script:AuditScreens).Count) buckets=$($completed.Keys.Count)"
 }
 
@@ -529,12 +530,12 @@ if ($Smoke) {
                 [System.Windows.Automation.Condition]::TrueCondition)
             $names = @($all | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 40)
         }
-        $manifest['smoke'] = [ordered]@{
+        $script:AuditSmoke = [ordered]@{
             window    = "$($segment.client -join ',')"
             elements  = @($segment.elements).Count
             names     = $names
         }
-        $manifest['screens'] = @()
+        $script:AuditScreens = [System.Collections.Generic.List[object]]::new()
         Save-AuditManifest
         # The smoke pass proves TWO things: the window/UIA path works on this runner, and the driver
         # really walks the app (a tree with one node would make every screen "captured" and empty).
