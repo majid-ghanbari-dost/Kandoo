@@ -1,0 +1,15 @@
+{
+  "totals": {
+    "screens": 0,
+    "elements": 0,
+    "measured": 0,
+    "contrast_failures": 0,
+    "blank_text": 0,
+    "clipped": 0,
+    "inverted": 0,
+    "technical": 0
+  },
+  "screens": [],
+  "ok": true,
+  "failed_screens": []
+}
