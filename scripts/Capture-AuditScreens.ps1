@@ -650,58 +650,75 @@ foreach ($themeName in $themes) {
         # The wizard starts ITS OWN Hub, which inherits Hub__Demo__* from this process and therefore
         # seeds the demo dataset. Setup issues an owner session for a store id it generates, so the
         # app and the walkthrough agree by construction — no store id is assumed here.
-        $root = Get-AuditRoot -Process $process
-        if (-not (Test-AuditGlobalStep -Step 'setup') -and
-            ($null -ne (Find-AuditElement -Root $root -Name 'ارسال کد تأیید نمایشی') -or
-             $null -ne (Find-AuditElement -Root $root -Name 'ذخیره و ورود به برنامه'))) {
-            # The three required fields are filled BY POSITION among the Edit controls, in tree
-            # order (store, manager, phone) — the same way Capture-SetupScreens.ps1 does it, because
-            # a MAUI Entry's UIA Name is its value once set and its placeholder before that, so a
-            # name lookup is not reliable on an empty wizard.
-            $edits = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-                (New-Object System.Windows.Automation.PropertyCondition(
-                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                    [System.Windows.Automation.ControlType]::Edit)))
-            Write-Host "AUDIT_SETUP edits=$($edits.Count)"
-            foreach ($index in 0..2) {
-                if ($edits.Count -le $index) { break }
-                $value = @($ShopName, $ManagerName, $ManagerPhone)[$index]
-                try {
-                    $edits[$index].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
-                } catch {
-                    Write-Host "::warning::AUDIT_SETUP could not fill edit[$index]: $($_.Exception.Message)"
-                }
-            }
-            Start-Sleep -Seconds 1
-            $sent = Invoke-AuditElement -Process $process -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30
-            Write-Host "AUDIT_SETUP send-clicked=$sent"
-            # The demo code in the outbox proves the Hub started and the wizard really posted to it;
-            # a button appearing is not the same evidence.
-            $code = $null
-            if ($sent) { $code = Wait-AuditDemoCode -OutboxDirectory $outboxDir -TimeoutSeconds 90 }
-            if ($null -ne $code) {
-                Write-Host "AUDIT_SETUP demo-code=yes"
-                [void](Invoke-AuditElement -Process $process -Name 'پر کردن' -TimeoutSeconds 20)
-                [void](Invoke-AuditElement -Process $process -Name 'تأیید کد' -TimeoutSeconds 20)
-                # Step 3 has to be VISIBLE first: the finish button only exists on that panel, so
-                # pressing it earlier presses nothing and the run then waits 90s for a workspace
-                # that was never asked to open.
-                $step3 = Wait-AuditStep3 -Process $process -TimeoutSeconds 60
-                Write-Host "AUDIT_SETUP step3-visible=$step3"
-                $finished = $false
-                if ($step3) {
-                    $finished = Invoke-AuditElement -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30
-                }
-                Write-Host "AUDIT_SETUP finish-clicked=$finished"
-                if ($finished) {
-                    Set-AuditGlobalStep -Step 'setup'
-                } else {
-                    Write-Host "::error::AUDIT_SETUP_NO_FINISH theme=$themeName step3=$step3 names=$(Get-AuditVisibleNames -Process $process)"
-                    Add-AuditFailure "setup-finish-$themeName"
-                }
+        # ---- setup wizard ---------------------------------------------------------------------
+        # Never skipped silently. Three states, in order:
+        #   1. this RUN already did setup (the '*' checkpoint) -> nothing to do;
+        #   2. the wizard's own completion file and saved connection exist -> setup already ran;
+        #   3. otherwise the wizard is driven, and a wizard that never appears is an ERROR with a
+        #      name dump, not a quiet skip that later reports 'workspace not reached'.
+        $setupFile = Join-Path $localAppData 'kandoo.setup.v1.json'
+        if (Test-AuditGlobalStep -Step 'setup') {
+            Write-Host "AUDIT_SETUP skip=run-wide"
+        } elseif ((Test-Path -LiteralPath $setupFile) -and $null -ne (Get-AuditStoreConnection)) {
+            Write-Host "AUDIT_SETUP skip=already-complete"
+            Set-AuditGlobalStep -Step 'setup'
+        } else {
+            $wizardUp = Wait-AuditMarker -Process $process -TimeoutSeconds 60 `
+                -Names @('ارسال کد تأیید نمایشی', 'ذخیره و ورود به برنامه')
+            Write-Host "AUDIT_SETUP wizard-visible=$wizardUp names=$(Get-AuditVisibleNames -Process $process)"
+            if (-not $wizardUp) {
+                Write-Host "::error::AUDIT_SETUP_NOT_SHOWN theme=$themeName — neither the send button nor the finish button appeared"
+                Add-AuditFailure "setup-not-shown-$themeName"
             } else {
-                Write-Host "::error::AUDIT_SETUP_NO_DEMO_CODE theme=$themeName sent=$sent — the Hub did not write outbox/demo-sms.log"
-                Add-AuditFailure "setup-step2-$themeName"
+                # The three required fields are filled BY POSITION among the Edit controls, in tree
+                # order (store, manager, phone) — what Capture-SetupScreens.ps1 does, because a MAUI
+                # Entry's UIA Name is its value once set and its placeholder before that.
+                $root = Get-AuditRoot -Process $process
+                $edits = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    (New-Object System.Windows.Automation.PropertyCondition(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::Edit)))
+                Write-Host "AUDIT_SETUP edits=$($edits.Count)"
+                foreach ($index in 0..2) {
+                    if ($edits.Count -le $index) { break }
+                    $value = @($ShopName, $ManagerName, $ManagerPhone)[$index]
+                    try {
+                        $edits[$index].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
+                    } catch {
+                        Write-Host "::warning::AUDIT_SETUP could not fill edit[$index]: $($_.Exception.Message)"
+                    }
+                }
+                Start-Sleep -Seconds 1
+                $sent = Invoke-AuditElement -Process $process -Name 'ارسال کد تأیید نمایشی' -TimeoutSeconds 30
+                Write-Host "AUDIT_SETUP send-clicked=$sent"
+                # The demo code in the outbox proves the Hub started and the wizard really posted to
+                # it; a button appearing is not the same evidence.
+                $code = $null
+                if ($sent) { $code = Wait-AuditDemoCode -OutboxDirectory $outboxDir -TimeoutSeconds 90 }
+                if ($null -eq $code) {
+                    Write-Host "::error::AUDIT_SETUP_NO_DEMO_CODE theme=$themeName sent=$sent — the Hub did not write outbox/demo-sms.log"
+                    Add-AuditFailure "setup-step2-$themeName"
+                } else {
+                    Write-Host "AUDIT_SETUP demo-code=yes"
+                    [void](Invoke-AuditElement -Process $process -Name 'پر کردن' -TimeoutSeconds 20)
+                    [void](Invoke-AuditElement -Process $process -Name 'تأیید کد' -TimeoutSeconds 20)
+                    # Step 3 has to be VISIBLE first: the finish button only exists on that panel, so
+                    # pressing it earlier presses nothing and the run then waits 90s for a workspace
+                    # that was never asked to open.
+                    $step3 = Wait-AuditStep3 -Process $process -TimeoutSeconds 60
+                    Write-Host "AUDIT_SETUP step3-visible=$step3"
+                    $finished = $false
+                    if ($step3) {
+                        $finished = Invoke-AuditElement -Process $process -Name 'ذخیره و ورود به برنامه' -TimeoutSeconds 30
+                    }
+                    Write-Host "AUDIT_SETUP finish-clicked=$finished"
+                    if ($finished) {
+                        Set-AuditGlobalStep -Step 'setup'
+                    } else {
+                        Write-Host "::error::AUDIT_SETUP_NO_FINISH theme=$themeName step3=$step3 names=$(Get-AuditVisibleNames -Process $process)"
+                        Add-AuditFailure "setup-finish-$themeName"
+                    }
+                }
             }
         }
 
