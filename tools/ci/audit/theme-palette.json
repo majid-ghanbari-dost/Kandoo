@@ -1,0 +1,14 @@
+[
+  { "name": "light: body text on page", "fg": "#2B1D0E", "bg": "#FFF8E7" },
+  { "name": "light: body text on card", "fg": "#2B1D0E", "bg": "#FFFFFF" },
+  { "name": "light: muted text on card", "fg": "#5A4630", "bg": "#FFFFFF" },
+  { "name": "light: muted text on table header", "fg": "#5A4630", "bg": "#FAF2DC" },
+  { "name": "light: muted text on wax chip", "fg": "#5A4630", "bg": "#F5E9C8" },
+  { "name": "dark: body text on page", "fg": "#F4EBDD", "bg": "#1F1710" },
+  { "name": "dark: body text on card", "fg": "#F4EBDD", "bg": "#2A221C" },
+  { "name": "dark: muted text on card", "fg": "#B9AC93", "bg": "#2A221C" },
+  { "name": "dark: muted-deep text on input", "fg": "#CDBC9F", "bg": "#322820" },
+  { "name": "dark: review accent on card", "fg": "#F19B6C", "bg": "#2A221C" },
+  { "name": "honey button: ink on honey", "fg": "#2B1D0E", "bg": "#F2A900" },
+  { "name": "wax chip: ink on wax", "fg": "#2B1D0E", "bg": "#F5E9C8" }
+]

@@ -644,6 +644,93 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # M-027 §1/§2: the screen audit pack. The installed app runs against a Hub in demo mode, in
+      # both themes, at the default window size, and every screen the message names is captured
+      # WITH DATA plus scrolled to its end. The frames + a UIA manifest of every visible element
+      # travel as an artifact to the ubuntu `screen-audit` gate, which samples the rendered pixels
+      # and fails the run on a contrast/clipping/inverted-slab/technical-text defect.
+      #
+      # Hard, not advisory: a capture that cannot be taken is a hole in the evidence, and the gate
+      # behind it would then pass on a smaller pack. The smoke pass runs first so a driver problem
+      # costs a minute, not a full two-theme pack.
+      # A script that does not PARSE cannot print anything: PowerShell fails at invocation, the step
+      # reports a bare "exit code 1" in under a second, and no marker from inside the file appears.
+      # That is indistinguishable from a crash on line 1 unless the parser is asked directly, so it
+      # is asked directly, and every error is an annotation with a line number.
+      - name: Screen audit driver - parse check (M-027)
+        shell: pwsh
+        run: |
+          # Wrapped so the check itself cannot fail silently: every outcome, including "the check
+          # blew up", becomes a named annotation with the exception text.
+          $failed = $files = $null
+          try {
+            Write-Host "AUDIT_PARSE_STEP cwd=$((Get-Location).Path)"
+            $files = @('scripts/Capture-AuditScreens.ps1', 'scripts/AuditScreens.helpers.ps1')
+            $failed = $false
+            foreach ($file in $files) {
+              $path = (Resolve-Path -LiteralPath $file).ProviderPath
+              $tokens = $null
+              $parseErrors = $null
+              $null = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$parseErrors)
+              if ($null -eq $parseErrors -or $parseErrors.Count -eq 0) {
+                Write-Host "AUDIT_PARSE ok $file lines=$(@($tokens).Count)"
+                continue
+              }
+              $failed = $true
+              foreach ($parseError in $parseErrors) {
+                Write-Host "::error file=$file,line=$($parseError.Extent.StartLineNumber),col=$($parseError.Extent.StartColumnNumber)::AUDIT_PARSE $($parseError.Message)"
+              }
+            }
+            Write-Host "AUDIT_PARSE_DONE failed=$failed"
+          } catch {
+            Write-Host "::error::AUDIT_PARSE_STEP_THREW $($_.Exception.GetType().Name): $($_.Exception.Message)"
+            Write-Host ($_ | Out-String)
+            exit 1
+          }
+          if ($failed) { exit 1 }
+
+      - name: Screen audit capture - smoke (M-027)
+        shell: pwsh
+        run: |
+          # A terminating error raised before the driver can log (a parse error, a missing path) is
+          # caught here and named, so the run page says why instead of only "exit code 1".
+          Write-Host "::notice::AUDIT_SMOKE_STEP entry pid=$PID driver=$(Test-Path -LiteralPath 'scripts/Capture-AuditScreens.ps1')"
+          try {
+            & (Join-Path $PWD 'scripts/Capture-AuditScreens.ps1') -AppDirectory artifacts/Kandoo.App-win-x64 `
+              -HubDirectory artifacts/Kandoo.App-win-x64/hub -RawDirectory artifacts/audit-raw -Smoke
+          } catch {
+            Write-Host "::error::AUDIT_SMOKE_THREW $($_.Exception.GetType().Name): $($_.Exception.Message)"
+            Write-Host ($_ | Out-String)
+            Write-Host $_.ScriptStackTrace
+            exit 1
+          }
+          exit $LASTEXITCODE
+
+      - name: Screen audit capture - full pack, light + dark (M-027 §1)
+        shell: pwsh
+        run: |
+          # Two attempts: the driver checkpoints every completed step, so a second run resumes
+          # instead of restarting, and a single UIA race does not throw away the pack.
+          for ($attempt = 1; $attempt -le 2; $attempt++) {
+            scripts/Capture-AuditScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 `
+              -HubDirectory artifacts/Kandoo.App-win-x64/hub -RawDirectory artifacts/audit-raw -Theme both
+            if ($LASTEXITCODE -eq 0) { Write-Host "AUDIT_CAPTURE_OK attempt=$attempt"; exit 0 }
+            Write-Host "::warning::AUDIT capture attempt $attempt failed; resuming"
+          }
+          Write-Host "::error::AUDIT_CAPTURE_FAILED after 2 attempts"
+          exit 1
+
+      - name: Upload the screen audit raw pack (M-027)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-screen-audit-raw
+          path: |
+            artifacts/audit-raw/*.png
+            artifacts/audit-raw/manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Remove staged Hub (the app publish artifact must not contain a Hub)
         if: always()
         shell: pwsh
@@ -1170,7 +1257,11 @@ jobs:
         shell: pwsh
         run: |
           $sha7 = "${{ github.sha }}".Substring(0, 7)
-          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts -EvidenceCopyDirectory "docs/evidence/$sha7"
+          # M-027: docs/evidence belongs to the screen-audit job, which keeps exactly one folder
+          # (the current sha) and prunes the rest. This job still captures the installed app and
+          # publishes the frames as a run artifact; writing a second folder here would make the
+          # two jobs fight over docs/evidence and leave old packs behind.
+          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts
 
       - name: Record installer hash and the published manifest as evidence
         if: always()
@@ -1180,7 +1271,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $sha7 = "${{ github.sha }}".Substring(0, 7)
-          $evidence = "docs/evidence/$sha7"
+          $evidence = 'artifacts/stage2-evidence'
           New-Item -ItemType Directory -Force -Path $evidence | Out-Null
           $setupFile = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
           $hash = (Get-FileHash -LiteralPath $setupFile -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -1208,35 +1299,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # The branch head may already carry a previous run's evidence commit, so the commit is
-      # rebased onto the CURRENT head; the folder name (docs/evidence/<sha7>) keeps the frames
-      # tied to the exact commit that produced them.
-      # Runs even when a capture phase failed, so the partial frames (incl. NavFail* diagnostics)
-      # stay reviewable; a job with interaction failures still ends red on its own.
-      - name: Commit the evidence frames to the branch
-        if: always()
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $sha7 = "${{ github.sha }}".Substring(0, 7)
-          $evidence = "docs/evidence/$sha7"
-          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { Write-Host "EVIDENCE_NOTHING_TO_COMMIT no capture output at $evidence"; exit 0 }
-          git config user.name 'Kandoo C-DESIGN'
-          git config user.email 'c-design@kandoo.local'
-          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          # The evidence folder is untracked, so switching from the detached capture commit onto
-          # the current branch head keeps it in place; the folder name carries the source sha.
-          git fetch origin ${{ github.ref_name }}
-          git checkout -B evidence-commit FETCH_HEAD
-          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "evidence lost across checkout: $evidence" }
-          git add -f "$evidence"
-          $status = git status --porcelain
-          if (-not $status) { Write-Host 'EVIDENCE_NOTHING_TO_COMMIT'; exit 0 }
-          git commit -m "docs(evidence): stage-2 installed-app captures for $sha7 [skip ci]"
-          git push origin "HEAD:${{ github.ref_name }}"
-          Write-Host "EVIDENCE_PUSHED docs/evidence/$sha7"
+      # M-027: the evidence commit is gone from this job. `docs/evidence/<sha7>` is written by the
+      # `screen-audit` job, which is the only writer: it prunes every other folder, fails on a
+      # visual defect, and writes the INDEX. Two writers on one path is how a folder accumulates.
 
   installer-smoke:
     name: Installer smoke (windows-latest)
@@ -1642,3 +1707,148 @@ jobs:
             artifacts/design-evidence/boards/*.png
           if-no-files-found: error
           retention-days: 7
+
+  # M-027 §1/§2 — the screen audit GATE. Runs on ubuntu (Pillow, no display) over the raw pack the
+  # windows-app lane captured, and does four things in order:
+  #   1. stitches every scrolled page into ONE full-height PNG and prunes every other
+  #      docs/evidence folder (one folder only, never accumulate);
+  #   2. measures the RENDERED pixels of every recorded text element: contrast < 4.5:1, text that
+  #      renders as an empty box, text clipped by its frame, a near-white slab on a dark page (and
+  #      the inverse), and raw exception/technical/port/token text on a store-facing screen;
+  #   3. fails the build when any of those is found, or when a screen M-027 §1 names is missing;
+  #   4. writes docs/evidence/<sha7>/INDEX.md with the numbers PER SCREEN.
+  # The gate is deliberately its own job on its own OS: a pixel measurement must not depend on the
+  # Windows runner's timing, and a red gate must name the frame it measured, not a flaky step.
+  screen-audit:
+    name: Screen audit pack and visual gate (ubuntu-latest)
+    needs: [changes, windows-app]
+    # The gate measures what the windows-app lane captured. A failed capture is reported by that
+    # lane (which is where the failing step is), and this job still runs `if: always()` so the
+    # partial pack it produced is committed and named in the INDEX instead of disappearing.
+    # Runs when the capture lane actually ran (green or red): a red capture still leaves a partial
+    # pack worth committing, and the INDEX then names the screens that are missing. A skipped or
+    # cancelled capture lane has no artifact to read, so this gate has nothing to measure.
+    if: always() && (needs.windows-app.result == 'success' || needs.windows-app.result == 'failure')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          # The evidence commit is rebased onto the current head, so the full history is needed.
+          fetch-depth: 0
+
+      - name: Download the raw capture pack
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-screen-audit-raw
+          path: artifacts/audit-raw
+
+      - name: Install the pixel tools
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      # Runs FIRST and needs no artifact: a capture driver that does not parse can never produce a
+      # pack, and this names the exact file and line instead of a bare exit code on the Windows
+      # lane. It caught the real defect ($index: in an expandable string) that three Windows runs
+      # only reported as "exit code 1" in zero seconds.
+      - name: Lint the capture scripts for load-time errors
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/audit/lint_powershell.py scripts/*.ps1
+
+      - name: Install Pillow
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check --no-input 'pillow==13.0.0'
+
+      # The gate's own maths is tested on synthetic frames first, so a green result cannot come
+      # from measuring nothing: these fail if the auditor stops detecting a known-bad frame.
+      - name: Self-test the audit (synthetic broken frames must fail)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/audit/test_screen_audit.py | tee artifacts/audit-selftest.txt
+          python3 tools/ci/audit/test_pack_build.py | tee -a artifacts/audit-selftest.txt
+
+      - name: Build the pack (stitch full-height pages, prune old evidence)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha7="${GITHUB_SHA:0:7}"
+          python3 tools/ci/audit/pack_build.py \
+            --raw artifacts/audit-raw \
+            --evidence "docs/evidence/$sha7" \
+            --repo-root docs/evidence | tee artifacts/audit-pack.txt
+          test -f "docs/evidence/$sha7/screens.json"
+          echo "EVIDENCE_DIR=docs/evidence/$sha7" >> "$GITHUB_ENV"
+
+      # The gate. --allow exists for a screen whose deviation the board itself specifies, and every
+      # allowance is printed in the INDEX; nothing is allowed today.
+      - name: Visual gate (contrast, clipping, inverted slabs, technical text)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/audit/screen_audit.py \
+            --screens "$EVIDENCE_DIR/screens.json" \
+            --out "$EVIDENCE_DIR/INDEX.md" \
+            --json "$EVIDENCE_DIR/audit.json" \
+            --palette tools/ci/audit/theme-palette.json | tee artifacts/audit-report.txt
+
+      - name: Coverage gate (every screen M-027 §1 names is in the pack)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/audit/coverage.py \
+            --screens "$EVIDENCE_DIR/screens.json" \
+            --index "$EVIDENCE_DIR/INDEX.md" | tee -a artifacts/audit-report.txt
+
+      - name: Upload the audit report and the pack
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-screen-audit-pack
+          path: |
+            docs/evidence/*/INDEX.md
+            docs/evidence/*/audit.json
+            docs/evidence/*/screens.json
+            docs/evidence/*/pack.json
+            docs/evidence/*/Full-*.png
+            artifacts/audit-report.txt
+            artifacts/audit-pack.txt
+            artifacts/audit-selftest.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      # The frames are committed even when the gate is red: the PO reads the pack to find the
+      # defect, and the INDEX names the failing frame. The job still ends red on its own.
+      - name: Commit the audit pack to the branch (one folder only)
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sha7="${GITHUB_SHA:0:7}"
+          evidence="docs/evidence/$sha7"
+          if [ ! -d "$evidence" ]; then echo "AUDIT_NOTHING_TO_COMMIT no pack at $evidence"; exit 0; fi
+          git config user.name 'Kandoo C-DESIGN'
+          git config user.email 'c-design@kandoo.local'
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF_NAME}"
+          git checkout -B evidence-commit FETCH_HEAD
+          if [ ! -d "$evidence" ]; then echo "AUDIT_NOTHING_TO_COMMIT evidence lost across checkout"; exit 0; fi
+          # M-027: docs/evidence holds ONE folder. The prune above removed the others from the
+          # working tree; the removals have to be staged explicitly, because `git add` of a new
+          # folder never records a deletion.
+          git add -A -f docs/evidence
+          if [ -z "$(git status --porcelain)" ]; then echo "AUDIT_NOTHING_TO_COMMIT"; exit 0; fi
+          git commit -m "docs(evidence): M-027 screen audit pack for $sha7 [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "AUDIT_PUSHED $evidence"
