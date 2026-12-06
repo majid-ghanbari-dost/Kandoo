@@ -59,7 +59,14 @@ public static class HubPorts
             return false;
         }
 
-        // Uri.Port is -1 for http/https with no explicit port.
+        // A saved URL must name a port EXPLICITLY. Uri.Port does NOT report -1 for http/https without
+        // one: it substitutes the scheme default (80 / 443), so "http://localhost" would be trusted as
+        // port 80 and the app would fight a Hub that is not there. The authority has to carry ":port".
+        if (!HasExplicitPort(uri))
+        {
+            return false;
+        }
+
         if (uri.Port is <= 0 or > 65535)
         {
             return false;
@@ -67,6 +74,16 @@ public static class HubPorts
 
         port = uri.Port;
         return true;
+    }
+
+    /// <summary>True only when the URL's authority spells out a port (host:PORT).</summary>
+    private static bool HasExplicitPort(Uri uri)
+    {
+        // Uri.Authority drops user info and keeps "host:port"; IPv6 literals keep their brackets.
+        var authority = uri.Authority;
+        var separator = authority.LastIndexOf(':');
+        return separator > 0 && separator < authority.Length - 1 &&
+               authority.IndexOf(']', separator) < 0;
     }
 
     /// <summary>True when nothing is bound to <paramref name="port"/> on the loopback interface.</summary>

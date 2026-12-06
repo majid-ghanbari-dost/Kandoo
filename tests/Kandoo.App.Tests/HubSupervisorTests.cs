@@ -21,13 +21,19 @@ public sealed class HubSupervisorTests
         List<string>? persisted = null,
         string? hubExe = null)
     {
-        var exe = hubExe ?? Path.Combine(Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"), "Kandoo.Hub.exe");
+        var install = Path.Combine(Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"));
+        var exe = hubExe ?? Path.Combine(install, "Kandoo.Hub.exe");
+        // The data root must be OUTSIDE the install folder: KandooDataPaths refuses a root inside it
+        // ("uninstalling removes the install folder"), so data-inside-install made every start fail
+        // with "Hub data folder is unusable" and the supervisor never launched anything. Both are
+        // siblings under the temp folder, exactly like the real installer layout.
+        var dataRoot = Path.Combine(Path.GetTempPath(), "kandoo-data-" + Guid.NewGuid().ToString("N"));
         // A clock that advances on every read: the health loop must terminate even when the probe
         // never succeeds, and a frozen clock would spin forever here (a CI hang, not a red test).
         var reads = 0;
         return new HubSupervisor(
             resolveHubExe: () => exe,
-            resolveDataRoot: () => Path.Combine(Path.GetTempPath(), "kandoo-data-" + Guid.NewGuid().ToString("N")),
+            resolveDataRoot: () => dataRoot,
             launcher: launcher,
             probe: probe,
             utcNow: () => DateTimeOffset.UnixEpoch.AddSeconds(Math.Min(reads++, 600)),
@@ -160,10 +166,12 @@ public sealed class HubSupervisorTests
     public void EnsureStarted_ReturnsNull_WhenTheHubExecutableIsMissing()
     {
         var launcher = new FakeLauncher();
-        var missing = Path.Combine(Path.GetTempPath(), "nope-" + Guid.NewGuid().ToString("N"), "Kandoo.Hub.exe");
+        var install = Path.Combine(Path.GetTempPath(), "nope-" + Guid.NewGuid().ToString("N"));
+        var missing = Path.Combine(install, "Kandoo.Hub.exe");
         var supervisor = new HubSupervisor(
             resolveHubExe: () => throw new FileNotFoundException("missing", missing),
-            resolveDataRoot: () => Path.GetTempPath(),
+            // Outside the install folder, so the only reason this can fail is the missing executable.
+            resolveDataRoot: () => Path.Combine(Path.GetTempPath(), "kandoo-data-" + Guid.NewGuid().ToString("N")),
             launcher: launcher,
             probe: new FakeProbe(),
             utcNow: () => DateTimeOffset.UnixEpoch,
