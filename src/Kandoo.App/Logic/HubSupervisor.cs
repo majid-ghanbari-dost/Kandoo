@@ -72,7 +72,7 @@ public sealed class HubSupervisor
         // writing to the owner's %LOCALAPPDATA%.
         _findListeningPort = findListeningPort ?? HubPorts.FindListeningPort;
         _selectPort = selectPort ?? (candidates => HubPorts.SelectFreePort(candidates));
-        _persistBaseUrl = persistBaseUrl ?? HubConnectionResolver.SaveHubBaseUrl;
+        _persistBaseUrl = persistBaseUrl ?? (url => HubConnectionResolver.SaveHubBaseUrl(url));
     }
 
     /// <summary>Process-wide instance used by the app's startup path.</summary>

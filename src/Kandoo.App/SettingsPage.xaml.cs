@@ -166,7 +166,7 @@ public partial class SettingsPage : ContentPage
                     current.BackupDirectory, code));
             }
         }
-        catch (Exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             // Best effort only; the local store already holds the choice.
             BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;

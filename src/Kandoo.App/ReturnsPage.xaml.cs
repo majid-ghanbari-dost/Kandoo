@@ -54,7 +54,7 @@ public sealed partial class ReturnsPage : ContentPage
             _catalogProducts = await productSource.LoadAllProductsAsync();
             PopulateCatalogPicker();
         }
-        catch (Exception) when (IsExpected(exception))
+        catch (Exception exception) when (IsExpected(exception))
         {
             PopulateCatalogPicker();
         }

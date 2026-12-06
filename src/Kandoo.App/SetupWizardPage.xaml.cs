@@ -534,7 +534,7 @@ public partial class SetupWizardPage : ContentPage
         {
             _hubProcess?.Stop();
         }
-        catch (Exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             // Best-effort stop; if the process is already gone, that is fine.
         }

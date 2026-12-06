@@ -174,7 +174,7 @@ public partial class ProductEditorPage : ContentPage
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
             _groupOptions = await source.LoadGroupOptionsAsync();
         }
-        catch (Exception) when (IsExpected(exception))
+        catch (Exception exception) when (IsExpected(exception))
         {
             _groupOptions = Array.Empty<GroupOption>();
         }
