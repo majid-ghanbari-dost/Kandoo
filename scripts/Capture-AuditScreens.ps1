@@ -584,6 +584,12 @@ foreach ($themeName in $themes) {
         Reset-AuditLocalState
     }
 
+    # KANDOO_FORCE_SETUP is what the shipped app honours to show the wizard on a machine whose
+    # setup state is not enough on its own; Capture-SetupScreens.ps1 (green in this repo) always
+    # sets it, and without it this driver's wizard never appeared at all — the app opened straight
+    # into something else and every capture then failed as 'workspace not reached'.
+    $env:KANDOO_FORCE_SETUP = '1'
+
     # The app supervises its own Hub (HubRuntime), and that child inherits Hub__Demo__* from this
     # process, so the installed Hub seeds the demo dataset on start.
     $env:Hub__Demo__Mode = 'true'
@@ -667,7 +673,7 @@ foreach ($themeName in $themes) {
                 -Names @('ارسال کد تأیید نمایشی', 'ذخیره و ورود به برنامه')
             Write-Host "AUDIT_SETUP wizard-visible=$wizardUp names=$(Get-AuditVisibleNames -Process $process)"
             if (-not $wizardUp) {
-                Write-Host "::error::AUDIT_SETUP_NOT_SHOWN theme=$themeName — neither the send button nor the finish button appeared"
+                Write-Host "::error::AUDIT_SETUP_NOT_SHOWN theme=$themeName names=$(Get-AuditVisibleNames -Process $process) — neither the send button nor the finish button appeared"
                 Add-AuditFailure "setup-not-shown-$themeName"
             } else {
                 # The three required fields are filled BY POSITION among the Edit controls, in tree
@@ -782,225 +788,265 @@ foreach ($themeName in $themes) {
             Set-AuditStepDone -Step "page-$($page.Key)"
         }
 
-        # 2. product form: new ------------------------------------------------------------------
-        [void](Invoke-AuditElement -Process $process -Name 'رفتن به کالاها' -TimeoutSeconds 15)
-        [void](Wait-AuditMarker -Process $process -Names @('کالای جدید') -TimeoutSeconds 25)
-        if (Get-AuditStepSkip -Step 'product-new') {
-            # nothing to do: this pass already captured the form and left the page
-        } elseif (Invoke-AuditElement -Process $process -Name 'کالای جدید' -TimeoutSeconds 15) {
-            [void](Wait-AuditMarker -Process $process -Names @('ثبت کالای جدید') -TimeoutSeconds 25)
-            Start-Sleep -Seconds 1
-            [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-New' -RawDirectory $rawDir -FullHeight `
-                -Caption 'product form, new: every field at once' -StoreFacing)
+        # Each group is captured inside its own try/catch: a section that cannot be driven must
+        # cost ITS screens (named in AUDIT_CAPTURE_FAILED), never the rest of the pack. Before
+        # this, one broken click wiped out every later screen of the theme as well.
+        try {
+            # 2. product form: new ------------------------------------------------------------------
+            [void](Invoke-AuditElement -Process $process -Name 'رفتن به کالاها' -TimeoutSeconds 15)
+            [void](Wait-AuditMarker -Process $process -Names @('کالای جدید') -TimeoutSeconds 25)
+            if (Get-AuditStepSkip -Step 'product-new') {
+                # nothing to do: this pass already captured the form and left the page
+            } elseif (Invoke-AuditElement -Process $process -Name 'کالای جدید' -TimeoutSeconds 15) {
+                [void](Wait-AuditMarker -Process $process -Names @('ثبت کالای جدید') -TimeoutSeconds 25)
+                Start-Sleep -Seconds 1
+                [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-New' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'product form, new: every field at once' -StoreFacing)
 
-            # the custom-field row (the "+" after the last visible row) and the group cascade
-            [void](Invoke-AuditElement -Process $process -Name 'افزودن فیلد بعد از تعداد' -TimeoutSeconds 15)
-            Start-Sleep -Seconds 1
-            [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-CustomField' -RawDirectory $rawDir -FullHeight `
-                -Caption 'product form: custom-field row added' -StoreFacing)
+                # the custom-field row (the "+" after the last visible row) and the group cascade
+                [void](Invoke-AuditElement -Process $process -Name 'افزودن فیلد بعد از تعداد' -TimeoutSeconds 15)
+                Start-Sleep -Seconds 1
+                [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-CustomField' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'product form: custom-field row added' -StoreFacing)
 
-            $groupPicked = $false
+                $groupPicked = $false
+                try {
+                    $root = Get-AuditRoot -Process $process
+                    $picker = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                        (New-Object System.Windows.Automation.PropertyCondition(
+                            [System.Windows.Automation.AutomationElement]::NameProperty, 'گروه اصلی (اختیاری)')))
+                    if ($null -ne $picker) {
+                        try {
+                            $expand = $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                            $expand.Expand(); Start-Sleep -Milliseconds 800
+                            foreach ($choice in @('نوشیدنی', 'لبنیات', 'لوازم خانگی')) {
+                                $item = Find-AuditElement -Root (Get-AuditRoot -Process $process) -Name $choice
+                                if ($null -eq $item) { continue }
+                                try {
+                                    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                                } catch {
+                                    $rect = $item.Current.BoundingRectangle
+                                    Click-AuditScreenPoint -X ([int]$rect.X + 20) -Y ([int]$rect.Y + 10)
+                                }
+                                $groupPicked = $true
+                                break
+                            }
+                        } catch {
+                            Write-Host "::warning::AUDIT picker expand failed: $($_.Exception.Message)"
+                        }
+                    }
+                } catch { }
+                if ($groupPicked) {
+                    Start-Sleep -Seconds 1
+                    [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-GroupSubgroup' -RawDirectory $rawDir -FullHeight `
+                        -Caption 'product form: group and subgroup selected' -StoreFacing)
+                } else {
+                    Write-Host "::warning::AUDIT group picker not selected; the capture shows the picker's default"
+                }
+
+                # validation error: submit with empty mandatory fields (the real inline error state)
+                [void](Invoke-AuditElement -Process $process -Name 'ثبت کالا' -TimeoutSeconds 15)
+                Start-Sleep -Seconds 2
+                [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-ValidationError' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'product form: validation error state (mandatory fields empty)' -StoreFacing)
+                Set-AuditStepDone -Step 'product-new'
+                [void](Invoke-AuditElement -Process $process -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
+            } else {
+                Add-AuditFailure "product-form-new-$themeName"
+            }
+
+        } catch {
+            Add-AuditFailure "section-2-${themeName}-exception" 
+            Write-Host "::error::AUDIT_SECTION_FAILED 2-${themeName} :: $($_.Exception.Message)"
+        }
+        # Each group is captured inside its own try/catch: a section that cannot be driven must
+        # cost ITS screens (named in AUDIT_CAPTURE_FAILED), never the rest of the pack. Before
+        # this, one broken click wiped out every later screen of the theme as well.
+        try {
+            # 3. product form: edit -----------------------------------------------------------------
+            Start-Sleep -Seconds 2
+            $editOpened = $false
+            $editDone = Test-AuditStepDone -Step 'product-edit'
+            if (Get-AuditStepSkip -Step 'product-edit') { $editOpened = $true }
+            if (-not $editDone) {
             try {
                 $root = Get-AuditRoot -Process $process
-                $picker = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-                    (New-Object System.Windows.Automation.PropertyCondition(
-                        [System.Windows.Automation.AutomationElement]::NameProperty, 'گروه اصلی (اختیاری)')))
-                if ($null -ne $picker) {
-                    try {
-                        $expand = $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-                        $expand.Expand(); Start-Sleep -Milliseconds 800
-                        foreach ($choice in @('نوشیدنی', 'لبنیات', 'لوازم خانگی')) {
-                            $item = Find-AuditElement -Root (Get-AuditRoot -Process $process) -Name $choice
-                            if ($null -eq $item) { continue }
-                            try {
-                                $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-                            } catch {
-                                $rect = $item.Current.BoundingRectangle
-                                Click-AuditScreenPoint -X ([int]$rect.X + 20) -Y ([int]$rect.Y + 10)
-                            }
-                            $groupPicked = $true
-                            break
-                        }
-                    } catch {
-                        Write-Host "::warning::AUDIT picker expand failed: $($_.Exception.Message)"
+                $condition = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::NameProperty, 'ویرایش')
+                $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+                if ($buttons.Count -gt 0) {
+                    $first = $buttons[0]
+                    try { $first.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+                    catch {
+                        $rect = $first.Current.BoundingRectangle
+                        Click-AuditScreenPoint -X ([int]($rect.X + $rect.Width / 2)) -Y ([int]($rect.Y + $rect.Height / 2))
                     }
+                    $editOpened = Wait-AuditMarker -Process $process -Names @('ثبت تغییر') -TimeoutSeconds 25
                 }
             } catch { }
-            if ($groupPicked) {
+            }
+            if ($editOpened -and -not $editDone) {
                 Start-Sleep -Seconds 1
-                [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-GroupSubgroup' -RawDirectory $rawDir -FullHeight `
-                    -Caption 'product form: group and subgroup selected' -StoreFacing)
-            } else {
-                Write-Host "::warning::AUDIT group picker not selected; the capture shows the picker's default"
-            }
-
-            # validation error: submit with empty mandatory fields (the real inline error state)
-            [void](Invoke-AuditElement -Process $process -Name 'ثبت کالا' -TimeoutSeconds 15)
-            Start-Sleep -Seconds 2
-            [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-ValidationError' -RawDirectory $rawDir -FullHeight `
-                -Caption 'product form: validation error state (mandatory fields empty)' -StoreFacing)
-            Set-AuditStepDone -Step 'product-new'
-            [void](Invoke-AuditElement -Process $process -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
-        } else {
-            Add-AuditFailure "product-form-new-$themeName"
-        }
-
-        # 3. product form: edit -----------------------------------------------------------------
-        Start-Sleep -Seconds 2
-        $editOpened = $false
-        $editDone = Test-AuditStepDone -Step 'product-edit'
-        if (Get-AuditStepSkip -Step 'product-edit') { $editOpened = $true }
-        if (-not $editDone) {
-        try {
-            $root = Get-AuditRoot -Process $process
-            $condition = New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::NameProperty, 'ویرایش')
-            $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
-            if ($buttons.Count -gt 0) {
-                $first = $buttons[0]
-                try { $first.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
-                catch {
-                    $rect = $first.Current.BoundingRectangle
-                    Click-AuditScreenPoint -X ([int]($rect.X + $rect.Width / 2)) -Y ([int]($rect.Y + $rect.Height / 2))
-                }
-                $editOpened = Wait-AuditMarker -Process $process -Names @('ثبت تغییر') -TimeoutSeconds 25
-            }
-        } catch { }
-        }
-        if ($editOpened -and -not $editDone) {
-            Start-Sleep -Seconds 1
-            [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-Edit' -RawDirectory $rawDir -FullHeight `
-                -Caption 'product form, edit: every field' -StoreFacing)
-            Set-AuditStepDone -Step 'product-edit'
-            [void](Invoke-AuditElement -Process $process -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
-        } elseif (-not $editOpened) {
-            Add-AuditFailure "product-form-edit-$themeName"
-        }
-
-        # 4. invoice issue screen ----------------------------------------------------------------
-        Start-Sleep -Seconds 2
-        if (Get-AuditStepSkip -Step 'invoice') {
-            # already captured in this pass
-        } elseif (Invoke-AuditElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 20) {
-            [void](Wait-AuditMarker -Process $process -Names @('ساخت فاکتور دیجیتال') -TimeoutSeconds 25)
-            Start-Sleep -Seconds 1
-            # customer number EMPTY (the "off" state of the entry)
-            [void](Save-AuditScreen -Process $process -Key 'InvoiceIssue-CustomerNumberOff' -RawDirectory $rawDir -FullHeight `
-                -Caption 'invoice issue: customer number empty' -StoreFacing)
-            # customer number FILLED (the "on" state)
-            [void](Set-AuditText -Process $process -Placeholder 'شماره مشتری (اختیاری)' -Text $CustomerPhone -EditIndex 1)
-            Start-Sleep -Milliseconds 500
-            [void](Save-AuditScreen -Process $process -Key 'InvoiceIssue-CustomerNumberOn' -RawDirectory $rawDir -FullHeight `
-                -Caption 'invoice issue: customer number filled' -StoreFacing)
-
-            # add lines with the real button: the product page this run already visited is the
-            # source of the product ids (no store id is assumed; the setup wizard's store is used).
-            $lines = 0
-            try {
-                # The page itself has no product id on screen (the table shows the tag and the name,
-                # not the GUID the API wants), so the ids come from the store API the page is
-                # already reading — the same store, the same rows, and only real ids.
-                $connection = Get-AuditStoreConnection
-                $productIds = New-Object System.Collections.Generic.List[string]
-                if ($null -ne $connection) {
-                    $headers = @{ Authorization = "Bearer $($connection.Token)" }
-                    $payload = Invoke-RestMethod -Method GET -TimeoutSec 20 -Headers $headers `
-                        -Uri "$($connection.BaseUrl)/v1/stores/$($connection.StoreId)/products?limit=5"
-                    $rows = @()
-                    if ($null -ne $payload) {
-                        if ($payload.PSObject.Properties.Name -contains 'products') { $rows = @($payload.products) }
-                        elseif ($payload.PSObject.Properties.Name -contains 'items') { $rows = @($payload.items) }
-                    }
-                    foreach ($row in $rows) {
-                        $id = [string]$row.product_id
-                        if (-not [string]::IsNullOrWhiteSpace($id)) { [void]$productIds.Add($id) }
-                    }
-                }
-                Write-Host "AUDIT_INVOICE_PRODUCT_IDS $($productIds.Count)"
-                # Leave the issue screen for the page the rail can navigate from, then come back to
-                # the issue screen with the ids in hand.
+                [void](Save-AuditScreen -Process $process -Key 'Full-ProductForm-Edit' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'product form, edit: every field' -StoreFacing)
+                Set-AuditStepDone -Step 'product-edit'
                 [void](Invoke-AuditElement -Process $process -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
-                Start-Sleep -Seconds 2
-                [void](Wait-AuditMarker -Process $process -Names @('ساخت فاکتور جدید') -TimeoutSeconds 20)
-                [void](Invoke-AuditElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15)
+            } elseif (-not $editOpened) {
+                Add-AuditFailure "product-form-edit-$themeName"
+            }
+
+        } catch {
+            Add-AuditFailure "section-3-${themeName}-exception" 
+            Write-Host "::error::AUDIT_SECTION_FAILED 3-${themeName} :: $($_.Exception.Message)"
+        }
+        # Each group is captured inside its own try/catch: a section that cannot be driven must
+        # cost ITS screens (named in AUDIT_CAPTURE_FAILED), never the rest of the pack. Before
+        # this, one broken click wiped out every later screen of the theme as well.
+        try {
+            # 4. invoice issue screen ----------------------------------------------------------------
+            Start-Sleep -Seconds 2
+            if (Get-AuditStepSkip -Step 'invoice') {
+                # already captured in this pass
+            } elseif (Invoke-AuditElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 20) {
                 [void](Wait-AuditMarker -Process $process -Names @('ساخت فاکتور دیجیتال') -TimeoutSeconds 25)
                 Start-Sleep -Seconds 1
-                $root = Get-AuditRoot -Process $process
-                $idEntry = Find-AuditElement -Root $root -Name 'شناسه کالا'
-                $qtyEntry = Find-AuditElement -Root $root -Name 'تعداد'
-                $priceEntry = Find-AuditElement -Root $root -Name 'قیمت واحد (ریال)'
-                $wanted = [Math]::Min(2, $productIds.Count)
-                for ($line = 0; $line -lt $wanted; $line++) {
-                    foreach ($pair in @(@($idEntry, $productIds[$line]), @($qtyEntry, '1'), @($priceEntry, '25000'))) {
-                        if ($null -ne $pair[0]) {
-                            try { $pair[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($pair[1]) } catch { }
+                # customer number EMPTY (the "off" state of the entry)
+                [void](Save-AuditScreen -Process $process -Key 'InvoiceIssue-CustomerNumberOff' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'invoice issue: customer number empty' -StoreFacing)
+                # customer number FILLED (the "on" state)
+                [void](Set-AuditText -Process $process -Placeholder 'شماره مشتری (اختیاری)' -Text $CustomerPhone -EditIndex 1)
+                Start-Sleep -Milliseconds 500
+                [void](Save-AuditScreen -Process $process -Key 'InvoiceIssue-CustomerNumberOn' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'invoice issue: customer number filled' -StoreFacing)
+
+                # add lines with the real button: the product page this run already visited is the
+                # source of the product ids (no store id is assumed; the setup wizard's store is used).
+                $lines = 0
+                try {
+                    # The page itself has no product id on screen (the table shows the tag and the name,
+                    # not the GUID the API wants), so the ids come from the store API the page is
+                    # already reading — the same store, the same rows, and only real ids.
+                    $connection = Get-AuditStoreConnection
+                    $productIds = New-Object System.Collections.Generic.List[string]
+                    if ($null -ne $connection) {
+                        $headers = @{ Authorization = "Bearer $($connection.Token)" }
+                        $payload = Invoke-RestMethod -Method GET -TimeoutSec 20 -Headers $headers `
+                            -Uri "$($connection.BaseUrl)/v1/stores/$($connection.StoreId)/products?limit=5"
+                        $rows = @()
+                        if ($null -ne $payload) {
+                            if ($payload.PSObject.Properties.Name -contains 'products') { $rows = @($payload.products) }
+                            elseif ($payload.PSObject.Properties.Name -contains 'items') { $rows = @($payload.items) }
+                        }
+                        foreach ($row in $rows) {
+                            $id = [string]$row.product_id
+                            if (-not [string]::IsNullOrWhiteSpace($id)) { [void]$productIds.Add($id) }
                         }
                     }
-                    if (Invoke-AuditElement -Process $process -Name 'افزودن کالا به فاکتور' -TimeoutSeconds 15) {
-                        Start-Sleep -Seconds 2
-                        $lines++
+                    Write-Host "AUDIT_INVOICE_PRODUCT_IDS $($productIds.Count)"
+                    # Leave the issue screen for the page the rail can navigate from, then come back to
+                    # the issue screen with the ids in hand.
+                    [void](Invoke-AuditElement -Process $process -Name 'بازگشت به صفحهٔ قبلی' -TimeoutSeconds 10)
+                    Start-Sleep -Seconds 2
+                    [void](Wait-AuditMarker -Process $process -Names @('ساخت فاکتور جدید') -TimeoutSeconds 20)
+                    [void](Invoke-AuditElement -Process $process -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15)
+                    [void](Wait-AuditMarker -Process $process -Names @('ساخت فاکتور دیجیتال') -TimeoutSeconds 25)
+                    Start-Sleep -Seconds 1
+                    $root = Get-AuditRoot -Process $process
+                    $idEntry = Find-AuditElement -Root $root -Name 'شناسه کالا'
+                    $qtyEntry = Find-AuditElement -Root $root -Name 'تعداد'
+                    $priceEntry = Find-AuditElement -Root $root -Name 'قیمت واحد (ریال)'
+                    $wanted = [Math]::Min(2, $productIds.Count)
+                    for ($line = 0; $line -lt $wanted; $line++) {
+                        foreach ($pair in @(@($idEntry, $productIds[$line]), @($qtyEntry, '1'), @($priceEntry, '25000'))) {
+                            if ($null -ne $pair[0]) {
+                                try { $pair[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($pair[1]) } catch { }
+                            }
+                        }
+                        if (Invoke-AuditElement -Process $process -Name 'افزودن کالا به فاکتور' -TimeoutSeconds 15) {
+                            Start-Sleep -Seconds 2
+                            $lines++
+                        }
                     }
-                }
-            } catch { Write-Host "::warning::AUDIT invoice lines failed: $($_.Exception.Message)" }
-            Write-Host "AUDIT_INVOICE_LINES $lines theme=$themeName"
-            if ($lines -eq 0) { Add-AuditFailure "invoice-lines-$themeName" }
+                } catch { Write-Host "::warning::AUDIT invoice lines failed: $($_.Exception.Message)" }
+                Write-Host "AUDIT_INVOICE_LINES $lines theme=$themeName"
+                if ($lines -eq 0) { Add-AuditFailure "invoice-lines-$themeName" }
 
-            [void](Save-AuditScreen -Process $process -Key 'InvoiceIssue-WithLines' -RawDirectory $rawDir -FullHeight `
-                -Caption 'invoice issue: invoice with added lines' -StoreFacing)
+                [void](Save-AuditScreen -Process $process -Key 'InvoiceIssue-WithLines' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'invoice issue: invoice with added lines' -StoreFacing)
 
-            # paper-print checkbox: capture it ticked (the checkbox is visible either way)
-            $root = Get-AuditRoot -Process $process
-            $print = Find-AuditElement -Root $root -Name 'چاپ فاکتور (اختیاری)'
-            if ($null -ne $print) {
-                try { $print.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
-                catch {
-                    $rect = $print.Current.BoundingRectangle
-                    Click-AuditScreenPoint -X ([int]($rect.X + 12)) -Y ([int]($rect.Y + $rect.Height / 2))
+                # paper-print checkbox: capture it ticked (the checkbox is visible either way)
+                $root = Get-AuditRoot -Process $process
+                $print = Find-AuditElement -Root $root -Name 'چاپ فاکتور (اختیاری)'
+                if ($null -ne $print) {
+                    try { $print.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle() }
+                    catch {
+                        $rect = $print.Current.BoundingRectangle
+                        Click-AuditScreenPoint -X ([int]($rect.X + 12)) -Y ([int]($rect.Y + $rect.Height / 2))
+                    }
+                    Start-Sleep -Milliseconds 600
                 }
-                Start-Sleep -Milliseconds 600
+                [void](Save-AuditScreen -Process $process -Key 'Full-InvoiceIssue-PaperPrint' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'invoice issue: paper-print checkbox ticked, with lines' -StoreFacing)
+                Set-AuditStepDone -Step 'invoice'
+            } else {
+                Add-AuditFailure "invoice-issue-$themeName"
             }
-            [void](Save-AuditScreen -Process $process -Key 'Full-InvoiceIssue-PaperPrint' -RawDirectory $rawDir -FullHeight `
-                -Caption 'invoice issue: paper-print checkbox ticked, with lines' -StoreFacing)
-            Set-AuditStepDone -Step 'invoice'
-        } else {
-            Add-AuditFailure "invoice-issue-$themeName"
-        }
 
-        # 5. empty state: a filter that matches nothing (real empty state, not a fabricated card) --
-        Start-Sleep -Seconds 2
-        if (Get-AuditStepSkip -Step 'empty') {
-            Write-Host "AUDIT_RESUME skipping empty-$themeName"
-        } else {
-        [void](Invoke-AuditElement -Process $process -Name 'رفتن به کالاها' -TimeoutSeconds 15)
-        [void](Wait-AuditMarker -Process $process -Names @('کالای جدید') -TimeoutSeconds 25)
-        $emptyDone = $false
+        } catch {
+            Add-AuditFailure "section-4-${themeName}-exception" 
+            Write-Host "::error::AUDIT_SECTION_FAILED 4-${themeName} :: $($_.Exception.Message)"
+        }
+        # Each group is captured inside its own try/catch: a section that cannot be driven must
+        # cost ITS screens (named in AUDIT_CAPTURE_FAILED), never the rest of the pack. Before
+        # this, one broken click wiped out every later screen of the theme as well.
         try {
-            # The products page has exactly one free-text input: its search box. Addressing it by
-            # placeholder keeps this from typing into a filter chip's hidden field on a later layout.
-            $emptyDone = Set-AuditText -Process $process -Placeholder 'جست‌وجو: نام یا کد کالا' `
-                -Text 'ZZZ-مورد-یافت-نشد' -EditIndex 0
-            if ($emptyDone) { Start-Sleep -Seconds 3 }
-        } catch { }
-        if ($emptyDone) {
-            [void](Save-AuditScreen -Process $process -Key 'Empty-NothingFound' -RawDirectory $rawDir -FullHeight `
-                -Caption 'empty state: nothing found for the filter' -StoreFacing)
-            Set-AuditStepDone -Step 'empty'
-        } else {
-            Add-AuditFailure "empty-state-$themeName"
-        }
-        }
-
-        # 6. error state: the service is gone ---------------------------------------------------
-        # Kill the Hub under the running app. HubRuntime retries, so the card is the SERVICE-UNAVAILABLE
-        # state the store sees on a dead Hub; the frame must show Persian copy and no stack trace.
-        if (-not (Test-AuditStepDone -Step 'hub-error')) {
-            Stop-AuditProcesses -Names @('Kandoo.Hub')
+            # 5. empty state: a filter that matches nothing (real empty state, not a fabricated card) --
             Start-Sleep -Seconds 2
-            [void](Invoke-AuditElement -Process $process -Name 'بروزرسانی' -TimeoutSeconds 20)
-            Start-Sleep -Seconds 6
-            [void](Save-AuditScreen -Process $process -Key 'Error-HubUnreachable' -RawDirectory $rawDir -FullHeight `
-                -Caption 'error state: service unreachable (Hub stopped)' -StoreFacing)
-            Set-AuditStepDone -Step 'hub-error'
+            if (Get-AuditStepSkip -Step 'empty') {
+                Write-Host "AUDIT_RESUME skipping empty-$themeName"
+            } else {
+            [void](Invoke-AuditElement -Process $process -Name 'رفتن به کالاها' -TimeoutSeconds 15)
+            [void](Wait-AuditMarker -Process $process -Names @('کالای جدید') -TimeoutSeconds 25)
+            $emptyDone = $false
+            try {
+                # The products page has exactly one free-text input: its search box. Addressing it by
+                # placeholder keeps this from typing into a filter chip's hidden field on a later layout.
+                $emptyDone = Set-AuditText -Process $process -Placeholder 'جست‌وجو: نام یا کد کالا' `
+                    -Text 'ZZZ-مورد-یافت-نشد' -EditIndex 0
+                if ($emptyDone) { Start-Sleep -Seconds 3 }
+            } catch { }
+            if ($emptyDone) {
+                [void](Save-AuditScreen -Process $process -Key 'Empty-NothingFound' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'empty state: nothing found for the filter' -StoreFacing)
+                Set-AuditStepDone -Step 'empty'
+            } else {
+                Add-AuditFailure "empty-state-$themeName"
+            }
+            }
+
+        } catch {
+            Add-AuditFailure "section-5-${themeName}-exception" 
+            Write-Host "::error::AUDIT_SECTION_FAILED 5-${themeName} :: $($_.Exception.Message)"
+        }
+        # Each group is captured inside its own try/catch: a section that cannot be driven must
+        # cost ITS screens (named in AUDIT_CAPTURE_FAILED), never the rest of the pack. Before
+        # this, one broken click wiped out every later screen of the theme as well.
+        try {
+            # 6. error state: the service is gone ---------------------------------------------------
+            # Kill the Hub under the running app. HubRuntime retries, so the card is the SERVICE-UNAVAILABLE
+            # state the store sees on a dead Hub; the frame must show Persian copy and no stack trace.
+            if (-not (Test-AuditStepDone -Step 'hub-error')) {
+                Stop-AuditProcesses -Names @('Kandoo.Hub')
+                Start-Sleep -Seconds 2
+                [void](Invoke-AuditElement -Process $process -Name 'بروزرسانی' -TimeoutSeconds 20)
+                Start-Sleep -Seconds 6
+                [void](Save-AuditScreen -Process $process -Key 'Error-HubUnreachable' -RawDirectory $rawDir -FullHeight `
+                    -Caption 'error state: service unreachable (Hub stopped)' -StoreFacing)
+                Set-AuditStepDone -Step 'hub-error'
+            }
+        } catch {
+            Add-AuditFailure "section-6-${themeName}-exception" 
+            Write-Host "::error::AUDIT_SECTION_FAILED 6-${themeName} :: $($_.Exception.Message)"
         }
     } catch {
         Add-AuditFailure "theme-$themeName-exception: $($_.Exception.Message)"
@@ -1020,6 +1066,7 @@ foreach ($themeName in $themes) {
         } catch { }
         Remove-AuditHubDemoEnvironment
         Remove-Item Env:KANDOO_THEME -ErrorAction SilentlyContinue
+        Remove-Item Env:KANDOO_FORCE_SETUP -ErrorAction SilentlyContinue
         foreach ($name in 'Hub__Demo__Mode', 'Hub__Demo__BaseUrl', 'Hub__Demo__OutboxDirectory') {
             Remove-Item "Env:$name" -ErrorAction SilentlyContinue
         }
