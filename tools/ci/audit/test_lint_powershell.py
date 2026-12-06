@@ -23,6 +23,11 @@ CASES = [
     ("trailing space after backtick", "Invoke-Thing -A 1 ` \n  -B 2\n", 1),
     ("clean continuation", "Invoke-Thing -A 1 `\n  -B 2\n", 0),
     ("plain strings", 'Write-Host "no variables here"\n', 0),
+    # A call to an Audit*/Evidence* command nobody defined is a CommandNotFoundException at
+    # runtime; with Set-StrictMode it killed the full pack on the first checkpoint call.
+    ("undefined own function", 'Set-AuditStepDone -Step "x"\n', 1),
+    ("defined own function", 'function Set-AuditStepDone { }\nSet-AuditStepDone -Step "x"\n', 0),
+    ("property access is not a call", 'Write-Host $page.Key\n', 0),
 ]
 
 
@@ -32,7 +37,9 @@ def main() -> int:
         for name, source, expected in CASES:
             path = Path(tmp) / "case.ps1"
             path.write_text(source, encoding="utf-8")
-            found = lint_powershell.check_file(path)
+            # known = what this snippet defines itself, so 'defined own function' is legal.
+            known = set(lint_powershell.FUNCTION_DEF.findall(source))
+            found = lint_powershell.check_file(path, known)
             if len(found) != expected:
                 print("FAIL %-32s expected %d, got %d %s" % (name, expected, len(found), found))
                 failures += 1
@@ -40,7 +47,8 @@ def main() -> int:
                 print("ok   %s" % name)
     # The real driver must be clean: this is the regression that cost three CI runs.
     real = list(Path(__file__).resolve().parents[3].glob("scripts/*.ps1"))
-    bad = [(p.name, lint_powershell.check_file(p)) for p in real]
+    known = lint_powershell.collect_known(real)
+    bad = [(p.name, lint_powershell.check_file(p, known)) for p in real]
     bad = [(n, f) for n, f in bad if f]
     if bad:
         print("FAIL repo scripts are not clean: %s" % bad)

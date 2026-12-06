@@ -38,14 +38,28 @@ SCOPES = {
 
 DOLLAR_COLON = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*):(?!:)")
 
+# A call to a verb-noun command that nobody defined is a CommandNotFoundException at runtime —
+# under Set-StrictMode this killed the full pack on its first checkpoint call. Only names that look
+# like this repo's own functions are checked (Verb-Noun with an Audit/Evidence/... family prefix),
+# because a linter that guesses about built-in modules is a linter people switch off.
+FUNCTION_DEF = re.compile(r"^\s*function\s+([A-Za-z][\w-]*)", re.MULTILINE)
+# Command position only: the FIRST word of a statement, or the first word after a pipeline /
+# semicolon / brace. A screen key like 'Full-ProductForm-New' inside @(...) is an argument, not a
+# call, and flagging it would be a false positive.
+COMMAND_POSITION = re.compile(
+    r"(?<![\w$.'\"-])([A-Z][a-z]+-(?:Audit|Evidence)[\w]*)\b(?!\s*:)(?!\.ps1\b)")
 
-def check_file(path: Path) -> list[tuple[int, str]]:
+
+def check_file(path: Path, known: set[str] | None = None) -> list[tuple[int, str]]:
     findings: list[tuple[int, str]] = []
+    text = path.read_text(encoding="utf-8-sig")
+    defined = set(FUNCTION_DEF.findall(text)) | (known or set())
+    reported: set[str] = set()
     for number, line in enumerate(path.read_text(encoding="utf-8-sig").split("\n"), start=1):
         stripped = line.rstrip("\r")
         # A whole-line comment is not code: "$name:" in prose is harmless and the doc comment for
         # this very rule mentions the pattern.
-        if stripped.lstrip().startswith("#"):
+        if stripped.lstrip().startswith("#") or stripped.lstrip().startswith("*"):
             continue
         for match in DOLLAR_COLON.finditer(stripped):
             name = match.group(1)
@@ -60,14 +74,33 @@ def check_file(path: Path) -> list[tuple[int, str]]:
         # statement (usually "Unexpected token" much later, on the wrong line).
         if stripped.rstrip().endswith("`") and stripped != stripped.rstrip():
             findings.append((number, "line continuation with trailing whitespace after the backtick"))
+        for call in COMMAND_POSITION.findall(stripped):
+            if call in defined or call in reported:
+                continue
+            # A call can appear inside a double-quoted string; only flag the command position.
+            reported.add(call)
+            findings.append((number, "%s is called but never defined (CommandNotFoundException)" % call))
     return findings
+
+
+def collect_known(paths=None) -> set[str]:
+    """Every function defined anywhere in scripts/*.ps1.
+
+    The capture driver dot-sources its helpers, and other scripts define functions for each other,
+    so a name is not undefined just because THIS file does not define it.
+    """
+    known: set[str] = set()
+    for candidate in (paths or sorted(Path("scripts").glob("*.ps1"))):
+        known |= set(FUNCTION_DEF.findall(Path(candidate).read_text(encoding="utf-8-sig")))
+    return known
 
 
 def main(argv: list[str]) -> int:
     paths = [Path(p) for p in argv[1:]] or sorted(Path("scripts").glob("*.ps1"))
+    known = collect_known()
     total = 0
     for path in paths:
-        for number, message in check_file(path):
+        for number, message in check_file(path, known):
             print("::error file=%s,line=%d::PS_LOAD %s" % (path.as_posix(), number, message))
             total += 1
     if total:

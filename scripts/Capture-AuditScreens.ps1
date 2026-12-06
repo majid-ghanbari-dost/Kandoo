@@ -137,12 +137,13 @@ if (Test-Path -LiteralPath $manifestPath) {
     # capture the steps the checkpoint does not list.
     $previous = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     if ($previous.window -eq "$($WindowWidth)x$($WindowHeight)" -and $previous.app_commit -eq "$env:GITHUB_SHA") {
-        $manifest['completed'] = @{}
+        $restored = @{}
         if ($null -ne $previous.completed) {
             foreach ($property in $previous.completed.PSObject.Properties) {
-                $manifest.completed[$property.Name] = @($property.Value)
+                $restored[$property.Name] = @($property.Value)
             }
         }
+        $manifest['completed'] = $restored
         $manifest['screens'] = @($previous.screens)
         $script:AuditScreens = [System.Collections.Generic.List[object]]::new()
         foreach ($screen in @($previous.screens)) {
@@ -333,6 +334,59 @@ function Add-AuditStoreData {
 # rows needed for a list page are added through the store UI or not at all. What must NOT happen is
 # a made-up store id that leaves every list page empty while the run looks successful.
 
+# ----------------------------------------------------------------------------------- checkpoint
+# The pack is too long for one job (two themes, ~30 screens, several clicks each), so every
+# completed step is recorded in manifest.completed under the CURRENT THEME's key, and two steps
+# that must happen once per RUN — the setup wizard and the seeding — live in the '*' bucket. A
+# resumed run reads the same file back and skips what it lists. These five functions are the only
+# writers/readers of that state; they used the manifest's indexer so a resumed run that captured
+# nothing new cannot corrupt the file it resumes from.
+function Get-AuditBucket {
+    # Theme buckets plus the run-wide '*' bucket. Declared once so a typo in a key name cannot
+    # silently create a new, never-consulted bucket.
+    return [pscustomobject]@{
+        Theme = [string]$script:AuditTheme
+        All   = '*'
+    }
+}
+
+function Test-AuditStepDone {
+    param([Parameter(Mandatory = $true)][string]$Step)
+    $bucket = Get-AuditBucket
+    if (-not $manifest['completed'].Contains($bucket.Theme)) { return $false }
+    return (@($manifest['completed'][$bucket.Theme]) -contains $Step)
+}
+
+function Get-AuditStepSkip {
+    # Alias with the meaning the call sites read as: "this step is already in the pack, do not
+    # capture it again".
+    param([Parameter(Mandatory = $true)][string]$Step)
+    return (Test-AuditStepDone -Step $Step)
+}
+
+function Set-AuditStepDone {
+    param([Parameter(Mandatory = $true)][string]$Step, [switch]$RunWide)
+    $bucket = if ($RunWide) { (Get-AuditBucket).All } else { (Get-AuditBucket).Theme }
+    $done = if ($manifest['completed'].Contains($bucket)) { @($manifest['completed'][$bucket]) } else { @() }
+    if ($done -notcontains $Step) { $done = @($done) + $Step }
+    $manifest['completed'][$bucket] = @($done)
+    Save-AuditManifest
+    Write-Host "AUDIT_CHECKPOINT $bucket $Step"
+}
+
+function Test-AuditGlobalStep {
+    # A step that must happen once per RUN (setup, seeding), not once per theme.
+    param([Parameter(Mandatory = $true)][string]$Step)
+    $all = (Get-AuditBucket).All
+    if (-not $manifest['completed'].Contains($all)) { return $false }
+    return (@($manifest['completed'][$all]) -contains $Step)
+}
+
+function Set-AuditGlobalStep {
+    param([Parameter(Mandatory = $true)][string]$Step)
+    Set-AuditStepDone -Step $Step -RunWide
+}
+
 function Save-AuditManifest {
     # The manifest is an [ordered] dictionary. Its members are assigned with the INDEXER
     # ($manifest['screens'] = ...), never $manifest.screens = ...: an OrderedDictionary exposes no
@@ -340,10 +394,19 @@ function Save-AuditManifest {
     # "ArgumentException: Argument types do not match" — which is how the first smoke run died
     # AFTER it had already captured a good frame.
     param([switch]$Force)
+    # Rebuild the checkpoint into a plain hashtable of string -> string[] before serialising. The
+    # buckets are created by Get-AuditBucket as an [ordered] dictionary indexed by strings, while a
+    # resumed run restores them as a hashtable, and the two do not serialise the same way; making
+    # the shape explicit here means the manifest on disk cannot depend on which path produced it.
+    $completed = @{}
+    foreach ($bucket in @($manifest['completed'].Keys)) {
+        $completed[[string]$bucket] = @($manifest['completed'][$bucket] | ForEach-Object { [string]$_ })
+    }
+    $manifest['completed'] = $completed
     $manifest['screens'] = @($script:AuditScreens)
     $path = Join-Path $rawDir 'manifest.json'
     $manifest | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path -Encoding utf8
-    Write-Host "AUDIT_MANIFEST $path screens=$(@($script:AuditScreens).Count)"
+    Write-Host "AUDIT_MANIFEST $path screens=$(@($script:AuditScreens).Count) buckets=$($completed.Keys.Count)"
 }
 
 function Save-AuditStep {
