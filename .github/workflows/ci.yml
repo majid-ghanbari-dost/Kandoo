@@ -9,6 +9,9 @@ on:
       - 'TASKS/**'
       - '**/*.md'
   pull_request:
+  # Manual trigger so the installed-build evidence can be regenerated without a dummy push
+  # (push events have been dropped by the platform mid-review more than once).
+  workflow_dispatch:
 
 # M-013 §4: a superseded run of the same ref is cancelled, so a second push does not leave a
 # Windows run burning minutes on a commit nobody will merge. Only for pushes; a pull_request
@@ -1146,7 +1149,7 @@ jobs:
   stage2-evidence:
     name: Stage-2 evidence captures (windows-latest)
     needs: [windows-installer]
-    if: github.ref == 'refs/heads/arena/ae34a30a-kandoo' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/arena/ae34a30a-kandoo' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
       actions: read
