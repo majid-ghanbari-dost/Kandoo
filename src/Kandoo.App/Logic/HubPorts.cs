@@ -59,8 +59,9 @@ public static class HubPorts
             return false;
         }
 
-        // Uri.Port is -1 for http/https with no explicit port.
-        if (uri.Port is <= 0 or > 65535)
+        // Uri.Port substitutes the scheme default (80/443) when the URL carries no explicit
+        // port; the stored URL must name the Hub's port explicitly, so reject those.
+        if (uri.IsDefaultPort || uri.Port is <= 0 or > 65535)
         {
             return false;
         }
@@ -125,12 +126,30 @@ public static class HubPorts
             return false;
         }
 
+        TcpClient? client = null;
         try
         {
-            using var client = new TcpClient();
+            client = new TcpClient();
             var connect = client.ConnectAsync(IPAddress.Loopback, port);
             if (!connect.Wait(timeoutMilliseconds))
             {
+                // The connect is still in flight while the client goes out of scope here. Disposing
+                // it faults the task with SocketException 995 — observe and dispose it in a
+                // continuation so the abandoned task never surfaces as an unobserved
+                // TaskScheduler exception (M-026 evidence run: the candidate-port scan spammed the
+                // crash log once per timed-out candidate).
+                var abandoned = client;
+                client = null; // ownership moves to the continuation
+                _ = connect.ContinueWith(
+                    static (task, state) =>
+                    {
+                        _ = task.Exception; // observe: prevents UnobservedTaskException
+                        (state as TcpClient)?.Dispose();
+                    },
+                    abandoned,
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
                 return false;
             }
 
@@ -139,6 +158,10 @@ public static class HubPorts
         catch (Exception exception) when (exception is SocketException or AggregateException or ObjectDisposedException)
         {
             return false;
+        }
+        finally
+        {
+            client?.Dispose();
         }
     }
 

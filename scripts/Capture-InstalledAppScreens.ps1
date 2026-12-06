@@ -42,7 +42,7 @@ param(
     [string]$ArtifactDirectory = 'artifacts',
     [string]$EvidenceCopyDirectory = '',
     [int]$Step2TimeoutSeconds = 90,
-    [int]$Step3TimeoutSeconds = 60,
+    [int]$Step3TimeoutSeconds = 220,
     [int]$NavigateSeconds = 45
 )
 
@@ -1593,6 +1593,55 @@ foreach ($theme in @('light', 'dark')) {
                         }
                     }
                 }
+
+                # ---- M-026 §2 contrast evidence: product form + invoice screen, both themes ----
+                # The product form hosts the reported defect (Ink labels on dark cards, the
+                # white custom-field value box); the invoice screen is the other form-heavy
+                # surface. Captures here feed the pixel-sampled contrast values in the PR.
+                try {
+                    $rootNow = Get-AppRoot -Process $process
+                    if ((Invoke-NamedElement -Root $rootNow -Name 'رفتن به کالاها' -TimeoutSeconds 15) -and
+                        (Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 25)) {
+                        Start-Sleep -Seconds 1
+                        $rootNow = Get-AppRoot -Process $process
+                        if ((Invoke-NamedElement -Root $rootNow -Name 'ثبت کالای جدید' -TimeoutSeconds 15) -and
+                            (Wait-ForNamedElement -Process $process -Name 'نام کالا الزامی' -TimeoutSeconds 20)) {
+                            Start-Sleep -Seconds 1
+                            # Open one custom-field row so the capture shows the (fixed)
+                            # custom-field value box in the current theme.
+                            $rootNow = Get-AppRoot -Process $process
+                            [void](Invoke-NamedElement -Root $rootNow -Name 'افزودن فیلد بعد از نام کالا' -TimeoutSeconds 10)
+                            [void](Wait-ForNamedElement -Process $process -Name 'فیلد اضافه‌شده توسط شما' -TimeoutSeconds 10)
+                            Start-Sleep -Seconds 1
+                            Write-Host "EVIDENCE_INTERACTION_OK product-form-$theme"
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ProductForm-$theme.png")) 'M-026: product form with a custom-field row (theme contrast evidence)'
+                            $rootNow = Get-AppRoot -Process $process
+                            if (-not (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به کالاها' -TimeoutSeconds 10)) {
+                                Write-Host "::warning::EVIDENCE product-form return nav failed ($theme)"
+                            }
+                            Start-Sleep -Seconds 1
+                        } else { Record-InteractionFailure "product-form-$theme" }
+                    } else { Record-InteractionFailure "product-form-$theme" }
+
+                    # Invoice screen: from the workspace root, «ساخت فاکتور جدید».
+                    $rootNow = Get-AppRoot -Process $process
+                    if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
+                        [void](Test-WorkspaceRoot -Process $process -TimeoutSeconds 20)
+                        Start-Sleep -Seconds 1
+                    }
+                    $rootNow = Get-AppRoot -Process $process
+                    if ((Invoke-NamedElement -Root $rootNow -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15) -and
+                        (Wait-ForNamedElement -Process $process -Name 'شناسه عملیات idempotency' -TimeoutSeconds 20)) {
+                        Start-Sleep -Seconds 1
+                        Write-Host "EVIDENCE_INTERACTION_OK invoice-create-$theme"
+                        Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "InvoiceCreate-$theme.png")) 'M-026: invoice screen (theme contrast evidence)'
+                        $rootNow = Get-AppRoot -Process $process
+                        if (-not (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 10)) {
+                            Write-Host "::warning::EVIDENCE invoice-create return nav failed ($theme)"
+                        }
+                        Start-Sleep -Seconds 1
+                    } else { Record-InteractionFailure "invoice-create-$theme" }
+                } catch { Write-Host "::warning::EVIDENCE M-026 block failed ($theme): $($_.Exception.Message)" }
             } else {
                 Write-Host "::warning::EVIDENCE main window did not load ($theme)"
             }

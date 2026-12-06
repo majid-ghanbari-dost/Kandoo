@@ -35,7 +35,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         {
             Text = "بروزرسانی",
             BackgroundColor = StoreSidebarHelper.Honey,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 44,
             FontFamily = "Vazirmatn-Bold"
@@ -92,7 +92,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         {
             Text = text,
             BackgroundColor = period == _period ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             FontFamily = period == _period ? "Vazirmatn-Bold" : "Vazirmatn",
             FontSize = 13,
             MinimumHeightRequest = 40,
@@ -170,7 +170,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
     {
         var border = new Border
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Stroke = StoreSidebarHelper.DividerCream,
             StrokeThickness = 1,
             Padding = new Thickness(14, 12),

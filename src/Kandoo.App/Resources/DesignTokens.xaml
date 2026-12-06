@@ -135,7 +135,7 @@
     <Style x:Key="NavLabelStyle" TargetType="Label">
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
         <Setter Property="FontSize" Value="11.5" />
-        <Setter Property="TextColor" Value="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkMuted}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
         <Setter Property="HorizontalTextAlignment" Value="Center" />
     </Style>
     <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">

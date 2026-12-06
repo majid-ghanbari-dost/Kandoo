@@ -76,7 +76,7 @@
                                     x:Name="GeneratePairingCodeButton"
                                     Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Honey}"
-                                    TextColor="{StaticResource Ink}"
+                                    TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                     CornerRadius="8"
                                     VerticalOptions="End"
                                     Text="ساخت کد جفت‌سازی"
@@ -108,7 +108,7 @@
 
                         <!-- Wax pairing code display box matching Devices.dc.html -->
                         <Border x:Name="PairingCodeBox"
-                                BackgroundColor="{StaticResource Wax}"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
                                 StrokeThickness="0"
                                 Padding="16">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -118,7 +118,7 @@
                                     <Label Text="کد:"
                                            FontFamily="{StaticResource FontFamilyRegular}"
                                            FontSize="15"
-                                           TextColor="{StaticResource Ink}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                            VerticalOptions="Center" />
                                     <Label x:Name="PairingCodeLabel"
                                            FlowDirection="LeftToRight"
@@ -198,15 +198,15 @@
                                             IsVisible="False"
                                             Style="{StaticResource SecondaryButtonStyle}"
                                             BackgroundColor="{StaticResource Honey}"
-                                            TextColor="{StaticResource Ink}"
+                                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                             CornerRadius="8"
                                             Text="تلاش دوباره"
                                             Clicked="OnRefreshDevicesClicked" />
                                     <Button x:Name="CopyReportButton"
                                             IsVisible="False"
                                             Style="{StaticResource SecondaryButtonStyle}"
-                                            BackgroundColor="{StaticResource Wax}"
-                                            TextColor="{StaticResource Ink}"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                             CornerRadius="8"
                                             Text="کپی گزارش خطا"
                                             Clicked="OnCopyReportClicked" />

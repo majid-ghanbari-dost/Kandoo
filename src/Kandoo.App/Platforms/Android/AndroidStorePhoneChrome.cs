@@ -121,7 +121,7 @@ internal static class AndroidStorePhoneChrome
     {
         host.Title = title;
         host.FlowDirection = FlowDirection.RightToLeft;
-        host.BackgroundColor = StoreSidebarHelper.Cream;
+        host.BackgroundColor = StoreSidebarHelper.PageSurface;
 
         var header = new Grid
         {
