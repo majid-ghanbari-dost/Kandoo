@@ -252,8 +252,7 @@ app.Use(async (context, next) =>
     catch (Exception exception)
     {
         operationalLog.Write(FormattableString.Invariant(
-            $"REQUEST_FAILED {context.Request.Method} {context.Request.Path} " +
-            $"{exception.GetType().Name}: {exception.Message} at {FirstFrame(exception)}"));
+            $"REQUEST_FAILED {context.Request.Method} {context.Request.Path} {exception.GetType().Name}: {exception.Message} at {FirstFrame(exception)}"));
         throw;
     }
 
