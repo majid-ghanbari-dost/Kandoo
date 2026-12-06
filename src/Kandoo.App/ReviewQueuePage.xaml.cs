@@ -482,7 +482,7 @@ public partial class ReviewQueuePage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyStatusLabel.Text = FormattableString.Invariant($"کپی ناموفق: {exception.Message}");
+            CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

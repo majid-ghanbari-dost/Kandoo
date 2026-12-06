@@ -957,7 +957,7 @@ public partial class ProductEditorPage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyErrorButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyErrorButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

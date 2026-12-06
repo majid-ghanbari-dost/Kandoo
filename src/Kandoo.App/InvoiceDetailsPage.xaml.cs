@@ -132,7 +132,7 @@ public partial class InvoiceDetailsPage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
+            CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

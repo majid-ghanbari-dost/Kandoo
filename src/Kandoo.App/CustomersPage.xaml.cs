@@ -144,8 +144,12 @@ public partial class CustomersPage : ContentPage
             CustomerItems.Children.Clear();
             RenderDetailCard(null);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
-            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت مشتری‌ها.";
-            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
+            StatusLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableTitle
+                : "خطا در دریافت مشتری‌ها.";
+            // M-025 item 4: the card shows the shared sentence only. The exception stays in
+            // _lastError (behind "کپی گزارش خطا") so no English text or port number reaches the screen.
+            UpdateEmptyState(isEmpty: true, errorMessage: HubServiceMessages.UnavailableTitle, isHubOffline: isOffline);
         }
         finally
         {
@@ -330,7 +334,7 @@ public partial class CustomersPage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyReportButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
@@ -349,7 +353,7 @@ public partial class CustomersPage : ContentPage
         CopyReportButton.IsVisible = hasError;
         CopyReportButton.Text = "کپی گزارش خطا";
         EmptyTitleLabel.Text = hasError
-            ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
+            ? (isHubOffline ? HubServiceMessages.UnavailableTitle : HubServiceMessages.UnexpectedTitle)
             : "هیچ مشتری ثبت نشده است";
         // PO defect (empty state unreadable in light theme): the title color is owned by the
         // XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyTitleLabel — same fix as the
@@ -358,11 +362,14 @@ public partial class CustomersPage : ContentPage
         // stays with the Review stroke plus the Review/DarkReview EmptyStateErrorLabel.
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
-                ? "ارتباط با سرویس هاب فروشگاه برقرار نشد. پس از بررسی هاب، «تلاش دوباره» را بزنید."
-                : "دریافت فهرست مشتری‌ها با خطا مواجه شد. گزارش خطا را کپی کنید یا دوباره تلاش کنید.")
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle)
             : "با صدور فاکتور با شماره موبایل، مشتری به فهرست اضافه می‌شود.";
-        EmptyStateErrorLabel.Text = errorMessage ?? string.Empty;
-        EmptyStateErrorLabel.IsVisible = hasError;
+        // M-025 item 4: this label used to show exception.Message, which is where the owner read
+        // "No connection could be made because the target machine actively refused it
+        // (localhost:49545)". The technical text now lives only in the copied report.
+        EmptyStateErrorLabel.Text = string.Empty;
+        EmptyStateErrorLabel.IsVisible = false;
     }
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>

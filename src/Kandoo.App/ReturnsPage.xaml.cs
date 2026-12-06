@@ -304,7 +304,7 @@ public sealed partial class ReturnsPage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyErrorButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyErrorButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

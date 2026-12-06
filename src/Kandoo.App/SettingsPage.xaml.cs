@@ -258,8 +258,12 @@ public partial class SettingsPage : ContentPage
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در بررسی وضعیت هاب.";
-            ErrorTitleLabel.Text = isOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره";
+            StatusLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableTitle
+                : "خطا در بررسی وضعیت سرویس.";
+            ErrorTitleLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableTitle
+                : HubServiceMessages.UnexpectedTitle;
             ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
@@ -603,7 +607,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception exception)
         {
-            DiagnosticsStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
+            DiagnosticsStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
@@ -726,7 +730,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
+            CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

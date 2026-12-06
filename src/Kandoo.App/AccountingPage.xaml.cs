@@ -138,7 +138,7 @@ public sealed partial class AccountingPage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyReportButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
@@ -293,9 +293,17 @@ public sealed partial class AccountingPage : ContentPage
             _lastError = StorePageDiagnostics.RecordPageError(nameof(AccountingPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : $"خطا در دریافت داده‌های حسابداری: {exception.Message}";
-            ErrorTitleLabel.Text = isOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره";
-            ErrorDetailLabel.Text = exception.Message;
+            // M-025 item 4: shared sentence only; no "هاب", no exception text, no port number.
+            // The detail stays in _lastError, behind "کپی گزارش خطا".
+            StatusLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableTitle
+                : "خطا در دریافت داده‌های حسابداری.";
+            ErrorTitleLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableTitle
+                : HubServiceMessages.UnexpectedTitle;
+            ErrorDetailLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle;
             CopyReportButton.Text = "کپی گزارش خطا";
             ErrorStateCard.IsVisible = true;
         }

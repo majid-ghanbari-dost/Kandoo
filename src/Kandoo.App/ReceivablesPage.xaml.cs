@@ -89,7 +89,7 @@ public sealed partial class ReceivablesPage : ContentPage
             ReceivableItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت اطلاعات طلب.";
+            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : "خطا در دریافت اطلاعات طلب.";
             UpdateEmptyState(
                 isEmpty: true,
                 errorMessage: exception.Message,
@@ -179,7 +179,7 @@ public sealed partial class ReceivablesPage : ContentPage
         CopyReportButton.IsVisible = hasError;
         CopyReportButton.Text = "کپی گزارش خطا";
         EmptyTitleLabel.Text = hasError
-            ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
+            ? (isHubOffline ? HubServiceMessages.UnavailableTitle : HubServiceMessages.UnexpectedTitle)
             : "طلب باز از مشتری‌ها وجود ندارد";
         // PO defect round (empty state unreadable in one theme): the title color is owned by
         // the XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyTitleLabel — same fix
@@ -189,11 +189,12 @@ public sealed partial class ReceivablesPage : ContentPage
         // Review stroke plus the Review/DarkReview EmptyErrorLabel.
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
-                ? "ارتباط با سرویس هاب فروشگاه برقرار نشد. پس از بررسی هاب، «تلاش دوباره» را بزنید."
-                : "دریافت اطلاعات طلب از مشتری‌ها با خطا مواجه شد.")
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle)
             : (subtitle ?? "همهٔ فاکتورهای صادرشده تسویه شده‌اند.");
-        EmptyErrorLabel.Text = errorMessage ?? string.Empty;
-        EmptyErrorLabel.IsVisible = hasError;
+        // M-025 item 4: no exception text (and no port number) on screen.
+        EmptyErrorLabel.Text = string.Empty;
+        EmptyErrorLabel.IsVisible = false;
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)
@@ -210,7 +211,7 @@ public sealed partial class ReceivablesPage : ContentPage
         }
         catch (Exception exception)
         {
-            CopyReportButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

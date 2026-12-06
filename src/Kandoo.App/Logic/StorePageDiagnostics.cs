@@ -211,10 +211,18 @@ public sealed class StorePageDiagnostics
             sb.AppendLine($"StoreId: {sid:D}");
         }
 
-        if (!string.IsNullOrWhiteSpace(logsDirectory))
-        {
-            sb.AppendLine($"LogsDirectory: {logsDirectory.Trim()}");
-        }
+        // M-025 item 5: the copied report must always name the log path, even when the diagnostic
+        // file itself could not be written. The Hub writes kandoo-YYYY-MM-DD.log into this folder;
+        // a report that says only "see the logs" sends support hunting.
+        var effectiveLogs = string.IsNullOrWhiteSpace(logsDirectory)
+            ? ResolveDefaultLogsDirectory()
+            : logsDirectory.Trim();
+        sb.AppendLine($"{HubServiceMessages.LogsPathLabel}: {effectiveLogs}");
+        // Two writers, two names, both in that folder (M-025 item 5):
+        //   hub-YYYYMMDD.log            the Hub host events (HubOperationalLog.Write)
+        //   kandoo-ui-diagnostics-*.log the app's own page errors and the crash tail
+        sb.AppendLine($"HubLogFilePattern: {Path.Combine(effectiveLogs, "hub-*.log")}");
+        sb.AppendLine($"AppLogFilePattern: {Path.Combine(effectiveLogs, "kandoo-ui-diagnostics-*.log")}");
 
         sb.AppendLine($"ExceptionType: {exception.GetType().FullName}");
         sb.AppendLine($"Message: {RedactSecrets(exception.Message)}");
