@@ -38,7 +38,13 @@ internal static class StoreSidebarHelper
 
     public static readonly TimeSpan DefaultLanHttpTimeout = TimeSpan.FromSeconds(8);
 
-    public static HttpClient CreateHubHttpClient() => new()
+    /// <summary>
+    /// The one Hub client the store pages share. DEF-10 (M-025 item 1): it now carries the session
+    /// renewal handler, so a request made after the one-hour session expiry is renewed and retried
+    /// instead of answering 401 and rendering an empty list. A page keeps using THIS method; no page
+    /// knows about renewal.
+    /// </summary>
+    public static HttpClient CreateHubHttpClient() => new(new HubSessionRenewalHandler())
     {
         Timeout = DefaultLanHttpTimeout
     };
@@ -234,7 +240,9 @@ internal static class StoreSidebarHelper
         AppCrashReports.LogNote("Sidebar", $"pushed {destination.GetType().Name}");
     }
 
-    private static ReviewQueuePage CreateReviewPage(HubConnectionSettings? settings)
+    // M-027 §1: the screen-audit harness must open the SAME review page the rail opens, so the
+    // factory is shared rather than copied (a copy would drift and photograph a page no owner sees).
+    internal static ReviewQueuePage CreateReviewPage(HubConnectionSettings? settings)
     {
         // PO 2026-12-03: «صف بازبینی» must open the SAME page from every rail entry. Respect
         // the persisted demo/real choice exactly like the workspace root (MainPage) does, so

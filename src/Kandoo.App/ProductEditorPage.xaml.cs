@@ -233,7 +233,8 @@ public partial class ProductEditorPage : ContentPage
         }
 
         subPicker.Items.Clear();
-        subPicker.Items.Add("همه / بدون زیرگروه");
+        // M-026 §1: the FORM reads "بدون زیرگروه"; "همه" belongs to the list filter only.
+        subPicker.Items.Add("بدون زیرگروه");
         var subIdx = 0;
         for (var i = 0; i < subGroups.Count; i++)
         {
@@ -246,7 +247,27 @@ public partial class ProductEditorPage : ContentPage
         }
 
         subPicker.SelectedIndex = subIdx;
-        subPicker.IsEnabled = subGroups.Count > 0;
+        // M-026 §1: the subgroup picker is disabled until a GROUP is selected, with a hint saying so —
+        // not merely "no subgroups exist", which is a different state with a different fix (create one).
+        var hasGroup = !string.IsNullOrWhiteSpace(selectedRootGroupId);
+        subPicker.IsEnabled = hasGroup && subGroups.Count > 0;
+        UpdateSubGroupAffordances(hasGroup);
+
+        // A newly created/selected group must never leave a stale subgroup behind it.
+        if (!hasGroup)
+        {
+            subPicker.SelectedIndex = 0;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the two M-026 §1 affordances honest: «+ زیرگروه» exists only while a group is selected, and
+    /// the hint appears exactly when it is disabled (so a dimmed control always explains itself).
+    /// </summary>
+    private void UpdateSubGroupAffordances(bool hasGroup)
+    {
+        CreateNewSubGroupButton.IsEnabled = hasGroup;
+        CreateGroupHintLabel.IsVisible = !hasGroup;
     }
 
     private void OnCreateGroupChanged(object? sender, EventArgs e)
@@ -260,7 +281,8 @@ public partial class ProductEditorPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به هاب لازم است.", isError: true);
+            // M-025 item 4 / M-026 §3: the store user never reads the word "هاب".
+            ShowStatus("برای تعریف گروه، اتصال به سرویس کندو لازم است.", isError: true);
             return;
         }
 
@@ -286,7 +308,55 @@ public partial class ProductEditorPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            var (text, allowCopy) = ProductGroupErrorWording.Explain(exception.Message);
+            ShowStatus(text, isError: true, allowCopyError: allowCopy);
+        }
+    }
+
+    /// <summary>
+    /// M-026 §1: «+ زیرگروه» creates a subgroup under the group that is selected and then selects the new
+    /// subgroup. It never creates a top-level group — that is what «+ گروه» is for, whatever is selected.
+    /// </summary>
+    private async void OnCreateNewSubGroupClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به هاب لازم است.", isError: true);
+            return;
+        }
+
+        var parentId = GetSelectedRootGroupId(CreateGroupPicker);
+        if (parentId is null)
+        {
+            // Should be unreachable: the button is disabled without a group. Re-stated because a
+            // disabled control that still fires (UIA, accessibility action) must not create an orphan.
+            ShowStatus("اول گروه را انتخاب کنید.", isError: true);
+            return;
+        }
+
+        var parentName = _rootGroups.FirstOrDefault(g => string.Equals(g.GroupId, parentId, StringComparison.Ordinal))?.LeafName;
+        var entered = await DisplayPromptAsync($"تعریف زیرگروه در «{parentName}»", "نام زیرگروه را وارد کنید:", "ثبت", "انصراف");
+        if (string.IsNullOrWhiteSpace(entered))
+        {
+            return;
+        }
+
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            var created = await source.CreateGroupAsync(entered.Trim(), parentId, parentName);
+            await TryLoadGroupsAsync();
+            PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
+            ShowStatus($"زیرگروه «{created.Name}» ثبت و انتخاب شد.", isError: false);
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
+            // M-026 §1 + M-025 item 4: a same-level duplicate is a normal user mistake and reads as a
+            // sentence; a technical failure is short Persian with the details behind copy-report.
+            var (text, allowCopy) = ProductGroupErrorWording.Explain(exception.Message);
+            ShowStatus(text, isError: true, allowCopyError: allowCopy);
         }
     }
 

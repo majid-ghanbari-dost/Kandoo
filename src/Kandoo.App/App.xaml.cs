@@ -21,6 +21,9 @@ public partial class App : Application
         // watchdog keeps retrying, instead of the app dying on startup.
         HubRuntime.EnsureStarted();
         HubRuntime.StartWatchdog();
+        // DEF-10: a renewed Hub session is written to the same diagnostics log the owner's error report
+        // comes from, so "my groups disappeared" can be answered from the log next time.
+        HubSessionRenewalHandler.NoteSink = message => AppCrashReports.LogNote("HubSession", message);
 
         InitializeComponent();
         IUserProfileStore profiles = new PreferencesUserProfileStore();
@@ -32,6 +35,21 @@ public partial class App : Application
         if (string.Equals(Environment.GetEnvironmentVariable("KANDOO_FORCE_SETUP"), "1", StringComparison.Ordinal))
         {
             startPage = new SetupWizardPage(profiles);
+        }
+        else if (ScreenAuditPlan.IsCaptureRequested())
+        {
+            // M-027 §1 (C-HOLOO with C-PLAT): the screenshot job must open ONE named screen, otherwise
+            // it can only ever capture the launch frame. KANDOO_SCREEN names the screen; an unknown name
+            // falls back to the normal start rather than capturing the wrong page under the right file.
+            //
+            // The profile is supplied by the harness when none is stored: Preferences on Windows keeps
+            // the role in a place a CI script cannot portably write, and asking the capture job to fake
+            // it would make the run depend on an implementation detail. A store profile is what a
+            // Windows install has (AppRolePolicy supports Store only), so nothing untrue is shown.
+            var auditProfile = profile ?? new LocalUserProfile(AppUserRole.Store);
+            startPage = ScreenAuditLauncher.Create(
+                Environment.GetEnvironmentVariable(ScreenAuditPlan.ScreenVariable), auditProfile, profiles)
+                ?? RoleStartPages.HomeFor(auditProfile, profiles);
         }
         else
         {

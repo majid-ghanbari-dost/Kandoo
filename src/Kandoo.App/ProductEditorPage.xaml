@@ -64,7 +64,7 @@
                                 <Border x:Name="CreateNameBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="CreateNameEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[مثلاً بادکنک]" SemanticProperties.Description="نام کالا الزامی" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از نام کالا" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" AutomationId="AddCustomFieldAfterNameButton" SemanticProperties.Description="افزودن فیلد بعد از نام کالا" />
                                 <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnRemoveMandatoryRowClicked" SemanticProperties.Description="بستن فیلد نام کالا" />
                                 <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" VerticalOptions="Center" />
                             </Grid>
@@ -162,14 +162,14 @@
 
                             <!-- Row 9: Cascading Group / Subgroup (اختیاری، آبشاری per UX spec §4) -->
                             <Grid x:Name="CreateGroupRow"
-                                  ColumnDefinitions="130,*,*,Auto,Auto"
+                                  ColumnDefinitions="130,*,*,Auto,Auto,Auto"
                                   ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{StaticResource Ink}" VerticalOptions="Center" />
                                 <Border x:Name="CreateGroupBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="گروه اصلی (اختیاری)" SelectedIndexChanged="OnCreateGroupChanged" />
+                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه" SelectedIndexChanged="OnCreateGroupChanged" />
                                 </Border>
                                 <Border x:Name="CreateSubGroupBorder" Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="CreateSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه (آبشاری)" IsEnabled="False" />
+                                    <Picker x:Name="CreateSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون زیرگروه" IsEnabled="False" />
                                 </Border>
                                 <Button Grid.Column="3"
                                         x:Name="CreateNewGroupButton"
@@ -182,7 +182,27 @@
                                         MinimumHeightRequest="44"
                                         Padding="12,0"
                                         Clicked="OnCreateNewGroupClicked" />
-                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" VerticalOptions="Center" />
+                                <!-- M-026 §1: a SEPARATE button for the subgroup, beside its own picker,
+                                     dimmed until a group is selected (the hint says why). -->
+                                <Button Grid.Column="4"
+                                        x:Name="CreateNewSubGroupButton"
+                                        Text="+ زیرگروه"
+                                        FontFamily="{StaticResource FontFamilyBold}"
+                                        FontSize="13"
+                                        BackgroundColor="{StaticResource Wax}"
+                                        TextColor="{StaticResource Ink}"
+                                        CornerRadius="8"
+                                        MinimumHeightRequest="44"
+                                        Padding="12,0"
+                                        IsEnabled="False"
+                                        Clicked="OnCreateNewSubGroupClicked" />
+                                <Label Grid.Column="5"
+                                       x:Name="CreateGroupHintLabel"
+                                       Text="اول گروه را انتخاب کنید"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="13"
+                                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                                       VerticalOptions="Center" />
                             </Grid>
 
                             <Button x:Name="RestoreHiddenFieldsButton"

@@ -79,4 +79,19 @@ public sealed class SharedTokenFile
 }
 
 /// <summary>Record persisted to the shared token file.</summary>
-public sealed record DeviceTokenRecord(string Token, Guid StoreId);
+/// <remarks>
+/// DEF-10 (M-025 item 1): the Hub session token lives for ONE HOUR and the Hub only renews it for the
+/// same hub-device/owner pair, so the record must also carry the identity the renewal needs. Both new
+/// values are optional: a file written by an older build still loads, and renewal then reports
+/// "not configured" instead of guessing.
+/// </remarks>
+public sealed record DeviceTokenRecord(
+    string Token,
+    Guid StoreId,
+    Guid HubDeviceId = default,
+    Guid OwnerUserId = default)
+{
+    /// <summary>True when this record carries everything a session renewal needs.</summary>
+    public bool CanRenewSession =>
+        StoreId != Guid.Empty && HubDeviceId != Guid.Empty && OwnerUserId != Guid.Empty;
+}

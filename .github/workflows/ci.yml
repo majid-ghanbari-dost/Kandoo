@@ -506,6 +506,11 @@ jobs:
     # never depend on a merge that happened to skip this lane.
     if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
+    # M-027 §1 needs the evidence commit; read-only would make the push fail. The write right is
+    # used by nothing else in this job (the publish, the screenshots and the tests only read).
+    permissions:
+      contents: write
+      actions: read
     steps:
 
       - name: Check out repository
@@ -661,8 +666,11 @@ jobs:
       # Advisory like C-96 on purpose: this host cannot navigate the app, and a missing capture
       # must show up as a missing evidence item, not as a red build caused by a screenshot.
       # The hard gate is the ubuntu design-evidence-all-screens job.
-      - name: Capture app screens light+dark for design evidence (M-017)
-        continue-on-error: true
+      # M-027 §1-2: one launch per screen (KANDOO_SCREEN), full-height frames, dark+light, against a
+      # real Hub with demo data. The script now MEASURES the three §2 checks and exits non-zero when
+      # one fails, so continue-on-error is gone on purpose: a contrast/clipping/leak regression is a
+      # red build, not a warning nobody reads. Numbers per screen are in docs/evidence/<sha>/INDEX.md.
+      - name: Capture app screens light+dark and run visual checks (M-027 §1-2)
         shell: pwsh
         run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
 
@@ -674,6 +682,7 @@ jobs:
           path: |
             artifacts/design-evidence/screens/*.png
             artifacts/design-evidence/capture-report.json
+            docs/evidence/*/INDEX.md
           if-no-files-found: warn
           retention-days: 7
 
@@ -701,6 +710,36 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # M-027 §1: the capture run above writes docs/evidence/<sha>/ (one folder per commit, with
+      # INDEX.md). It is committed to THIS BRANCH so the folder is reviewable in the repo, not only
+      # in artifact storage. docs/** is paths-ignored, so the evidence commit cannot re-trigger CI
+      # on itself, and the step is skipped entirely when no capture was produced.
+      - name: Commit screenshot evidence to this branch (M-027 §1)
+        # Only a same-repo push can write; a PR (fork or not) gets its frames from the artifact and
+        # from the run summary. The job carries contents: write for exactly this step.
+        if: always() && github.event_name == 'push' && github.event.repository.fork == false
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          $evidence = "docs/evidence/$sha7"
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) {
+            Write-Host "EVIDENCE_NOTHING_TO_COMMIT no capture output at $evidence"
+            exit 0
+          }
+          git config user.name 'Kandoo CI'
+          git config user.email 'ci@kandoo.local'
+          # The checkout's own token performs the push (persist-credentials is on by default);
+          # no separate secret with wider rights is introduced for evidence.
+          git fetch origin "${{ github.ref_name }}"
+          git checkout -B evidence-commit FETCH_HEAD
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "evidence lost across checkout: $evidence" }
+          git add -f "$evidence"
+          if (-not (git status --porcelain)) { Write-Host 'EVIDENCE_NOTHING_TO_COMMIT'; exit 0 }
+          git commit -m "docs(evidence): app screen captures for $sha7 [skip ci]"
+          if ($LASTEXITCODE -ne 0) { throw 'evidence commit failed' }
+          git push origin "HEAD:${{ github.ref_name }}"
+          Write-Host "EVIDENCE_PUSHED docs/evidence/$sha7"
 
   design-board-render:
     name: Render design boards (ubuntu-latest)

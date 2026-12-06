@@ -512,6 +512,10 @@ app.MapPost("/v1/stores/{store_id}/product-groups", (
             name = request.Name
         }, HubJson.Options, statusCode: 200),
         "DUPLICATE_GROUP_ID" => HubHttp.Error(409, "DUPLICATE_GROUP_ID", "The group ID already exists in this store."),
+        // M-026 §1: the same name is rejected only within its own level (top-level vs one parent).
+        "DUPLICATE_GROUP_NAME" => HubHttp.Error(
+            409, "DUPLICATE_GROUP_NAME",
+            "A group or subgroup with this name already exists at the same level."),
         "UNKNOWN_PARENT_GROUP" => HubHttp.Error(409, "UNKNOWN_PARENT_GROUP", "The parent group does not exist in this store."),
         _ => HubHttp.Error(500, "REVIEW", "The group could not be created.")
     };

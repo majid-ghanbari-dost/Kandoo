@@ -199,6 +199,20 @@ public sealed class HubProductCatalogService
             throw new ArgumentException("A group name from 1 through 256 characters is required.", nameof(name));
         }
 
+        // M-026 §1: two levels only. A top-level group has no parent; a subgroup must have one.
+        if (parentGroupId is not null && parentGroupId.Length > 128)
+        {
+            throw new ArgumentException("A parent group ID is limited to 128 characters.", nameof(parentGroupId));
+        }
+
+        // M-026 §1 name rule: no duplicate at the same level, compared after trimming and after
+        // normalising Arabic ي/ك to Persian ی/ک and Persian/Latin digits. Uniqueness is per store AND per
+        // level: the same word may name a category and one of its own subcategories.
+        if (IsDuplicateGroupName(storeId, parentGroupId, name))
+        {
+            return "DUPLICATE_GROUP_NAME";
+        }
+
         var payload = HubJson.Element(new
         {
             group_id = groupId,
@@ -247,6 +261,73 @@ public sealed class HubProductCatalogService
     }
 
     private static DateTimeOffset clockNow() => DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// True when an ACTIVE group at the same level already carries this name (M-026 §1).
+    /// </summary>
+    /// <remarks>
+    /// Extracted from <see cref="CreateProductGroup"/> so the check is testable without driving an
+    /// operation, and so the rule has exactly one implementation. Retired groups are ignored: they are
+    /// not visible in any picker, so they cannot be chosen and cannot block a legitimate name.
+    /// </remarks>
+    public bool IsDuplicateGroupName(Guid storeId, string? parentGroupId, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        var normalizedName = NormalizeGroupName(name);
+        foreach (var existing in _store.GetProductGroups(storeId))
+        {
+            if (!existing.IsActive)
+            {
+                continue;
+            }
+
+            var sameLevel = string.Equals(existing.ParentGroupId, parentGroupId, StringComparison.Ordinal);
+            if (sameLevel && NormalizeGroupName(existing.Name) == normalizedName)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Comparison key for "same name at the same level" (M-026 §1): trim, fold Arabic yeh/kaf to
+    /// Persian, fold Persian and Arabic-Indic digits to ASCII, collapse whitespace and ZWNJ, ignore
+    /// case.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="ProductNameNormalizer.Normalize"/> covers everything EXCEPT digits: Unicode NFKC
+    /// leaves U+06F2 (۲) and U+0662 (٢) alone, which was verified before writing this. The digit fold
+    /// lives here and not in the shared normaliser on purpose — that one also produces the stored
+    /// <c>normalized_name</c> of PRODUCTS, so changing it would silently change product duplicate
+    /// detection and the meaning of rows already in the database. M-026 §1 is a group rule.
+    /// </remarks>
+    public static string NormalizeGroupName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return string.Empty;
+        }
+
+        var normalized = ProductNameNormalizer.Normalize(name);
+        var builder = new StringBuilder(normalized.Length);
+        foreach (var character in normalized)
+        {
+            builder.Append(character switch
+            {
+                >= '\u06F0' and <= '\u06F9' => (char)('0' + (character - '\u06F0')), // Persian digits
+                >= '\u0660' and <= '\u0669' => (char)('0' + (character - '\u0660')), // Arabic-Indic
+                _ => character
+            });
+        }
+
+        return builder.ToString();
+    }
 
     private static bool Matches(HubProductView view, string query)
     {

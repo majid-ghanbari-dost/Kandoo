@@ -474,7 +474,10 @@ public partial class SetupWizardPage : ContentPage
         // C-95: Save profile, session token, and Hub base URL so the app can
         // connect to the Hub this setup started.
         _shopProfile = new LocalUserProfile(AppUserRole.Store);
-        _pendingToken = new DeviceTokenRecord(sessionToken, storeId);
+        // DEF-10: keep the hub-device and owner ids with the token. The Hub session lasts one hour
+        // and can only be renewed for the SAME identity, so without these the app could never renew
+        // and would answer 401 forever after the first hour.
+        _pendingToken = new DeviceTokenRecord(sessionToken, storeId, hubDeviceId, ownerUserId);
     }
 
     private async void OnFinishClicked(object? sender, EventArgs e)
