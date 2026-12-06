@@ -69,10 +69,44 @@ public sealed class HubSupervisorTests
     }
 
     [Fact]
+    public void EnsureStarted_AdoptsAHubThatIsStillWarmingUp_InsteadOfKillingIt()
+    {
+        // CI evidence (M-025 gate): the app started a Hub, the port was bound, but /health had not
+        // answered yet and the saved URL did not exist. The supervisor treated it as stale and
+        // killed it, so "the app never started the Hub". A bound port must be given the health
+        // budget before it is called stale.
+        var launcher = new FakeLauncher();
+        var probe = new FakeProbe { Healthy = false };
+        var clock = new AdvancingClock();
+        var persisted = new List<string>();
+        var supervisor = new HubSupervisor(
+            resolveHubExe: () => Path.Combine(Path.GetTempPath(), "unused-Kandoo.Hub.exe"),
+            resolveDataRoot: () => Path.GetTempPath(),
+            launcher: launcher,
+            probe: probe,
+            utcNow: clock.Now,
+            sleep: _ => { },
+            findListeningPort: _ => HubPorts.Preferred,
+            selectPort: _ => HubPorts.Preferred,
+            persistBaseUrl: url => persisted.Add(url));
+
+        // The warming Hub becomes healthy while the supervisor waits.
+        probe.OnProbe = () => { if (clock.Reads > 3) probe.Healthy = true; };
+
+        var url = supervisor.EnsureStarted(maxAttempts: 1);
+
+        Assert.Equal(HubPorts.BaseUrl(HubPorts.Preferred), url);
+        // Adopted, not restarted: no new process was launched and the address was saved.
+        Assert.Empty(launcher.Started);
+        Assert.Equal(new[] { HubPorts.BaseUrl(HubPorts.Preferred) }, persisted);
+    }
+
+    [Fact]
     public void EnsureStarted_ReturnsNull_WhenNoCandidatePortIsFree()
     {
         var launcher = new FakeLauncher();
-        var supervisor = Build(launcher, new FakeProbe(), selectPort: _ => null);
+        // No bound port either, so nothing is adopted and the "no free port" path is reached.
+        var supervisor = Build(launcher, new FakeProbe(), findListening: _ => null, selectPort: _ => null);
 
         var url = supervisor.EnsureStarted();
 
@@ -227,7 +261,21 @@ public sealed class HubSupervisorTests
     private sealed class FakeProbe : IHubHealthProbe
     {
         public bool Healthy { get; set; }
-        public bool IsHealthy(string baseUrl) => Healthy;
+        public Action? OnProbe { get; set; }
+
+        public bool IsHealthy(string baseUrl)
+        {
+            OnProbe?.Invoke();
+            return Healthy;
+        }
+    }
+
+    /// <summary>A clock that advances one second per read, so wait loops terminate deterministically.</summary>
+    private sealed class AdvancingClock
+    {
+        public int Reads { get; private set; }
+
+        public DateTimeOffset Now => DateTimeOffset.UnixEpoch.AddSeconds(Reads++);
     }
 }
 

@@ -143,33 +143,33 @@ public sealed class HubSupervisor
             // 1. Adopt a Hub that is already listening (started by the setup wizard, or a previous
             //    launch that outlived the window). Never start a second one on the same port.
             var listening = _findListeningPort(storedHubUrl);
-            if (listening is int existingPort && _probe.IsHealthy(HubPorts.BaseUrl(existingPort)))
+            if (listening is int existingPort)
             {
-                lock (_gate)
+                // A port that is BOUND may belong to a Hub that is still warming up (this CI run
+                // proved it: /health answered nothing yet, the saved URL had not been written, and
+                // killing it looked like "the app never started the Hub"). Wait for health first and
+                // only treat it as stale once it stays unhealthy for the whole budget.
+                if (WaitForHealth(HubPorts.BaseUrl(existingPort), timeout))
                 {
-                    _port = existingPort;
-                    _lastError = null;
+                    lock (_gate)
+                    {
+                        _port = existingPort;
+                        _lastError = null;
+                    }
+
+                    PersistBaseUrl(HubPorts.BaseUrl(existingPort));
+                    return HubPorts.BaseUrl(existingPort);
                 }
 
-                PersistBaseUrl(HubPorts.BaseUrl(existingPort));
-                return HubPorts.BaseUrl(existingPort);
+                // Not ours to trust: stop it so the fixed port can be reused (stability first).
+                StopStale(existingPort);
             }
 
             for (var attempt = 1; attempt <= attempts; attempt++)
             {
+                // 2. Pick the fixed port (the fallback list only moves when a candidate is taken by
+                //    something that is not a Kandoo Hub).
                 var port = _selectPort(null);
-
-                // 2. Pick the fixed port. If a stale Hub holds it but is not healthy, stop the
-                //    stale process before retrying rather than moving to a different port
-                //    (a stable address matters more than avoiding one stop).
-                if (port is null)
-                {
-                    var stale = _findListeningPort(storedHubUrl);
-                    if (stale is int stalePort && StopStale(stalePort))
-                    {
-                        port = _selectPort(null);
-                    }
-                }
 
                 if (port is null)
                 {
@@ -334,6 +334,23 @@ public sealed class HubSupervisor
         }
 
         return null;
+    }
+
+    /// <summary>Waits for an already-bound port to answer /health. Used before adopting or evicting.</summary>
+    private bool WaitForHealth(string baseUrl, TimeSpan timeout)
+    {
+        var deadline = _utcNow() + timeout;
+        while (_utcNow() < deadline)
+        {
+            if (_probe.IsHealthy(baseUrl))
+            {
+                return true;
+            }
+
+            _sleep(TimeSpan.FromMilliseconds(250));
+        }
+
+        return _probe.IsHealthy(baseUrl);
     }
 
     /// <summary>

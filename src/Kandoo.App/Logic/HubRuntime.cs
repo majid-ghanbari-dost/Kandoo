@@ -24,11 +24,16 @@ public static class HubRuntime
     public static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// How long the LAUNCH PATH waits for the Hub before the window is shown anyway. Deliberately
-    /// shorter than the supervisor's full budget: a cold start is fast, and the window must not
-    /// freeze for half a minute when the service is broken. The watchdog keeps trying afterwards.
+    /// How long the LAUNCH PATH waits for the Hub before the window is shown anyway.
     /// </summary>
-    public static readonly TimeSpan LaunchPathBudget = TimeSpan.FromSeconds(6);
+    /// <remarks>
+    /// M-025 asks for the Hub to answer within 15 s, and a cold first start (JIT, database creation
+    /// on a slow disk) is the slow case — so the bound is the requirement itself, with a SINGLE
+    /// attempt (the old code could spend 30 s in two attempts). A healthy Hub returns from the wait
+    /// loop in about a second, so the window is not delayed in practice; only a broken install
+    /// reaches the bound. The watchdog keeps retrying after the window is up.
+    /// </remarks>
+    public static readonly TimeSpan LaunchPathBudget = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Starts the Hub if it is not already answering, before the first screen loads. Bounded by
