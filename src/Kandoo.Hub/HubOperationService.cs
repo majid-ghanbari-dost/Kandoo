@@ -230,6 +230,34 @@ public sealed class HubOperationService
                 : specificationElement.GetString() ?? throw new DomainException("VALIDATION_ERROR");
         }
 
+        // M-024 §5 / PRODUCT-LOGIC §4: an edit must be able to move a product between groups.
+        // Before this a group_id in the payload was accepted and silently ignored, so the edit
+        // reported success while the saved group stayed as it was.
+        var groupId = current.GroupId;
+        if (request.Payload.TryGetProperty("group_id", out var groupElement))
+        {
+            if (groupElement.ValueKind == JsonValueKind.Null)
+            {
+                groupId = null;
+            }
+            else if (groupElement.ValueKind != JsonValueKind.String)
+            {
+                throw new DomainException("VALIDATION_ERROR");
+            }
+            else
+            {
+                var suppliedGroupId = groupElement.GetString();
+                suppliedGroupId = string.IsNullOrWhiteSpace(suppliedGroupId) ? null : suppliedGroupId.Trim();
+                if (suppliedGroupId is not null &&
+                    transaction.GetProductGroup(request.StoreId, suppliedGroupId) is null)
+                {
+                    return Rejected("UNKNOWN_GROUP");
+                }
+
+                groupId = suppliedGroupId;
+            }
+        }
+
         IReadOnlyList<ProductOperatorField>? operatorFields = null;
         if (request.Payload.TryGetProperty("operator_fields", out var fieldsElement))
         {
@@ -272,6 +300,7 @@ public sealed class HubOperationService
             Specification = specification,
             Category = category,
             Color = color,
+            GroupId = groupId,
             Version = checked(current.Version + 1)
         };
         transaction.SaveProduct(updated);
@@ -545,7 +574,7 @@ public sealed class HubOperationService
         "SUCCEEDED" => 200,
         "PRODUCT_NOT_FOUND" or "INVOICE_NOT_FOUND" => 404,
         "VERSION_CONFLICT" or "PRODUCT_NAME_CONFLICT" or "DRAFT_LOCK_CONFLICT" or "DRAFT_ALREADY_ACTIVE" or
-            "LOCK_NOT_OWNED" or "INVOICE_NOT_ISSUABLE" => 409,
+            "LOCK_NOT_OWNED" or "INVOICE_NOT_ISSUABLE" or "UNKNOWN_GROUP" => 409,
         _ => 400
     };
 
@@ -569,7 +598,8 @@ public sealed class HubOperationService
         size = product.Size,
         material = product.Material,
         brand = product.Brand,
-        barcode = product.Barcode
+        barcode = product.Barcode,
+        group_id = product.GroupId
     };
 
     private static object InvoiceProjection(Invoice invoice) => new

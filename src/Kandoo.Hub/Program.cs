@@ -412,6 +412,14 @@ app.MapPost("/v1/stores/{store_id}/products", (
         return HubHttp.Error(400, "VALIDATION_ERROR", "type and legacy category cannot disagree.");
     }
 
+    // M-024 §5 (PRODUCT-LOGIC §4): a product may only be created inside a group this store owns,
+    // so a stale client group cannot leave an orphan reference behind.
+    if (!string.IsNullOrWhiteSpace(request.GroupId) &&
+        catalog.GetProductGroup(store_id, request.GroupId.Trim()) is null)
+    {
+        return HubHttp.Error(409, "UNKNOWN_GROUP", "The product group does not exist in this store.");
+    }
+
     HubProductRegistrationResult result;
     ProductRegistrationInput input;
     try
