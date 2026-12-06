@@ -84,7 +84,7 @@ public sealed class HubSupervisorTests
             resolveDataRoot: () => Path.GetTempPath(),
             launcher: launcher,
             probe: probe,
-            utcNow: clock.Now,
+            utcNow: () => clock.Now,
             sleep: _ => { },
             findListeningPort: _ => HubPorts.Preferred,
             selectPort: _ => HubPorts.Preferred,
