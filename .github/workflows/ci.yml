@@ -1427,13 +1427,33 @@ jobs:
             $app1 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
             $url1 = Wait-HubHealthFromSavedUrl -Seconds 15
             if (-not $url1) {
+              # Self-diagnosing failure: say EVERYTHING that distinguishes "the app started nothing"
+              # from "something started but is not serving", so one run is enough to fix it.
               $logDir = Join-Path (Join-Path $localAppData 'Kandoo') 'logs'
-              $tail = ''
+              $trail = @()
+              $trail += "savedUrl='$(Get-SavedHubUrl)'"
+              $trail += "savedUrlFileExists=$(Test-Path -LiteralPath $hubUrlFile)"
+              $trail += "appExited=$($app1.HasExited)"
+              if ($app1.HasExited) { $trail += "appExitCode=$($app1.ExitCode)" }
+              $hubs = @(Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue)
+              $trail += "hubProcesses=$($hubs.Count)"
+              foreach ($candidate in @(54573,54574,54575,54576,54577)) {
+                try {
+                  $r = Invoke-WebRequest -Uri "http://localhost:$candidate/health" -UseBasicParsing -TimeoutSec 2
+                  $trail += "port$candidate=HTTP$($r.StatusCode)"
+                }
+                catch { $trail += "port$candidate=$($_.Exception.GetType().Name)" }
+              }
               if (Test-Path -LiteralPath $logDir) {
                 $latest = Get-ChildItem -LiteralPath $logDir -Filter 'hub-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-                if ($latest) { $tail = ' | hub log: ' + ((Get-Content -LiteralPath $latest.FullName -Tail 5 -ErrorAction SilentlyContinue) -join ' / ') }
+                if ($latest) { $trail += 'hubLog=' + ((Get-Content -LiteralPath $latest.FullName -Tail 8 -ErrorAction SilentlyContinue) -join ' / ') }
               }
-              throw "M025_APP_START_FAILED the app did not serve Hub /health within 15 s (savedUrl='$(Get-SavedHubUrl)', savedUrlFileExists=$(Test-Path -LiteralPath $hubUrlFile))$tail"
+              # The legacy-database guard is the most likely silent refusal, so show the folder.
+              $hubDir = Join-Path $installDir 'hub'
+              foreach ($db in @((Join-Path $hubDir 'kandoo-hub.db'), (Join-Path $localAppData 'Kandoo\hub.db'), (Join-Path $localAppData 'Kandoo\kandoo-hub.db'))) {
+                $trail += "db[$db]=$(Test-Path -LiteralPath $db)"
+              }
+              throw "M025_APP_START_FAILED the app did not serve Hub /health within 15 s :: " + ($trail -join ' | ')
             }
             $port1 = ([uri]$url1).Port
             Write-Host "::notice::M025_LAUNCH1 url=$url1 health=200 within15s"
