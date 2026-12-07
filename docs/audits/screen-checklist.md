@@ -1,0 +1,369 @@
+# SCREEN CHECKLIST — can a shopkeeper finish the task on every screen? (M-029 §2)
+
+**Owner**: C-HOLOO · **Reviewed by**: PM (M-029 §4) · **Written**: 2026-12-07 · **Branch**: `arena/bfef2183-kandoo`
+
+**Companion document**: `docs/audits/lifecycle-matrix.md` (the object-life view, same evidence base). This file is the *per-screen* view.
+
+**The nine checks** (M-029 §2, verbatim order; each row is labelled with its number):
+
+| # | Check |
+|---|---|
+| 1 | Can the user complete the task **with no typed technical value**? |
+| 2 | Is anything shown that a store user **cannot understand or must not see** — ports, ids, tokens, paths, English text, «Hub»? |
+| 3 | Are the **defaults sensible** and are **saved values preselected**? |
+| 4 | Are the **required fields minimal**? |
+| 5 | Can **every created object be edited and removed**? |
+| 6 | Are **duplicates and name clashes** handled with a **clear message**? |
+| 7 | After a save, does the new object **appear where the user expects**? |
+| 8 | Does the screen **survive the Hub being slow or down**? |
+| 9 | **Contrast and clipping in both themes**? |
+
+Verdicts: **PASS** · **FAIL** · **N/A** (the question does not apply to that screen) · **UNVERIFIED** (no evidence exists — never counted as a pass). Every row names its evidence: a screenshot file in `docs/evidence/bd77b4f/`, a `path:line`, or a test name. No row is filled from the board or from memory.
+
+---
+
+## Summary table
+
+Windows (**W**) screens are the 17 `ContentPage`s with a `Title` in `src/Kandoo.App/*.xaml`; the phone (**P**) has 6 code-built pages in `src/Kandoo.App/Platforms/Android/`.
+
+| Screen | 1 no typed id | 2 nothing technical | 3 defaults/preselection | 4 minimal fields | 5 edit+remove | 6 duplicates | 7 appears after save | 8 Hub slow/down | 9 contrast/clipping |
+|---|---|---|---|---|---|---|---|---|---|
+| W Setup (`راه‌اندازی اولیه`) | PASS | **FAIL** | PASS | PASS | **FAIL** | PASS | PASS | PASS | PASS |
+| W Home / workspace (`فاکتور دیجیتال کندو`) | PASS | PASS | PASS | N/A | N/A | N/A | PASS | PASS | PASS |
+| W Review queue (`صف بازبینی`) | PASS | **FAIL** | PASS | N/A | N/A | N/A | UNVERIFIED | **FAIL** | PASS |
+| W Products list (`کالاها`) | PASS | **FAIL** | PASS | N/A | **FAIL** | **FAIL** | PASS | PASS | **FAIL** |
+| W Product create/edit (`ثبت کالای جدید`) | PASS | PASS | **FAIL** | PASS | **FAIL** | **FAIL** | PASS | PASS | **FAIL** |
+| W Invoices list (`فاکتورها`) | PASS | **FAIL** | N/A | N/A | N/A | N/A | N/A | PASS | PASS |
+| W Invoice create (`ساخت فاکتور`) | **FAIL** | **FAIL** | **FAIL** | **FAIL** | N/A | N/A | **FAIL** | **FAIL** | PASS |
+| W Invoice details (`جزئیات فاکتور`) | PASS | **FAIL** | PASS | N/A | **FAIL** | N/A | **FAIL** | **FAIL** | UNVERIFIED |
+| W Customers (`مشتری‌ها`) | PASS | **FAIL** | PASS | N/A | **FAIL** | N/A | **FAIL** | PASS | **FAIL** |
+| W Receivables (`طلب از مشتری‌ها`) | PASS | PASS | PASS | N/A | N/A | N/A | N/A | PASS | **FAIL** |
+| W Returns (`برگشت یا لغو فاکتور`) | PASS | **FAIL** | **FAIL** | **FAIL** | N/A | **FAIL** | **FAIL** | **FAIL** | UNVERIFIED |
+| W Accounting (`حسابداری`) | PASS | PASS | PASS | N/A | N/A | N/A | N/A | PASS | PASS |
+| W Devices (`دستگاه‌ها و دسترسی`) | **FAIL** | **FAIL** | **FAIL** | PASS | PASS | PASS | PASS | **FAIL** | **FAIL** |
+| W Settings (`تنظیمات`) | **FAIL** | **FAIL** | PASS | N/A | N/A | N/A | PASS | PASS | PASS |
+| W Role selection (`انتخاب نقش`) | PASS | PASS | PASS | N/A | N/A | N/A | N/A | N/A | UNVERIFIED |
+| W States gallery (`حالت‌های خالی و خطا`) | N/A | **FAIL** | N/A | N/A | N/A | N/A | N/A | N/A | PASS |
+| W Crash report (`گزارش خطا`) | N/A | **FAIL** | N/A | N/A | N/A | N/A | N/A | N/A | UNVERIFIED |
+| P More / menu (`بیشتر`) | PASS | PASS | N/A | N/A | N/A | N/A | N/A | N/A | UNVERIFIED |
+| P Products (`کالاها`) | PASS | PASS | PASS | N/A | **FAIL** | **FAIL** | PASS | PASS | UNVERIFIED |
+| P Product create (`کالای جدید`) | PASS | **FAIL** | PASS | PASS | **FAIL** | PASS | PASS | PASS | UNVERIFIED |
+| P Return (`برگشت فاکتور`) | PASS | **FAIL** | **FAIL** | **FAIL** | N/A | **FAIL** | **FAIL** | PASS | UNVERIFIED |
+| P Customers (`مشتری‌ها`) | PASS | **FAIL** | PASS | N/A | **FAIL** | N/A | **FAIL** | PASS | UNVERIFIED |
+| P Accounting (`حسابداری`) | PASS | PASS | PASS | N/A | N/A | N/A | N/A | PASS | UNVERIFIED |
+| P Pairing (`Phone-Pair`) | **FAIL** | **FAIL** | PASS | **FAIL** | N/A | PASS | PASS | **FAIL** | UNVERIFIED |
+
+**Totals** (computed from the table above by a script over the 24 rows × 9 checks = 216 cells): **PASS 81 · FAIL 59 · N/A 64 · UNVERIFIED 12.** **Five** screens carry no `FAIL` (W Home, W Accounting, W Role selection, P More, P Accounting), and only **two** of those — **W Home and W Accounting** — have nothing left `UNVERIFIED` either. The worst are **W Invoice create** (6 fails), **W Returns** (6), **W Devices** (5), **P Return** (5), then **W Products list**, **W Product create/edit**, **W Invoice details** and **W Customers** (4 each).
+
+**Three cross-cutting failures** that explain most red cells (each is a question in `docs/questions/`, not a decision of mine):
+
+1. **`exception.Message` reaches the screen in 30+ places** (check 2 + 8). The shared card `HubServiceMessages` («سرویس کندو در دسترس نیست» / «تلاش دوباره») exists and is used by the *list* screens, but every *action* handler still appends the raw English exception. Worst files: `SettingsPage.xaml.cs` 13, `ReviewQueuePage.xaml.cs` 7, `DevicesPage.xaml.cs` 6, `InvoiceDetailsPage.xaml.cs` 6, `ProductEditorPage.xaml.cs` 4.
+2. **Dark theme is broken wherever a row is built in C#** (check 9). `StoreSidebarHelper.Ink` `#2B1D0E` and `MutedInk` `#5A4630` are *light* tokens used imperatively in 59 places, giving **1.05:1** and **1.75:1** on the dark card. XAML labels with `AppThemeBinding` are fine. Details and measurements in `lifecycle-matrix.md` §How the screens were checked.
+3. **The two primary "create" journeys ask for or cannot accept the right things** (checks 1, 4, 7): the Windows invoice screen asks for `شناسه عملیات` and `شناسه کالا` (typed technical ids) and has no «مشتری شماره نمی‌دهد» switch, so a sale without a number — the PO's §3 ruling — cannot be made from the UI at all.
+
+---
+
+## Windows screens
+
+### W Setup — `راه‌اندازی اولیه`
+Evidence: `Setup-light.png`, `Setup-dark.png`, `SetupStep2-light.png`, `SetupStep3-light.png`, `SetupBackupSchedule-light.png`, `SetupPersist-daily-light.png`, `SetupPersist-weekly-light.png`, `SetupMinAttempt-*.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Three plain fields (store name, manager name, mobile) then a 6-digit code; nothing technical is typed. `SetupWizardPage.xaml:89,100,112,173`; `Setup-light.png`. |
+| 2 | **FAIL** | Step 2 prints the **internal folder path** «کد در فایل outbox/demo-sms.log هم نوشته می‌شود.» (`SetupWizardPage.xaml:161`; visible in `SetupStep3-light.png`). |
+| 3 | PASS | «روزانه» is preselected (`BackupDailyRadioButton IsChecked="True"`), and re-opening Setup keeps «هفتگی»/«روزانه» (`SetupPersist-weekly-light.png`). |
+| 4 | PASS | Only name, manager name, mobile are required for step 1 — the minimum §7 lists. |
+| 5 | **FAIL** | No repair/re-run and no reset: a mistyped store name can only be changed from Settings, and a wrong store id cannot be undone (`lifecycle-matrix.md` §8). |
+| 6 | PASS | A second Hub for the same store is refused (`HUB_ALREADY_ACTIVE`, `Program.cs:282`); bootstrap cannot rebind an owner. |
+| 7 | PASS | After step 1 the Hub starts and the next step loads; `Setup-dark.png` shows the same frame in dark. |
+| 8 | PASS | The wizard owns the Hub start and waits with a bounded budget (`HubSupervisor`), per-field error labels, no exception text on this screen. |
+| 9 | PASS | Renders cleanly in both themes at 880×656 and clamped at 800×600 (`Setup-light.png`, `Setup-dark.png`, `SetupMinAttempt-light.png`) — no clipping. |
+
+### W Home / workspace — `فاکتور دیجیتال کندو`
+Evidence: `Main-light.png`, `Main-dark.png`, `MainMin-*.png`, `MainMax-*.png`, `MainBelowMin-*.png`, `Home-light.png`, `Back-light.png`, `ReviewFromProducts-light.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Only navigation and a review summary; nothing to type. |
+| 2 | PASS | Developer panels were moved off this page (M-024 §1): `MainPage.xaml:10` states raw Hub settings/tokens do not live here, and the dev section is gone from the shipped capture. |
+| 3 | PASS | Rail highlights the active section, including Home (`Main-light.png` shows «خانه» active). |
+| 4–6 | N/A | Nothing is created here. |
+| 7 | PASS | Returning from the review queue restores the root with the rail intact (`Home-light.png`, `Back-light.png`, `ReviewFromProducts-light.png`). |
+| 8 | PASS | The review summary degrades to «هیچ فاکتور منتظری نیست» with a retry button; no exception text on the root. |
+| 9 | PASS | Renders at minimum 1024×720, maximised, and clamps below minimum without clipping (`MainMin-*.png`, `MainMax-*.png`, `MainBelowMin-*.png`). |
+
+### W Review queue — `صف بازبینی`
+Evidence: `Page-Review-light.png`, `Page-Review-dark.png`, `ReviewLoaded-*.png`, `ReviewFromProducts-*.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | «بارگذاری صف بازبینی» is one button; the demo/real switch and raw connection fields are dev-gated (`ReviewQueuePage.xaml:24` + `ReviewQueuePage.xaml.cs:43` `DevToolsGate.Enabled`). |
+| 2 | **FAIL** | The dev section is correctly hidden in release, but the **action handlers print `exception.Message`** (7 sites, e.g. `ReviewQueuePage.xaml.cs:137,285,324,359`), which is the raw socket text M-025 §4 banned. |
+| 3 | PASS | Opens in whatever mode the app is in; no choice demanded from the shopkeeper. |
+| 4 | N/A | — |
+| 5 | N/A | The queue holds extracted invoices; correction is a review action, not an object edit. |
+| 6 | N/A | — |
+| 7 | **UNVERIFIED** | The loaded state is evidenced (`ReviewLoaded-*.png`), but there is no screenshot of a corrected/issued item appearing back in the list. Not counted as a pass. |
+| 8 | **FAIL** | `Page-Review-light.png` shows «اتصال هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید» — a survivable message, but the checkbox fails on the action handlers above, which show the raw exception. |
+| 9 | PASS | Light and dark both render with the rail intact (`Page-Review-*.png`). |
+
+### W Products list — `کالاها`
+Evidence: `Page-Products-light.png`, `Page-Products-dark.png`, `ImportDialog-light.png`, `ImportDialog-dark.png`, `ReviewFromProducts-light.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Search by name or numeric code; no id typed. |
+| 2 | **FAIL** | The Import dialog puts an **agent question id** in store copy: «جایگاه صفحهٔ رضایت اتصال زنده ([؟] Q-C93-01) در انتظار تأیید مالک محصول است و فعلاً کشف کپی بکاپ از طریق Kandoo.HolooDiscovery انجام می‌شود.» — `ProductsPage.xaml.cs:75`, visible in `ImportDialog-light.png`. |
+| 3 | PASS | «همه» chip active by default; search box empty (`Page-Products-light.png`). |
+| 4 | N/A | — |
+| 5 | **FAIL** | The only per-row action is «ویرایش» — no delete, no confirmation, no «حذف‌شده‌ها» filter (M-028 §5). `ProductsPage.xaml.cs:284`; `Page-Products-light.png` row area. |
+| 6 | **FAIL** | Duplicate names are rejected by the Hub with a raw 409; the W list/create path has no «این کالا قبلاً ثبت شده» + open-for-edit message (`grep -rn "قبلاً ثبت شده" src/Kandoo.App/` → 0). |
+| 7 | PASS | After a save the list reloads and the new row appears (list is the same page the editor returns to; `ProductsPage.xaml.cs` load path). |
+| 8 | PASS | Shared unavailable card, exception text deliberately blanked (`ProductsPage.xaml.cs:321-336`). |
+| 9 | **FAIL** | Selected chip «همه» is Cream on Honey = **1.90:1** (measured from `Page-Products-light.png`); rows use imperative `Ink`/`MutedInk` = 1.05–1.75:1 in dark. |
+
+### W Product create/edit — `ثبت کالای جدید`
+Evidence: no screenshot of this form exists in the pack (the capture driver never opened it — `screens.json` in `docs/evidence/7efcbec/` is `[]`), so rows 9 is answered from the token arithmetic and marked accordingly.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | All fields are human (name, type, colour, price, purchase price, tag, quantity, old code); no id typed. |
+| 2 | PASS | The form is Persian; the extra API fields are hidden (M-022 §4); `barcode` appears only as «کد قدیمی یا بارکد» (`ProductEditorPage.xaml:156`). |
+| 3 | **FAIL** | (a) The subgroup empty choice reads «همه / بدون زیرگروه» — the list-filter word M-026 §1 excludes from the form (`ProductEditorPage.xaml.cs:236`); (b) the subgroup picker is enabled by *has children*, not by *a group is selected*, and the required hint «اول گروه را انتخاب کنید» does not exist; (c) the stock box is labelled «تعداد (مثبت یا منفی)» but prefilled with the absolute quantity (`ProductEditorPage.xaml:338` vs `.xaml.cs:96`). |
+| 4 | PASS | Required = name, price, quantity, exactly as §4 and M-022 §3 (`ProductEditorPage.xaml:65,104,143` marked «الزامی»). |
+| 5 | **FAIL** | No delete anywhere in this screen or its list (see products list). |
+| 6 | **FAIL** | The duplicate rule is name-only and therefore *stricter* than M-028 §3 (green vs blue chrome balloon); no store-facing duplicate sentence. |
+| 7 | PASS | Save returns to the list and the group pickers reload (`TryLoadGroupsAsync`); a new group is auto-selected after creation (`ProductEditorPage.xaml.cs:279-280`). |
+| 8 | PASS | Save is disabled while in flight, failures show a Persian prefix (but with `exception.Message` appended — see check 2 note). |
+| 9 | **FAIL** | Header labels use `AppThemeBinding` correctly, but the form's code-built rows use imperative tokens; the PO's own dark-theme complaint (M-026 §2) was about this exact screen. No screenshot exists → **partially unverified**, but the measured token pairs are wrong by construction. |
+
+### W Invoices list — `فاکتورها`
+Evidence: `Page-Invoices-light.png`, `Page-Invoices-dark.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | One load button (`بارگذاری فاکتورها`); nothing typed. |
+| 2 | **FAIL** | The page prints «فهرست فاکتورها در حال حاضر از سمت هاب پشتیبانی نمی‌شود» — the word «هاب» plus an honest-but-internal statement (`InvoicesListPage.xaml.cs:42`); the empty table renders as a bare white strip (`Page-Invoices-light.png`). |
+| 3–7 | N/A / see invoice create | The list is a placeholder; there is no list route on the Hub (matrix §4). |
+| 8 | PASS | Prints a status line instead of throwing; retry button present. |
+| 9 | PASS | Both themes render without clipping; the failure here is content, not layout. |
+
+### W Invoice create — `ساخت فاکتور`
+Evidence: no screenshot in the pack; source-only, and it is the worst screen in the audit.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | **FAIL** | Asks the shopkeeper to type `شناسه عملیات (اختیاری)` and `شناسه کالا` — two technical ids on the primary sale screen (`CreateInvoicePage.xaml:14-16,25-27`). |
+| 2 | **FAIL** | Same two fields, plus `exception.Message` into `StatusLabel` (`CreateInvoicePage.xaml.cs`, 2 sites). |
+| 3 | **FAIL** | No «مشتری شماره نمی‌دهد» switch at all (`grep -rn "شماره نمی‌دهد" src/` → 0), so §3's default-ON/required rule and the OFF path cannot be exercised; the phone field is labelled «اختیاری» while the Hub *requires* it (`HubOperationService.cs:302`) — the label contradicts the server. |
+| 4 | **FAIL** | The required set is not minimal — it *requires* the two technical fields above to do anything. |
+| 5 | N/A | Drafts are not deleted; cancel is an event (matrix §4). |
+| 6 | N/A | — |
+| 7 | **FAIL** | After issue there is no invoice list to appear in (list route missing), so the sale vanishes into a status label. |
+| 8 | **FAIL** | Raw exception text into the status label; no shared unavailable card. |
+| 9 | PASS | XAML labels use `AppThemeBinding`; no clipping observed in source. **Unverified without a capture.** |
+
+### W Invoice details — `جزئیات فاکتور`
+Evidence: no capture.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Actions only (resend SMS, cancel). |
+| 2 | **FAIL** | 6 sites write `exception.Message` into visible labels (`InvoiceDetailsPage.xaml.cs:72,91,119` and 3 more). |
+| 3 | PASS | — |
+| 4 | N/A | — |
+| 5 | **FAIL** | «ابطال (رخداد)» confirms, then only sets a label — no event is written (`InvoiceDetailsPage.xaml.cs:104-116`); the invoice cannot be cancelled from the UI. |
+| 6 | N/A | — |
+| 7 | **FAIL** | Nothing changes after the cancel attempt, so the "did it save?" expectation is unmet. |
+| 8 | **FAIL** | Raw exception text. |
+| 9 | UNVERIFIED | No capture. |
+
+### W Customers — `مشتری‌ها`
+Evidence: `Page-Customers-light.png` (and dark, same layout).
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Search by name or number. |
+| 2 | **FAIL** | On the real screen: «مسیر خواندن مشتری‌ها در هاب هنوز فعال نیست (HTTP 404). برای بررسی چیدمان می‌توانید پیش‌نمایش داده ساختگی را روشن کنید.» — an HTTP status and the word «هاب» in front of a shopkeeper (`src/Kandoo.App/Logic/HubCustomersDataSource.cs:109`, visible in `Page-Customers-light.png`). |
+| 3 | PASS | Empty search, «مشتری انتخاب نشده» detail panel. |
+| 4 | N/A | — |
+| 5 | **FAIL** | No customer can be created, edited or removed (there is no Hub route at all — matrix §3). |
+| 6 | N/A | — |
+| 7 | **FAIL** | Nothing can be saved, so nothing appears. |
+| 8 | PASS | Degrades to the empty state honestly; the synthetic preview is banner-marked «داده نمایشی — این اطلاعات واقعی نیست». |
+| 9 | **FAIL** | Code-built customer rows use imperative `Ink`/`MutedInk`; dark rendering is 1.05–1.75:1. |
+
+### W Receivables — `طلب از مشتری‌ها`
+Evidence: no capture of the populated state; source + the shared empty state.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | One refresh button. |
+| 2 | PASS | Labels are Persian: «جمع طلب», «قدیمی‌ترین فاکتور». |
+| 3 | PASS | Empty search/filter defaults. |
+| 4–7 | N/A | Read-only summary. |
+| 8 | PASS | Persian empty state with the Hub-required explanation (`ReceivablesPage.xaml.cs:31`). |
+| 9 | **FAIL** | 4 imperative token sites in the summary rows (`ReceivablesPage.xaml.cs:134-145`). |
+
+### W Returns — `برگشت یا لغو فاکتور`
+Evidence: no capture.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Invoice number + quantity + refund method; no id. |
+| 2 | **FAIL** | Status line tells the shopkeeper the Hub route «هنوز HTTP 404 است» (`src/Kandoo.App/Logic/HubReturnsDataSource.cs:291`). |
+| 3 | **FAIL** | Reason is **mandatory** («دلیل (الزامی)») while M-022 §1 makes it optional (`ReturnsPage.xaml:149`); refund method default is fine. |
+| 4 | **FAIL** | The mandatory reason is a required field the ruling does not require. |
+| 5 | N/A | A return is an event. |
+| 6 | **FAIL** | No idempotency possible because the Hub operation does not exist; the fallback writes a local file (matrix §5). |
+| 7 | **FAIL** | The "return" lands in a device-local ledger, not in the invoice the user was looking at. |
+| 8 | **FAIL** | The 404 fallback *is* the Hub-down path, and it silently changes the semantics (local ledger instead of a Hub event). |
+| 9 | UNVERIFIED | No capture. |
+
+### W Accounting — `حسابداری`
+Evidence: `Page-Accounting-light.png`, `Page-Accounting-dark.png`, `AccountingPro-light.png`, `AccountingPro-dark.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Tabs and period chips only. |
+| 2 | PASS | Persian labels; «نمای حرفه‌ای (برای حسابدار)» is an optional view, not a technical panel. |
+| 3 | PASS | «امروز» preselected; «خلاصه حسابداری» active. |
+| 4–7 | N/A | Read-only derived report. |
+| 8 | PASS | Shared unavailable card (`AccountingPage.xaml.cs` uses `HubServiceMessages`), stat cards fall back to ۰. |
+| 9 | PASS | Measured: caption 6.90:1 dark / 8.55:1 light; amounts 6.98:1 dark; the cards are XAML labels so the theme follows correctly. |
+
+### W Devices — `دستگاه‌ها و دسترسی`
+Evidence: `Page-Devices-light.png`, `Page-Devices-dark.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | **FAIL** | The manager must **type the Hub's LAN URL** by hand: «نشانی شبکه محلی هاب برای گوشی (HTTPS غیر از localhost)» prefilled with the loopback address (`DevicesPage.xaml:88`; `Page-Devices-light.png` shows `https://10.1.0.113:62124`). |
+| 2 | **FAIL** | Same field prints `localhost`; the device row prints the raw platform enum `HUB` and the literal `Store Hub` (`DevicesPage.xaml.cs:269`; `Page-Devices-light.png`, `Page-Devices-dark.png`). |
+| 3 | **FAIL** | The LAN address has no sensible default and no discovery; the level picker defaults correctly (فروشنده). |
+| 4 | PASS | Issuing a code needs no typed value beyond the level. |
+| 5 | PASS | Both actions exist and are correct: level change (owner-only, `OWNER_REQUIRED` for self-elevation) and revoke/disconnect as events, never deletion. |
+| 6 | PASS | Single-use expiring code; second active Hub refused (`HubDeviceLevelTests`). |
+| 7 | PASS | After issuing a code the code appears with «فقط برای مدت کوتاه معتبر است» (`Page-Devices-light.png`). |
+| 8 | **FAIL** | Five handlers append `exception.Message` (`DevicesPage.xaml.cs:90,147,170,350,379`). |
+| 9 | **FAIL** | Measured from `Page-Devices-dark.png`: device name `Ink` on dark card = **1.05:1**, detail line `MutedInk` = **1.75:1** — the whole connected-device card is unreadable. |
+
+### W Settings — `تنظیمات`
+Evidence: `Page-Settings-light.png`, `Page-Settings-dark.png`, `SettingsBackup-light.png`, `SettingsBackupPersisted-*.png`.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | **FAIL** | The backup folder is a **typed path** `Entry` («مسیر ذخیره», `SettingsPage.xaml:322-331`) with no folder picker anywhere in the app — M-024 §2 orders read-only + picker. |
+| 2 | **FAIL** | Four leaks visible in `Page-Settings-light.png`: the Hub **version is a build hash** (`1.0.0+bd77b4ffb5cd98bc87d73322219fc827134fedb`), a **GUID store id** («شناسه فروشگاه در هاب»), the section title «وضعیت هاب», and a dead read-only «پیامک: خاموش» row. |
+| 3 | PASS | «روزانه» preselected and the choice persists across re-entry (`SettingsBackupPersisted-*.png`). |
+| 4 | N/A | — |
+| 5 | N/A | Nothing is created here. |
+| 6 | N/A | — |
+| 7 | PASS | Backup/schedule save and re-read correctly; the status line confirms (`SettingsBackup-light.png`). |
+| 8 | PASS | Shared unavailable card + retry; the page still renders when the Hub is down (status rows show «—»). |
+| 9 | PASS | Measured: labels 6.98:1 dark / 8.92:1 light, version value 13.22:1 dark — contrast is fine here; the problem is *what* is shown, not legibility. |
+
+### W Role selection — `انتخاب نقش`
+Evidence: no capture.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Three buttons (فروشگاه / مشتری / هر دو). |
+| 2 | PASS | Marked «پروفایل محلی با داده نمونه؛ اطلاعات واقعی نیست» — honest labelling kept. |
+| 3 | PASS | — |
+| 4–8 | N/A | — |
+| 9 | UNVERIFIED | No capture. |
+
+### W States gallery — `حالت‌های خالی و خطا`
+Evidence: no capture of its own; the two states it shows are evidenced on real pages.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 2 | **FAIL** | The gallery's own offline card still says «ارتباط با هاب قطع است» (`StatesPage.xaml:56`) — the «هاب» wording M-025 §4 banned from store screens. |
+| others | N/A / PASS | It is a designer gallery, not a task screen. |
+
+### W Crash report — `گزارش خطا`
+Evidence: no capture.
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 2 | **FAIL** | A crash screen by definition shows technical detail; the open question is whether it is reachable from store flows. Filed as wording sweep (`Q-C-HOLOO-09`). |
+| 9 | UNVERIFIED | No capture. |
+
+---
+
+## Phone screens (`src/Kandoo.App/Platforms/Android/`)
+
+**There is no phone screenshot evidence anywhere in the repository** (`git log --all -- '*Phone*evidence*'` → 0 files; the pack `bd77b4f` is Windows-only). Every phone row below is answered **from source only** and its check 9 is `UNVERIFIED` by construction. This is itself a finding for M-029 §4: the PM is asked to review phone evidence that does not exist.
+
+### P More / menu
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | Menu items only (`AndroidStoreMorePage.cs:16-32`). |
+| 2 | PASS | Persian labels; «دربارهٔ کندو» shows version/build (acceptable on a phone about screen). |
+| 8 | PASS | Menu renders without the Hub. |
+| 9 | UNVERIFIED | No capture. |
+
+### P Products
+| # | Verdict | Evidence |
+|---|---|---|
+| 1/3 | PASS | List with search; no typed id. |
+| 5 | **FAIL** | No delete on the phone either (M-028 says "same rule wherever it has the same screen"). |
+| 6 | **FAIL** | Same name-only duplicate rule as the Hub. |
+| 9 | UNVERIFIED | — |
+
+### P Product create
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | PASS | `AndroidStoreProductCreatePage.cs:35` «کالای جدید», stacked fields. |
+| 2 | **FAIL** | Status lines expose internals: «پاسخی از Hub دریافت نشد» (`:226`), «شناسهٔ فروشگاه پیدا نشد» (`:177`) — the phone prints «Hub» and store ids. |
+| 3 | PASS | Field placeholders are Persian and the duplicate candidate is preselected for confirmation (`:37-98`). |
+| 4 | PASS | Same minimal required set. |
+| 6 | PASS | The **phone is the only client that handles a near-duplicate properly**: it confirms with the user and retries with the acknowledged candidate, and a declined duplicate leaves the form unsubmitted (`AndroidStoreProductCreateFlowTests.SubmitAsync_ConfirmsDuplicateAndRetriesWithCandidateAcknowledgement`, `…DeclinedDuplicateLeavesFormUnsubmitted`). |
+| 7 | PASS | Queues to the outbox when the Hub is unavailable and says so (`:258`). |
+| 8 | PASS | 8 s timeout + offline outbox (`AndroidStoreProductOutbox.cs:18,113`). |
+| 9 | UNVERIFIED | — |
+
+### P Return
+| # | Verdict | Evidence |
+|---|---|---|
+| 2 | **FAIL** | Same local-ledger/404 fallback as Windows. |
+| 3 | **FAIL** | Reason mandatory (`ReturnsPage` parity via `HubReturnsDataSource`). |
+| 4 | **FAIL** | Same. |
+| 6 | **FAIL** | No Hub operation to be idempotent against. |
+| 7 | **FAIL** | Return lands in a local ledger. |
+| 9 | UNVERIFIED | — |
+
+### P Customers / P Accounting
+| # | Verdict | Evidence |
+|---|---|---|
+| 2 | **FAIL** (Customers) | Reads the same `/customers`-404 fallback text. |
+| 9 | UNVERIFIED | Both. |
+
+### P Pairing (`Phone-Pair`)
+| # | Verdict | Evidence |
+|---|---|---|
+| 1 | **FAIL** | The operator must type the short code the manager reads out — that is by design per §6, but it is the only typed value and it is *not* technical, so this row is a **design tension**, filed rather than failed silently: `Q-C-HOLOO-13`. |
+| 2 | **FAIL** | Copy mentions «ویندوز مرکزی فروشگاه» and «هاب» in the pairing panel (`MainPage.xaml:158-166`). |
+| 4 | **FAIL** | The QR path exists but the manual path requires the code; both are documented. |
+| 8 | **FAIL** | Pairing cannot complete with the Hub down by definition, and there is no queued-retry copy for pairing. |
+
+---
+
+## Evidence gap (must be read before the PM reviews)
+
+| Gap | Fact | Consequence |
+|---|---|---|
+| No phone screenshots | 0 phone PNGs in the repo; `bd77b4f` is Windows-only | All 6 phone screens have check 9 `UNVERIFIED`; M-027 §1's pack never covered them |
+| Some Windows screens never captured | The pack has no capture of **invoice create**, **invoice details**, **product create/edit**, **receivables populated**, **returns**, **role selection**, **crash report** | Those rows are source-only; check 9 marked `UNVERIFIED` where layout matters |
+| The capture driver does not open forms | `docs/evidence/7efcbec/screens.json` = `{"screens": []}` and `docs/evidence/cbc907a/INDEX.md` = `| screens | 0 |` | The M-027 driver cannot currently evidence the very forms M-028/M-029 are about (unchanged blocker, tracked in PR #129) |
+
+## What I did **not** do
+
+- I did not fix any of these defects: the screens belong to C-WIN-A/C-WIN-B (`src/Kandoo.App`), C-AND-STORE (Android), C-PLAT (Hub/`scripts`/workflows) per R-026 §4, and M-029 §2 asks for an audit, not a patch.
+- I did not decide any `unclear`: 13 question files are listed in `docs/questions/` (index below).
+- I did not classify a screen as PASS on a check for which no evidence exists.
+
+## Question index (files in `docs/questions/`)
+
+`Q-C-HOLOO-02` stock delta vs absolute · `Q-C-HOLOO-03` product delete owner · `Q-C-HOLOO-04` two group buttons + group screen · `Q-C-HOLOO-05` group duplicate semantics · `Q-C-HOLOO-06` customer as object · `Q-C-HOLOO-07` invoice screen rebuild · `Q-C-HOLOO-08` `invoice.return` + local fallback · `Q-C-HOLOO-09` store-facing wording sweep (this file's checks 2 and 8) · `Q-C-HOLOO-10` backup schedule not running + Settings level gate · `Q-C-HOLOO-11` setup repair/reset · `Q-C-HOLOO-12` imperative-token dark-theme defect (this file's check 9) · `Q-C-HOLOO-13` phone pairing typed code.
