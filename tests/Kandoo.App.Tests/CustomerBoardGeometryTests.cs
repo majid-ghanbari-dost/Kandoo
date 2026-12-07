@@ -23,7 +23,9 @@ public sealed class CustomerBoardGeometryTests
     [Fact]
     public void Customer_Detail_Board_Geometry_Matches_Its_Board()
     {
-        var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/CustomerInvoiceDetailPage.xaml"));
+        // Normalize line endings: the Windows checkout may materialize CRLF, and the
+        // two-attribute pins below span lines.
+        var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/CustomerInvoiceDetailPage.xaml")).Replace("\r\n", "\n");
 
         // `.c` cards (facts + items + gaps): radius 12, never 16.
         Assert.Equal(3, Count(xaml, "CornerRadius=\"12\""));
