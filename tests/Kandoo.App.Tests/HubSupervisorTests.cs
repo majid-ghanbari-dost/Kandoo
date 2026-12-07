@@ -459,9 +459,9 @@ public sealed class HubStartupWiringTests
     {
         var wizard = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/SetupWizardPage.xaml.cs"), Encoding.UTF8);
 
-        // The wizard delegates both port selection and health waits to the process-wide
-        // supervisor; it must not choose a private ephemeral port of its own.
-        Assert.Contains("HubSupervisor.Shared", wizard, StringComparison.Ordinal);
+        // The wizard delegates fixed-port selection and health waits to a supervisor;
+        // its own supervisor instance is not the process-wide shared instance.
+        Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
         Assert.Contains("supervisor.EnsureStarted(", wizard, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
