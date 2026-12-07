@@ -66,6 +66,23 @@
 - [x] Stage-2 evidence: run 47829480162 → docs/evidence/cd7905c/ (manifest_matches_artifact=True),
       full dark+light index incl. SidebarHeader/Home/Back/SetupStep2/3 crops.
 
+### Round 10 addendum — dispatch round 2 (14:20Z): lane reassignment + #118 review
+- [x] #128 owner-gate verification: head 1789c73 = docs/evidence-only over green code head
+      cd7905c (zero code delta — CI 23✓/1 main-gated skip carries); PR CLEAN/MERGEABLE; body
+      refreshed with the verification statement for the #128 → #129 approval order.
+- [x] Lane reassignment absorbed (decisions 108/109): M-031 §1–§2 + M-030 §4 moved to #118
+      (C-WIN-B) AFTER this branch's 10:00Z-round implementations landed. No re-implementation of
+      #118's work; overlap disclosed in the #128 body with merge guidance.
+- [x] #118 reviewed against rulings/boards (comment 7488959333): M-031 §1 back control
+      COMPLIANT (tab shape, «← بازگشت» arrow-left, container-left corner, hidden on Home,
+      «Home → section» stack discipline, Esc/Alt+Left/mouse-back, 13.52:1 light / 10.89:1 dark);
+      M-030 §4 container widths COMPLIANT (960 forms/Home, 1180 lists, 40 px clearance) with TWO
+      Home gaps — no BoardCard groups, empty pending state lacks the logo + one-short-line form.
+      #118's back→Home-on-sections navigation is the M-031 §2-correct model (this branch's
+      §1 control followed the replaced M-030 §3 visibility).
+- [x] PO question filed: docs/questions/Q-M031-BACK-TAB-DARK-FILL.md — "cream fill" in M-031 §1:
+      fixed-cream-both-themes (#128) vs theme-aware dark-wax (#118); both pass 4.5:1.
+
 ### Queued (design system, after #118/#121 settle to avoid mid-flight conflicts)
 - [ ] Unify the two dark ladders: customer screens use `UiThemePalette.Dark` (#1C140B/#261B10/…)
       while the store shell uses the Dark* DesignTokens (#1F1710/#2A221C/…). Close but not
