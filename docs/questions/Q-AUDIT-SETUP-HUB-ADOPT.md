@@ -74,3 +74,22 @@ myself is **whose work this is**, because it sits on both sides of R-026 §4's l
   and names an application error, not a timeout.
 - I did **not** revert or weaken the gate to make the job green. The gate failing here is the gate
   working.
+
+---
+
+## Postscript: the pack committed itself, and it is honest
+
+The pipeline committed the pack for `4d27942` to this branch as `f8b7b98` — `docs/evidence/4d27942/`
+— with **`screens | 0`** and **gate `FAIL`** (`empty-pack`: *"no screens in the pack — nothing was
+captured, so nothing was checked"*). Two things worth recording:
+
+1. **This is the design working, not a second bug.** The gate refuses to report a pass over frames
+   that do not exist, and the committed `INDEX.md`/`audit.json` say so in machine-readable form.
+   The `contrast`/`glyphs`/`clipped`/`inverted`/`technical` rows all read `0 failures` — because
+   they measured nothing. Anyone reading that table without reading `screens | 0` would draw the
+   opposite conclusion, so the empty-pack finding is what makes it safe.
+2. **The audit documents in this PR are unaffected.** My matrix and checklist cite
+   `docs/evidence/bd77b4f/` (70 files, on `main`) and `path:line` evidence — not this pack. Nothing
+   in M-029 §1/§2 depends on step 17 succeeding. The pack is what would let the *checklist's*
+   `UNVERIFIED` cells become PASS/FAIL; until the Hub adopt issue above is fixed, they stay
+   `UNVERIFIED`, which is the honest state and already how they are marked.
