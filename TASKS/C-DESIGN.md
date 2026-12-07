@@ -12,7 +12,7 @@
 - [x] Created TASKS/C-DESIGN.md
 
 ## Current Status
-- **Branch:** arena/ae34a30a-kandoo (round 9 — M-026 §2 + M-028 §1) — PR #128
+- **Branch:** arena/ae34a30a-kandoo (round 10 — M-030 §2/§4 + M-031 §1) — PR #128
 - **Base Commit:** 872a4fde1e1be75d2c3d37114b7c5174b8f12b64 (main)
 - **Status:** active
 
@@ -42,6 +42,29 @@
 - [x] Stage-2 evidence run for the M-028 §1 head `0dd88cb` (run 47773740427, SUCCESS):
       `docs/evidence/0dd88cb/SidebarHeader-{light,dark}.png` in the screenshot index
       (manifest.json captions), honey pixel-verified at 8.61% in both themes; PR #128 body updated.
+
+### Round 10 — Mission 5: M-030 §2/§4 + M-031 §1 (PR #128, head cd7905c, CI 23✓/1 skip, CLEAN)
+- [x] M-030 §2 stepper/tab labels both themes: active = primary text; done + upcoming = secondary
+      ramp (MutedDeep #5A4630 light 8.43:1 / DarkMutedDeep #CDBC9F dark 9.50:1, both ≥ 4.5:1),
+      applied to wizard captions + StepCaptionStyle token + every nav/tab label pair (rail
+      NavLabelStyle; customer board nav — its #8C7B5E gray at 4.11:1 superseded by M-030 §2 over
+      M-016). Gate: Stepper_Caption_Pairs_Meet_M030_2_In_Both_Themes. Evidence: SetupStep2-{t}.png.
+- [x] M-030 §4 centred container: StoreSidebarHelper.ApplyContentContainer centres every rail
+      page's content — 960 px forms/Home, 1180 px lists/tables, ≥ 40 px clear of sidebar/window
+      edge, shrinks in narrow windows. Home = «فاکتورهای منتظر تأیید» + «عملیات سریع» BoardCard
+      cards; empty pending state = logo + one short line. Gates: ContentContainer_M030_…,
+      HomePage_M030_…. Evidence: Home-{t}.png, MainMin/BelowMin/Max-{t}.png.
+- [x] M-031 §1 back control (replaces M-030 §3): tab-shaped button inside the frame — cream fill,
+      ink «بازگشت ←» 15.44:1, 40 px — at the container-left corner of the title row (last column of
+      the RTL header grid; toggles one step in), hidden on Home/sections; KandooTopBar integration
+      descends into ScrollView content so every store page picks it up; shared for page owners.
+      Gate: BackTab_M031_IsCreamTabAtLeftCornerOfTitleRow. Evidence: Back-{t}.png.
+- [x] Merge origin/main e3a6ff9 (b1d2bf4): main's own convergent fixes win on overlap (dark
+      review-badge ink #2B1D0E 7.51:1, customer local-style shadowing, ProductIdentity Arabic-kaf
+      fixture). Pin repair: HubStartupWiringTests accepts the proof-carrying
+      EnsureStartedWithCurrentProof( (474d669) — same shared fixed-port policy.
+- [x] Stage-2 evidence: run 47829480162 → docs/evidence/cd7905c/ (manifest_matches_artifact=True),
+      full dark+light index incl. SidebarHeader/Home/Back/SetupStep2/3 crops.
 
 ### Queued (design system, after #118/#121 settle to avoid mid-flight conflicts)
 - [ ] Unify the two dark ladders: customer screens use `UiThemePalette.Dark` (#1C140B/#261B10/…)
