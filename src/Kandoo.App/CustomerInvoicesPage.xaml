@@ -9,19 +9,10 @@
              Title="فاکتورهای من"
              BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
-        <Style x:Key="WhiteCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="Stroke" Value="Transparent" />
-        </Style>
-        <Style x:Key="BoardInputStyle" TargetType="Entry">
-            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
-            <Setter Property="PlaceholderColor" Value="{DynamicResource CS.Text}" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="HeightRequest" Value="48" />
-        </Style>
+        <!-- WhiteCardStyle/BoardInputStyle come from the shared DesignTokens ladder
+             (SharedControlStyleTests: never re-declare a shared key locally). Light is
+             board-identical; dark consumes the ladder's input/card tokens (one ladder,
+             C-HOLOO review ruling). Card corner radii stay per-instance from the board. -->
         <Style x:Key="StoreHeaderStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
@@ -74,7 +65,7 @@
         </Grid>
 
         <!-- Body -->
-        <ScrollView Grid.Row="1">
+        <ScrollView x:Name="InvoicesScroll" Grid.Row="1">
             <VerticalStackLayout Padding="16,6,16,16" Spacing="12">
                 <!-- Customer-New-Banner -->
                 <Border x:Name="NewInvoiceBanner"

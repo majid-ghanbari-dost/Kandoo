@@ -9,11 +9,8 @@
              Title="فاکتور"
              BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
-        <Style x:Key="WhiteCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="Stroke" Value="Transparent" />
-        </Style>
+        <!-- WhiteCardStyle comes from the shared DesignTokens ladder (never re-declared
+             locally); the board's per-card corner radii are set per instance. -->
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="14" />
@@ -24,11 +21,9 @@
             <Setter Property="FontSize" Value="15" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
-        <Style x:Key="SectionTitleStyle" TargetType="Label">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
-        </Style>
+        <!-- Section titles use the shared SectionTitleStyle; the customer board draws card
+             headings at the inherited 16px (only «قابل پرداخت» is 18px), so each usage pins
+             FontSize=16 per M-016 (board wins) instead of the shared 20px section scale. -->
         <Style x:Key="BoardButtonCreamStyle" TargetType="Button">
             <!-- Board «cream» button: wax fill + ink text in BOTH themes (main's shared
                  tokens — the board draws it cream; one ladder, no dark inversion). -->
@@ -158,7 +153,7 @@
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="8">
-                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" TextColor="{DynamicResource CS.Review}" />
+                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" FontSize="16" TextColor="{DynamicResource CS.Review}" />
                         <VerticalStackLayout x:Name="GapsList" Spacing="6" />
                     </VerticalStackLayout>
                 </Border>

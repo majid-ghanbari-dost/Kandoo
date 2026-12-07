@@ -18,7 +18,6 @@ public static class HubRuntime
 {
     private static readonly object Gate = new();
     private static Timer? _watchdog;
-    private static bool _started;
 
     /// <summary>How often the watchdog re-checks the Hub while the app is open.</summary>
     public static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(5);
@@ -46,11 +45,6 @@ public static class HubRuntime
         if (!OperatingSystem.IsWindows())
         {
             return null;
-        }
-
-        lock (Gate)
-        {
-            _started = true;
         }
 
         try

@@ -4,6 +4,8 @@
 
 **Companion document**: `docs/audits/lifecycle-matrix.md` (the object-life view, same evidence base). This file is the *per-screen* view.
 
+**Shared-file convention (reconciled 2026-11-27)**: `main` also carries a per-lane checklist, opened by C-AND-CUST for the customer phone screens, with the rule "each lane appends its own screens to this file". Rather than let two versions of this path diverge, this document keeps its **Windows + store-phone** rows and now carries the **customer phone** rows from that checklist **verbatim, with their authorship intact**. The lane that owns a screen owns its rows; C-HOLOO edits the store-side rows and does not re-score the customer rows from a different evidence base.
+
 **The nine checks** (M-029 §2, verbatim order; each row is labelled with its number):
 
 | # | Check |
@@ -306,6 +308,114 @@ Evidence: no capture. These three pages are reachable **on Windows** from the st
 
 ---
 
+## Customer phone screens (C-AND-CUST) — carried verbatim from `main`
+
+> **Authorship note.** The rows below are **not mine and I did not re-verify them**. They were written by C-AND-CUST on `main` in the same file path, against the
+> `kandoo-customer-screens-c-and-cust` artifact rather than `docs/evidence/bd77b4f/`, and they are reproduced here unchanged so the single-file convention survives the merge.
+> Their evidence base differs from mine: those frames are **CI artifacts produced on every run** (`scripts/Capture-CustomerScreens.ps1`) and are **not committed to the repository** —
+> I confirmed `git ls-tree -r origin/main` holds **0** `CustomerOtp-*` / `CustomerInvoices-*` / `CustomerInvoiceDetail-*` PNGs. So their rows are evidenced *by artifact name*, mine below are
+> evidenced *by committed file*. Both are legitimate; they are not interchangeable, and this document says which is which.
+
+---
+
+## Customer phone screens (C-AND-CUST)
+
+Note: the customer screens speak to the PHP Cloud customer API (P-31), not to the local Hub;
+question 8 is answered against that dependency. Row order follows the boards
+(`docs/design/Customer-*.dc.html`). "Cloud-down copy" below is the exact status line the
+screen shows.
+
+### 1. Customer-Login-v2 — OTP login (`CustomerOtp-light.png`, `CustomerOtp-dark.png`)
+
+| # | Answer | Evidence |
+|---|---|---|
+| 1 | Yes — a mobile number and a 6-digit SMS code, both plain user values; nothing technical is typed. (The LAN-URL editor is demo tooling behind a double-tap on the role chip, documented in Q-C97-02; it is not part of the login task.) | `CustomerOtp-light.png` |
+| 2 | Nothing technical visible: Persian copy only; no ports/ids/tokens/paths/English/"Hub". The footer explains the SMS rule in user language. | `CustomerOtp-dark.png` |
+| 3 | No saved values apply to a login form; the device is remembered as a session (backlog item 2) and a logged-in device skips the form entirely. | `CustomerOtp-light.png` |
+| 4 | Minimal: one field first (mobile), the code field only matters after «ارسال کد». | `CustomerOtp-light.png` |
+| 5 | n/a — no object is created here (login only). | — |
+| 6 | n/a — no duplicates to clash. | — |
+| 7 | Yes — after a successful login the form returns to its parent, «فاکتورهای من», which reloads (M-031 §2 parent-based return, this session). | `CustomerInvoices-light.png` |
+| 8 | Cloud slow/down: «در حال حاضر ارتباط با سرور ممکن نیست.» (no crash, retryable by tapping «ارسال کد»/«ورود» again); three wrong codes lead to the designed Customer-Locked state. | `CustomerOtp-locked-dark.png` |
+| 9 | Pinned by `CustomerInvoiceDarkModeTests` (all text/token pairs ≥ 4.5:1 in dark, board-verbatim in light) + both-theme captures; no clipping observed at the board width. | `CustomerOtp-light.png`, `CustomerOtp-dark.png` |
+
+### 2. Customer-Locked — locked login state (`CustomerOtp-locked-light.png`, `CustomerOtp-locked-dark.png`)
+
+| # | Answer | Evidence |
+|---|---|---|
+| 1 | Yes — the task is to contact support; the button opens Telegram and the page asks for the phone number in the message, all plain user language. | `CustomerOtp-locked-light.png` |
+| 2 | Nothing technical visible; the wording is the board's Customer-Locked copy verbatim. | `CustomerOtp-locked-dark.png` |
+| 3–7 | n/a — state screen, no form, no object. | — |
+| 8 | The support link failing falls back to «آدرس پشتیبانی هنوز در پیکربندی محلی ثبت نشده است.» (honest, no crash). | `CustomerOtp-locked-light.png` |
+| 9 | Same theme-token pins as the login form; both-theme captures show the locked card fully within the frame. | `CustomerOtp-locked-light.png`, `CustomerOtp-locked-dark.png` |
+
+### 3. Customer-Invoices-v2 — «فاکتورهای من» home, with data (`CustomerInvoices-light.png`, `CustomerInvoices-dark.png`)
+
+| # | Answer | Evidence |
+|---|---|---|
+| 1 | Yes — browse and search invoices by Persian text; cards show user values only (display number, date, amount in تومان, plain badges). | `CustomerInvoices-light.png` |
+| 2 | Nothing technical visible: no ids/tokens/paths/English/"Hub"; store sections carry store names. | `CustomerInvoices-dark.png` |
+| 3 | Sensible default: all stores, no search filter; the remembered session lands straight on the list; opening an invoice marks it seen («جدید» badge clears). | `CustomerInvoices-light.png` |
+| 4 | n/a — no required input; the search field is optional. | — |
+| 5 | n/a on the customer side — invoices are issued by the store; the customer list is read-only by design. | — |
+| 6 | n/a — the customer cannot create objects here. | — |
+| 7 | Yes — after login the list appears immediately (its own screen); returning from the detail restores search text, the selected row highlight and scroll position (M-031 §2, this session). | `CustomerInvoices-light.png` |
+| 8 | Cloud slow/down: «در حال حاضر ارتباط با سرور ممکن نیست.» as the status line with the screen intact; expired session routes to the login board (designed surface, Q-C97-02). | `CustomerInvoices-dark.png` |
+| 9 | Theme-token pins (see question 9 of screen 1) + both-theme captures; long store names truncate without clipping the badges. | `CustomerInvoices-light.png`, `CustomerInvoices-dark.png` |
+
+### 4. Customer-New-Banner — new-invoice banner state (`CustomerInvoices-banner-light.png`, `CustomerInvoices-banner-dark.png`)
+
+| # | Answer | Evidence |
+|---|---|---|
+| 1 | Yes — the banner opens the new invoice's detail with one tap; it names the store («فاکتور جدید» + « از …»). | `CustomerInvoices-banner-light.png` |
+| 2 | Nothing technical visible. | `CustomerInvoices-banner-dark.png` |
+| 3–6 | n/a — banner over the list, no form/object. | — |
+| 7 | The banner's target (invoice detail) opens where the tap leads; the tapped row keeps its selected highlight on return. | `CustomerInvoices-banner-light.png` |
+| 8 | Same as screen 3 (banner is part of the list state). | `CustomerInvoices-dark.png` |
+| 9 | Honey banner + `CS.OnHoney` label pair pinned ≥ 4.5:1 in both themes (C-HOLOO review fix, `CustomerInvoiceDarkModeTests` canary) + both-theme captures. | `CustomerInvoices-banner-light.png`, `CustomerInvoices-banner-dark.png` |
+
+### 5. Customer-Empty — empty list state (`CustomerInvoices-empty-light.png`, `CustomerInvoices-empty-dark.png`)
+
+| # | Answer | Evidence |
+|---|---|---|
+| 1 | Yes — the state explains itself («هنوز فاکتوری ندارید») with the brand mark; nothing to do but understand. | `CustomerInvoices-empty-light.png` |
+| 2 | Nothing technical visible. | `CustomerInvoices-empty-dark.png` |
+| 3–7 | n/a — empty state, no form/object. | — |
+| 8 | The empty state is only shown after a successful load (an unreachable server shows the error copy instead — never a false "empty"). | `CustomerInvoices-empty-light.png` |
+| 9 | Theme-token pins + both-theme captures. | `CustomerInvoices-empty-light.png`, `CustomerInvoices-empty-dark.png` |
+
+### 6. Customer-Invoice-Detail — invoice detail sub-page (`CustomerInvoiceDetail-light.png`, `CustomerInvoiceDetail-dark.png`)
+
+| # | Answer | Evidence |
+|---|---|---|
+| 1 | Yes — read the invoice, its items and payments, and tap «تماس» to call the store; every value is a user value (dates, تومان amounts, product names). | `CustomerInvoiceDetail-light.png` |
+| 2 | Nothing technical visible; missing data is shown as friendly gap notices («نام مشتری ثبت نشده» style), never raw ids/JSON. When no store phone is recorded the page says so instead of inventing one. | `CustomerInvoiceDetail-dark.png` |
+| 3 | n/a — read-only detail. | — |
+| 4 | n/a — no input. | — |
+| 5 | n/a — no object created/edited (returns/cancels are store-side). | — |
+| 6 | n/a. | — |
+| 7 | n/a (no save); back returns to the page that opened it, with its state restored (M-031 §2, this session). | `CustomerInvoices-light.png` |
+| 8 | Cloud slow/down: the page shows the honest status line («در حال حاضر ارتباط با سرور ممکن نیست.») with previous content or empty state — no crash; the «اقلام» marker state is the loaded frame. | `CustomerInvoiceDetail-dark.png` |
+| 9 | GapsTitle/review pair ≥ 4.5:1 large-text pins (dark = shared DesignTokens ladder) + both-theme captures. | `CustomerInvoiceDetail-light.png`, `CustomerInvoiceDetail-dark.png` |
+
+---
+
+### Findings and follow-ups (honest, current as of this change)
+
+- M-031 §2 phone half (parent-based back, back-on-Home leaves the app, unsaved-changes prompt
+  on the login form) is implemented in this change and covered by
+  `CustomerBackNavigationTests`; its journey-level proof belongs to the M-029 §3 journey tests
+  (owner C-PLAT) once they reach the customer phone journeys.
+- Screenshots for the banner/empty/login/locked states are produced by the extended capture
+  plan (12 frames) on every CI run; the frames referenced above land in
+  `kandoo-customer-screens-c-and-cust` from the first run after this change. The two original
+  frames (`CustomerInvoices-*`, `CustomerInvoiceDetail-*`) already exist in the artifacts of
+  every earlier run.
+- Parked items from `docs/questions/Q-M028-PHONE.md` (soft delete, full-identity duplicate
+  key) stay parked on the C-PLAT Hub endpoints and are NOT part of these rows.
+
+---
+
 ## Phone screens (`src/Kandoo.App/Platforms/Android/`)
 
 **There is no phone screenshot evidence anywhere in the repository** (`git log --all -- '*Phone*evidence*'` → 0 files; the pack `bd77b4f` is Windows-only). Every phone row below is answered **from source only** and its check 9 is `UNVERIFIED` by construction. This is itself a finding for M-029 §4: the PM is asked to review phone evidence that does not exist.
@@ -382,7 +492,7 @@ Because of that last row, the totals above stay as they are: they measure the ni
 
 | Gap | Fact | Consequence |
 |---|---|---|
-| No phone screenshots | 0 phone PNGs in the repo; `bd77b4f` is Windows-only | All 6 phone screens have check 9 `UNVERIFIED`; M-027 §1's pack never covered them |
+| No **committed** phone screenshots | 0 phone PNGs in the repo; `bd77b4f` is Windows-only | All 6 **store** phone screens (P rows) have check 9 `UNVERIFIED`; M-027 §1's pack never covered them. **This does not apply to the customer phone screens**: C-AND-CUST captures those on every CI run into `kandoo-customer-screens-c-and-cust` (see the carried section above) — artifact evidence, not committed files. |
 | Some Windows screens never captured | The pack has no capture of **invoice create**, **invoice details**, **product create/edit**, **receivables populated**, **returns**, **role selection**, **crash report** | Those rows are source-only; check 9 marked `UNVERIFIED` where layout matters |
 | The capture driver does not open forms | `docs/evidence/7efcbec/screens.json` = `{"screens": []}` and `docs/evidence/cbc907a/INDEX.md` = `| screens | 0 |` | The M-027 driver cannot currently evidence the very forms M-028/M-029 are about (unchanged blocker, tracked in PR #129) |
 
