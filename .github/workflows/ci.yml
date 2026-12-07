@@ -669,6 +669,39 @@ jobs:
         shell: pwsh
         run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
 
+      # C-AND-CUST (dispatch 2026-12-01, issue #120): the customer invoice screens in LIGHT and
+      # DARK via the same UIA convention as Capture-SetupScreens.ps1 (PR #100). The app carries
+      # a CI-only placement hook (KANDOO_CAPTURE_SCREENS), so these screens can be reached
+      # deterministically - the first screens the M-017 evidence set can capture beyond the
+      # launch frame. PNGs are written at the file names board_manifest.py expects, so the
+      # upload below carries them into the all-screens evidence set as well.
+      - name: Capture customer invoice screens light+dark (C-AND-CUST)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Host '::notice::CUST_STEP_ENTERED wrapper running'
+          $errs = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $env:GITHUB_WORKSPACE 'scripts/Capture-CustomerScreens.ps1'),
+              [ref]$null, [ref]$errs)
+          if ($errs -and $errs.Count -gt 0) {
+              $errs | ForEach-Object { Write-Host "::error::PS_PARSE line $($_.Extent.StartLineNumber): $($_.Message)" }
+          } else {
+              Write-Host '::notice::PS_PARSE_OK no parse errors'
+          }
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts/Capture-CustomerScreens.ps1') -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload customer invoice screens (C-AND-CUST)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-customer-screens-c-and-cust
+          path: |
+            artifacts/customer-screens/*.png
+            artifacts/customer-screens/*-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Upload app design-evidence captures (M-017)
         if: always()
         uses: actions/upload-artifact@v4
@@ -691,6 +724,7 @@ jobs:
             artifacts/screens-manifest.json
           if-no-files-found: warn
           retention-days: 7
+
 
 
       # The installer stages this publish. It travels as an artifact instead of the installer

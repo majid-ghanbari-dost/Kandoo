@@ -16,6 +16,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
     private readonly Entry _purchasePriceEntry;
     private readonly Entry _stockEntry;
     private readonly Entry _tagEntry;
+    private readonly Entry _barcodeEntry;
     private readonly Picker _groupPicker;
     private readonly Picker _subGroupPicker;
     private readonly Label _statusLabel;
@@ -43,6 +44,11 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         _purchasePriceEntry = CreateEntry("اختیاری", Keyboard.Numeric);
         _stockEntry = CreateEntry("۰", Keyboard.Numeric);
         _tagEntry = CreateEntry("خودکار", Keyboard.Numeric);
+        // M-028 §4: barcode is a text field labelled for scanner-or-type entry; Enter
+        // completes the field and must NOT submit the form (the save button submits).
+        _barcodeEntry = CreateEntry("اختیاری", Keyboard.Default);
+        _barcodeEntry.ReturnType = ReturnType.Next;
+        _barcodeEntry.Completed += (_, _) => _barcodeEntry.Unfocus();
         _groupPicker = CreatePicker("انتخاب گروه");
         _subGroupPicker = CreatePicker("انتخاب زیرگروه");
         _groupPicker.Items.Add("بدون گروه");
@@ -89,7 +95,9 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                 CreateField("زیرگروه", _subGroupPicker),
                 typeAndColor,
                 saleAndPurchase,
-                stockAndTag
+                stockAndTag,
+                // M-028 §4 ruled label (scanner or typing), plain text field:
+                CreateField("بارکد (با بارکدخوان وارد کنید یا تایپ کنید)", _barcodeEntry)
             }
         };
         var card = new Border
@@ -108,6 +116,8 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             Spacing = 14,
             Children =
             {
+                // M-028 §1: brand logo in the phone app header (D-N, never redrawn).
+                AndroidStorePhoneChrome.CreateBrandLogo(),
                 new VerticalStackLayout
                 {
                     Spacing = 2,
@@ -186,14 +196,17 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
 
         var operationId = $"android-prod-create-{Guid.NewGuid():N}";
         var request = new ProductEditorCreateRequest(
-            Name: _nameEntry.Text!.Trim(),
+            // M-028 §3: identity fields normalise (trim, ي/ك→ی/ک, digits) before submit;
+            // price/qty/tag/barcode/groups are not identity — barcode stays verbatim.
+            Name: ProductIdentityNormalizer.Normalize(_nameEntry.Text),
             UnitPriceRials: unitPrice,
             InitialStockMillis: stockMillis,
-            Type: NullIfWhiteSpace(_typeEntry.Text),
-            Color: NullIfWhiteSpace(_colorEntry.Text),
+            Type: NullIfWhiteSpace(ProductIdentityNormalizer.Normalize(_typeEntry.Text)),
+            Color: NullIfWhiteSpace(ProductIdentityNormalizer.Normalize(_colorEntry.Text)),
             PurchasePriceRials: purchasePrice,
             ProductTagNumber: productTagNumber,
             GroupId: SelectedGroupId(),
+            Barcode: NullIfWhiteSpace(_barcodeEntry.Text?.Trim()),
             OperationId: operationId);
 
         _saveButton.IsEnabled = false;
@@ -210,11 +223,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             var outcome = await AndroidStoreProductCreateFlow.SubmitAsync(
                 request,
                 submittedRequest => source.CreateProductDetailedAsync(submittedRequest),
-                warning => DisplayAlert(
-                    "هشدار کالای مشابه",
-                    $"{warning.Message}\nآیا این کالا مجزا است و می‌خواهید با وجود تشابه ثبت شود؟",
-                    "بله، ثبت شود",
-                    "انصراف"));
+                warning => ConfirmDuplicateAsync(warning));
             if (outcome.DeclinedWarning is not null)
             {
                 _statusLabel.Text = outcome.DeclinedWarning.Message;
@@ -248,6 +257,27 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         {
             _saveButton.IsEnabled = true;
         }
+    }
+
+    /// <summary>
+    /// M-028 §3: a duplicate product shows «این کالا قبلاً ثبت شده» with an edit button.
+    /// «ویرایش» takes the operator to the catalog (the existing product) and cancels the
+    /// create; «ثبت به‌عنوان کالای جدید» acknowledges the warning and force-creates.
+    /// </summary>
+    private async Task<bool> ConfirmDuplicateAsync(ProductNearDuplicateException warning)
+    {
+        var edit = await DisplayAlert(
+            "این کالا قبلاً ثبت شده",
+            $"{warning.Message}\nبرای ویرایش کالای موجود «ویرایش» را بزنید؛ اگر کالا واقعاً مجزاست «ثبت به‌عنوان کالای جدید» را انتخاب کنید.",
+            "ویرایش",
+            "ثبت به‌عنوان کالای جدید");
+        if (edit)
+        {
+            await Navigation.PopAsync();
+            return false;
+        }
+
+        return true;
     }
 
     private async Task QueueAndReturnAsync(ProductEditorCreateRequest request)

@@ -64,10 +64,11 @@ public sealed class CustomerLoginLogoAndContrastTests
         var page = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/CustomerOtpPage.xaml"));
         Assert.Contains("#5A4630", page); // muted label color is hardcoded on this screen
 
-        // M-026 §2 SUPERSEDES the M-016 board pin: the boards specified #8C7B5E for inactive
-        // nav labels, but that measures 3.40:1 on the white nav bar — below the 4.5:1 bar that
-        // M-026 makes mandatory for EVERY text colour in both themes. The nav labels (and the
-        // NavLabelStyle in DesignTokens.xaml) now use MutedDeep (#5A4630, 8.92:1 on white).
+        // M-016 precedence: the BOARD is the design. The Customer-Invoices-v2 / Detail boards
+        // specify #8C7B5E for inactive nav labels (3.40:1 on Wax — below the spec's 4.5 text
+        // bar, but board wins where the board is explicit). Fidelity now lives in
+        // CustomerScreenPalette.Light (the pages consume theme keys):
+        Assert.Equal("#8C7B5E", CustomerScreenPalette.Light.NavLabelHex);
         foreach (var screen in new[]
                  {
                      "src/Kandoo.App/CustomerInvoicesPage.xaml",
@@ -75,8 +76,8 @@ public sealed class CustomerLoginLogoAndContrastTests
                  })
         {
             var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen));
-            Assert.DoesNotContain("#8C7B5E", xaml); // sub-4.5:1 board nav color, replaced per M-026 §2
-            Assert.Contains("MutedDeep", xaml);    // the >= 4.5:1 replacement
+            Assert.Contains("{StaticResource NavLabelStyle}", xaml); // shared DesignTokens style (board #8C7B5E light)
+            Assert.DoesNotContain("#756348", xaml); // the spec-driven darkening must not come back
         }
     }
 

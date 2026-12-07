@@ -11,6 +11,20 @@ internal enum AndroidStoreTab
 /// <summary>Phone-sized Persian RTL shell and bottom navigation for Android store screens.</summary>
 internal static class AndroidStorePhoneChrome
 {
+    /// <summary>
+    /// M-028 §1: the owner's golden-hexagon brand logo (assets/brand, do-not-modify,
+    /// D-N) in the phone app header. Same stable MauiImage id the desktop pages use
+    /// ("kandoo_logo.png"), aspect ratio preserved in a shared visual box.
+    /// </summary>
+    public static Image CreateBrandLogo(double height = 40) => new()
+    {
+        Source = ImageSource.FromFile("kandoo_logo.png"),
+        HeightRequest = height,
+        Aspect = Aspect.AspectFit,
+        VerticalOptions = LayoutOptions.Center,
+        HorizontalOptions = LayoutOptions.Start
+    };
+
     public static void AttachBottomNavigation(
         ContentPage host,
         Func<HubConnectionSettings?> settingsAccessor,
