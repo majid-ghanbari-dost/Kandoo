@@ -15,7 +15,7 @@
                        Style="{StaticResource InputStyle}"
                        Placeholder="شناسه عملیات (اختیاری)"
                        SemanticProperties.Description="شناسه عملیات idempotency" />
-                <HorizontalStackLayout Style="{StaticResource RowStackStyle}">
+                <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
                     <Label Style="{StaticResource BodyStyle}" Text="دریافت شماره مشتری" />
                     <Switch x:Name="CustomerPhoneSwitch" IsToggled="True"
                             Toggled="OnCustomerPhoneToggled"
