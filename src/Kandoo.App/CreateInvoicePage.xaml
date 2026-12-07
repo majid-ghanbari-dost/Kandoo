@@ -9,17 +9,26 @@
             <VerticalStackLayout Style="{StaticResource RootStackStyle}">
                 <Label Style="{StaticResource TitleStyle}" Text="ساخت فاکتور جدید" />
                 <Label Style="{StaticResource BodyStyle}"
-                       Text="فاکتور همیشه به‌صورت دیجیتال ساخته می‌شود؛ چاپ اختیاری است." />
+                       Text="چاپ فاکتور اختیاری است." />
 
                 <Entry x:Name="OperationIdEntry"
                        Style="{StaticResource InputStyle}"
                        Placeholder="شناسه عملیات (اختیاری)"
                        SemanticProperties.Description="شناسه عملیات idempotency" />
+                <HorizontalStackLayout Style="{StaticResource RowStackStyle}">
+                    <Label Style="{StaticResource BodyStyle}" Text="دریافت شماره مشتری" />
+                    <Switch x:Name="CustomerPhoneSwitch" IsToggled="True"
+                            Toggled="OnCustomerPhoneToggled"
+                            SemanticProperties.Description="شماره مشتری دریافت می‌شود" />
+                    <Label Style="{StaticResource BodyStyle}" Text="خاموش: مشتری شماره نمی‌دهد" />
+                </HorizontalStackLayout>
                 <Entry x:Name="CustomerPhoneEntry"
                        Style="{StaticResource InputStyle}"
-                       Placeholder="شماره مشتری (اختیاری)"
+                       Placeholder="شماره مشتری (الزامی)"
                        Keyboard="Telephone"
                        SemanticProperties.Description="شماره تماس مشتری" />
+                <Label x:Name="NoDigitalInvoiceNotice" Style="{StaticResource BodyStyle}"
+                       IsVisible="False" Text="فاکتور دیجیتال ارسال نمی‌شود" />
 
                 <Label Style="{StaticResource SectionTitleStyle}" Text="محصولات" />
                 <Entry x:Name="ProductIdEntry"
@@ -50,7 +59,7 @@
 
                 <Button x:Name="CreateButton"
                         Style="{StaticResource PrimaryButtonStyle}"
-                        Text="ساخت فاکتور دیجیتال"
+                        Text="ساخت فاکتور"
                         Clicked="OnCreateClicked"
                         SemanticProperties.Description="ساخت فاکتور دیجیتال و ذخیره در هاب" />
 
