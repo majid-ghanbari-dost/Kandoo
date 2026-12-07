@@ -147,6 +147,24 @@ internal static class KandooTopBar
         parts.Divider.Color = dark ? DividerDark : DividerLight;
     }
 
+    internal static async Task NavigateBackAsync(ContentPage page)
+    {
+        try
+        {
+            if (page is IConfirmNavigationAway confirmation && !await confirmation.ConfirmNavigationAwayAsync())
+                return;
+            if ((page.Navigation?.ModalStack?.Count ?? 0) > 0)
+                await page.Navigation.PopModalAsync();
+            else if ((page.Navigation?.NavigationStack?.Count ?? 0) > 1)
+                await page.Navigation.PopAsync();
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine($"KandooTopBar back failed: {exception.Message}");
+            AppCrashReports.Log?.Error("KandooTopBar", "back navigation failed", exception);
+        }
+    }
+
     private static View BuildTopBar(ContentPage page, View original, bool isSectionPage, out BarParts parts, out bool integrated)
     {
         var back = new Button
@@ -164,27 +182,7 @@ internal static class KandooTopBar
             HorizontalOptions = LayoutOptions.Start,
             VerticalOptions = LayoutOptions.Center
         };
-        back.Clicked += async (_, _) =>
-        {
-            try
-            {
-                int modalCount = page.Navigation?.ModalStack?.Count ?? 0;
-                int stackCount = page.Navigation?.NavigationStack?.Count ?? 0;
-                if (modalCount > 0)
-                {
-                    await page.Navigation.PopModalAsync();
-                }
-                else if (stackCount > 1)
-                {
-                    await page.Navigation.PopAsync();
-                }
-            }
-            catch (Exception exception)
-            {
-                System.Diagnostics.Debug.WriteLine($"KandooTopBar back failed: {exception.Message}");
-                AppCrashReports.Log?.Error("KandooTopBar", "back navigation failed", exception);
-            }
-        };
+        back.Clicked += async (_, _) => await NavigateBackAsync(page);
         SemanticProperties.SetDescription(back, "بازگشت به صفحهٔ قبلی");
 
         // PO 2026-12-03: the theme icons are the owner-supplied reference art

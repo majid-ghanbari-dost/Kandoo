@@ -4,7 +4,7 @@ using Kandoo.App.Logic;
 
 namespace Kandoo.App;
 
-public partial class CreateInvoicePage : ContentPage
+public partial class CreateInvoicePage : ContentPage, IConfirmNavigationAway
 {
     private readonly HttpClient _httpClient = new();
     private HubConnectionSettings? _settings;
@@ -20,6 +20,21 @@ public partial class CreateInvoicePage : ContentPage
         StatusLabel.Text = _settings is null
             ? "تنظیمات هاب لازم است."
             : "آماده ساخت فاکتور.";
+    }
+
+    public async Task<bool> ConfirmNavigationAwayAsync()
+    {
+        var dirty = _items.Count != 0 || !string.IsNullOrWhiteSpace(OperationIdEntry.Text) ||
+            !string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text) || !CustomerPhoneSwitch.IsToggled ||
+            !string.IsNullOrWhiteSpace(ProductIdEntry.Text) || !string.IsNullOrWhiteSpace(QuantityEntry.Text) ||
+            !string.IsNullOrWhiteSpace(UnitPriceEntry.Text) || PrintCheckbox.IsChecked;
+        return !dirty || await DisplayAlert("تغییرات ذخیره‌نشده دارید", "", "خروج بدون ذخیره", "ماندن");
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        _ = KandooTopBar.NavigateBackAsync(this);
+        return true;
     }
 
     private void OnCustomerPhoneToggled(object? sender, ToggledEventArgs e)
