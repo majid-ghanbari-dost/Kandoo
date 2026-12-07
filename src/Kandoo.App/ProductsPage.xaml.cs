@@ -67,6 +67,12 @@ public partial class ProductsPage : ContentPage
         await Navigation.PushAsync(new ProductEditorPage(_settings));
     }
 
+    private async void OnProductGroupsClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        await Navigation.PushAsync(new ProductGroupsPage(_settings));
+    }
+
     private async void OnImportFromOtherSoftwareClicked(object? sender, EventArgs e)
     {
         await KandooDialog.ShowAsync(
@@ -184,21 +190,25 @@ public partial class ProductsPage : ContentPage
             {
                 new ColumnDefinition(new GridLength(90)),
                 new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
-                new ColumnDefinition(new GridLength(140)),
-                new ColumnDefinition(new GridLength(100)),
-                new ColumnDefinition(new GridLength(140)),
+                new ColumnDefinition(new GridLength(150)),
+                new ColumnDefinition(new GridLength(130)),
                 new ColumnDefinition(new GridLength(90)),
+                new ColumnDefinition(new GridLength(120)),
+                new ColumnDefinition(new GridLength(170)),
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8
         };
 
+        // M-028 §5: the tag and the barcode are two columns; «—» is honest for an empty field.
         grid.Add(new Label
         {
-            Text = row.CodeDisplay,
+            Text = row.ProductTagNumber is long tag
+                ? tag.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : "—",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = RowInk,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -212,7 +222,7 @@ public partial class ProductsPage : ContentPage
             Text = row.Name,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink
+            TextColor = RowInk
         });
         var subtitle = row.FormatVariantSubtitle(_groupNamesById);
         if (!string.IsNullOrWhiteSpace(subtitle))
@@ -222,7 +232,7 @@ public partial class ProductsPage : ContentPage
                 Text = subtitle,
                 FontFamily = "Vazirmatn",
                 FontSize = 12,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = RowMuted
             });
         }
 
@@ -230,21 +240,30 @@ public partial class ProductsPage : ContentPage
 
         grid.Add(new Label
         {
+            Text = string.IsNullOrWhiteSpace(row.Barcode) ? "—" : row.Barcode!,
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = string.IsNullOrWhiteSpace(row.Barcode) ? RowMuted : RowInk,
+            VerticalOptions = LayoutOptions.Center
+        }, 2, 0);
+
+        grid.Add(new Label
+        {
             Text = row.TablePriceDisplay,
             FontFamily = row.IsIncompletePrice ? "Vazirmatn" : "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = row.IsIncompletePrice ? StoreSidebarHelper.MutedInk : StoreSidebarHelper.Green,
+            TextColor = row.IsIncompletePrice ? RowMuted : RowGreen,
             VerticalOptions = LayoutOptions.Center
-        }, 2, 0);
+        }, 3, 0);
 
         grid.Add(new Label
         {
             Text = row.StockDisplay,
             FontFamily = "Vazirmatn",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = RowInk,
             VerticalOptions = LayoutOptions.Center
-        }, 3, 0);
+        }, 4, 0);
 
         var badge = new Border
         {
@@ -262,7 +281,7 @@ public partial class ProductsPage : ContentPage
             }
         };
         StoreSidebarHelper.ApplyRoundedCorners(badge, 6);
-        grid.Add(badge, 4, 0);
+        grid.Add(badge, 5, 0);
 
         var editButton = new Button
         {
@@ -281,10 +300,73 @@ public partial class ProductsPage : ContentPage
         {
             await Navigation.PushAsync(new ProductEditorPage(_settings, row));
         };
-        grid.Add(editButton, 5, 0);
+
+        // M-028 §5: delete is a soft delete behind a confirmation, never a silent removal.
+        var deleteButton = new Button
+        {
+            Text = "حذف",
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 13,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.Review,
+            CornerRadius = 8,
+            MinimumHeightRequest = 38,
+            Padding = new Thickness(10, 4),
+            VerticalOptions = LayoutOptions.Center
+        };
+        SemanticProperties.SetDescription(deleteButton, $"حذف کالای {row.Name}");
+        deleteButton.Clicked += async (_, _) => await ConfirmDeleteAsync(row);
+
+        var actions = new HorizontalStackLayout
+        {
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center
+        };
+        actions.Add(editButton);
+        actions.Add(deleteButton);
+        grid.Add(actions, 6, 0);
 
         container.Add(grid);
         return container;
+    }
+
+    /// <summary>
+    /// M-028 §5: the row leaves the list and stops being offered on new invoices, while old
+    /// invoices and stock events stay intact — so the confirmation says exactly that.
+    /// </summary>
+    private async Task ConfirmDeleteAsync(ProductRow row)
+    {
+        if (!HasValidSettings(_settings))
+        {
+            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            return;
+        }
+
+        var confirmed = await KandooDialog.ShowAsync(
+            this,
+            "حذف کالا",
+            $"کالای «{row.Name}» از فهرست کالاها و از فاکتورهای جدید حذف می‌شود؛ فاکتورهای قبلی و رویدادهای موجودی آن دست‌نخورده می‌مانند. حذف ادامه یابد؟",
+            "حذف کالا",
+            "انصراف");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            await source.RetireProductAsync(row.ProductId, row.Version);
+            _allRows = _allRows.Where(candidate =>
+                !string.Equals(candidate.ProductId, row.ProductId, StringComparison.Ordinal)).ToArray();
+            RenderFilteredRows();
+            StatusLabel.Text = $"کالای «{row.Name}» حذف شد (حذف نرم؛ تاریخچه‌اش باقی است).";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            StatusLabel.Text = "حذف کالا ناموفق بود.";
+        }
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)
@@ -335,6 +417,20 @@ public partial class ProductsPage : ContentPage
         EmptyStateErrorLabel.Text = string.Empty;
         EmptyStateErrorLabel.IsVisible = false;
     }
+
+    // M-026 §2 precedent: rows built at runtime must follow the theme. Measured: light
+    // Ink #2B1D0E on White = 16.34:1 and MutedInk #5A4630 on White = 8.92:1; dark
+    // DarkText #F4EBDD on DarkCard #2A221C = 13.22:1 and DarkMuted #B9AC93 on DarkCard = 6.98:1.
+    private static Color RowInk =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#F4EBDD") : StoreSidebarHelper.Ink;
+
+    private static Color RowMuted =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#B9AC93") : StoreSidebarHelper.MutedInk;
+
+    // Green #256B43 on White = 6.44:1; DarkGreen #6FD096 on DarkCard #2A221C is the token pair the
+    // design system already measured (>= 6.6:1) for body green text.
+    private static Color RowGreen =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#6FD096") : StoreSidebarHelper.Green;
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null &&

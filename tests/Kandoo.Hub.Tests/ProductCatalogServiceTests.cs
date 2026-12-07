@@ -53,35 +53,45 @@ public sealed class ProductCatalogServiceTests
     }
 
     [Fact]
-    public void C13_DuplicateWarningsDoNotAllocateAndStoresAllocateIndependentTags()
+    public void C13_OnlyATrueDuplicateIsRefusedWhileVariantsAllocateTheirOwnTags()
     {
         using var store = new SqliteHubStore("Data Source=:memory:;Pooling=False");
         var catalog = new HubProductCatalogService(store);
         var first = catalog.Register(S1, D1, "create-1", Input("شیرکاکائو", "prod-1"));
         Assert.Equal(1L, first.Product!.ProductTagNumber);
 
-        var warningInput = Input("شیر کاکائو", "prod-2");
-        var warning = catalog.Register(S1, D1, "create-warning", warningInput);
-        Assert.Equal(ProductRegistrationStatus.NearDuplicateWarning, warning.Status);
-        Assert.Equal("prod-1", warning.CandidateProductId);
-        Assert.Null(warning.Product);
-        Assert.Equal(1L, catalog.GetTagHighWatermark(S1));
-        var replay = catalog.Register(S1, D1, "create-warning", warningInput);
-        Assert.True(replay.IdempotentReplay);
-        Assert.Equal(warning.OperationSeq, replay.OperationSeq);
-        Assert.Equal(1L, catalog.GetTagHighWatermark(S1));
-
-        var acknowledged = catalog.Register(S1, D1, "create-acknowledged", Input("شیر کاکائو", "prod-2", AcknowledgedCandidateId: "prod-1"));
-        Assert.Equal(ProductRegistrationStatus.Created, acknowledged.Status);
-        Assert.Equal(2L, acknowledged.Product!.ProductTagNumber);
-        var exact = catalog.Register(S1, D1, "create-exact", Input(" شیر‌كاکائو ", "prod-3"));
-        Assert.Equal(ProductRegistrationStatus.ExactDuplicate, exact.Status);
+        // M-028 §3: the coarse name-similarity prompt is gone. A different spelling is its own product.
+        var spaced = catalog.Register(S1, D1, "create-spaced", Input("شیر کاکائو", "prod-2"));
+        Assert.Equal(ProductRegistrationStatus.Created, spaced.Status);
+        Assert.Equal(2L, spaced.Product!.ProductTagNumber);
         Assert.Equal(2L, catalog.GetTagHighWatermark(S1));
 
-        var other = catalog.Register(S2, D1, "create-other", Input("شیر کاکائو", "prod-other"));
+        // A different colour is a different product even with the same name and type.
+        var green = catalog.Register(S1, D1, "create-green", Input("بادکنک کرومی", "prod-green", Color: "سبز"));
+        Assert.Equal(ProductRegistrationStatus.Created, green.Status);
+        var blue = catalog.Register(S1, D1, "create-blue", Input("بادکنک کرومی", "prod-blue", Color: "آبی"));
+        Assert.Equal(ProductRegistrationStatus.Created, blue.Status);
+        Assert.Equal(4L, catalog.GetTagHighWatermark(S1));
+
+        // The true duplicate is refused, names the existing product and allocates nothing.
+        var exact = catalog.Register(S1, D1, "create-exact", Input(" شیر‌كاكائو ", "prod-3"));
+        Assert.Equal(ProductRegistrationStatus.ExactDuplicate, exact.Status);
+        Assert.Equal("prod-1", exact.CandidateProductId);
+        Assert.Null(exact.Product);
+        Assert.Equal(4L, catalog.GetTagHighWatermark(S1));
+
+        var exactVariant = catalog.Register(S1, D1, "create-exact-blue", Input("بادکنک کرومی", "prod-blue-2", Color: "آبی"));
+        Assert.Equal(ProductRegistrationStatus.ExactDuplicate, exactVariant.Status);
+        Assert.Equal("prod-blue", exactVariant.CandidateProductId);
+
+        // Replaying the refused operation is idempotent and still allocates nothing.
+        var replay = catalog.Register(S1, D1, "create-exact", Input(" شیر‌كاكائو ", "prod-3"));
+        Assert.True(replay.IdempotentReplay);
+
+        var other = catalog.Register(S2, D1, "create-other", Input("شیرکاکائو", "prod-other"));
         Assert.Equal(ProductRegistrationStatus.Created, other.Status);
         Assert.Equal(1L, other.Product!.ProductTagNumber);
-        Assert.Equal(2L, catalog.GetTagHighWatermark(S1));
+        Assert.Equal(4L, catalog.GetTagHighWatermark(S1));
         Assert.Equal(1L, catalog.GetTagHighWatermark(S2));
         Assert.Equal("prod-1", catalog.GetByTag(S1, 1)!.ProductId);
         Assert.Equal("prod-other", catalog.GetByTag(S2, 1)!.ProductId);
@@ -255,8 +265,11 @@ public sealed class ProductCatalogServiceTests
         string name,
         string productId,
         long InitialStockMillis = 1_000,
-        string? AcknowledgedCandidateId = null) => new(
-            name, 1_000, InitialStockMillis, productId, AcknowledgedCandidateId);
+        string? AcknowledgedCandidateId = null,
+        string? Color = null,
+        string? Category = null) => new(
+            name, 1_000, InitialStockMillis, productId, AcknowledgedCandidateId,
+            Category: Category, Color: Color);
 
     private sealed record JsonElementState(System.Text.Json.JsonElement State, string Hash);
 

@@ -147,16 +147,18 @@
                                 <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Row 8: کد قدیمی / بارکد (اختیاری per UX spec §4) -->
+                            <!-- Row 8: بارکد (اختیاری per UX spec §4 + M-028 §4: scanner types it in, no image upload) -->
                             <Grid x:Name="CreateLegacyCodeRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="کد قدیمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Label Grid.Column="0" Text="بارکد" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
                                 <Border x:Name="CreateLegacyCodeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateLegacyCodeEntry" ReturnType="Done" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[کد قدیمی یا بارکد]" SemanticProperties.Description="کد قدیمی اختیاری" />
+                                    <!-- M-028 §4: an ordinary text field. A USB or Bluetooth scanner types the code in and presses
+                                     Enter; Enter moves the cursor on and must never submit the form. -->
+                                <Entry x:Name="CreateLegacyCodeEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[با بارکدخوان وارد کنید یا تایپ کنید]" SemanticProperties.Description="بارکد (با بارکدخوان وارد کنید یا تایپ کنید)" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از کد قدیمی" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideLegacyCodeRowClicked" SemanticProperties.Description="بستن ردیف کد قدیمی" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از بارکد" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideLegacyCodeRowClicked" SemanticProperties.Description="بستن ردیف بارکد" />
                                 <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" VerticalOptions="Center" />
                             </Grid>
 
@@ -339,6 +341,15 @@
                                 </Border>
                             </Grid>
 
+                            <!-- M-028 §4/§5: the barcode is editable here as well, so a wrong scan
+                                 can be corrected without deleting and re-creating the product. -->
+                            <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
+                                <Label Grid.Column="0" Text="بارکد" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditBarcodeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditBarcodeEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[با بارکدخوان وارد کنید یا تایپ کنید]" SemanticProperties.Description="بارکد کالا (با بارکدخوان وارد کنید یا تایپ کنید)" />
+                                </Border>
+                            </Grid>
+
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="نوع کالا (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
                                 <Border x:Name="EditTypeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
@@ -501,11 +512,17 @@
                                 </Border>
                             </Grid>
 
+                            <!-- M-028 §7: no typed reason and no interruption. Four optional quick
+                                 choices; leaving all of them unselected is a complete answer and the
+                                 Hub records the change as «ویرایش دستی». -->
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="دلیل (الزامی)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
-                                <Border x:Name="StockReasonBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="StockReasonEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[شمارش انبار، ضایعات، …]" />
-                                </Border>
+                                <Label Grid.Column="0" Text="دلیل (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <HorizontalStackLayout Grid.Column="1" Spacing="8">
+                                    <Button x:Name="StockReasonReceiptChip" Text="ورود کالا" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: ورود کالا" />
+                                    <Button x:Name="StockReasonCountChip" Text="شمارش انبار" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: شمارش انبار" />
+                                    <Button x:Name="StockReasonDamageChip" Text="خرابی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: خرابی" />
+                                    <Button x:Name="StockReasonCorrectionChip" Text="اصلاح اشتباه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{StaticResource Wax}" TextColor="{StaticResource Ink}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: اصلاح اشتباه" />
+                                </HorizontalStackLayout>
                             </Grid>
 
                             <Button x:Name="RecordStockAdjustmentButton"
@@ -521,7 +538,7 @@
                             <Label FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13"
                                    TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
-                                   Text="تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند." />
+                                   Text="دلیل اختیاری است؛ اگر چیزی انتخاب نکنید، هاب تغییر را «ویرایش دستی» ثبت می‌کند. تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند." />
                         </VerticalStackLayout>
                     </Border>
 

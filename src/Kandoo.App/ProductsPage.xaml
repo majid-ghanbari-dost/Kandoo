@@ -14,7 +14,7 @@
                                  MaximumWidthRequest="1020"
                                  HorizontalOptions="Fill">
                 <!-- Header row matching Products.dc.html -->
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
                       ColumnSpacing="10">
                     <Label Grid.Column="0"
                            Style="{StaticResource TitleStyle}"
@@ -39,7 +39,17 @@
                             Text="دریافت اطلاعات از نرم‌افزار دیگر"
                             Clicked="OnImportFromOtherSoftwareClicked"
                             SemanticProperties.Description="دریافت اطلاعات کالا از نرم‌افزار دیگر" />
+                    <!-- M-028 §8: group management lives on its own screen; operator and manager only. -->
                     <Button Grid.Column="3"
+                            x:Name="ProductGroupsButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{StaticResource Cream}"
+                            TextColor="{StaticResource Ink}"
+                            CornerRadius="10"
+                            Text="مدیریت گروه‌ها"
+                            Clicked="OnProductGroupsClicked"
+                            SemanticProperties.Description="مدیریت گروه‌ها و زیرگروه‌ها" />
+                    <Button Grid.Column="4"
                             x:Name="LoadButton"
                             Style="{StaticResource SecondaryButtonStyle}"
                             CornerRadius="10"
@@ -61,7 +71,7 @@
                            FontFamily="{StaticResource FontFamilyRegular}"
                            FontSize="16"
                            MinimumHeightRequest="44"
-                           Placeholder="جست‌وجو: نام یا کد کالا"
+                           Placeholder="جست‌وجو: نام، کد رقمی یا بارکد"
                            TextChanged="OnSearchTextChanged"
                            Completed="OnSearchCompleted"
                            SemanticProperties.Description="جست‌وجوی نام یا کد رقمی کالا" />
@@ -122,15 +132,19 @@
                         StrokeThickness="1"
                         Padding="0">
                     <VerticalStackLayout Spacing="0">
-                        <Grid ColumnDefinitions="90,2*,140,100,140,90"
+                        <!-- M-028 §5: the digit tag and the barcode each have their own column, so a
+                             scanned code can be read back without opening the product. -->
+                        <Grid ColumnDefinitions="90,2*,150,130,90,120,170"
+                              ColumnSpacing="8"
                               Padding="16,12"
                               BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
-                            <Label Grid.Column="0" Text="کد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="0" Text="کد رقمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                             <Label Grid.Column="1" Text="نام" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
-                            <Label Grid.Column="2" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
-                            <Label Grid.Column="3" Text="موجودی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
-                            <Label Grid.Column="4" Text="وضعیت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
-                            <Label Grid.Column="5" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" HorizontalTextAlignment="Center" />
+                            <Label Grid.Column="2" Text="بارکد" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="3" Text="قیمت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="4" Text="موجودی" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="5" Text="وضعیت" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                            <Label Grid.Column="6" Text="عملیات" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" HorizontalTextAlignment="Center" />
                         </Grid>
                         <VerticalStackLayout x:Name="ProductItems" Spacing="0" />
                     </VerticalStackLayout>

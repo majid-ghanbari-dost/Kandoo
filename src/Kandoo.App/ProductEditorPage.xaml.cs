@@ -25,6 +25,8 @@ public partial class ProductEditorPage : ContentPage
     private long _currentVersion = 1;
     private long _currentStockMillis;
     private string? _lastError;
+    // M-028 §7: the optional quick choice picked next to the quantity (null = no reason).
+    private string? _selectedStockReasonCode;
     private bool _popoverIsEdit;
     private bool _popoverIsSubgroup;
 
@@ -108,6 +110,7 @@ public partial class ProductEditorPage : ContentPage
         EditTagEntry.Text = product.ProductTagNumber?.ToString(CultureInfo.InvariantCulture) ?? product.CodeDisplay;
         EditTypeEntry.Text = product.Type ?? string.Empty;
         EditColorEntry.Text = product.Color ?? string.Empty;
+        EditBarcodeEntry.Text = product.Barcode ?? string.Empty;
 
         _editCustomFieldRows.Clear();
         EditCustomFieldsStack.Children.Clear();
@@ -116,6 +119,8 @@ public partial class ProductEditorPage : ContentPage
             InsertEditCustomFieldRow(field.Key, field.Value);
         }
 
+        _selectedStockReasonCode = null;
+        StyleStockReasonChips();
         UpdateCurrentStockLabel();
     }
 
@@ -132,14 +137,20 @@ public partial class ProductEditorPage : ContentPage
             CreatePurchasePriceBorder, CreateTagBorder, CreateStockBorder, CreateLegacyCodeBorder,
             CreateGroupBorder, CreateSubGroupBorder,
             EditNameBorder, EditPriceBorder, EditPurchasePriceBorder, EditTagBorder,
-            EditTypeBorder, EditColorBorder, EditGroupBorder, EditSubGroupBorder,
-            StockDeltaBorder, StockReasonBorder
+            EditTypeBorder, EditColorBorder, EditBarcodeBorder, EditGroupBorder, EditSubGroupBorder,
+            StockDeltaBorder
         };
         foreach (var border in inputBorders)
         {
             StoreSidebarHelper.ApplyRoundedCorners(border, 8);
         }
+
+        // M-028 §7: the chips are pills and the unselected state is the honest default.
+        StyleStockReasonChips();
     }
+
+    private IReadOnlyList<Button> StockReasonChips =>
+        new[] { StockReasonReceiptChip, StockReasonCountChip, StockReasonDamageChip, StockReasonCorrectionChip };
 
     private void WireKeyboardFocusChain()
     {
@@ -156,6 +167,8 @@ public partial class ProductEditorPage : ContentPage
                 CreateLegacyCodeEntry.Focus();
             }
         };
+        // M-028 §4: the scanner's Enter only moves the cursor. It must not save the form.
+        CreateLegacyCodeEntry.Completed += (_, _) => CreateGroupPicker.Focus();
     }
 
     private static void FocusNextVisibleEntry(
@@ -828,6 +841,26 @@ public partial class ProductEditorPage : ContentPage
             {
                 created = await source.CreateProductDetailedAsync(request);
             }
+            catch (ProductExactDuplicateException duplicate) when (!string.IsNullOrWhiteSpace(duplicate.CandidateProductId))
+            {
+                // M-028 §3: «این کالا قبلاً ثبت شده» plus a button that opens that product for editing.
+                var openExisting = await KandooDialog.ShowAsync(
+                    this,
+                    "این کالا قبلاً ثبت شده است",
+                    "کالایی با همین نام، نوع، رنگ و فیلدهای دلخواه در فروشگاه ثبت شده است. همان کالا را باز کنید و موجودی یا قیمت را تغییر دهید.",
+                    "باز کردن برای ویرایش",
+                    "بمانم");
+                if (openExisting)
+                {
+                    await OpenExistingProductAsync(duplicate.CandidateProductId);
+                }
+                else
+                {
+                    ShowStatus("این کالا قبلاً ثبت شده است؛ برای تغییر آن، کالا را از فهرست باز کنید.", isError: true);
+                }
+
+                return;
+            }
             catch (ProductNearDuplicateException nearDup)
             {
                 var confirmNear = await KandooDialog.ShowAsync(
@@ -880,6 +913,30 @@ public partial class ProductEditorPage : ContentPage
         {
             CreateSaveButton.IsEnabled = true;
             CreateSaveAndNextButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>M-028 §3: the edit page for the product the Hub already has.</summary>
+    private async Task OpenExistingProductAsync(string productId)
+    {
+        try
+        {
+            var source = new HubProductDataSource(_httpClient, _settings!);
+            var rows = await source.LoadAllProductsAsync();
+            var existing = rows.FirstOrDefault(row =>
+                string.Equals(row.ProductId, productId, StringComparison.Ordinal));
+            if (existing is null)
+            {
+                ShowStatus("کالای تکراری در فهرست پیدا نشد؛ فهرست کالاها را دوباره بارگذاری کنید.", isError: true);
+                return;
+            }
+
+            await Navigation.PushAsync(new ProductEditorPage(_settings, existing));
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
+            ShowStatus("باز کردن کالای تکراری ناموفق بود.", isError: true);
         }
     }
 
@@ -973,7 +1030,9 @@ public partial class ProductEditorPage : ContentPage
                 IncludePurchasePrice: true,
                 OperatorFields: mergedFields,
                 GroupId: selectedGroupId,
-                UnassignGroup: EditGroupPicker.SelectedIndex == 0 && _editingProduct.GroupId is not null));
+                UnassignGroup: EditGroupPicker.SelectedIndex == 0 && _editingProduct.GroupId is not null,
+                Barcode: EditBarcodeEntry.Text,
+                IncludeBarcode: true));
 
             _currentVersion = updated.Version;
             _currentOperatorFields = mergedFields;
@@ -996,15 +1055,56 @@ public partial class ProductEditorPage : ContentPage
         }
     }
 
+    /// <summary>M-028 §7: a quick choice is a toggle; tapping the chosen one again clears it.</summary>
+    private void OnStockReasonChipClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button chip)
+        {
+            return;
+        }
+
+        var code = ReasonCodeForChip(chip);
+        _selectedStockReasonCode = string.Equals(code, _selectedStockReasonCode, StringComparison.Ordinal)
+            ? null
+            : code;
+        StyleStockReasonChips();
+    }
+
+    private string ReasonCodeForChip(Button chip)
+    {
+        var label = chip.Text ?? string.Empty;
+        foreach (var (code, chipLabel) in StockEditReasons.Choices)
+        {
+            if (string.Equals(chipLabel, label, StringComparison.Ordinal))
+            {
+                return code;
+            }
+        }
+
+        return StockEditReasons.ManualEdit;
+    }
+
+    private void StyleStockReasonChips()
+    {
+        foreach (var chip in StockReasonChips)
+        {
+            var selected = string.Equals(
+                ReasonCodeForChip(chip), _selectedStockReasonCode, StringComparison.Ordinal);
+            chip.BackgroundColor = selected ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+            chip.FontFamily = selected ? "Vazirmatn-Bold" : "Vazirmatn";
+        }
+    }
+
     private async void OnRecordStockAdjustmentClicked(object? sender, EventArgs e)
     {
         if (_editingProduct is null)
             return;
 
+        // M-028 §7: no reason is required and nothing can interrupt the edit here.
         if (!HubProductEditorDataSource.TryValidateStockAdjustment(
                 _currentStockMillis,
                 StockDeltaEntry.Text,
-                StockReasonEntry.Text,
+                _selectedStockReasonCode,
                 out var nextStockMillis,
                 out var deltaMillis,
                 out var validationError))
@@ -1039,6 +1139,7 @@ public partial class ProductEditorPage : ContentPage
                 ProductId: _editingProduct.ProductId,
                 BaseVersion: _currentVersion,
                 StockMillis: nextStockMillis,
+                StockReason: HubProductEditorDataSource.ResolveStockReason(_selectedStockReasonCode),
                 OperatorFields: confirmedFields,
                 Specification: cleanedSpecification,
                 IncludeSpecification: hadUnconfirmedSpecMarker));
@@ -1058,7 +1159,8 @@ public partial class ProductEditorPage : ContentPage
             _stockUnconfirmed = false;
             UpdateCurrentStockLabel();
             StockDeltaEntry.Text = string.Empty;
-            StockReasonEntry.Text = string.Empty;
+            _selectedStockReasonCode = null;
+            StyleStockReasonChips();
 
             ShowStatus(
                 $"رویداد تغییر موجودی ({HubConnectionResolver.FormatSignedStockDelta(deltaMillis)}) ثبت شد. موجودی جدید: {HubConnectionResolver.FormatStockMillis(_currentStockMillis)}.",

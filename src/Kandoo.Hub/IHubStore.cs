@@ -14,6 +14,24 @@ public interface IHubTransaction : IDisposable
     /// <summary>Store-scoped group lookup, so an edit can reject an unknown group instead of storing it.</summary>
     ProductGroup? GetProductGroup(Guid storeId, string groupId);
 
+    /// <summary>All groups of a store, roots and subgroups (M-028 §8 management screen).</summary>
+    IReadOnlyList<ProductGroup> GetProductGroups(Guid storeId);
+
+    /// <summary>Active products sitting directly in a group — the number a delete confirmation shows.</summary>
+    int CountProductsInGroup(Guid storeId, string groupId);
+
+    /// <summary>Renames one group or subgroup; returns <c>RENAMED</c>, <c>UNKNOWN_GROUP</c> or <c>DUPLICATE_GROUP_NAME</c>.</summary>
+    string RenameProductGroup(Guid storeId, string groupId, string name);
+
+    /// <summary>
+    /// Moves every product of a group to <paramref name="targetGroupId"/> (null = «بدون گروه») and
+    /// returns how many moved. Deleting a group clears the subgroup too, per M-028 §8.
+    /// </summary>
+    int MoveProductsToGroup(Guid storeId, string groupId, string? targetGroupId);
+
+    /// <summary>Deletes the group row itself; the caller moves the products first.</summary>
+    bool DeleteProductGroupRow(Guid storeId, string groupId);
+
     void AppendInventory(InventoryEvent inventoryEvent);
     IReadOnlyList<InventoryEvent> GetInventoryEvents();
     Invoice? GetInvoice(Guid storeId, Guid invoiceId);
