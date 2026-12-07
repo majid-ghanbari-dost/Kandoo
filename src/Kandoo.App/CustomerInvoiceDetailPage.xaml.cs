@@ -19,6 +19,7 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         _invoiceId = invoiceId;
         InitializeComponent();
         KandooTopBar.Attach(this);
+        CustomerScreenTheme.ApplyCurrent(this);
         HeaderTitle.Text = CustomerInvoicesViewBuilder.CardTitle(displayNumber);
         StoreNameLabel.Text = storeName;
     }
@@ -26,6 +27,17 @@ public partial class CustomerInvoiceDetailPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        CustomerScreenTheme.ApplyCurrent(this);
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged += OnRequestedThemeChanged;
+        if (CustomerScreenCaptureContext.IsActive)
+        {
+            // Capture mode (Decision 30 pattern): explicit synthetic state for the real
+            // screenshot pipeline — no session, no network. Placed directly or via the
+            // UIA-tapped card; the CI script screenshots this page.
+            Render(CustomerScreenCaptureContext.SyntheticDetail());
+            return;
+        }
         await LoadAsync();
     }
 
@@ -293,4 +305,14 @@ public partial class CustomerInvoiceDetailPage : ContentPage
             return new CustomerApiClient(CustomerApiClient.DefaultBaseUrl, device.DeviceId);
         }
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged -= OnRequestedThemeChanged;
+    }
+
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        CustomerScreenTheme.ApplyCurrent(this);
 }
