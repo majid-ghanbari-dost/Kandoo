@@ -153,6 +153,10 @@ public sealed class CWinBDesktopBoardFidelityTests
                 // replaced by «سرویس کندو» in every store-facing string. The board is PM-owned and
                 // is updated afterwards, so the gate enforces the approved replacement.
                 ("Settings.dc.html", "وضعیت هاب") => "وضعیت سرویس کندو",
+                // M-028 §4/§7 (PO 2026-12-06): the row the board calls «کد قدیمی» is the barcode
+                // field now, and the stock reason stopped being mandatory. The board is PM-owned
+                // and is updated afterwards, so the gate enforces the approved replacement.
+                ("Product-Edit.dc.html", "دلیل (الزامی)") => "دلیل (اختیاری)",
                 ("Inventory-Value.dc.html", "موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.") =>
                     "موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.",
                 _ => phrase
