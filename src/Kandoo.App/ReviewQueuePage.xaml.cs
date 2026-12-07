@@ -14,6 +14,7 @@ public partial class ReviewQueuePage : ContentPage
     private HubConnectionSettings? _settings;
     private readonly string? _initialReviewId;
     private bool _initialSelectionPending;
+    private bool _loadedOnAppear;
     private string? _lastError;
     private ReviewQueueRow? _selectedReview;
     private IReadOnlyList<ReviewQueueRow> _loadedRows = Array.Empty<ReviewQueueRow>();
@@ -41,6 +42,9 @@ public partial class ReviewQueuePage : ContentPage
 #endif
         // M-024 §1: demo/real switch + raw Hub/token fields are dev-only tooling.
         DataSourceDevSection.IsVisible = DevToolsGate.Enabled;
+        // Production must always read the service; a persisted developer demo choice
+        // must not replace the real review queue in a store-facing release.
+        if (!DevToolsGate.Enabled) _coordinator.UseReal();
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
     }
@@ -48,18 +52,20 @@ public partial class ReviewQueuePage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        // Deep-link from the store workspace card: load once and preselect the row.
-        if (!string.IsNullOrWhiteSpace(_initialReviewId) && _loadedRows.Count == 0 && !_initialSelectionPending)
+        if (_loadedOnAppear || _initialSelectionPending) return;
+        _loadedOnAppear = true;
+        _initialSelectionPending = true;
+        try
         {
-            _initialSelectionPending = true;
             await LoadQueueAsync();
-            var match = _loadedRows.FirstOrDefault(
-                r => string.Equals(r.ReviewId, _initialReviewId, StringComparison.Ordinal));
-            if (match is not null)
+            if (!string.IsNullOrWhiteSpace(_initialReviewId))
             {
-                OnReviewSelected(match);
+                var match = _loadedRows.FirstOrDefault(
+                    r => string.Equals(r.ReviewId, _initialReviewId, StringComparison.Ordinal));
+                if (match is not null) OnReviewSelected(match);
             }
         }
+        finally { _initialSelectionPending = false; }
     }
 
     private void UpdateModePresentation()
@@ -122,7 +128,7 @@ public partial class ReviewQueuePage : ContentPage
                 settings = _settings;
                 if (settings is null)
                 {
-                    StatusLabel.Text = "تنظیمات Hub ارائه نشده است.";
+                    StatusLabel.Text = "سرویس کندو در دسترس نیست؛ اتصال را بررسی کنید و دوباره تلاش کنید.";
                     return;
                 }
             }
@@ -135,7 +141,7 @@ public partial class ReviewQueuePage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = exception.Message;
-            StatusLabel.Text = exception.Message;
+            StatusLabel.Text = "بارگذاری صف انجام نشد؛ اتصال را بررسی کنید و دوباره تلاش کنید.";
             ListCopyReportButton.IsVisible = true;
         }
         finally
