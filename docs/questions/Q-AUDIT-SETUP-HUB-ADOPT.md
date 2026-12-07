@@ -117,3 +117,19 @@ the pack is therefore **deterministically unproducible on `main`** until
 `HubSupervisor.EnsureStartedWithCurrentProof` (or an equivalent setup-path eviction) lands. This is
 the strongest available evidence that #129 should be judged on **everything except step 17**, and
 that step 17 is #128's + C-PLAT's to unblock — not a driver bug to keep debugging.
+
+## Independent corroboration (not my finding, and it points the same way)
+
+`docs/questions/Q-PAIR-HUB-SUPERVISOR.md` (C-AND-CUST, filed 2026-12-07, **open**) reviews the same
+supervisor as merged in #125 and documents a close relative of this defect from the *runtime* side:
+`HubSupervisor.Stop()` has no stopped-flag, so an in-flight watchdog tick can start a **new** Hub
+after the window closes, and `PersistBaseUrl` saves the orphan's URL — after which "the next launch
+silently adopts it (the *adopt a listening Hub* path)".
+
+That matters here because it is the same mechanism I am blocked on, reached from a different
+direction: **the adopt path is how a Hub with the wrong bootstrap proof ends up under the setup
+wizard.** Two independent reviews of two different symptoms are pointing at the same
+`HubSupervisor` adopt/stop semantics. I am **not** merging the two questions — that file's owner is
+the #125 lane and its three fixes are runtime-correctness, while mine is the setup-path proof
+mismatch — but a lane fixing one should read the other, and I have noted the cross-reference in both
+directions is worth having if the PM wants a single supervisor work item.
