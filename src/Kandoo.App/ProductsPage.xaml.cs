@@ -204,9 +204,23 @@ public partial class ProductsPage : ContentPage
         var visible = ProductCatalogFilter.Apply(_allRows, _activeFilter, SearchEntry.Text, _groupNamesById);
         ProductItems.Children.Clear();
 
+        View? highlighted = null;
         foreach (var row in visible)
         {
-            ProductItems.Add(BuildProductRowView(row));
+            var view = BuildProductRowView(row);
+            ProductItems.Add(view);
+            if (_highlightProductId is not null &&
+                string.Equals(row.ProductId, _highlightProductId, StringComparison.Ordinal))
+            {
+                highlighted = view;
+            }
+        }
+
+        if (highlighted is not null)
+        {
+            // M-031 §2: coming back from the editor lands ON the row the save touched, not at the
+            // top of a rebuilt list.
+            Dispatcher.Dispatch(() => _ = BodyScroll.ScrollToAsync(highlighted, ScrollToPosition.Center, animated: false));
         }
 
         StatusLabel.Text = _allRows.Count == visible.Count

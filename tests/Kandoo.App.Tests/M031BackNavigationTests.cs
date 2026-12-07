@@ -157,6 +157,7 @@ public sealed class M031BackNavigationTests
         Assert.Contains("_highlightProductId = _pendingHighlightProductId;", source, StringComparison.Ordinal);
         Assert.Contains("_pendingHighlightProductId = null;", source, StringComparison.Ordinal);
         Assert.Contains("کالای تازه ثبت یا ویرایش‌شده", source, StringComparison.Ordinal);
+        Assert.Contains("BodyScroll.ScrollToAsync(highlighted, ScrollToPosition.Center, animated: false)", source, StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot()

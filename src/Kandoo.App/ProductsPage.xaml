@@ -8,7 +8,7 @@
         <VerticalStackLayout x:Name="SidebarHost"
                              Grid.Column="0" />
 
-        <ScrollView Grid.Column="1">
+        <ScrollView x:Name="BodyScroll" Grid.Column="1">
             <VerticalStackLayout Padding="40,28"
                                  Spacing="16"
                                  MaximumWidthRequest="1180"
