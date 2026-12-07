@@ -364,6 +364,20 @@ Evidence: no capture. These three pages are reachable **on Windows** from the st
 
 ---
 
+## Impact of the newer orders (M-030, M-031) on this checklist
+
+M-030 and M-031 landed on `main` after this checklist was written. They add requirements the nine checks above do not spell out, so they are recorded here as **rules every row must satisfy once implemented** — not as retroactive verdicts. I did not re-score any cell on the strength of an order.
+
+| Order | Requirement | Which of the nine checks it sharpens | Cells affected |
+|---|---|---|---|
+| M-030 §1 | Field labels readable in dark theme | check 9 | every W row with form fields — and it is the **same defect as check 9's dominant FAIL**, now independently confirmed by the PO from the installed build |
+| M-030 §4 | 960 px forms / 1180 px lists, centred container | check 9 (clipping) | all W rows; **no cell measures container width today**, so this is `UNVERIFIED` everywhere rather than PASS |
+| M-030 §5 | No technical panel on a store screen, even behind a dev flag | check 2 | strengthens the existing FAILs: W Review queue, W Invoice create, W Settings |
+| M-031 | «بازگشت» pill on the **left**, cream, 40 px, hidden on Home; **parent-based** navigation; restores search/filter/row/scroll; unsaved-changes prompt «تغییرات ذخیره‌نشده دارید» / «ماندن» / «خروج بدون ذخیره»; Esc/Alt+Left/mouse back | checks 2, 5 and 7 | every W row with an edit form. **Currently contradicted by the shipped design**, not merely absent: `KandooTopBar.cs:5,154` shows «بازگشت» only while pushed and uses *real history* back; the unsaved-changes strings have **0 hits** in `src/`; pages call `Navigation.PopAsync()` directly (`CreateInvoicePage.xaml.cs:125`). |
+| M-031 journey test | Home→Products→new→back→back | — (M-029 §4 gates the whole row on it) | **the test does not exist**: `git grep -n journey origin/main -- tests/` → nothing. Until C-PLAT ships it, **no W screen can be marked done under M-029 §4**, whatever its nine cells say. |
+
+Because of that last row, the totals above stay as they are: they measure the nine original checks, and none of them can be promoted to "done" on this evidence. The summary table keeps its **PASS 92 · FAIL 62 · N/A 74 · UNVERIFIED 15** count over 243 cells.
+
 ## Evidence gap (must be read before the PM reviews)
 
 | Gap | Fact | Consequence |
