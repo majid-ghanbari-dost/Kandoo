@@ -1,14 +1,14 @@
 {
- "sha": "4d27942c3ef72a4ac427926ddde420f672406209",
- "run": "47867135282",
- "app_commit": "4d27942c3ef72a4ac427926ddde420f672406209",
+ "sha": "aec8aea81986e9646869bcc5bb541c00e8d841cc",
+ "run": "47883732674",
+ "app_commit": "aec8aea81986e9646869bcc5bb541c00e8d841cc",
  "window": "1024x720",
  "theme_order": "light,dark",
  "hub": "demo mode, Kandoo.Hub from the installed package",
  "dataset": "the wizard's own store, seeded through the store API (8 products in 4 groups, 2 issued invoices)",
  "screens": 0,
  "replaces": [
-  "7efcbec"
+  "4d27942"
  ],
  "stitch_notes": {}
 }
