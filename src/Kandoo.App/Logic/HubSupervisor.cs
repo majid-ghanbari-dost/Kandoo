@@ -226,10 +226,15 @@ public sealed class HubSupervisor
     /// <summary>Stops the Hub this supervisor started. Best-effort; safe to call repeatedly.</summary>
     public void Stop()
     {
-        lock (_gate)
+        // A concurrent start must finish before shutdown kills its process; otherwise a
+        // late start could outlive the app after Stop has already returned.
+        lock (_startGate)
         {
-            KillOwnProcess();
-            _port = null;
+            lock (_gate)
+            {
+                KillOwnProcess();
+                _port = null;
+            }
         }
     }
 

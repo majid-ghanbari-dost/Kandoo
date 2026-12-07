@@ -48,9 +48,18 @@ public static class HubConnectionResolver
         var storeId = provided?.StoreId ?? Guid.Empty;
         var sessionToken = provided?.SessionToken?.Trim();
 
+        // A page may hold a local address captured before the supervisor restarted on a
+        // fallback port. Re-read the saved local address on each resolution; never replace
+        // an explicitly configured LAN/remote endpoint with an unrelated local one.
+        var savedUrl = LoadHubBaseUrl(folder);
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
-            baseUrl = LoadHubBaseUrl(folder);
+            baseUrl = savedUrl;
+        }
+        else if (Kandoo.App.Logic.HubPorts.TryParseStoredPort(baseUrl, out _) &&
+                 Kandoo.App.Logic.HubPorts.TryParseStoredPort(savedUrl, out _))
+        {
+            baseUrl = savedUrl;
         }
 
         if (storeId == Guid.Empty || string.IsNullOrWhiteSpace(sessionToken))
