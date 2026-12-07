@@ -129,7 +129,6 @@ public sealed class CustomerInvoiceDarkModeTests
         {
             var xaml = Page(pageName);
             Assert.Contains("{DynamicResource CS.PageBackground}", xaml);
-            Assert.Contains("{DynamicResource CS.Card}", xaml);
             Assert.Contains("{DynamicResource CS.Text}", xaml);
             Assert.Contains("{DynamicResource CS.Muted}", xaml);
             Assert.Contains("{DynamicResource CS.OnHoney}", xaml); // text on honey (banner/button)
@@ -139,6 +138,12 @@ public sealed class CustomerInvoiceDarkModeTests
             foreach (var literal in new[] { "#8C7B5E", "#5A4630", "#E2D5AE", "#2B1D0E", "#F5E9C8" })
                 Assert.DoesNotContain(literal, xaml);
         }
+
+        // Card surfaces: the invoices page sets them inline (search/empty surfaces) via the
+        // CS.Card theme key; the detail page's cards consume the shared WhiteCardStyle whose
+        // background lives in the DesignTokens ladder (SharedControlStyleTests forbids local
+        // shadow copies) — so CS.Card is pinned on the invoices page only.
+        Assert.Contains("{DynamicResource CS.Card}", Page("CustomerInvoicesPage"));
     }
 
     [Fact]
