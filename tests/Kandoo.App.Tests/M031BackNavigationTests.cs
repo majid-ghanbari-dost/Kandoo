@@ -1,0 +1,150 @@
+using Kandoo.App.Logic;
+using Xunit;
+
+namespace Kandoo.App.Tests;
+
+/// <summary>
+/// M-031 §1/§2 gates — the back control is a tab-shaped «← بازگشت» at the left of the title row,
+/// navigation is parent-based (sub-page → its opener, section page → Home, never on Home), and
+/// leaving a form with unsaved edits asks «تغییرات ذخیره‌نشده دارید» first. Esc / Alt+Left are the
+/// keyboard equivalents. The pure dirty-state rule is tested directly; the MAUI wiring is pinned
+/// against source (no UI host or installed build is claimed here).
+/// </summary>
+public sealed class M031BackNavigationTests
+{
+    private static string Read(string relativePath) =>
+        File.ReadAllText(Path.Combine(FindRepoRoot(), relativePath));
+
+    [Fact]
+    public void DirtyState_IsFalseForAnUntouchedForm()
+    {
+        string?[] baseline = { "بادکنک", "کرومی", "سبز", null };
+        Assert.False(FormDirtyState.HasChanges(baseline, baseline.ToArray()));
+    }
+
+    [Fact]
+    public void DirtyState_IgnoresTrailingWhitespaceTypedByAccident()
+    {
+        string?[] baseline = { "بادکنک", "12000" };
+        string?[] current = { "بادکنک ", " 12000" };
+        Assert.False(FormDirtyState.HasChanges(baseline, current));
+    }
+
+    [Fact]
+    public void DirtyState_TrueForARealEdit()
+    {
+        string?[] baseline = { "بادکنک", "کرومی" };
+        string?[] current = { "بادکنک", "کروم مات" };
+        Assert.True(FormDirtyState.HasChanges(baseline, current));
+    }
+
+    [Fact]
+    public void DirtyState_TrueWhenADynamicFieldRowAppears()
+    {
+        string?[] baseline = { "بادکنک" };
+        string?[] current = { "بادکنک", "جنس" };
+        Assert.True(FormDirtyState.HasChanges(baseline, current));
+    }
+
+    [Fact]
+    public void BackControl_IsTabShapedWithLeftArrowAndPersianLabel()
+    {
+        var source = Read("src/Kandoo.App/KandooTopBar.cs");
+        Assert.Contains("Text = \"← بازگشت\"", source, StringComparison.Ordinal);
+        Assert.Contains("FlowDirection = FlowDirection.LeftToRight", source, StringComparison.Ordinal);
+        Assert.Contains("HeightRequest = 40", source, StringComparison.Ordinal);
+        Assert.Contains("CornerRadius = 10", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BackControl_IsHiddenOnHomeAndShownOnlyWithAParent()
+    {
+        var source = Read("src/Kandoo.App/KandooTopBar.cs");
+        Assert.Contains(
+            "parts.BackButton.IsVisible = !parts.IsHomePage && (pushed || stackCount > 1);",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains("if (stackCount <= 1)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SidebarShell_MarksHomeAsTheOnlyPageWithoutAParent()
+    {
+        var source = Read("src/Kandoo.App/StoreSidebarHelper.cs");
+        Assert.Contains("KandooTopBar.Attach(", source, StringComparison.Ordinal);
+        Assert.Contains("isSectionPage: true,", source, StringComparison.Ordinal);
+        Assert.Contains("isHomePage: activeSection == StoreSidebarSection.Home", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BackControl_AsksTheLeaveGuardBeforePopping()
+    {
+        var source = Read("src/Kandoo.App/KandooTopBar.cs");
+        Assert.Contains("public static void SetLeaveGuard(ContentPage page, Func<Task<bool>>? guard)", source, StringComparison.Ordinal);
+        Assert.Contains("if (page.GetValue(LeaveGuardProperty) is Func<Task<bool>> guard)", source, StringComparison.Ordinal);
+        Assert.Contains("back vetoed by leave guard", source, StringComparison.Ordinal);
+        Assert.Contains("await page.Navigation!.PopAsync();", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BackControl_HandlesEscapeAndAltLeftOnWindows()
+    {
+        var source = Read("src/Kandoo.App/KandooTopBar.cs");
+        Assert.Contains("#if WINDOWS", source, StringComparison.Ordinal);
+        Assert.Contains("Windows.System.VirtualKey.Escape", source, StringComparison.Ordinal);
+        Assert.Contains("Windows.System.VirtualKey.Left", source, StringComparison.Ordinal);
+        Assert.Contains("Windows.System.VirtualKey.GoBack", source, StringComparison.Ordinal);
+        Assert.Contains("Windows.System.VirtualKey.Menu", source, StringComparison.Ordinal);
+        Assert.Contains("Microsoft.UI.Xaml.UIElement.KeyUpEvent", source, StringComparison.Ordinal);
+        Assert.Contains("handledEventsToo: true", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProductEditor_AsksBeforeDroppingUnsavedEdits()
+    {
+        var source = Read("src/Kandoo.App/ProductEditorPage.xaml.cs");
+        Assert.Contains("KandooTopBar.SetLeaveGuard(this, ConfirmLeaveAsync);", source, StringComparison.Ordinal);
+        Assert.Contains("\"تغییرات ذخیره‌نشده دارید\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"خروج بدون ذخیره\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"ماندن\"", source, StringComparison.Ordinal);
+        Assert.Contains("FormDirtyState.HasChanges(_formBaseline, CaptureFormValues())", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProductEditor_ReturnsToTheListAndMarksTheRowAfterASave()
+    {
+        var source = Read("src/Kandoo.App/ProductEditorPage.xaml.cs");
+        Assert.Contains("ProductsPage.RequestHighlight(created.ProductId);", source, StringComparison.Ordinal);
+        Assert.Contains("ProductsPage.RequestHighlight(_editingProduct.ProductId);", source, StringComparison.Ordinal);
+        var returns = source.Split("await KandooTopBar.NavigateBackAsync(this);").Length - 1;
+        Assert.True(returns >= 2, $"expected the create and edit saves to return to the parent, found {returns}.");
+        // «ثبت و بعدی» must stay on the cleared form, not navigate away.
+        Assert.Contains("CreateNameEntry.Focus();", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProductsList_MarksTheSavedRowOnce()
+    {
+        var source = Read("src/Kandoo.App/ProductsPage.xaml.cs");
+        Assert.Contains("public static void RequestHighlight(string? productId)", source, StringComparison.Ordinal);
+        Assert.Contains("_highlightProductId = _pendingHighlightProductId;", source, StringComparison.Ordinal);
+        Assert.Contains("_pendingHighlightProductId = null;", source, StringComparison.Ordinal);
+        Assert.Contains("کالای تازه ثبت یا ویرایش‌شده", source, StringComparison.Ordinal);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "Kandoo.sln")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate Kandoo.sln from test base directory.");
+    }
+}

@@ -62,7 +62,12 @@ internal static class StoreSidebarHelper
         ArgumentNullException.ThrowIfNull(sidebarContainer);
         ArgumentNullException.ThrowIfNull(settingsAccessor);
 
-        KandooTopBar.Attach(hostPage, isSectionPage: true);
+        // M-031 §2 — the rail's top-level pages are still children of Home: the back control
+        // pops to the workspace root (never Home itself, which has no parent).
+        KandooTopBar.Attach(
+            hostPage,
+            isSectionPage: true,
+            isHomePage: activeSection == StoreSidebarSection.Home);
 
         sidebarContainer.Children.Clear();
         sidebarContainer.BackgroundColor = Ink;

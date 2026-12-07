@@ -23,6 +23,12 @@ public partial class ProductsPage : ContentPage
         AddSubgroup
     }
     private string? _lastError;
+    // M-031 §2: the row to mark after a save returned here from the editor.
+    private static string? _pendingHighlightProductId;
+    private string? _highlightProductId;
+
+    /// <summary>Mark the row a save just touched when the list is shown again.</summary>
+    public static void RequestHighlight(string? productId) => _pendingHighlightProductId = productId;
 
     public ProductsPage(HubConnectionSettings? settings = null)
     {
@@ -52,6 +58,8 @@ public partial class ProductsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _highlightProductId = _pendingHighlightProductId;
+        _pendingHighlightProductId = null;
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (HasValidSettings(_settings))
         {
@@ -211,6 +219,16 @@ public partial class ProductsPage : ContentPage
     private View BuildProductRowView(ProductRow row)
     {
         var container = new VerticalStackLayout { Spacing = 0 };
+        if (_highlightProductId is not null &&
+            string.Equals(row.ProductId, _highlightProductId, StringComparison.Ordinal))
+        {
+            // M-031 §2: the row the operator just created/changed is visible at a glance.
+            container.BackgroundColor = KandooTheme.Current() == AppTheme.Dark
+                ? Color.FromArgb("#3D3225")
+                : Color.FromArgb("#FFF3D0");
+            SemanticProperties.SetDescription(container, "کالای تازه ثبت یا ویرایش‌شده");
+        }
+
         container.Add(new BoxView
         {
             HeightRequest = 1,

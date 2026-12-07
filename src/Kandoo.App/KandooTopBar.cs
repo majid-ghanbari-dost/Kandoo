@@ -4,6 +4,12 @@ namespace Kandoo.App;
 /// PO 2026-12-01 Stage-2 C-DESIGN §4/§6 — the one shared top bar every page carries:
 ///   [RTL row: «بازگشت» (only while the page is pushed, with real history back)
 ///    … spacer … Moon/Sun theme toggle at the far end — same position, same behavior everywhere]
+/// M-031 §1/§2 (2026-11-27) — the back control is a tab-shaped «← بازگشت» at the left edge of the
+/// title row, and the destination is decided by the page's PARENT, not by a blind history pop:
+///   · a sub-page (product editor, invoice detail) returns to the page it was opened from,
+///   · a top-level section page returns Home (PopToRoot keeps the workspace root instance),
+///   · Home itself shows no back control at all,
+///   · a page may install a leave guard (unsaved changes) that can veto the navigation.
 /// Shared page chrome. The back action is intentionally a high-contrast rounded control,
 /// while theme glyphs use native text rendering rather than overlapping raster-like boxes.
 /// The bar re-tints immediately when the user changes theme.
@@ -33,7 +39,7 @@ internal static class KandooTopBar
     private static readonly Color DividerLight = Color.FromArgb("#F0E4C2");
     private static readonly Color DividerDark = Color.FromArgb("#3D3225");
 
-    public static void Attach(ContentPage page, bool isSectionPage = false)
+    public static void Attach(ContentPage page, bool isSectionPage = false, bool isHomePage = false)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (page.Content is null)
@@ -51,7 +57,7 @@ internal static class KandooTopBar
         page.Content = null; // detach before re-parenting
         page.SetValue(AttachedProperty, true);
 
-        var bar = BuildTopBar(page, original, isSectionPage, out BarParts parts, out bool integrated);
+        var bar = BuildTopBar(page, original, isSectionPage, isHomePage, out BarParts parts, out bool integrated);
         page.SetValue(PartsProperty, parts);
 
         if (integrated)
@@ -96,6 +102,112 @@ internal static class KandooTopBar
         }
     }
 
+    /// <summary>
+    /// M-031 §2 — parent-based back navigation shared by the control, Esc and Alt+Left.
+    /// A page-level leave guard (unsaved changes) can veto the navigation.
+    /// </summary>
+    public static async Task NavigateBackAsync(ContentPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        try
+        {
+            if ((page.Navigation?.ModalStack?.Count ?? 0) > 0)
+            {
+                await page.Navigation!.PopModalAsync();
+                return;
+            }
+
+            int stackCount = page.Navigation?.NavigationStack?.Count ?? 0;
+            if (stackCount <= 1)
+            {
+                // The page IS the navigation root (Home, or a section opened as root): there is
+                // no parent to return to, so the control is hidden and nothing is popped.
+                return;
+            }
+
+            if (page.GetValue(LeaveGuardProperty) is Func<Task<bool>> guard)
+            {
+                bool canLeave = await guard();
+                if (!canLeave)
+                {
+                    AppCrashReports.LogNote("TopBar", "back vetoed by leave guard");
+                    return;
+                }
+            }
+
+            await page.Navigation!.PopAsync();
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine($"KandooTopBar back failed: {exception.Message}");
+            AppCrashReports.Log?.Error("KandooTopBar", "back navigation failed", exception);
+        }
+    }
+
+#if WINDOWS
+    private static void AttachWindowsBackKeys(ContentPage page, Action goBack)
+    {
+        // Alt+Left is tracked locally (Menu key down/up) so the handler needs no extra WinAppSDK
+        // input API beyond the routed key events the page already uses.
+        bool altDown = false;
+
+        if (page.Handler is not null)
+        {
+            OnHandlerChanged(page, EventArgs.Empty);
+        }
+        else
+        {
+            page.HandlerChanged += OnHandlerChanged;
+        }
+
+        void OnHandlerChanged(object? sender, EventArgs e)
+        {
+            if (page.Handler?.PlatformView is not Microsoft.UI.Xaml.UIElement element)
+            {
+                return;
+            }
+
+            page.HandlerChanged -= OnHandlerChanged;
+            element.AddHandler(
+                Microsoft.UI.Xaml.UIElement.KeyDownEvent,
+                new Microsoft.UI.Xaml.Input.KeyEventHandler((_, args) =>
+                {
+                    if (args.Key == Windows.System.VirtualKey.Menu)
+                    {
+                        altDown = true;
+                        return;
+                    }
+
+                    if (args.Key == Windows.System.VirtualKey.Left && altDown)
+                    {
+                        args.Handled = true;
+                        goBack();
+                        return;
+                    }
+
+                    // Esc is the keyboard equivalent; GoBack is the mouse's own back button.
+                    if (args.Key is Windows.System.VirtualKey.Escape or Windows.System.VirtualKey.GoBack)
+                    {
+                        args.Handled = true;
+                        goBack();
+                    }
+                }),
+                handledEventsToo: true);
+
+            element.AddHandler(
+                Microsoft.UI.Xaml.UIElement.KeyUpEvent,
+                new Microsoft.UI.Xaml.Input.KeyEventHandler((_, args) =>
+                {
+                    if (args.Key == Windows.System.VirtualKey.Menu)
+                    {
+                        altDown = false;
+                    }
+                }),
+                handledEventsToo: true);
+        }
+    }
+#endif
+
     private sealed class BarParts
     {
         public required Button BackButton { get; init; }
@@ -106,6 +218,24 @@ internal static class KandooTopBar
         public required BoxView Divider { get; init; }
         public required Grid BarGrid { get; init; }
         public required bool IsSectionPage { get; init; }
+        public required bool IsHomePage { get; init; }
+    }
+
+    private static readonly BindableProperty LeaveGuardProperty =
+        BindableProperty.CreateAttached(
+            "KandooLeaveGuard",
+            typeof(Func<Task<bool>>),
+            typeof(KandooTopBar),
+            null);
+
+    /// <summary>
+    /// M-031 §2 — a page registers a guard that runs before the back control navigates away.
+    /// Returning <c>false</c> keeps the operator on the form (unsaved-changes prompt).
+    /// </summary>
+    public static void SetLeaveGuard(ContentPage page, Func<Task<bool>>? guard)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        page.SetValue(LeaveGuardProperty, guard);
     }
 
     private static void Update(ContentPage page)
@@ -128,10 +258,20 @@ internal static class KandooTopBar
             pushed = false;
         }
 
-        // Sidebar pages are top-level sections, not nested detail screens. Their persistent
-        // active rail is the navigation affordance; showing Back here incorrectly popped to
-        // the Review workspace and made the selected section appear lost.
-        parts.BackButton.IsVisible = pushed && !parts.IsSectionPage;
+        // M-031 §2 — back exists exactly when there is a parent to return to: never on Home,
+        // and on a section page only when Home is still underneath it on the stack (a section
+        // page that IS the navigation root has no parent, so no control is offered).
+        int stackCount = 0;
+        try
+        {
+            stackCount = page.Navigation?.NavigationStack?.Count ?? 0;
+        }
+        catch
+        {
+            stackCount = 0;
+        }
+
+        parts.BackButton.IsVisible = !parts.IsHomePage && (pushed || stackCount > 1);
         parts.BackButton.TextColor = accent;
         parts.BackButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
         parts.BackButton.BorderColor = dark ? Color.FromArgb("#6C5A45") : Color.FromArgb("#C9B88E");
@@ -147,45 +287,35 @@ internal static class KandooTopBar
         parts.Divider.Color = dark ? DividerDark : DividerLight;
     }
 
-    private static View BuildTopBar(ContentPage page, View original, bool isSectionPage, out BarParts parts, out bool integrated)
+    private static View BuildTopBar(ContentPage page, View original, bool isSectionPage, bool isHomePage, out BarParts parts, out bool integrated)
     {
+        // M-031 §1 — tab-shaped control with the left arrow on the LEFT side of the word. The
+        // button itself is laid out L2R so the bidi algorithm cannot move the arrow to the right
+        // end of the label; the Persian word keeps its own right-to-left glyph order.
         var back = new Button
         {
-            Text = "بازگشت",
+            Text = "← بازگشت",
+            FlowDirection = FlowDirection.LeftToRight,
             FontFamily = "Vazirmatn",
             FontSize = 15,
             FontAttributes = FontAttributes.Bold,
             BackgroundColor = Colors.Transparent,
-            Padding = new Thickness(16, 6),
+            Padding = new Thickness(18, 6),
             MinimumHeightRequest = 40,
-            MinimumWidthRequest = 104,
+            HeightRequest = 40,
+            MinimumWidthRequest = 108,
             CornerRadius = 10,
             BorderWidth = 1,
             HorizontalOptions = LayoutOptions.Start,
             VerticalOptions = LayoutOptions.Center
         };
-        back.Clicked += async (_, _) =>
-        {
-            try
-            {
-                int modalCount = page.Navigation?.ModalStack?.Count ?? 0;
-                int stackCount = page.Navigation?.NavigationStack?.Count ?? 0;
-                if (modalCount > 0)
-                {
-                    await page.Navigation.PopModalAsync();
-                }
-                else if (stackCount > 1)
-                {
-                    await page.Navigation.PopAsync();
-                }
-            }
-            catch (Exception exception)
-            {
-                System.Diagnostics.Debug.WriteLine($"KandooTopBar back failed: {exception.Message}");
-                AppCrashReports.Log?.Error("KandooTopBar", "back navigation failed", exception);
-            }
-        };
-        SemanticProperties.SetDescription(back, "بازگشت به صفحهٔ قبلی");
+        back.Clicked += async (_, _) => await NavigateBackAsync(page);
+        SemanticProperties.SetDescription(back, "بازگشت");
+
+#if WINDOWS
+        // M-031 §2 — Esc and Alt+Left are the keyboard equivalents of the back control.
+        AttachWindowsBackKeys(page, () => _ = NavigateBackAsync(page));
+#endif
 
         // PO 2026-12-03: the theme icons are the owner-supplied reference art
         // (kando-test01 «تصاویر/moon.png» and «تصاویر/sun.png»), prepared at 64 px in
@@ -256,7 +386,8 @@ internal static class KandooTopBar
             SunGlyph = sunHost,
             Divider = divider,
             BarGrid = bar,
-            IsSectionPage = isSectionPage
+            IsSectionPage = isSectionPage,
+            IsHomePage = isHomePage
         };
         return container;
     }

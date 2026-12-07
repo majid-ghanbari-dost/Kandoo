@@ -29,6 +29,9 @@ public partial class ProductEditorPage : ContentPage
     private string? _selectedStockReasonCode;
     private bool _popoverIsEdit;
     private bool _popoverIsSubgroup;
+    // M-031 §2: snapshot of the form when it was filled, so leaving with unsaved edits can ask
+    // «تغییرات ذخیره‌نشده دارید» instead of silently dropping the operator's work.
+    private IReadOnlyList<string?> _formBaseline = Array.Empty<string?>();
 
     // M-026 §2: rows built at runtime (custom fields) must follow the theme. A fixed white box
     // on a dark card was one of the two defects the PO photographed.
@@ -66,6 +69,76 @@ public partial class ProductEditorPage : ContentPage
         {
             ConfigureEditMode(_editingProduct);
         }
+
+        KandooTopBar.SetLeaveGuard(this, ConfirmLeaveAsync);
+        ResetFormBaseline();
+    }
+
+    /// <summary>
+    /// M-031 §2 — the fields that make the form "dirty". Only the section the operator can see is
+    /// compared, so the hidden mode's default values never look like an unsaved edit.
+    /// </summary>
+    private IReadOnlyList<string?> CaptureFormValues()
+    {
+        var values = new List<string?>();
+        bool edit = _editingProduct is not null;
+        if (edit)
+        {
+            values.Add(EditNameEntry.Text);
+            values.Add(EditTypeEntry.Text);
+            values.Add(EditColorEntry.Text);
+            values.Add(EditPriceEntry.Text);
+            values.Add(EditPurchasePriceEntry.Text);
+            values.Add(EditBarcodeEntry.Text);
+            values.Add(SelectedPickerText(EditGroupPicker));
+            values.Add(SelectedPickerText(EditSubGroupPicker));
+            foreach (var custom in _editCustomFieldRows)
+            {
+                values.Add(custom.KeyEntry.Text);
+                values.Add(custom.ValueEntry.Text);
+            }
+        }
+        else
+        {
+            values.Add(CreateNameEntry.Text);
+            values.Add(CreateTypeEntry.Text);
+            values.Add(CreateColorEntry.Text);
+            values.Add(CreatePriceEntry.Text);
+            values.Add(CreatePurchasePriceEntry.Text);
+            values.Add(CreateTagEntry.Text);
+            values.Add(CreateStockEntry.Text);
+            values.Add(CreateLegacyCodeEntry.Text);
+            values.Add(SelectedPickerText(CreateGroupPicker));
+            values.Add(SelectedPickerText(CreateSubGroupPicker));
+            foreach (var custom in _customFieldRows)
+            {
+                values.Add(custom.KeyEntry.Text);
+                values.Add(custom.ValueEntry.Text);
+            }
+        }
+
+        return values;
+    }
+
+    private static string? SelectedPickerText(Picker? picker) =>
+        picker is null || picker.SelectedIndex < 0 ? null : picker.SelectedItem as string;
+
+    private void ResetFormBaseline() => _formBaseline = CaptureFormValues();
+
+    /// <summary>M-031 §2: «تغییرات ذخیره‌نشده دارید» — «ماندن» stays, «خروج بدون ذخیره» leaves.</summary>
+    private async Task<bool> ConfirmLeaveAsync()
+    {
+        if (!FormDirtyState.HasChanges(_formBaseline, CaptureFormValues()))
+        {
+            return true;
+        }
+
+        return await KandooDialog.ShowAsync(
+            this,
+            "تغییرات ذخیره‌نشده دارید",
+            "اگر اکنون برگردید، تغییرات این فرم ذخیره نمی‌شوند.",
+            "خروج بدون ذخیره",
+            "ماندن");
     }
 
     protected override async void OnAppearing()
@@ -215,6 +288,8 @@ public partial class ProductEditorPage : ContentPage
             isEdit: true);
         UpdateGroupControlState(isEdit: false);
         UpdateGroupControlState(isEdit: true);
+        // The cascade fill is part of "what the operator was shown", not an edit.
+        ResetFormBaseline();
     }
 
     private void PopulateCascadePickers(
@@ -899,9 +974,17 @@ public partial class ProductEditorPage : ContentPage
             }
 
             HighlightMandatoryBordersToDefault();
+            ResetFormBaseline();
             if (focusNextAfterSave)
             {
+                // «ثبت و بعدی» stays on the form with cleared fields.
                 CreateNameEntry.Focus();
+            }
+            else
+            {
+                // M-031 §2: «ثبت کالا» returns to the products list and marks the new row.
+                ProductsPage.RequestHighlight(created.ProductId);
+                await KandooTopBar.NavigateBackAsync(this);
             }
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -1043,6 +1126,10 @@ public partial class ProductEditorPage : ContentPage
             }
 
             ShowStatus("تغییرات کالا با موفقیت در هاب ذخیره شد.", isError: false);
+            // M-031 §2: a successful edit returns to the list and marks the changed row.
+            ResetFormBaseline();
+            ProductsPage.RequestHighlight(_editingProduct.ProductId);
+            await KandooTopBar.NavigateBackAsync(this);
         }
         catch (Exception exception) when (IsExpected(exception))
         {
