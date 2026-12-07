@@ -162,8 +162,8 @@ public sealed class ShellTitleAndEmptyStateThemeTests
         // container; the empty pending state is the logo with one short line.
         var xaml = Read(Path.Combine("src", "Kandoo.App", "MainPage.xaml"));
         var code = Read(Path.Combine("src", "Kandoo.App", "MainPage.xaml.cs"));
-        Assert.Contains("Style="{StaticResource BoardCardStyle}"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Source="kandoo_logo.png"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Style=\"{StaticResource BoardCardStyle}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Source=\"kandoo_logo.png\"", xaml, StringComparison.Ordinal);
         Assert.Contains("EmptySubtitleLabel.IsVisible = false;", code, StringComparison.Ordinal);
     }
 
