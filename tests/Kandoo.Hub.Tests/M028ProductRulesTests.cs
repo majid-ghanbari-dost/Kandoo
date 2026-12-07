@@ -27,7 +27,11 @@ public sealed class M028ProductRulesTests : IDisposable
 
     private async Task<(Guid StoreId, TestSession Session)> PairedStoreAsync(string level = "OPERATOR")
     {
-        var storeId = Guid.NewGuid();
+        return await PairAsync(Guid.NewGuid(), level);
+    }
+
+    private async Task<(Guid StoreId, TestSession Session)> PairAsync(Guid storeId, string level)
+    {
         var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
         var grant = await _api.IssueGrant(owner, storeId, "COMPANION", level);
         Assert.Equal("PAIRING_QR_ISSUED", grant.Body.GetProperty("status").GetString());
@@ -213,7 +217,8 @@ public sealed class M028ProductRulesTests : IDisposable
     public async Task SoftDeleteHidesTheProduct_KeepsHistory_AndRefusesASeller()
     {
         var (storeId, session) = await PairedStoreAsync();
-        var seller = await PairedStoreAsync("SELLER");
+        // Same store, paired at the SELLER level: the refusal must be the level, not the store.
+        var (_, sellerSession) = await PairAsync(storeId, "SELLER");
 
         var created = await CreateProductAsync(storeId, session, new
         {
@@ -228,7 +233,7 @@ public sealed class M028ProductRulesTests : IDisposable
         {
             operation_id = "m028-del-seller",
             base_version = 1
-        }, seller.Session.Token);
+        }, sellerSession.Token);
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         Assert.Equal("INSUFFICIENT_LEVEL", refused.Body.GetProperty("code").GetString());
 

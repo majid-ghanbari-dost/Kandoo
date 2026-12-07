@@ -250,7 +250,7 @@ public partial class SettingsPage : ContentPage
         if (!HasValidSettings(_settings))
         {
             ServiceStateValueLabel.Text = "در حال اجرا نیست";
-            ServiceStateValueLabel.TextColor = StoreSidebarHelper.Review;
+            ServiceStateValueLabel.TextColor = StatusReviewColor;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
@@ -275,7 +275,7 @@ public partial class SettingsPage : ContentPage
             }
 
             ServiceStateValueLabel.Text = "در حال اجرا";
-            ServiceStateValueLabel.TextColor = StoreSidebarHelper.Green;
+            ServiceStateValueLabel.TextColor = StatusGreenColor;
             HubVersionValueLabel.Text = status.VersionDisplay;
             HubLastSyncValueLabel.Text = status.LastSyncDisplay;
             HubLastBackupValueLabel.Text = status.LastBackupDisplay;
@@ -305,7 +305,7 @@ public partial class SettingsPage : ContentPage
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             ServiceStateValueLabel.Text = "در حال اجرا نیست";
-            ServiceStateValueLabel.TextColor = StoreSidebarHelper.Review;
+            ServiceStateValueLabel.TextColor = StatusReviewColor;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
             StatusLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
@@ -782,6 +782,15 @@ public partial class SettingsPage : ContentPage
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
+
+    // Measured theme pairs for the service state: Review #9A3B0A on White (6.99:1) and Green
+    // #256B43 on White (6.44:1) for light; the design system's DarkReview #F19B6C and DarkGreen
+    // #6FD096 on DarkCard #2A221C (6.4:1 / 8.29:1) for dark, so a status never drops below 4.5:1.
+    private static Color StatusReviewColor =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#F19B6C") : StoreSidebarHelper.Review;
+
+    private static Color StatusGreenColor =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#6FD096") : StoreSidebarHelper.Green;
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null &&

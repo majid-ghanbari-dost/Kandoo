@@ -50,6 +50,36 @@ public sealed class M027SettingsStoreSurfaceTests
         Assert.Contains("Clicked=\"OnCopyStatusReportClicked\"", xaml, StringComparison.Ordinal);
     }
 
+    /// <summary>Returns the element that contains <paramref name="index"/>, closed at its matching tag.</summary>
+    private static string SliceElement(string xaml, int index, string elementName)
+    {
+        var bodyStart = xaml.IndexOf('>', index) + 1;
+        var depth = 1;
+        var cursor = bodyStart;
+        while (depth > 0)
+        {
+            var open = xaml.IndexOf($"<{elementName}", cursor, StringComparison.Ordinal);
+            var close = xaml.IndexOf($"</{elementName}>", cursor, StringComparison.Ordinal);
+            Assert.True(close > 0, $"no closing tag for {elementName}");
+            if (open >= 0 && open < close)
+            {
+                depth++;
+                cursor = open + 1;
+                continue;
+            }
+
+            depth--;
+            if (depth == 0)
+            {
+                return xaml[bodyStart..close];
+            }
+
+            cursor = close + 1;
+        }
+
+        return xaml[bodyStart..];
+    }
+
     [Fact]
     public void VersionQueueAndLogFolderAreBehindTheDevFlag()
     {
@@ -57,8 +87,9 @@ public sealed class M027SettingsStoreSurfaceTests
 
         var devBlockAt = xaml.IndexOf("x:Name=\"StatusDevDetails\"", StringComparison.Ordinal);
         Assert.True(devBlockAt > 0, "the developer detail block must exist");
-        var devBlock = xaml[devBlockAt..];
-        devBlock = devBlock[..devBlock.IndexOf("</VerticalStackLayout>", StringComparison.Ordinal)];
+        // M-028: slice to the MATCHING close tag. The block contains nested VerticalStackLayouts
+        // (the sync row), so the first close tag belongs to a child, not to the block itself.
+        var devBlock = SliceElement(xaml, devBlockAt, "VerticalStackLayout");
         Assert.Contains("IsVisible=\"False\"", xaml[devBlockAt..(devBlockAt + 200)], StringComparison.Ordinal);
         Assert.Contains("x:Name=\"HubVersionValueLabel\"", devBlock, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"SyncChipLabel\"", devBlock, StringComparison.Ordinal);

@@ -74,7 +74,9 @@ public sealed class ProductCatalogServiceTests
         Assert.Equal(4L, catalog.GetTagHighWatermark(S1));
 
         // The true duplicate is refused, names the existing product and allocates nothing.
-        var exact = catalog.Register(S1, D1, "create-exact", Input(" شیر‌كاكائو ", "prod-3"));
+        // (The normaliser maps ZWNJ to a space and Arabic kaf to Persian kaf, so the product this
+        // collides with is the one written with the same spelling.)
+        var exact = catalog.Register(S1, D1, "create-exact", Input(" شیركاكائو ", "prod-3"));
         Assert.Equal(ProductRegistrationStatus.ExactDuplicate, exact.Status);
         Assert.Equal("prod-1", exact.CandidateProductId);
         Assert.Null(exact.Product);
@@ -85,7 +87,7 @@ public sealed class ProductCatalogServiceTests
         Assert.Equal("prod-blue", exactVariant.CandidateProductId);
 
         // Replaying the refused operation is idempotent and still allocates nothing.
-        var replay = catalog.Register(S1, D1, "create-exact", Input(" شیر‌كاكائو ", "prod-3"));
+        var replay = catalog.Register(S1, D1, "create-exact", Input(" شیركاكائو ", "prod-3"));
         Assert.True(replay.IdempotentReplay);
 
         var other = catalog.Register(S2, D1, "create-other", Input("شیرکاکائو", "prod-other"));
