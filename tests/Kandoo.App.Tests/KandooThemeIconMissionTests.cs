@@ -173,7 +173,7 @@ public sealed class KandooThemeIconMissionTests
 
         // M-031 §1 (replaces M-030 §3): tab-shaped back control inside the page frame — cream
         // fill, ink label, 40 px high, «بازگشت» with a LEFT arrow.
-        Assert.Contains("Text = "بازگشت ←"", topBar, StringComparison.Ordinal);
+        Assert.Contains("Text = \"بازگشت ←\"", topBar, StringComparison.Ordinal);
         Assert.Contains("TextColor = Ink", topBar, StringComparison.Ordinal);
         Assert.Contains("BackgroundColor = PageLight", topBar, StringComparison.Ordinal);
         Assert.Contains("HeightRequest = 40", topBar, StringComparison.Ordinal);
