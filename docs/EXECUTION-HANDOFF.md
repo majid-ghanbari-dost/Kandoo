@@ -1,3 +1,28 @@
+# LIVE OVERRIDE — 2026-12-07 ~21:25Z (round-2 liveness audit; supersedes the ~14:20Z block below)
+
+Refresh this before any further work. This snapshot supersedes the 2026-12-07 ~14:20Z block below (and the older dated blocks under it); it does not replace the source PRs, CI runs, PM messages, or the manager answers R-026/R-027. Next answer file if a new trigger sentence arrives: **R-028**.
+
+- Liveness audit from the commit/PR/comment APIs at ~21:20Z. Dispatch round 2 (~14:20Z) DID move five lanes between 16:20Z and 18:16Z on 2026-12-07; **since 18:16:18Z there are ZERO new commits, PR head updates, or comment traces — every lane is idle as of this audit (~3h silent).**
+- Per-lane verdict for round 2:
+  - **C-AND-CUST: DELIVERED.** Commit chain `edeefa0b`→`0fefce66`→`441d2275`→`2276d7da`→`f666de1e` (16:47–17:26Z): customer UI fidelity pass with eight board-geometry deltas fixed, `docs/audits/customer-ui-fidelity.md` evidence table, Q-C97-03 + decision 113, Q-PAIR-HUB-SUPERVISOR finding + decision 114, TASKS pins verified. **PR #135 merged by the owner 17:49:04Z** (`7d58032a`). The TASKS update also records that main App runs are GREEN on `c7c7c59`/`58af9f3` — the earlier "App lane red persists" claim is resolved; the `arena/app-lane-compile-fix-897` fix branch is likely moot and should be reconciled before any owner approval action.
+  - **C-WIN-B: MOVED, HELD AT GATE.** #118 head `b7c5b169`→`27668f0d` (17:54Z, main integration per the round-2 trigger); still stopped at the PM-36/PM-39 gate — PM review is the unblock.
+  - **C-DESIGN: MOVED.** #128 head `a7bd6974`→`06597849` (16:40Z).
+  - **C-HOLOO: PARTIAL.** #129 head `b72262d9`→`f5df7361` (18:16:18Z) — but `docs/audits/lifecycle-matrix.md` is STILL ABSENT; the round-2 first item (M-029 §1–2 matrix) is not delivered. M-029 §4 rule stays in force.
+  - **C-WIN-A: MOVED MINIMALLY, HONEST.** #124 head `d69c9fbf`→`34978fcc` (16:27:50Z) adds ONLY `docs/questions/Q-CWIN-A-124-INTEGRATION.md`. Body states: the two Hub blockers (`customer_phone_declined` support, C-99 `GET /v1/stores/{id}/invoices`) are unresolved; zero check runs on the new head; the PR now conflicts with main on shared files owned by #118 — coordinate via the question file, do not edit #118-owned files. Review-ready, NOT merge-ready; the **12-10 MVP-1 condition-2 deadline is at risk**.
+  - **C-AND-STORE: BLOCKED ON EVIDENCE, HONEST.** #127 head unchanged `3e68c490`; its 11:20Z comment states no adb/emulator/SDK/dotnet exists in the workspace and M-013 §4 removed the emulator workflow — no genuine Android captures can be produced; C-DESIGN board review (comment `7475370620`) is claimed as reviewer evidence but does not replace screenshots. PM-39 visual gate stays open pending an owner-device (Galaxy J8) capture session or a PM ruling.
+  - **C-PLAT: NO TRACE AT ALL.** No Hub commits, no #124 hub items (`customer_phone_declined`, C-99 route), no M-028 §2 verbatim Hub-log diagnosis / keep-alive CI journey, no M-025 supervisor-test red fix, no HubLevelPolicy wire-or-remove decision; `Q-M028-PHONE.md` re-verified both Hub items parked (17:26Z). **C-PLAT is now the single critical blocker for #124 / MVP-1 condition 2.**
+  - #88 (draft): no delivery evidence; head `93f38e09`, updated only 16:27:39Z.
+- Main head: `616ac18a` (CI STATUS refresh 18:07:00Z, built on `7d58032a` = the #135 merge).
+- **Owner gates refreshed (all still open, all urgent):**
+  1. #128 then #129, in that order — **heads changed after the ~14:05Z green check (`06597849`, `f5df7361`), so the prior green verification is STALE; verify green on the new heads before approving.**
+  2. PM reviews: #118 (PM-36/PM-39 gate) and #127 (PM-39 evidence gate); #124 review **before 2026-12-10**.
+  3. C-AND-STORE evidence: either an owner-device capture session on the Galaxy J8 or a PM ruling on what PM-39 evidence is acceptable.
+  4. Reconcile the `arena/app-lane-compile-fix-897` gate: main App runs are now green per the #135-era evidence — close or merge it accordingly instead of approving blind.
+- MVP-1 = **2026-12-12** (4 days). Condition 2 needs #124 merged by 12-10 — with C-PLAT silent and #124 conflicting with main, this is the top risk.
+- Round-3 single-addressee triggers prepared for the owner, in priority order: C-PLAT first (hub blockers on #124 + keep-alive journey + supervisor reds + HubLevelPolicy decision), then C-HOLOO (`lifecycle-matrix.md`), C-WIN-A (#124/#118 integration per `Q-CWIN-A-124-INTEGRATION.md` + undraft + refresh CI), C-WIN-B (#118 gate evidence refresh), C-DESIGN (#128 final green on `06597849`). The manager merged nothing and published nothing this round.
+
+---
+
 # LIVE OVERRIDE — 2026-12-07 ~14:20Z (dispatch round 2; supersedes the ~10:00Z block below)
 
 Refresh this before any further work. This snapshot supersedes the 2026-12-07 ~10:00Z block below (and the older dated blocks under it); it does not replace the source PRs, CI runs, PM messages, or the manager answers R-026/R-027. Next answer file if a new trigger sentence arrives: **R-028**.
@@ -200,7 +225,7 @@ At the start of every work round, read in this order:
 **Only these four categories justify stopping for PO/PM input:**
 - A genuinely missing owner input or explicit owner decision.
 - A change to a frozen contract, approved board, product vision, or PO-reserved scope.
-- Real/private data leaving the PO's PC or access to sensitive owner data.
+- Real/private data leaving the PC or access to sensitive owner data.
 - A material security, safety, or data-loss risk; also any new cost, purchase, production host or legal wording requires PO approval.
 
 A blocked subtask must not stop unrelated work. Record one concise question in `docs/questions/Q-<id>.md` when the rules require it, then take the next independent item from the role backlog. Do not ask the PO to relay routine agent-to-agent coordination.
