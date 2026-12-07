@@ -167,7 +167,7 @@ public sealed partial class DevicesPage : ContentPage
         catch (Exception exception)
         {
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             StatusLabel.Text = $"کپی بسته جفت‌سازی ناموفق بود.";
         }
     }

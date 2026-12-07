@@ -153,6 +153,9 @@ public sealed class CWinBDesktopBoardFidelityTests
                 // replaced by «سرویس کندو» in every store-facing string. The board is PM-owned and
                 // is updated afterwards, so the gate enforces the approved replacement.
                 ("Settings.dc.html", "وضعیت هاب") => "وضعیت سرویس کندو",
+                // M-025 §4 / M-027 §3: the states screen no longer names the Hub on the surface
+                // the store reads; the board phrase is enforced as its approved replacement.
+                ("States.dc.html", "ارتباط با هاب قطع است") => "ارتباط با سرویس کندو برقرار نشد",
                 // M-028 §4/§7 (PO 2026-12-06): the row the board calls «کد قدیمی» is the barcode
                 // field now, and the stock reason stopped being mandatory. The board is PM-owned
                 // and is updated afterwards, so the gate enforces the approved replacement.

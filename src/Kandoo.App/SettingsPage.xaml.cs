@@ -156,7 +156,7 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             BackupValueLabel.Text = $"ذخیرهٔ زمان‌بندی پشتیبان ناموفق بود.";
             return;
         }
@@ -338,7 +338,7 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Review;
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             StoreProfileStatusLabel.Text = $"ذخیرهٔ مشخصات فروشگاه ناموفق بود.";
         }
     }
@@ -490,7 +490,7 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             PrinterStatusLabel.TextColor = StoreSidebarHelper.Review;
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             PrinterStatusLabel.Text = $"ذخیرهٔ تنظیمات چاپگر ناموفق بود.";
         }
     }
@@ -613,7 +613,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            _lastError = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             DiagnosticsStatusLabel.Text = $"ذخیره ناموفق.";
         }
     }
