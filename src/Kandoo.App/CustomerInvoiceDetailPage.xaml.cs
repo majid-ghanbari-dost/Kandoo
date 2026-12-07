@@ -212,9 +212,30 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         await LoadAsync();
     }
 
-    private async void OnBackClicked(object? sender, EventArgs e) => await Navigation.PopAsync();
+    private async void OnBackClicked(object? sender, EventArgs e) => await GoBackToParentAsync();
 
-    private async void OnInvoicesTabTapped(object? sender, TappedEventArgs e) => await Navigation.PopAsync();
+    private async void OnInvoicesTabTapped(object? sender, TappedEventArgs e) => await GoBackToParentAsync();
+
+    /// <summary>
+    /// M-031 §2 phone half: back is parent-based, not history-based — this sub-page
+    /// returns to the page that opened it (its parent, the invoices list) through one
+    /// path used by the in-page control and the system back gesture alike. The parent
+    /// restores its own state (search text, selection, scroll) when it re-appears.
+    /// </summary>
+    private async Task GoBackToParentAsync()
+    {
+        if (CustomerBackNavigation.BackGoesToParent(Navigation.NavigationStack.Count))
+        {
+            await Navigation.PopAsync();
+        }
+    }
+
+    /// <summary>System back gesture = the same parent-based rule as the in-page control.</summary>
+    protected override bool OnBackButtonPressed()
+    {
+        _ = GoBackToParentAsync();
+        return true; // handled: parent-based navigation, never the platform default
+    }
 
     private async void OnRolesTabTapped(object? sender, TappedEventArgs e)
     {

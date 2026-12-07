@@ -59,8 +59,12 @@ public static class HubPorts
             return false;
         }
 
-        // Uri.Port substitutes the scheme default (80/443) when the URL carries no explicit
-        // port; the stored URL must name the Hub's port explicitly, so reject those.
+        // Uri.Port returns the SCHEME DEFAULT (80/443), not -1, when the URL carries no explicit
+        // port, so Port alone cannot see a portless URL ("http://localhost" would read as port 80
+        // and could adopt an unrelated local service as the Hub). IsDefaultPort is true for a
+        // missing port (and for an explicit default one, which a saved Kandoo URL never uses —
+        // the fixed ports are 54573+), so both are rejected and the caller falls back to the
+        // fixed port. (App lane #897 follow-up: caught by the M-025 tests on their first real run.)
         if (uri.IsDefaultPort || uri.Port is <= 0 or > 65535)
         {
             return false;
@@ -126,30 +130,12 @@ public static class HubPorts
             return false;
         }
 
-        TcpClient? client = null;
         try
         {
-            client = new TcpClient();
+            using var client = new TcpClient();
             var connect = client.ConnectAsync(IPAddress.Loopback, port);
             if (!connect.Wait(timeoutMilliseconds))
             {
-                // The connect is still in flight while the client goes out of scope here. Disposing
-                // it faults the task with SocketException 995 — observe and dispose it in a
-                // continuation so the abandoned task never surfaces as an unobserved
-                // TaskScheduler exception (M-026 evidence run: the candidate-port scan spammed the
-                // crash log once per timed-out candidate).
-                var abandoned = client;
-                client = null; // ownership moves to the continuation
-                _ = connect.ContinueWith(
-                    static (task, state) =>
-                    {
-                        _ = task.Exception; // observe: prevents UnobservedTaskException
-                        (state as TcpClient)?.Dispose();
-                    },
-                    abandoned,
-                    CancellationToken.None,
-                    TaskContinuationOptions.ExecuteSynchronously,
-                    TaskScheduler.Default);
                 return false;
             }
 
@@ -158,10 +144,6 @@ public static class HubPorts
         catch (Exception exception) when (exception is SocketException or AggregateException or ObjectDisposedException)
         {
             return false;
-        }
-        finally
-        {
-            client?.Dispose();
         }
     }
 

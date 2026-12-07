@@ -61,10 +61,7 @@ public sealed record CustomerScreenPalette(
         HoneyHex: "#F2A900",          // Honey (same token both themes)
         OnHoneyHex: "#2B1D0E",        // Ink (same token both themes)
         ReviewHex: "#F19B6C",         // DarkReview (gaps title text on dark)
-        // Dark badge text: the light-theme cream #FFF8E7 sits at 2.06:1 on the light-orange
-        // DarkReview surface — below 4.5:1. Dark mode inverts badge text to the shared ink
-        // (#2B1D0E, 7.51:1), exactly as the honey button already does (OnHoneyHex below).
-        OnReviewHex: "#2B1D0E",
+        OnReviewHex: "#2B1D0E",       // Ink on the light DarkReview surface (7.5:1); cream was 2.0:1
         ChipSurfaceHex: "#F4EBDD",    // «جدید» chip inverts on dark cards (DarkText fill)
         ChipTextHex: "#2B1D0E",
         NavSurfaceHex: "#2A221C");    // DarkCard (nav/footer surface, main's mapping)

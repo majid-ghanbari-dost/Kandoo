@@ -29,7 +29,11 @@ Output
   expects (slug = XAML name minus "Page.xaml"), so these count as M-017 all-screens evidence
   and also travel in the kandoo-design-evidence-app-screens artifact.
 - artifacts/customer-screens/ — the same PNGs plus per-theme manifests (bytes + sha256 +
-  honesty labels) and the app's own capture-progress notes.
+  honesty labels) and the app's own capture-progress notes, PLUS the state captures
+  CustomerInvoices-banner-<theme>.png, CustomerInvoices-empty-<theme>.png,
+  CustomerOtp-<theme>.png and CustomerOtp-locked-<theme>.png (M-029 §2 evidence for the
+  customer phone screens). These state files travel ONLY in this artifact — they are not
+  the board_manifest.py names and must not be added to design-evidence/screens.
 
 Exit code is 0 even when a capture is missing: the step is advisory (continue-on-error in CI)
 and the manifest decides evidence from what is on disk.
@@ -203,12 +207,22 @@ function Click-Element {
 
 $progressFile = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'kandoo.customer-capture-progress.txt'
 
-# The four evidence files this script must produce (pinned by CustomerInvoiceDarkModeTests).
+# The twelve evidence files this script must produce (pinned by CustomerInvoiceDarkModeTests):
+# the two M-017 screens x theme at the board_manifest names, plus the four customer-phone
+# screen states x theme for the M-029 §2 checklist (state files stay in the customer artifact).
 $expectedEvidence = @(
     'CustomerInvoices-light.png',
     'CustomerInvoices-dark.png',
     'CustomerInvoiceDetail-light.png',
-    'CustomerInvoiceDetail-dark.png'
+    'CustomerInvoiceDetail-dark.png',
+    'CustomerInvoices-banner-light.png',
+    'CustomerInvoices-banner-dark.png',
+    'CustomerInvoices-empty-light.png',
+    'CustomerInvoices-empty-dark.png',
+    'CustomerOtp-light.png',
+    'CustomerOtp-dark.png',
+    'CustomerOtp-locked-light.png',
+    'CustomerOtp-locked-dark.png'
 )
 
 $all = @()
@@ -273,6 +287,30 @@ foreach ($theme in @('light', 'dark')) {
         $file2 = Capture-AppWindow -Process $process -Path (Join-Path $screensDir $evidenceName)
         Copy-Item -LiteralPath $file2.FullName -Destination (Join-Path $outDir $evidenceName) -Force
         $record.files += [ordered]@{ name = $evidenceName; bytes = $file2.Length; sha256 = (Get-FileHash -LiteralPath $file2.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+        # 4) The remaining customer phone screen states (M-029 §2 evidence): banner,
+        #    empty, login and locked — each a real app window at its own placement.
+        #    These state files stay in artifacts/customer-screens only (see header).
+        $stateCaptures = @(
+            @{ placement = 'banner'; name = "CustomerInvoices-banner-$theme.png"; marker = 'فاکتور جدید' },
+            @{ placement = 'empty';  name = "CustomerInvoices-empty-$theme.png";  marker = 'هنوز فاکتوری ندارید' },
+            @{ placement = 'login';  name = "CustomerOtp-$theme.png";             marker = 'ورود به کندو' },
+            @{ placement = 'locked'; name = "CustomerOtp-locked-$theme.png";      marker = 'تعداد دفعات دریافت کد تمام شد' }
+        )
+        foreach ($state in $stateCaptures) {
+            if ($null -ne $process -and -not $process.HasExited) { try { $process.Kill($true) } catch { } }
+            Get-Process -Name 'Kandoo.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            $env:KANDOO_CAPTURE_SCREENS = $state.placement
+            $process = Start-Process -FilePath $exe -PassThru -WorkingDirectory $appDir
+            $null = Wait-AppWindow -Process $process -TimeoutSeconds 60
+            if (-not (Wait-TextVisible -Process $process -Name $state.marker -TimeoutSeconds $MarkerTimeoutSeconds)) {
+                $record.warnings += "$($state.placement) marker ($($state.marker)) not visible; the capture may show the wrong screen"
+            }
+            Start-Sleep -Milliseconds $SettleMilliseconds
+            $fileState = Capture-AppWindow -Process $process -Path (Join-Path $outDir $state.name)
+            $record.files += [ordered]@{ name = $state.name; bytes = $fileState.Length; sha256 = (Get-FileHash -LiteralPath $fileState.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+        }
     }
     catch {
         $record.warnings += "capture error: $($_.Exception.Message)"
@@ -301,7 +339,7 @@ $summary = [ordered]@{
     mode       = 'real app window driven by Windows UI Automation (scripts/Capture-CustomerScreens.ps1); frames are real renders of the shipped pages, not compositions'
     fixtures   = 'synthetic/fictional rows for UI layout capture only (Decision 30) - not real data'
     theme_tokens = 'light = board values verbatim (M-016); dark = UiThemePalette.Dark slots (M-017)'
-    note       = 'Evidence file names match tools/ci/design-boards/board_manifest.py (slug = XAML name minus "Page.xaml"). A capture that was not taken is missing, never captured.'
+    note       = 'Invoices/Detail names match tools/ci/design-boards/board_manifest.py (slug = XAML name minus "Page.xaml"); the -banner/-empty/locked state files and CustomerOtp-<theme>.png travel only in this customer artifact. A capture that was not taken is missing, never captured.'
 }
 $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outDir 'customer-screens-manifest.json') -Encoding utf8
-Write-Host "::notice::CUST_CAPTURE_DONE count=$($summary.count)/4"
+Write-Host "::notice::CUST_CAPTURE_DONE count=$($summary.count)/12"

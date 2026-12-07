@@ -9,11 +9,8 @@
              Title="فاکتور"
              BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
-        <Style x:Key="CustWhiteCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="Stroke" Value="Transparent" />
-        </Style>
+        <!-- WhiteCardStyle comes from the shared DesignTokens ladder (never re-declared
+             locally); the board's per-card corner radii are set per instance. -->
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="14" />
@@ -24,11 +21,9 @@
             <Setter Property="FontSize" Value="15" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
-        <Style x:Key="CustSectionTitleStyle" TargetType="Label">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
-        </Style>
+        <!-- Section titles use the shared SectionTitleStyle; the customer board draws card
+             headings at the inherited 16px (only «قابل پرداخت» is 18px), so each usage pins
+             FontSize=16 per M-016 (board wins) instead of the shared 20px section scale. -->
         <Style x:Key="BoardButtonCreamStyle" TargetType="Button">
             <!-- Board «cream» button: wax fill + ink text in BOTH themes (main's shared
                  tokens — the board draws it cream; one ladder, no dark inversion). -->
@@ -115,7 +110,7 @@
                 </Grid>
 
                 <!-- Facts card: تاریخ / خریدار -->
-                <Border x:Name="FactsCard" Style="{StaticResource CustWhiteCardStyle}">
+                <Border x:Name="FactsCard" Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
@@ -132,12 +127,12 @@
                 </Border>
 
                 <!-- Items + payable + payments + balance -->
-                <Border Style="{StaticResource CustWhiteCardStyle}">
+                <Border Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="اقلام" Style="{StaticResource CustSectionTitleStyle}" FontSize="16" />
+                        <Label Text="اقلام" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
                         <VerticalStackLayout x:Name="ItemsList" Spacing="8" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Padding="0,6,0,0">
                             <Label Grid.Column="0" Text="قابل پرداخت" Style="{StaticResource RowValueStyle}" FontSize="18" />
@@ -153,12 +148,12 @@
                 </Border>
 
                 <!-- Data-gap section (recorded values only — never invented) -->
-                <Border x:Name="GapsCard" IsVisible="False" Style="{StaticResource CustWhiteCardStyle}">
+                <Border x:Name="GapsCard" IsVisible="False" Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="8">
-                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource CustSectionTitleStyle}" TextColor="{DynamicResource CS.Review}" />
+                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" FontSize="16" TextColor="{DynamicResource CS.Review}" />
                         <VerticalStackLayout x:Name="GapsList" Spacing="6" />
                     </VerticalStackLayout>
                 </Border>
