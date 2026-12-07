@@ -21,7 +21,11 @@ public sealed class HubSupervisorTests
         List<string>? persisted = null,
         string? hubExe = null)
     {
-        var exe = hubExe ?? Path.Combine(Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"), "Kandoo.Hub.exe");
+        // The fake Hub lives under an "install" folder so the supervisor's containment rule holds:
+        // KandooDataPaths.Resolve refuses a data root INSIDE the install root, and with the exe
+        // directly under %TEMP% the install root IS %TEMP% — the fake data root beside it would be
+        // refused and every start-path test would fail. (App lane #897 follow-up: first real run.)
+        var exe = hubExe ?? Path.Combine(Path.GetTempPath(), "kandoo-install-" + Guid.NewGuid().ToString("N"), "hub", "Kandoo.Hub.exe");
         // A clock that advances on every read: the health loop must terminate even when the probe
         // never succeeds, and a frozen clock would spin forever here (a CI hang, not a red test).
         var reads = 0;
@@ -84,7 +88,7 @@ public sealed class HubSupervisorTests
             resolveDataRoot: () => Path.GetTempPath(),
             launcher: launcher,
             probe: probe,
-            utcNow: clock.Now,
+            utcNow: () => clock.Now,
             sleep: _ => { },
             findListeningPort: _ => HubPorts.Preferred,
             selectPort: _ => HubPorts.Preferred,
@@ -459,8 +463,13 @@ public sealed class HubStartupWiringTests
     {
         var wizard = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/SetupWizardPage.xaml.cs"), Encoding.UTF8);
 
-        Assert.Contains("HubPorts.SelectFreePort()", wizard, StringComparison.Ordinal);
-        Assert.Contains("HubPorts.BaseUrl(", wizard, StringComparison.Ordinal);
+        // The wizard asks the ONE supervisor for the Hub instead of picking a port itself; the
+        // supervisor owns the fixed-port policy (HubPorts) and the adoption logic. Pinning the
+        // wizard to HubPorts.SelectFreePort() was stale: that call lives in the supervisor, and the
+        // wizard going through it is exactly the wiring that keeps a single address for both the
+        // app and the Hub. (App lane #897 first real run; same fix as the M-027 lane, PR #129.)
+        Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
+        Assert.Contains("EnsureStarted(", wizard, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
         Assert.DoesNotContain("new TcpListener(IPAddress.Loopback, 0)", wizard, StringComparison.Ordinal);
