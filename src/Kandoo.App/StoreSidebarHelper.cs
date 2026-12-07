@@ -150,14 +150,34 @@ internal static class StoreSidebarHelper
         sidebarContainer.Padding = new Thickness(16, 24);
         sidebarContainer.Spacing = 8;
 
-        sidebarContainer.Add(new Label
+        // M-028 §1 (PO ruling): the golden-hexagon brand mark sits to the LEFT of «کندو» at the
+        // top of the rail, and the rail is on every page, so the logo is on every page. The row
+        // is pinned LeftToRight so RTL page flow can never flip the [logo][word] order.
+        var brandRow = new HorizontalStackLayout
+        {
+            FlowDirection = FlowDirection.LeftToRight,
+            Spacing = 10,
+            Margin = new Thickness(4, 0, 4, 16)
+        };
+        var brandMark = new Image
+        {
+            Source = "kandoo_logo.png",
+            HeightRequest = 32,
+            WidthRequest = 32,
+            Aspect = Aspect.AspectFit,
+            VerticalOptions = LayoutOptions.Center
+        };
+        SemanticProperties.SetDescription(brandMark, "لوگوی کندو");
+        brandRow.Add(brandMark);
+        brandRow.Add(new Label
         {
             Text = "کندو",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 24,
             TextColor = Cream,
-            Margin = new Thickness(4, 0, 4, 16)
+            VerticalTextAlignment = TextAlignment.Center
         });
+        sidebarContainer.Add(brandRow);
 
         // PO 2026-12-01 Stage-2 §6: nav carries «خانه» (back to the store workspace),
         // and Active vs Hover must be visually distinct.

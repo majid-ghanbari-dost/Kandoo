@@ -297,6 +297,23 @@ function Capture-AppWindow {
     [pscustomobject]@{ Path = $Path; Width = $width; Height = $height; Bytes = (Get-Item -LiteralPath $Path).Length }
 }
 
+function Crop-EvidenceImage {
+    # M-028 §1: the PO wants a sidebar-header crop in the screenshot index as the logo evidence.
+    param([string]$SourcePath, [string]$Path, [int]$X, [int]$Y, [int]$Width, [int]$Height)
+    $src = [System.Drawing.Bitmap]::FromFile($SourcePath)
+    try {
+        $w = [Math]::Min($Width, $src.Width - $X)
+        $h = [Math]::Min($Height, $src.Height - $Y)
+        if ($w -le 0 -or $h -le 0) { throw "crop rect $X,$Y ${Width}x$Height outside $($src.Width)x$($src.Height)" }
+        $rect = New-Object System.Drawing.Rectangle $X, $Y, $w, $h
+        $crop = $src.Clone($rect, $src.PixelFormat)
+        try { $crop.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+        finally { $crop.Dispose() }
+    }
+    finally { $src.Dispose() }
+    [pscustomobject]@{ Path = $Path; Width = $w; Height = $h; Bytes = (Get-Item -LiteralPath $Path).Length }
+}
+
 function Resize-AppWindow {
     param([System.Diagnostics.Process]$Process, [int]$Width, [int]$Height)
     $handle = Resolve-AppWindowHandle -Process $Process
@@ -1193,7 +1210,9 @@ foreach ($theme in @('light', 'dark')) {
                     }
                     Write-Host ("EVIDENCE_UICHAIN {0}: {1}" -f $theme, ($dbgChain -join ' > '))
                 } catch { Write-Host "EVIDENCE_UICHAIN failed: $($_.Exception.Message)" }
-                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Main-$theme.png")) 'Store workspace, default 1280 x 800'
+                $mainCapture = Capture-AppWindow -Process $process -Path (Join-Path $outDir "Main-$theme.png")
+                Add-Image $mainCapture 'Store workspace, default 1280 x 800'
+                Add-Image (Crop-EvidenceImage -SourcePath $mainCapture.Path -Path (Join-Path $outDir "SidebarHeader-$theme.png") -X ($mainCapture.Width - 252) -Y 32 -Width 244 -Height 148) 'M-028 §1: sidebar header — golden-hexagon logo to the LEFT of «کندو»'
 
                 $min = Resize-AppWindow -Process $process -Width 1024 -Height 720
                 Write-Host "EVIDENCE_MAIN_MIN requested=1024x720 observed=$($min.Width)x$($min.Height)"

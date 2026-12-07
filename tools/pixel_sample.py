@@ -13,6 +13,7 @@ import sys
 from PIL import Image
 
 INK = (0x2A, 0x22, 0x1C)
+HONEY = (0xF2, 0xA9, 0x00)
 LIGHT_TOKENS = {"cream": (0xFF, 0xF8, 0xE7), "wax": (0xFD, 0xF2, 0xD8)}
 
 
@@ -38,10 +39,31 @@ def probe(path):
     return w, h, dark_nav, {k: v / total for k, v in light_hit.items()}
 
 
+def honey_fraction(path):
+    img = Image.open(path).convert("RGB")
+    w, h = img.size
+    hit = total = 0
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            px = img.getpixel((x, y))
+            if all(abs(a - b) <= 30 for a, b in zip(px[:3], HONEY)):
+                hit += 1
+            total += 1
+    return hit / max(total, 1)
+
+
 def main(folder):
     failures = []
     for f in sorted(os.listdir(folder)):
         if not f.endswith(".png") or f.startswith(("Icon-", "Setup-", "Wizard-", "Shortcut")):
+            continue
+        if f.startswith("SidebarHeader-"):
+            # M-028 §1: the rail-header crop must CONTAIN the honey hexagon (both themes).
+            frac = honey_fraction(os.path.join(folder, f))
+            ok = frac > 0.005
+            if not ok:
+                failures.append(f)
+            print(("PASS " if ok else "FAIL ") + f"{f:38s} honey={frac:5.2%} (logo present)")
             continue
         w, h, dark_nav, light = probe(os.path.join(folder, f))
         base = f"{f:38s} {w}x{h} darkNav={dark_nav:5.1%} " \
