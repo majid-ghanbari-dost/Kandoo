@@ -1,3 +1,41 @@
+# LIVE OVERRIDE — 2026-12-07 ~21:25Z (round-2 liveness audit; supersedes the ~14:20Z block below)
+
+Refresh this before any further work. This snapshot supersedes the 2026-12-07 ~14:20Z block below (and the older dated blocks under it); it does not replace the source PRs, CI runs, PM messages, or the manager answers R-026/R-027. Next answer file if a new trigger sentence arrives: **R-028**.
+
+- Liveness audit from the commit/PR/comment APIs at ~21:20Z. Dispatch round 2 (~14:20Z) DID move five lanes between 16:20Z and 18:16Z on 2026-12-07; **since 18:16:18Z there are ZERO new commits, PR head updates, or comment traces — every lane is idle as of this audit (~3h silent).**
+- Per-lane verdict for round 2:
+  - **C-AND-CUST: DELIVERED.** Commit chain `edeefa0b`→`0fefce66`→`441d2275`→`2276d7da`→`f666de1e` (16:47–17:26Z): customer UI fidelity pass with eight board-geometry deltas fixed, `docs/audits/customer-ui-fidelity.md` evidence table, Q-C97-03 + decision 113, Q-PAIR-HUB-SUPERVISOR finding + decision 114, TASKS pins verified. **PR #135 merged by the owner 17:49:04Z** (`7d58032a`). The TASKS update also records that main App runs are GREEN on `c7c7c59`/`58af9f3` — the earlier "App lane red persists" claim is resolved; the `arena/app-lane-compile-fix-897` fix branch is likely moot and should be reconciled before any owner approval action.
+  - **C-WIN-B: MOVED, HELD AT GATE.** #118 head `b7c5b169`→`27668f0d` (17:54Z, main integration per the round-2 trigger); still stopped at the PM-36/PM-39 gate — PM review is the unblock.
+  - **C-DESIGN: MOVED.** #128 head `a7bd6974`→`06597849` (16:40Z).
+  - **C-HOLOO: PARTIAL.** #129 head `b72262d9`→`f5df7361` (18:16:18Z) — but `docs/audits/lifecycle-matrix.md` is STILL ABSENT; the round-2 first item (M-029 §1–2 matrix) is not delivered. M-029 §4 rule stays in force.
+  - **C-WIN-A: MOVED MINIMALLY, HONEST.** #124 head `d69c9fbf`→`34978fcc` (16:27:50Z) adds ONLY `docs/questions/Q-CWIN-A-124-INTEGRATION.md`. Body states: the two Hub blockers (`customer_phone_declined` support, C-99 `GET /v1/stores/{id}/invoices`) are unresolved; zero check runs on the new head; the PR now conflicts with main on shared files owned by #118 — coordinate via the question file, do not edit #118-owned files. Review-ready, NOT merge-ready; the **12-10 MVP-1 condition-2 deadline is at risk**.
+  - **C-AND-STORE: BLOCKED ON EVIDENCE, HONEST.** #127 head unchanged `3e68c490`; its 11:20Z comment states no adb/emulator/SDK/dotnet exists in the workspace and M-013 §4 removed the emulator workflow — no genuine Android captures can be produced; C-DESIGN board review (comment `7475370620`) is claimed as reviewer evidence but does not replace screenshots. PM-39 visual gate stays open pending an owner-device (Galaxy J8) capture session or a PM ruling.
+  - **C-PLAT: NO TRACE AT ALL.** No Hub commits, no #124 hub items (`customer_phone_declined`, C-99 route), no M-028 §2 verbatim Hub-log diagnosis / keep-alive CI journey, no M-025 supervisor-test red fix, no HubLevelPolicy wire-or-remove decision; `Q-M028-PHONE.md` re-verified both Hub items parked (17:26Z). **C-PLAT is now the single critical blocker for #124 / MVP-1 condition 2.**
+  - #88 (draft): no delivery evidence; head `93f38e09`, updated only 16:27:39Z.
+- Main head: `616ac18a` (CI STATUS refresh 18:07:00Z, built on `7d58032a` = the #135 merge).
+- **Owner gates refreshed (all still open, all urgent):**
+  1. #128 then #129, in that order — **heads changed after the ~14:05Z green check (`06597849`, `f5df7361`), so the prior green verification is STALE; verify green on the new heads before approving.**
+  2. PM reviews: #118 (PM-36/PM-39 gate) and #127 (PM-39 evidence gate); #124 review **before 2026-12-10**.
+  3. C-AND-STORE evidence: either an owner-device capture session on the Galaxy J8 or a PM ruling on what PM-39 evidence is acceptable.
+  4. Reconcile the `arena/app-lane-compile-fix-897` gate: main App runs are now green per the #135-era evidence — close or merge it accordingly instead of approving blind.
+- MVP-1 = **2026-12-12** (4 days). Condition 2 needs #124 merged by 12-10 — with C-PLAT silent and #124 conflicting with main, this is the top risk.
+- Round-3 single-addressee triggers prepared for the owner, in priority order: C-PLAT first (hub blockers on #124 + keep-alive journey + supervisor reds + HubLevelPolicy decision), then C-HOLOO (`lifecycle-matrix.md`), C-WIN-A (#124/#118 integration per `Q-CWIN-A-124-INTEGRATION.md` + undraft + refresh CI), C-WIN-B (#118 gate evidence refresh), C-DESIGN (#128 final green on `06597849`). The manager merged nothing and published nothing this round.
+
+---
+
+# LIVE OVERRIDE — 2026-12-07 ~14:20Z (dispatch round 2; supersedes the ~10:00Z block below)
+
+Refresh this before any further work. This snapshot supersedes the 2026-12-07 ~10:00Z block below (and the older dated blocks under it); it does not replace the source PRs, CI runs, PM messages, or the manager answers R-026/R-027. Next answer file if a new trigger sentence arrives: **R-028**.
+
+- Live re-audit ~14:05Z from the PR/commit APIs. Merged to main today, all under the owner's account: **#121** (`0cfe5f1`), **#130** (`eaa66d1`), **#131** (`c7c7c59`, 12:45:32Z — C-AND-CUST M-031 §2 parent-based back + unsaved-changes prompt + M-029 §2 checklist rows), **#133** (`e3a6ff9`, 13:05:40Z — Q-PAIR-SETUP-STEP3-FLAKE + decision 111), **#134** (`58af9f3`, 13:18:44Z — M-031 §2 wiring pins). Main head: STATUS refresh `f2cd979e` (13:36:36Z) over `80535c0`.
+- Open PRs (6), all with fresh evidence since the ~10:00Z round: **#118** head `b7c5b169` — CI green at run 47813904668 incl. Windows app screenshots + installer smokes; the only shared-lane failures are the two pre-existing M-025 `HubSupervisorTests` (C-PLAT/C-WIN-A lane); the scope now also carries M-031 §1–§2 Windows back control + parent-based navigation (decision 108) and M-030 §4 centred container (decision 109); stops at the PM-36/PM-39 gate. · **#124** head `d69c9fbf`, undrafted — app checks green (47809799908), CI pending (47809800120); still PARTIAL and honestly blocked on two Hub-owner items: `customer_phone_declined` support and the absent C-99 `GET /v1/stores/{id}/invoices` route/projection; the M-020/M-022 `HubLevelPolicy` is still not wired into endpoints; merge-ready review needed before 2026-12-10 (MVP-1 condition 2). · **#128** head `a7bd6974` (updated 13:56:47Z) — owner merge gate, FIRST of the #128→#129 order; verify green on this head first. · **#129** head `b72262d9` (updated 11:25:30Z) — owner merge gate, SECOND. · **#127** head unchanged `3e68c490` — the PM-39 Android light/dark evidence is still not claimed. · **#88** draft, unchanged since 12-04.
+- M-029 §1–2: `docs/audits/screen-checklist.md` NOW EXISTS (C-HOLOO delivered); `docs/audits/lifecycle-matrix.md` is still ABSENT. The M-029 §4 rule (no screen order done until matrix rows + checklist rows + journey test are green) stays in force.
+- Fix branch `arena/app-lane-compile-fix-897` moved to `e57f50f2` and is STILL unmerged — the App-lane red class persists on every main push until the owner approves it (owner gate 1).
+- Owner-gated decisions (R-027 §4, re-affirmed): (1) merge approval for the app-lane fix branch — urgent; (2) merge approvals **#128 then #129**, in that order, after green verification on the current heads; (3) PM reviews **#118** (PM-36/PM-39 gate) and **#127** (PM-39 evidence gate); **#124** review before 2026-12-10; (4) optional permanent release. MVP-1 = 2026-12-12.
+- **Dispatch round 2 2026-12-07 ~14:20Z (owner chat)**: next-round single-addressee triggers re-issued to the owner for C-PLAT, C-WIN-A, C-WIN-B, C-DESIGN, C-HOLOO, C-AND-CUST, C-AND-STORE. Advances: C-PLAT → fix or route the two M-025 supervisor-test reds (docs/questions/ with C-WIN-A), M-028 §2 hub-side keep-alive CI journey + verbatim Hub-log diagnosis + supervisor unification, M-029 §3 journey tests incl. M-031 §3, the #124 hub items (`customer_phone_declined` + C-99 list route), the HubLevelPolicy wire-or-remove decision; C-WIN-A → #124 green on `d69c9fbf` + body refresh + honest blockers via docs/questions/, no duplication of #118's M-031 implementation, then #88; C-WIN-B → integrate latest main into #118, keep the owned lanes green, hold at the PM gate; C-DESIGN → #128 green on `a7bd6974`, M-028 §1 Windows logo half, M-030 §2 stepper contrast, review #118's M-031 §1 control + §4 container against the boards; C-HOLOO → write `docs/audits/lifecycle-matrix.md`, #129 head checks, Q-PAIR-SETUP-STEP3-FLAKE closure check, M-029 §4 enforcement; C-AND-CUST → verify the merged M-031 §2 work on main + remaining unblocked backlog; C-AND-STORE → #127 PM-39 evidence + store-phone M-031 back parity + M-024 §2–§3. The manager merged nothing and published nothing this round.
+
+---
+
 # LIVE OVERRIDE — 2026-12-07 ~10:00Z (dispatch round; supersedes the ~09:00Z block below)
 
 Refresh this before any further work. This snapshot supersedes the 2026-12-07 ~09:00Z block below (and the older dated status sections under it); it does not replace the source PRs, CI runs, PM messages, or the manager answers R-026/R-027.
@@ -187,7 +225,7 @@ At the start of every work round, read in this order:
 **Only these four categories justify stopping for PO/PM input:**
 - A genuinely missing owner input or explicit owner decision.
 - A change to a frozen contract, approved board, product vision, or PO-reserved scope.
-- Real/private data leaving the PO's PC or access to sensitive owner data.
+- Real/private data leaving the PC or access to sensitive owner data.
 - A material security, safety, or data-loss risk; also any new cost, purchase, production host or legal wording requires PO approval.
 
 A blocked subtask must not stop unrelated work. Record one concise question in `docs/questions/Q-<id>.md` when the rules require it, then take the next independent item from the role backlog. Do not ask the PO to relay routine agent-to-agent coordination.
@@ -252,7 +290,6 @@ On every PO trigger / work-round start:
 6. If unable to update a file because of a permission error, report the exact error and the repository/path affected; never claim the handoff was updated.
 
 **This file is the model-neutral entry point.** The detailed execution chronology remains in `docs/LIVE-HANDOFF.md`; standing rules remain in `docs/MANAGER-RULES.md`; machine status remains in `docs/STATUS.md`; the task queue and ownership map remain in `docs/BACKLOG.md` and `TASKS/MVP1-TEAM.md`. No task is authorized merely because it appears in this document.
-
 
 ## Publication record
 - Created this entry point: commit `23066aef260086e9ebb7f91d75b358bfe290c358`.

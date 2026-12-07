@@ -11,14 +11,21 @@
     <ContentPage.Resources>
         <!-- WhiteCardStyle comes from the shared DesignTokens ladder (never re-declared
              locally); the board's per-card corner radii are set per instance. -->
+        <!-- Board .k rows inherit the 16px body scale (fidelity pass): summary labels are
+             muted (the board's muted brown), item names ink, values bold ink. -->
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Muted}" />
+        </Style>
+        <Style x:Key="ItemTextStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="RowValueStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <!-- Section titles use the shared SectionTitleStyle; the customer board draws card
@@ -27,20 +34,21 @@
         <Style x:Key="BoardButtonCreamStyle" TargetType="Button">
             <!-- Board «cream» button: wax fill + ink text in BOTH themes (main's shared
                  tokens — the board draws it cream; one ladder, no dark inversion). -->
+            <!-- Board .b button: radius 8px, min-height 48 (fidelity pass). -->
             <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
             <Setter Property="TextColor" Value="{StaticResource Ink}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="MinimumHeightRequest" Value="50" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
         </Style>
         <Style x:Key="BoardButtonHoneyStyle" TargetType="Button">
             <Setter Property="BackgroundColor" Value="{DynamicResource CS.Honey}" />
             <Setter Property="TextColor" Value="{DynamicResource CS.OnHoney}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="MinimumHeightRequest" Value="50" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
         </Style>
     </ContentPage.Resources>
 
@@ -50,7 +58,7 @@
             <Button Grid.Column="0"
                     x:Name="BackButton"
                     Text="‹"
-                    FontSize="26"
+                    FontSize="22"
                     Padding="4,0"
                     Margin="0,0,8,0"
                     BackgroundColor="Transparent"
@@ -61,7 +69,7 @@
                 <Label x:Name="HeaderTitle"
                        Text="فاکتور"
                        FontFamily="{StaticResource FontFamilyBold}"
-                       FontSize="22"
+                       FontSize="20"
                        TextColor="{DynamicResource CS.Text}" />
                 <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
                        FontFamily="{StaticResource FontFamilyRegular}"
@@ -112,7 +120,8 @@
                 <!-- Facts card: تاریخ / خریدار -->
                 <Border x:Name="FactsCard" Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -129,7 +138,8 @@
                 <!-- Items + payable + payments + balance -->
                 <Border Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10">
                         <Label Text="اقلام" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
@@ -150,7 +160,8 @@
                 <!-- Data-gap section (recorded values only — never invented) -->
                 <Border x:Name="GapsCard" IsVisible="False" Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="8">
                         <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" FontSize="16" TextColor="{DynamicResource CS.Review}" />
