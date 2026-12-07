@@ -12,7 +12,7 @@
         <!-- WhiteCardStyle comes from the shared DesignTokens ladder (never re-declared
              locally); the board's per-card corner radii are set per instance. -->
         <!-- Board .k rows inherit the 16px body scale (fidelity pass): summary labels are
-             muted (#5A4630), item names ink, values bold ink. -->
+             muted (the board's muted brown), item names ink, values bold ink. -->
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
             <Setter Property="FontSize" Value="16" />
