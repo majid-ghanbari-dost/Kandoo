@@ -40,7 +40,7 @@ public sealed class ProductIdentityNormalizerTests
 
         // Same product despite price/qty/tag/barcode differences (they are not identity):
         var same = ProductIdentityNormalizer.IdentityOf(
-            "بادکنک ۱۲", "كيرومي", "سبز", new[] { "ويژه" });
+            "بادکنک ۱۲", "كرومي", "سبز", new[] { "ويژه" });
         Assert.Equal(identity, same);
 
         // A different colour IS a different product:

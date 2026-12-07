@@ -9,12 +9,12 @@
              Title="فاکتورهای من"
              BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
-        <Style x:Key="WhiteCardStyle" TargetType="Border">
+        <Style x:Key="CustomerListWhiteCardStyle" TargetType="Border">
             <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Stroke" Value="Transparent" />
         </Style>
-        <Style x:Key="BoardInputStyle" TargetType="Entry">
+        <Style x:Key="CustomerListInputStyle" TargetType="Entry">
             <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
             <Setter Property="PlaceholderColor" Value="{DynamicResource CS.Text}" />
@@ -106,7 +106,7 @@
                         <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <Entry x:Name="SearchEntry"
-                           Style="{StaticResource BoardInputStyle}"
+                           Style="{StaticResource CustomerListInputStyle}"
                            Placeholder="جست‌وجو در فروشگاه‌ها و فاکتورها"
                            TextChanged="OnSearchChanged"
                            SemanticProperties.Description="جست‌وجو در فروشگاه‌ها و فاکتورها" />
@@ -123,7 +123,7 @@
                 <!-- Customer-Empty state -->
                 <Border x:Name="EmptyState"
                         IsVisible="False"
-                        Style="{StaticResource WhiteCardStyle}"
+                        Style="{StaticResource CustomerListWhiteCardStyle}"
                         Padding="16,32">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16" />
