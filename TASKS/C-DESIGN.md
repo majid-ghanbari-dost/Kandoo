@@ -39,8 +39,14 @@
 - [x] C-DESIGN reviewer duty (M-018 §2): reviewed #127 (M-021 switch — matches), #121 (customer
       dark mode — pairs re-measured 6.60–17.18:1, matches), #118 (M-026 §1 flow + M-027 §3
       Settings strings — matches; flagged HubPorts overlap with #128, second merger rebases).
-- [ ] Stage-2 evidence run for the M-028 §1 head: SidebarHeader crops pixel-verified, PR body
-      updated with the run URL (in progress at push `0dd88cb`).
+- [x] Stage-2 evidence run for the M-028 §1 head `0dd88cb` (run 47773740427, SUCCESS):
+      `docs/evidence/0dd88cb/SidebarHeader-{light,dark}.png` in the screenshot index
+      (manifest.json captions), honey pixel-verified at 8.61% in both themes; PR #128 body updated.
+
+### Queued (design system, after #118/#121 settle to avoid mid-flight conflicts)
+- [ ] Unify the two dark ladders: customer screens use `UiThemePalette.Dark` (#1C140B/#261B10/…)
+      while the store shell uses the Dark* DesignTokens (#1F1710/#2A221C/…). Close but not
+      identical; converge on one ladder and re-run the token-pair gate + pixel evidence.
 
 ### Round 8 — owner real-install DEF-01/02/03 (this branch)
 - [x] DEF-01 (BLOCKER, caption buttons missing): custom title-bar override path removed entirely —
