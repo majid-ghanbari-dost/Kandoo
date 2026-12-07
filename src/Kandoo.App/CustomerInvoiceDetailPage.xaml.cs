@@ -18,6 +18,7 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         _storeId = storeId;
         _invoiceId = invoiceId;
         InitializeComponent();
+        KandooTopBar.Attach(this);
         CustomerScreenTheme.ApplyCurrent(this);
         HeaderTitle.Text = CustomerInvoicesViewBuilder.CardTitle(displayNumber);
         StoreNameLabel.Text = storeName;

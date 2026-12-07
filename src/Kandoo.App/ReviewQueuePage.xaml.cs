@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class ReviewQueuePage : ContentPage
@@ -10,16 +12,54 @@ public partial class ReviewQueuePage : ContentPage
     private readonly ReviewQueueCoordinator _coordinator;
     private readonly HttpClient _httpClient = new();
     private readonly HubConnectionSettings? _settings;
+    private readonly string? _initialReviewId;
+    private bool _initialSelectionPending;
     private string? _lastError;
     private ReviewQueueRow? _selectedReview;
+    private IReadOnlyList<ReviewQueueRow> _loadedRows = Array.Empty<ReviewQueueRow>();
 
-    public ReviewQueuePage(ReviewQueueCoordinator coordinator, HubConnectionSettings? settings = null)
+    public ReviewQueuePage(
+        ReviewQueueCoordinator coordinator,
+        HubConnectionSettings? settings = null,
+        string? initialReviewId = null)
     {
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
         _settings = settings;
+        _initialReviewId = initialReviewId;
         InitializeComponent();
+#if ANDROID
+        // Phone chrome is unchanged: bottom navigation elsewhere, top-bar Back here.
+        KandooTopBar.Attach(this);
+#else
+        // One review page from every entry path: the shared right rail (with this section
+        // active) replaces the chrome-less layout that lost the navigation menu.
+        StoreSidebarHelper.AttachSidebar(
+            this,
+            SidebarHost,
+            StoreSidebarSection.Review,
+            () => _settings);
+#endif
+        // M-024 §1: demo/real switch + raw Hub/token fields are dev-only tooling.
+        DataSourceDevSection.IsVisible = DevToolsGate.Enabled;
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        // Deep-link from the store workspace card: load once and preselect the row.
+        if (!string.IsNullOrWhiteSpace(_initialReviewId) && _loadedRows.Count == 0 && !_initialSelectionPending)
+        {
+            _initialSelectionPending = true;
+            await LoadQueueAsync();
+            var match = _loadedRows.FirstOrDefault(
+                r => string.Equals(r.ReviewId, _initialReviewId, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                OnReviewSelected(match);
+            }
+        }
     }
 
     private void UpdateModePresentation()
@@ -30,7 +70,7 @@ public partial class ReviewQueuePage : ContentPage
         LoadButton.IsEnabled = _coordinator.IsDemo || _settings is not null;
         StatusLabel.Text = _coordinator.IsDemo
             ? "حالت نمایشی فعال است؛ برای بارگذاری روی دکمه کلیک کنید."
-            : "تنظیمات Hub را وارد و صف را بارگذاری کنید.";
+            : "اتصال هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید و سپس صف را بارگذاری کنید.";
     }
 
     private void UpdateRealSettingsVisibility()
@@ -55,7 +95,7 @@ public partial class ReviewQueuePage : ContentPage
         UpdateModePresentation();
         UpdateRealSettingsVisibility();
         StatusLabel.Text = _settings is null
-            ? "اتصال هاب موجود نیست؛ ابتدا از تنظیمات اتصال استفاده کنید."
+            ? "اتصال هاب موجود نیست؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید."
             : "برای مشاهده صف واقعی، بارگذاری را انتخاب کنید.";
     }
 
@@ -87,6 +127,7 @@ public partial class ReviewQueuePage : ContentPage
             }
 
             var rows = await _coordinator.LoadAsync(settings);
+            _loadedRows = rows;
             BindQueueItems(rows);
             StatusLabel.Text = FormattableString.Invariant($"{rows.Count} مورد بارگذاری شد.");
         }
@@ -104,6 +145,7 @@ public partial class ReviewQueuePage : ContentPage
 
     private void BindQueueItems(IReadOnlyList<ReviewQueueRow> rows)
     {
+        _loadedRows = rows;
         QueueItems.Clear();
         EmptyState.IsVisible = rows.Count == 0;
 
@@ -111,31 +153,31 @@ public partial class ReviewQueuePage : ContentPage
         {
             var border = new Border
             {
-                Style = Resources["CardStyle"] as Style
+                Style = KandooStyles.Find(this, "CardStyle")
             };
             var layout = new VerticalStackLayout
             {
-                Style = Resources["RowStackStyle"] as Style
+                Style = KandooStyles.Find(this, "RowStackStyle")
             };
             layout.Add(new Label
             {
                 Text = row.InvoiceNumber,
-                Style = Resources["SectionTitleStyle"] as Style
+                Style = KandooStyles.Find(this, "SectionTitleStyle")
             });
             layout.Add(new Label
             {
                 Text = $"{row.JalaliDate} — {row.QueueStatus}",
-                Style = Resources["BodyStyle"] as Style
+                Style = KandooStyles.Find(this, "BodyStyle")
             });
             layout.Add(new Label
             {
                 Text = row.AmountDisplay,
-                Style = Resources["AmountStyle"] as Style
+                Style = KandooStyles.Find(this, "AmountStyle")
             });
             var selectButton = new Button
             {
                 Text = "انتخاب و بازبینی",
-                Style = Resources["SecondaryButtonStyle"] as Style
+                Style = KandooStyles.Find(this, "SecondaryButtonStyle")
             };
             selectButton.Clicked += (_, _) => OnReviewSelected(row);
             layout.Add(selectButton);
@@ -188,13 +230,13 @@ public partial class ReviewQueuePage : ContentPage
             AttentionCells.Clear();
             AttentionCells.Add(new Label
             {
-                Text = "customer.phone — شماره تماس مشتری نیاز به تایید دارد.",
-                Style = Resources["BodyStyle"] as Style
+                Text = "customer.phone — شماره تماس مشتری نیاز به تأیید دارد.",
+                Style = KandooStyles.Find(this, "BodyStyle")
             });
             AttentionCells.Add(new Label
             {
                 Text = "summary.payable — مجموع پرداختی نیاز به بازبینی دارد.",
-                Style = Resources["BodyStyle"] as Style
+                Style = KandooStyles.Find(this, "BodyStyle")
             });
         }
     }
@@ -233,7 +275,7 @@ public partial class ReviewQueuePage : ContentPage
                 AttentionCells.Add(new Label
                 {
                     Text = $"{field}: {rawValue} ({reason})",
-                    Style = Resources["BodyStyle"] as Style
+                    Style = KandooStyles.Find(this, "BodyStyle")
                 });
             }
         }
@@ -440,9 +482,9 @@ public partial class ReviewQueuePage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyStatusLabel.Text = "گزارش کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyStatusLabel.Text = FormattableString.Invariant($"کپی ناموفق: {exception.Message}");
+            CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
@@ -454,11 +496,6 @@ public partial class ReviewQueuePage : ContentPage
     private async void OnListCopyReportClicked(object? sender, EventArgs e)
     {
         await CopyReportAsync();
-    }
-
-    private async void OnBackClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PopAsync();
     }
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or

@@ -37,10 +37,6 @@
                         IsVisible="False"
                         SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
                 <Label x:Name="CopyStatusLabel" Style="{StaticResource BodyStyle}" />
-                <Button Style="{StaticResource SecondaryButtonStyle}"
-                        Text="بازگشت"
-                        Clicked="OnBackClicked"
-                        SemanticProperties.Description="بازگشت به صفحه قبلی" />
             </VerticalStackLayout>
         </Border>
     </ScrollView>

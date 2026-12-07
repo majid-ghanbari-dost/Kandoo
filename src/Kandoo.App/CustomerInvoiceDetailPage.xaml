@@ -30,9 +30,10 @@
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="BoardButtonCreamStyle" TargetType="Button">
-            <!-- Board «cream» button = wax surface slot (both themes, palette-verified). -->
-            <Setter Property="BackgroundColor" Value="{DynamicResource CS.PageBackground}" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
+            <!-- Board «cream» button: wax fill + ink text in BOTH themes (main's shared
+                 tokens — the board draws it cream; one ladder, no dark inversion). -->
+            <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
+            <Setter Property="TextColor" Value="{StaticResource Ink}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="CornerRadius" Value="12" />
@@ -40,21 +41,11 @@
         </Style>
         <Style x:Key="BoardButtonHoneyStyle" TargetType="Button">
             <Setter Property="BackgroundColor" Value="{DynamicResource CS.Honey}" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.OnHoney}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="MinimumHeightRequest" Value="50" />
-        </Style>
-        <Style x:Key="NavLabelStyle" TargetType="Label">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.NavLabel}" />
-            <Setter Property="HorizontalTextAlignment" Value="Center" />
-        </Style>
-        <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
     </ContentPage.Resources>
 
@@ -146,7 +137,7 @@
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="اقلام" Style="{StaticResource SectionTitleStyle}" />
+                        <Label Text="اقلام" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
                         <VerticalStackLayout x:Name="ItemsList" Spacing="8" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Padding="0,6,0,0">
                             <Label Grid.Column="0" Text="قابل پرداخت" Style="{StaticResource RowValueStyle}" FontSize="18" />
@@ -208,7 +199,7 @@
 
             <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
-                      Stroke="{DynamicResource CS.NavLabel}"
+                      Stroke="{DynamicResource CS.NavIcon}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"
@@ -224,7 +215,7 @@
                     <TapGestureRecognizer Tapped="OnRolesTabTapped" />
                 </VerticalStackLayout.GestureRecognizers>
                 <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
-                      Stroke="{DynamicResource CS.NavLabel}"
+                      Stroke="{DynamicResource CS.NavIcon}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
                       StrokeLineJoin="Round"

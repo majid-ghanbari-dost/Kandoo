@@ -1,10 +1,35 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class MainPage : ContentPage
 {
+    private static readonly Color CardWhite = Color.FromArgb("#FFFFFF");
+    private static readonly Color DarkCard = Color.FromArgb("#2A221C");
+    private static readonly Color InkColor = Color.FromArgb("#2B1D0E");
+    private static readonly Color DarkTextColor = Color.FromArgb("#F4EBDD");
+    private static readonly Color MutedDeepColor = Color.FromArgb("#5A4630");
+    private static readonly Color DarkMutedColor = Color.FromArgb("#B9AC93");
+    private static readonly Color DividerColor = Color.FromArgb("#F0E4C2");
+    private static readonly Color DarkDividerColor = Color.FromArgb("#3D3225");
+    private static readonly Color ReviewBadge = Color.FromArgb("#9A3B0A");
+    private static readonly Color GreenBadge = Color.FromArgb("#256B43");
+    private static readonly Color WaxColor = Color.FromArgb("#F5E9C8");
+    private static readonly Color CreamColor = Color.FromArgb("#FFF8E7");
+    private static readonly Color HoneyColor = Color.FromArgb("#F2A900");
+    private static readonly Color AmountLight = Color.FromArgb("#256B43");
+    private static readonly Color AmountDark = Color.FromArgb("#6FD096");
+
+    private static bool IsDark => KandooTheme.Current() == AppTheme.Dark;
+    private static Color CardBackground => IsDark ? DarkCard : CardWhite;
+    private static Color CardText => IsDark ? DarkTextColor : InkColor;
+    private static Color CardMuted => IsDark ? DarkMutedColor : MutedDeepColor;
+    private static Color CardDivider => IsDark ? DarkDividerColor : DividerColor;
+    private static Color AmountColor => IsDark ? AmountDark : AmountLight;
+
     private readonly HttpClient _httpClient = new();
     private readonly ReviewQueueCoordinator _coordinator;
     private readonly IUserProfileStore _profiles;
@@ -21,18 +46,31 @@ public partial class MainPage : ContentPage
 #if ANDROID
         AndroidAppVersionLabel.Text = $"نسخهٔ {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})";
         AndroidAppVersionLabel.IsVisible = true;
+        PairingSection.IsVisible = true;
         if (_profile.Role is AppUserRole.Store or AppUserRole.Both)
         {
             AndroidStorePhoneChrome.AttachBottomNavigation(this, ResolveStoreSettings, AndroidStoreTab.Review);
         }
+
         AndroidStoreOfflineBanner.Attach(this);
 #endif
         _coordinator = new ReviewQueueCoordinator(
             new FakeReviewQueueDataSource(),
             settings => new HubReviewQueueDataSource(_httpClient, settings));
-        UpdateModePresentation();
+        if (ReviewModeStore.ShouldRunReal())
+        {
+            _coordinator.UseReal();
+        }
+
+        StoreSidebarHelper.AttachSidebar(
+            this,
+            SidebarHost,
+            StoreSidebarSection.Home,
+            ResolveStoreSettings);
+
         UpdateRolePresentation();
         UpdateActionButtonState();
+        UpdateDemoPresentation();
     }
 
     protected override async void OnAppearing()
@@ -52,31 +90,290 @@ public partial class MainPage : ContentPage
         await LoadQueueAsync();
     }
 
-    private async void OnFakeModeClicked(object? sender, EventArgs e)
+    private void UpdateRolePresentation()
     {
-        _coordinator.UseFake();
-        BindableLayout.SetItemsSource(QueueItems, Array.Empty<ReviewQueueRow>());
-        ClearC41Views();
-        UpdateModePresentation();
-        await LoadQueueAsync();
+        // Store workspace renders for every store-capable role; the customer panel renders
+        // alongside it for the combined role.
+        CustomerPanel.IsVisible = _profile.Role is AppUserRole.Customer or AppUserRole.Both;
     }
 
-    private void OnRealModeClicked(object? sender, EventArgs e)
+    private void UpdateDemoPresentation()
     {
-        _coordinator.UseReal();
-        BindableLayout.SetItemsSource(QueueItems, Array.Empty<ReviewQueueRow>());
-        ClearC41Views();
-        UpdateModePresentation();
-        StatusLabel.Text = "برای اتصال، کد جفت‌سازی فروشگاه را وارد کنید یا تنظیمات Hub را دستی وارد کنید.";
+        DemoBanner.IsVisible = _coordinator.IsDemo
+            && _profile.Role is AppUserRole.Store or AppUserRole.Both;
     }
 
-    private async void OnRoleSettingsClicked(object? sender, EventArgs e) =>
-        await Navigation.PushModalAsync(new RoleSelectionPage(_profiles, _profile));
+    private async void OnRetryClicked(object? sender, EventArgs e) => await LoadQueueAsync();
 
-    private async void OnCrashReportClicked(object? sender, EventArgs e) =>
-        await Navigation.PushModalAsync(new CrashReportPage());
+    private async void OnCustomerOtpClicked(object? sender, EventArgs e) =>
+        await Navigation.PushModalAsync(new CustomerOtpPage());
 
-    private async void OnLoadClicked(object? sender, EventArgs e) => await LoadQueueAsync();
+    private async void OnCustomerInvoicesClicked(object? sender, EventArgs e) =>
+        await Navigation.PushModalAsync(new CustomerInvoicesPage());
+
+    private HubConnectionSettings? ResolveStoreSettings() => HubConnectionResolver.Resolve();
+
+    private async Task LoadQueueAsync()
+    {
+        // PO 2026-12-01 §4: the workspace shows the pending-review queue — live data when a
+        // session exists, otherwise clearly-marked demo data. Raw errors are recorded
+        // diagnostically; the page shows a friendly retry state, never a stack dump.
+        StatusLabel.IsVisible = false;
+        EmptyState.IsVisible = false;
+        RetryButton.IsVisible = false;
+        _lastError = null;
+        try
+        {
+            HubConnectionSettings? settings = _coordinator.Mode == ReviewDataMode.Real
+                ? ResolveStoreSettings()
+                : null;
+            var rows = await _coordinator.LoadAsync(settings);
+#if ANDROID
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
+#endif
+            BindQueueItems(rows, LocalInvoiceHistory.HasHistory());
+            StatusLabel.Text = FormattableString.Invariant($"{rows.Count} مورد در صف بازبینی است.");
+            StatusLabel.IsVisible = rows.Count > 0;
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+#if ANDROID
+            if (!_coordinator.IsDemo)
+            {
+                AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
+            }
+#endif
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(MainPage), exception, ResolveStoreSettings());
+            QueueItems.Children.Clear();
+            // M-025 item 4: one shared sentence across the app; the technical detail is in the
+            // copied report.
+            EmptyTitleLabel.Text = HubServiceMessages.UnavailableTitle;
+            EmptySubtitleLabel.Text = HubServiceMessages.UnavailableSubtitle;
+            RetryButton.IsVisible = true;
+            CreateFirstInvoiceButton.IsVisible = false;
+            EmptyState.IsVisible = true;
+        }
+    }
+
+    private void BindQueueItems(IReadOnlyList<ReviewQueueRow> rows, bool hasInvoiceHistory)
+    {
+        QueueItems.Children.Clear();
+
+        if (rows.Count == 0)
+        {
+            if (string.IsNullOrEmpty(_lastError))
+            {
+                if (hasInvoiceHistory)
+                {
+                    // State C — invoices were received/issued before; nothing is waiting now.
+                    EmptyTitleLabel.Text = "هیچ فاکتور منتظری نیست";
+                    EmptySubtitleLabel.Text = "همهٔ فاکتورهای دریافت‌شده بررسی و ارسال شده‌اند.";
+                    CreateFirstInvoiceButton.IsVisible = false;
+                }
+                else
+                {
+                    // State A — first-run store; no invoice exists yet.
+                    EmptyTitleLabel.Text = "هنوز فاکتوری ثبت نشده است";
+                    EmptySubtitleLabel.Text = "با دکمهٔ «ساخت فاکتور» اولین فاکتور را ثبت کنید. کندو فاکتورهایی را که از صحت آن‌ها مطمئن نیست، برای بازبینی شما نگه می‌دارد.";
+                    CreateFirstInvoiceButton.IsVisible = true;
+                    CreateFirstInvoiceButton.IsEnabled = ResolveStoreSettings() is not null;
+                }
+
+                RetryButton.IsVisible = false;
+                EmptyState.IsVisible = true;
+            }
+
+            return;
+        }
+
+        EmptyState.IsVisible = false;
+        CreateFirstInvoiceButton.IsVisible = false;
+        foreach (var row in rows)
+        {
+            QueueItems.Add(BuildReviewCard(row));
+        }
+    }
+
+    private View BuildReviewCard(ReviewQueueRow row)
+    {
+        bool isReview = string.Equals(row.QueueStatus, "REVIEW", StringComparison.Ordinal);
+
+        var text = new VerticalStackLayout
+        {
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Fill
+        };
+        text.Children.Add(new Label
+        {
+            Text = $"فاکتور {row.InvoiceNumber}",
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 16,
+            TextColor = CardText
+        });
+        text.Children.Add(new Label
+        {
+            Text = row.CustomerPhoneDisplay,
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = CardMuted
+        });
+        text.Children.Add(new Label
+        {
+            Text = $"تاریخ: {row.JalaliDate}",
+            FontFamily = "Vazirmatn",
+            FontSize = 13,
+            TextColor = CardMuted
+        });
+        text.Children.Add(new Label
+        {
+            Text = row.AmountDisplay,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 16,
+            TextColor = AmountColor
+        });
+
+        var chip = new Border
+        {
+            BackgroundColor = isReview ? ReviewBadge : GreenBadge,
+            StrokeThickness = 0,
+            Padding = new Thickness(10, 4),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 6 },
+            HorizontalOptions = LayoutOptions.Start
+        };
+        chip.Content = new Label
+        {
+            Text = isReview ? "نیازمند بازبینی" : "پیامک ارسال شد",
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = CreamColor
+        };
+
+        var actions = new HorizontalStackLayout
+        {
+            Spacing = 12,
+            VerticalOptions = LayoutOptions.Center
+        };
+        if (isReview)
+        {
+            var approve = new Button
+            {
+                Text = "تأیید و ارسال پیامک",
+                BackgroundColor = HoneyColor,
+                TextColor = InkColor,
+                FontFamily = "Vazirmatn-Bold",
+                FontSize = 15,
+                CornerRadius = 8,
+                HeightRequest = 44,
+                MinimumWidthRequest = 0,
+                Padding = new Thickness(16, 0)
+            };
+            approve.Clicked += async (_, _) => await OpenReviewAsync(row);
+            SemanticProperties.SetDescription(approve, "بازبینی و ارسال پیامک این فاکتور");
+            actions.Children.Add(approve);
+
+            var edit = new Button
+            {
+                Text = "ویرایش",
+                BackgroundColor = WaxColor,
+                TextColor = InkColor,
+                FontFamily = "Vazirmatn",
+                FontSize = 15,
+                CornerRadius = 8,
+                HeightRequest = 44,
+                MinimumWidthRequest = 0,
+                Padding = new Thickness(16, 0)
+            };
+            edit.Clicked += async (_, _) => await OpenReviewAsync(row);
+            SemanticProperties.SetDescription(edit, "ویرایش اطلاعات این فاکتور");
+            actions.Children.Add(edit);
+        }
+        else
+        {
+            var resend = new Button
+            {
+                Text = "ارسال دوباره",
+                BackgroundColor = WaxColor,
+                TextColor = InkColor,
+                FontFamily = "Vazirmatn",
+                FontSize = 15,
+                CornerRadius = 8,
+                HeightRequest = 44,
+                MinimumWidthRequest = 0,
+                Padding = new Thickness(16, 0)
+            };
+            resend.Clicked += async (_, _) => await OpenReviewAsync(row);
+            SemanticProperties.SetDescription(resend, "ارسال دوباره پیامک فاکتور");
+            actions.Children.Add(resend);
+        }
+
+        var statusColumn = new VerticalStackLayout
+        {
+            Spacing = 8,
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.End
+        };
+        statusColumn.Children.Add(chip);
+        if (isReview && row.ReasonDisplay.Length > 0)
+        {
+            statusColumn.Children.Add(new Label
+            {
+                Text = row.ReasonDisplay,
+                FontFamily = "Vazirmatn",
+                FontSize = 14,
+                TextColor = CardText
+            });
+        }
+
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitionCollection
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 24
+        };
+        Grid.SetColumn(text, 0);
+        Grid.SetColumn(statusColumn, 1);
+        grid.Children.Add(text);
+        grid.Children.Add(statusColumn);
+
+        var stack = new VerticalStackLayout
+        {
+            Spacing = 12
+        };
+        stack.Children.Add(grid);
+        stack.Children.Add(new BoxView { HeightRequest = 1, Color = CardDivider });
+        stack.Children.Add(actions);
+
+        var card = new Border
+        {
+            BackgroundColor = CardBackground,
+            StrokeThickness = 0,
+            Padding = new Thickness(20),
+            Content = stack
+        };
+        StoreSidebarHelper.ApplyRoundedCorners(card, 12);
+        return card;
+    }
+
+    private async Task OpenReviewAsync(ReviewQueueRow row)
+    {
+        try
+        {
+            var settings = ResolveStoreSettings();
+            await PushStorePageAsync(new ReviewQueuePage(_coordinator, settings, row.ReviewId));
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(MainPage), exception, ResolveStoreSettings());
+            StatusLabel.Text = "باز کردن صفحهٔ بازبینی ناموفق بود.";
+            StatusLabel.IsVisible = true;
+        }
+    }
+
+    // ---------- Android-only pairing (Windows pairs in first-run Setup/Devices) ----------
 
     private async void OnPairClicked(object? sender, EventArgs e)
     {
@@ -87,33 +384,26 @@ public partial class MainPage : ContentPage
             var code = PairingCodeParser.Parse(PairingCodeEntry.Text);
             var result = await new HubPairingDataSource(_httpClient).PairAsync(
                 code, PairingLabelEntry.Text);
-            HubBaseUrlEntry.Text = result.HubEndpoint;
-            StoreIdEntry.Text = result.StoreId.ToString("D");
-            SessionTokenEntry.Text = result.SessionToken;
             PairingCodeEntry.Text = string.Empty;
-            // A successful pairing replaces the demo session with the real store
-            // session. Clear demo rows immediately so synthetic records are never
-            // shown as if they came from the connected store.
             _coordinator.UseReal();
-            BindableLayout.SetItemsSource(QueueItems, Array.Empty<ReviewQueueRow>());
-            UpdateModePresentation();
-            UpdateActionButtonState();
-            PairingStatusLabel.Text = $"به فروشگاه متصل شد؛ سطح {result.OperatorLevel ?? "ثبت نشده"}.";
-            StatusLabel.Text = "اتصال انجام شد؛ صف واقعی را برای بارگذاری انتخاب کنید.";
-
             // Persist the device/session token to the shared token file so all
-            // Stage-A pages can access it without re-entering credentials.
+            // pages can access it without re-entering credentials.
             try
             {
-                var storeId = Guid.Parse(StoreIdEntry.Text);
-                _tokenFile.Save(new DeviceTokenRecord(SessionTokenEntry.Text, storeId));
+                _tokenFile.Save(new DeviceTokenRecord(result.SessionToken, result.StoreId));
                 HubConnectionResolver.SaveHubBaseUrl(result.HubEndpoint);
+                ReviewModeStore.Save(real: true);
             }
             catch (Exception)
             {
                 // Pairing succeeded. Persisting credentials and endpoint is best-effort;
-                // the current page still has the live settings in memory.
+                // the current page still has the live session available via files written below.
             }
+
+            UpdateDemoPresentation();
+            UpdateActionButtonState();
+            PairingStatusLabel.Text = $"به فروشگاه متصل شد؛ سطح {result.OperatorLevel ?? "ثبت نشده"}.";
+            await LoadQueueAsync();
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -125,223 +415,26 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async void OnLoadDevicesClicked(object? sender, EventArgs e) => await LoadDevicesAsync();
-
-    private async void OnSellerClicked(object? sender, EventArgs e) =>
-        await ChangeDeviceLevelAsync(sender, DeviceLevels.Seller);
-
-    private async void OnOperatorClicked(object? sender, EventArgs e) =>
-        await ChangeDeviceLevelAsync(sender, DeviceLevels.Operator);
-
-    private async void OnManagerClicked(object? sender, EventArgs e) =>
-        await ChangeDeviceLevelAsync(sender, DeviceLevels.Manager);
-
-    private async void OnRevokeClicked(object? sender, EventArgs e)
-    {
-        if (!TryDeviceId(sender, out var deviceId))
-        {
-            return;
-        }
-
-        var confirmed = await DisplayAlert(
-            "لغو دستگاه", "دستگاه همراه لغو شود؟", "لغو", "بازگشت");
-        if (!confirmed)
-        {
-            return;
-        }
-
-        try
-        {
-            var source = new HubDeviceAdministrationDataSource(_httpClient, ReadHubSettings());
-            await source.RevokeAsync(deviceId);
-            DevicesStatusLabel.Text = "دستگاه لغو شد.";
-            await LoadDevicesAsync();
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            DevicesStatusLabel.Text = exception.Message;
-        }
-    }
-
-    private void UpdateRolePresentation()
-    {
-        RoleLabel.Text = $"نقش فعلی: {AppRolePolicy.DemoDisplayName(_profile.Role)}";
-        StoreWorkspace.IsVisible = _profile.Role is AppUserRole.Store or AppUserRole.Both;
-        CustomerPanel.IsVisible = _profile.Role is AppUserRole.Customer or AppUserRole.Both;
-    }
-
-    private void UpdateModePresentation()
-    {
-        var isReal = !_coordinator.IsDemo;
-        DemoBanner.IsVisible = _coordinator.IsDemo;
-        RealSettings.IsVisible = isReal;
-        ModeLabel.Text = _coordinator.IsDemo
-            ? "حالت نمایشی؛ بدون نیاز به تنظیمات"
-            : "حالت واقعی؛ اتصال مستقیم به Hub";
-#if ANDROID
-        // Pairing does not require a pre-existing Hub session: the one-use QR
-        // carries the endpoint and store identity. Keep this first-run action
-        // available even while the queue is in clearly-marked demo mode.
-        PairingSection.IsVisible = true;
-        DevicesSection.IsVisible = false;
-#elif WINDOWS
-        PairingSection.IsVisible = false;
-        DevicesSection.IsVisible = isReal;
-#else
-        PairingSection.IsVisible = false;
-        DevicesSection.IsVisible = false;
-#endif
-    }
-
-    private void ClearC41Views()
-    {
-        PairingCodeEntry.Text = string.Empty;
-        PairingStatusLabel.Text = "کد جفت‌سازی را وارد کنید.";
-        BindableLayout.SetItemsSource(DeviceItems, Array.Empty<DeviceRow>());
-        DevicesStatusLabel.Text = "نشست مالک لازم است.";
-    }
-
-    private HubConnectionSettings? ResolveStoreSettings()
-    {
-        var settings = ReadHubSettings();
-        return HubConnectionResolver.Resolve(settings) ?? settings;
-    }
-
-    private HubConnectionSettings? ReadHubSettings()
-    {
-        if (!string.IsNullOrWhiteSpace(StoreIdEntry.Text) &&
-            Guid.TryParse(StoreIdEntry.Text, out var storeId))
-        {
-            return new HubConnectionSettings(
-                HubBaseUrlEntry.Text ?? string.Empty,
-                storeId,
-                SessionTokenEntry.Text ?? string.Empty);
-        }
-
-        // Fall back to shared token file for devices already paired.
-        var record = _tokenFile.Load();
-        if (record is not null)
-        {
-            StatusLabel.Text = "نشست دستگاه از فایل توکن مشترک بارگذاری شد.";
-            return new HubConnectionSettings(string.Empty, record.StoreId, record.Token);
-        }
-
-        return null;
-    }
-
-    private async Task LoadQueueAsync()
-    {
-        LoadButton.IsEnabled = false;
-        StatusLabel.Text = "در حال بارگذاری…";
-        _lastError = null;
-        try
-        {
-            HubConnectionSettings? settings = null;
-            if (_coordinator.Mode == ReviewDataMode.Real)
-            {
-                settings = ReadHubSettings();
-                if (settings is not null)
-                {
-                    // Persist to shared token file for other Stage-A pages.
-                    try
-                    {
-                        _tokenFile.Save(new DeviceTokenRecord(settings.SessionToken, settings.StoreId));
-                    }
-                    catch (Exception)
-                    {
-                        // Best-effort persistence.
-                    }
-                }
-            }
-
-            var rows = await _coordinator.LoadAsync(settings);
-#if ANDROID
-            AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
-#endif
-            BindableLayout.SetItemsSource(QueueItems, rows);
-            StatusLabel.Text = FormattableString.Invariant($"{rows.Count} مورد بارگذاری شد.");
-            CopyReportButton.IsVisible = false;
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-#if ANDROID
-            if (!_coordinator.IsDemo)
-            {
-                AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
-            }
-#endif
-            _lastError = exception.Message;
-            BindableLayout.SetItemsSource(QueueItems, Array.Empty<ReviewQueueRow>());
-            StatusLabel.Text = exception.Message;
-            CopyReportButton.IsVisible = true;
-        }
-        finally
-        {
-            LoadButton.IsEnabled = true;
-        }
-    }
-
-    private async void OnCopyReportClicked(object? sender, EventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(_lastError))
-            return;
-
-        try
-        {
-            await Clipboard.Default.SetTextAsync(_lastError);
-            CopyStatusLabel.Text = "گزارش کپی شد.";
-        }
-        catch (Exception exception)
-        {
-            CopyStatusLabel.Text = $"کپی ناموفق: {exception.Message}";
-        }
-    }
-
-    private async void OnProductsClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            var settings = ReadHubSettings();
-#if ANDROID
-            await PushStorePageAsync(new AndroidStoreProductsPage(settings));
-#else
-            await PushStorePageAsync(new ProductsPage(settings));
-#endif
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            StatusLabel.Text = exception.Message;
-        }
-    }
-
-    private async void OnReviewQueueClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            var settings = ReadHubSettings();
-            await PushStorePageAsync(new ReviewQueuePage(_coordinator, settings));
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            StatusLabel.Text = exception.Message;
-        }
-    }
+    // ---------- Quick actions (compact; also reachable via the rail) ----------
 
     private async void OnCreateInvoiceClicked(object? sender, EventArgs e)
     {
         try
         {
-            var settings = ReadHubSettings();
+            var settings = ResolveStoreSettings();
             if (settings is null)
             {
-                StatusLabel.Text = "تنظیمات هاب لازم است.";
+                StatusLabel.Text = "ابتدا اتصال فروشگاه را انجام دهید.";
+                StatusLabel.IsVisible = true;
                 return;
             }
+
             await PushStorePageAsync(new CreateInvoicePage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             StatusLabel.Text = exception.Message;
+            StatusLabel.IsVisible = true;
         }
     }
 
@@ -349,17 +442,20 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            var settings = ReadHubSettings();
+            var settings = ResolveStoreSettings();
             if (settings is null)
             {
-                StatusLabel.Text = "تنظیمات هاب لازم است.";
+                StatusLabel.Text = "ابتدا اتصال فروشگاه را انجام دهید.";
+                StatusLabel.IsVisible = true;
                 return;
             }
+
             await PushStorePageAsync(new ProductEditorPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             StatusLabel.Text = exception.Message;
+            StatusLabel.IsVisible = true;
         }
     }
 
@@ -367,30 +463,20 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            var settings = ReadHubSettings();
+            var settings = ResolveStoreSettings();
             if (settings is null)
             {
-                StatusLabel.Text = "تنظیمات هاب لازم است.";
+                StatusLabel.Text = "ابتدا اتصال فروشگاه را انجام دهید.";
+                StatusLabel.IsVisible = true;
                 return;
             }
+
             await PushStorePageAsync(new CustomersPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             StatusLabel.Text = exception.Message;
-        }
-    }
-
-    private async void OnSettingsClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            var settings = ReadHubSettings();
-            await PushStorePageAsync(new SettingsPage(settings));
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            StatusLabel.Text = exception.Message;
+            StatusLabel.IsVisible = true;
         }
     }
 
@@ -398,12 +484,13 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            var settings = ReadHubSettings();
+            var settings = ResolveStoreSettings();
             await PushStorePageAsync(new ReturnsPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             StatusLabel.Text = exception.Message;
+            StatusLabel.IsVisible = true;
         }
     }
 
@@ -411,106 +498,14 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            var settings = ReadHubSettings();
+            var settings = ResolveStoreSettings();
             await PushStorePageAsync(new InvoicesListPage(settings));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             StatusLabel.Text = exception.Message;
+            StatusLabel.IsVisible = true;
         }
-    }
-
-    private async void OnDevicesClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            await PushStorePageAsync(new DevicesPage());
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            StatusLabel.Text = exception.Message;
-        }
-    }
-
-    private async void OnStatesClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            await PushStorePageAsync(new StatesPage());
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            StatusLabel.Text = exception.Message;
-        }
-    }
-
-    private async void OnCustomerOtpClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PushModalAsync(new CustomerOtpPage());
-    }
-
-    private async void OnCustomerInvoicesClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PushModalAsync(new CustomerInvoicesPage());
-    }
-
-    private async Task LoadDevicesAsync()
-    {
-        LoadDevicesButton.IsEnabled = false;
-        DevicesStatusLabel.Text = "در حال بارگذاری دستگاه‌ها…";
-        try
-        {
-            var source = new HubDeviceAdministrationDataSource(_httpClient, ReadHubSettings());
-            var rows = await source.ListAsync();
-            BindableLayout.SetItemsSource(DeviceItems, rows);
-            DevicesStatusLabel.Text = FormattableString.Invariant($"{rows.Count} دستگاه بارگذاری شد.");
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            BindableLayout.SetItemsSource(DeviceItems, Array.Empty<DeviceRow>());
-            DevicesStatusLabel.Text = exception.Message;
-        }
-        finally
-        {
-            LoadDevicesButton.IsEnabled = true;
-        }
-    }
-
-    private async Task ChangeDeviceLevelAsync(object? sender, string level)
-    {
-        if (!TryDeviceId(sender, out var deviceId))
-        {
-            return;
-        }
-
-        try
-        {
-            var source = new HubDeviceAdministrationDataSource(_httpClient, ReadHubSettings());
-            await source.ChangeLevelAsync(deviceId, level);
-            DevicesStatusLabel.Text = $"سطح دستگاه به {level} تغییر کرد.";
-            await LoadDevicesAsync();
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            DevicesStatusLabel.Text = exception.Message;
-        }
-    }
-
-    private static bool TryDeviceId(object? sender, out Guid deviceId)
-    {
-        deviceId = Guid.Empty;
-        if (sender is not Button button)
-        {
-            return false;
-        }
-
-        if (button.CommandParameter is Guid value)
-        {
-            deviceId = value;
-            return value != Guid.Empty;
-        }
-
-        return Guid.TryParse(button.CommandParameter?.ToString(), out deviceId) && deviceId != Guid.Empty;
     }
 
     private async Task PushStorePageAsync(ContentPage page)
@@ -523,13 +518,12 @@ public partial class MainPage : ContentPage
 
     private void UpdateActionButtonState()
     {
-        var hasSettings = ReadHubSettings() is not null;
+        var hasSettings = ResolveStoreSettings() is not null;
         CreateInvoiceButton.IsEnabled = hasSettings;
         ProductEditorButton.IsEnabled = hasSettings;
         CustomersButton.IsEnabled = hasSettings;
         ReturnsButton.IsEnabled = hasSettings;
         InvoicesButton.IsEnabled = hasSettings;
-        SettingsButton.IsEnabled = true; // Settings page works without Hub settings for local backup
     }
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or

@@ -54,6 +54,38 @@ public sealed class CustomerInvoiceDarkModeTests
 
         Assert.Equal("#8C7B5E", light.NavLabelHex); // board nav gray, verbatim (never #756348)
         Assert.Equal("#E2D5AE", light.StrokeHex);
+        Assert.Equal("#FFFFFF", light.NavSurfaceHex); // board .nv{background:#fff} (C-HOLOO review)
+    }
+
+    [Fact]
+    public void Dark_Palette_Is_The_Shared_DesignTokens_Ladder()
+    {
+        // C-HOLOO review of PR #121 finding 2: the customer dark side must be the SAME
+        // ladder the store screens use (Resources/DesignTokens.xaml, C-DESIGN-owned), not a
+        // second derivation. Every dark hex is pinned equal to its token in that file.
+        var tokens = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "src/Kandoo.App/Resources/DesignTokens.xaml"));
+        string Token(string key)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(
+                tokens, $"x:Key=\"{key}\">(#(?:[0-9A-Fa-f]{{6}}|[0-9A-Fa-f]{{3}}))");
+            Assert.True(m.Success, $"token {key} not found in DesignTokens.xaml");
+            return m.Groups[1].Value.ToUpperInvariant();
+        }
+
+        var dark = CustomerScreenPalette.Dark;
+        Assert.Equal(Token("DarkPage"), dark.PageBackgroundHex);
+        Assert.Equal(Token("DarkCard"), dark.CardHex);
+        Assert.Equal(Token("DarkText"), dark.TextHex);
+        Assert.Equal(Token("DarkMuted"), dark.MutedHex);
+        Assert.Equal(Token("DarkMuted"), dark.NavLabelHex);
+        Assert.Equal(Token("DarkBorder"), dark.NavIconHex);
+        Assert.Equal(Token("DarkBorder"), dark.StrokeHex);
+        Assert.Equal(Token("DarkWax"), dark.CardStrokeHex);
+        Assert.Equal(Token("Honey"), dark.HoneyHex);
+        Assert.Equal(Token("Ink"), dark.OnHoneyHex);
+        Assert.Equal(Token("DarkReview"), dark.ReviewHex);
+        Assert.Equal(Token("DarkCard"), dark.NavSurfaceHex);
     }
 
     [Fact]
@@ -66,17 +98,26 @@ public sealed class CustomerInvoiceDarkModeTests
         Assert.True(ratio(dark.TextHex, dark.PageBackgroundHex) >= 4.5, "dark primary text on page");
         Assert.True(ratio(dark.MutedHex, dark.CardHex) >= 4.5, "dark muted text on card");
         Assert.True(ratio(dark.MutedHex, dark.PageBackgroundHex) >= 4.5, "dark muted text on page");
+        Assert.True(ratio(dark.MutedHex, dark.NavSurfaceHex) >= 4.5, "dark muted text on nav");
         Assert.True(ratio(dark.NavLabelHex, dark.NavSurfaceHex) >= 4.5, "dark nav label on nav bar");
         Assert.True(ratio(dark.ChipTextHex, dark.ChipSurfaceHex) >= 4.5, "dark chip text on chip");
+        Assert.True(ratio(dark.ChipSurfaceHex, dark.CardHex) >= 1.5, "dark chip stands out on card");
         Assert.True(ratio(dark.OnHoneyHex, dark.HoneyHex) >= 4.5, "honey button text");
         Assert.True(ratio(dark.OnReviewHex, dark.ReviewHex) >= 4.5, "review badge text");
+        Assert.True(ratio(dark.ReviewHex, dark.PageBackgroundHex) >= 3.0, "gaps title (large text) on page");
+
+        // CANARY (C-HOLOO finding 1): CS.Text on honey FAILS in dark (1.9:1) — text that
+        // sits on a honey surface must use CS.OnHoney. This asserts the palette facts that
+        // make the rule necessary; the XAML pin below asserts the rule is applied.
+        Assert.True(ratio(dark.TextHex, dark.HoneyHex) < 3.0, "dark text must never sit on honey");
+        Assert.True(ratio(dark.OnHoneyHex, dark.HoneyHex) >= 4.5, "OnHoney is the correct pairing");
 
         // Light pairs keep the board values; the ones that pass 4.5 stay pinned:
         var light = CustomerScreenPalette.Light;
         Assert.True(ratio(light.TextHex, light.CardHex) >= 4.5, "light primary text on card");
         Assert.True(ratio(light.MutedHex, light.CardHex) >= 4.5, "light muted text on card");
         Assert.True(ratio(light.OnHoneyHex, light.HoneyHex) >= 4.5, "light honey button text");
-        // Light nav labels are #8C7B5E on the cream nav bar — board-verbatim at 3.76:1
+        // Light nav labels are #8C7B5E on the white nav bar — board-verbatim at 3.53:1
         // (below 4.5 but board wins where explicit, M-016); pinned at the 3.0 large-text bar:
         Assert.True(ratio(light.NavLabelHex, light.NavSurfaceHex) >= 3.0, "light nav label (board-accepted)");
     }
@@ -91,6 +132,8 @@ public sealed class CustomerInvoiceDarkModeTests
             Assert.Contains("{DynamicResource CS.Card}", xaml);
             Assert.Contains("{DynamicResource CS.Text}", xaml);
             Assert.Contains("{DynamicResource CS.Muted}", xaml);
+            Assert.Contains("{DynamicResource CS.OnHoney}", xaml); // text on honey (banner/button)
+            Assert.Contains("{DynamicResource CS.NavIcon}", xaml); // nav icon strokes
 
             // No stray board-color literals may remain in the XAML — they live in the palette.
             foreach (var literal in new[] { "#8C7B5E", "#5A4630", "#E2D5AE", "#2B1D0E", "#F5E9C8" })

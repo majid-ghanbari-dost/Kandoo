@@ -59,3 +59,11 @@ compiled `setup.exe` exposes an icon resource (advisory, since `iscc` is the har
   (`kandoo-hub-c14-win-x64`) remains as the fallback package.
   The underlying Hub host and `Start-KandooHub.ps1` launcher remain covered
   by the existing CI (C-14/C-22 smoke tests).
+- Signing (C-SIGN, 2026-12-03): the `setup.exe` ships **unsigned by default**, which is exactly
+  why Windows 11 shows the blue SmartScreen dialog ("Windows protected your PC", "Unknown
+  publisher") when a freshly downloaded installer is launched. CI signs it automatically
+  (signtool, SHA-256, RFC-3161 timestamp) the moment the repo secrets
+  `WINDOWS_CODESIGN_PFX_BASE64` + `WINDOWS_CODESIGN_PFX_PASSWORD` hold a code-signing PFX;
+  without them the run records an explicit UNSIGNED advisory in the job summary, and the
+  release notes of each run state the real signature status. Decision path and setup steps:
+  `SIGNING.md` in this folder.

@@ -5,7 +5,7 @@
 ## 1. Window and title bar (Windows)
 - **Title bar:** explicit colors set in code (`AppWindow.TitleBar`), text contrast at least 4.5:1 (ink `#2B1D0E` on cream `#FFF8E7`, or cream on ink). White on cream is forbidden. Title: app name plus page name. Window icon = `assets/brand/kandoo.ico`. RTL applies to page content only; caption buttons stay on the RIGHT edge.
 - **Setup window:** default about 960 x 800, minimum 800 x 700, resizable, centered on screen. The board is a full-bleed cream page with a centered 560 px content column; the window must never show that column stretched to the edges.
-- **Main app window:** default 1280 x 800, minimum 1100 x 720, remembers size and position.
+- **Main app window:** default 1280 x 800, minimum 1024 x 720 (WindowChrome clamps + centers to the current monitor work area on every launch; size/position are NOT persisted).
 - **Dark mode is kept and must stay correct** (no feature is removed to get a nicer light screenshot): every screen has a verified dark variant built from the same tokens (see section 5).
 
 ## 2. Setup wizard = `Setup.dc.html` (values taken from the board)

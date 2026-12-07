@@ -76,7 +76,7 @@ public sealed class CustomerLoginLogoAndContrastTests
                  })
         {
             var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen));
-            Assert.Contains("{DynamicResource CS.NavLabel}", xaml); // theme-driven, board value in palette
+            Assert.Contains("{StaticResource NavLabelStyle}", xaml); // shared DesignTokens style (board #8C7B5E light)
             Assert.DoesNotContain("#756348", xaml); // the spec-driven darkening must not come back
         }
     }

@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public sealed partial class ReceivablesPage : ContentPage
@@ -89,7 +91,7 @@ public sealed partial class ReceivablesPage : ContentPage
             ReceivableItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : "خطا در دریافت اطلاعات طلب.";
+            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : "خطا در دریافت اطلاعات طلب.";
             UpdateEmptyState(
                 isEmpty: true,
                 errorMessage: exception.Message,
@@ -147,7 +149,8 @@ public sealed partial class ReceivablesPage : ContentPage
             };
             settleBtn.Clicked += async (_, _) =>
             {
-                await DisplayAlert(
+                await KandooDialog.ShowAsync(
+                    this,
                     "ثبت پرداخت",
                     $"ثبت رویداد تسویهٔ نسیه برای «{debtor.Name}» در نسخهٔ فعلی هاب (C-94 v0 فقط‌خواندنی) مسیر نوشتن اختصاصی ندارد.",
                     "متوجه شدم");
@@ -168,22 +171,32 @@ public sealed partial class ReceivablesPage : ContentPage
         EmptyState.IsVisible = isEmpty;
         TableCard.IsVisible = !isEmpty;
         var hasError = !string.IsNullOrWhiteSpace(errorMessage);
-        EmptyState.Stroke = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.DividerCream;
+        EmptyState.Stroke = hasError
+            ? StoreSidebarHelper.Review
+            : (KandooTheme.Current() == AppTheme.Dark
+                ? Color.FromArgb("#3D3225")
+                : StoreSidebarHelper.DividerCream);
         EmptyState.StrokeThickness = hasError ? 2 : 1;
         RetryButton.IsVisible = hasError;
         CopyReportButton.IsVisible = hasError;
         CopyReportButton.Text = "کپی گزارش خطا";
         EmptyTitleLabel.Text = hasError
-            ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
+            ? (isHubOffline ? HubServiceMessages.UnavailableTitle : HubServiceMessages.UnexpectedTitle)
             : "طلب باز از مشتری‌ها وجود ندارد";
-        EmptyTitleLabel.TextColor = hasError ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink;
+        // PO defect round (empty state unreadable in one theme): the title color is owned by
+        // the XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyTitleLabel — same fix
+        // as the Products/Customers/Devices empty states. An imperative assignment here
+        // painted a fixed color that went STALE after a runtime Moon/Sun toggle (dark ink on
+        // the dark card) and kept the binding from updating. The error accent stays with the
+        // Review stroke plus the Review/DarkReview EmptyErrorLabel.
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
-                ? "ارتباط با سرویس هاب فروشگاه برقرار نشد. پس از بررسی هاب، «تلاش دوباره» را بزنید."
-                : "دریافت اطلاعات طلب از مشتری‌ها با خطا مواجه شد.")
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle)
             : (subtitle ?? "همهٔ فاکتورهای صادرشده تسویه شده‌اند.");
-        EmptyErrorLabel.Text = errorMessage ?? string.Empty;
-        EmptyErrorLabel.IsVisible = hasError;
+        // M-025 item 4: no exception text (and no port number) on screen.
+        EmptyErrorLabel.Text = string.Empty;
+        EmptyErrorLabel.IsVisible = false;
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)
@@ -198,9 +211,9 @@ public sealed partial class ReceivablesPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyReportButton.Text = "گزارش کپی شد";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyReportButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

@@ -19,6 +19,7 @@ public partial class CustomerInvoicesPage : ContentPage
     public CustomerInvoicesPage()
     {
         InitializeComponent();
+        KandooTopBar.Attach(this);
         CustomerScreenTheme.ApplyCurrent(this);
     }
 

@@ -12,6 +12,30 @@ public static class HubConnectionResolver
 {
     public const string HubUrlFileName = "kandoo.hub-url.v1.txt";
 
+    /// <summary>
+    /// Owner bootstrap proof, written during First-Run Setup. M-025: the proof must outlive the
+    /// setup wizard, because the supervisor starts the Hub on later launches and the session
+    /// issued during setup is bound to this proof.
+    /// </summary>
+    public const string HubBootstrapProofFileName = "kandoo.hub-bootstrap-proof.v1.txt";
+
+    /// <summary>
+    /// Writes the bootstrap proof for later launches. Owner-private file next to the Hub URL.
+    /// </summary>
+    public static void SaveBootstrapProof(string bootstrapProof, string? localAppDataFolder = null)
+    {
+        if (string.IsNullOrWhiteSpace(bootstrapProof))
+        {
+            throw new ArgumentException("A bootstrap proof is required.", nameof(bootstrapProof));
+        }
+
+        var folder = string.IsNullOrWhiteSpace(localAppDataFolder)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            : localAppDataFolder;
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, HubBootstrapProofFileName), bootstrapProof.Trim());
+    }
+
     public static HubConnectionSettings? Resolve(
         HubConnectionSettings? provided = null,
         string? localAppDataFolder = null)

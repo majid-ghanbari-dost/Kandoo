@@ -14,6 +14,7 @@ public static class CustomerScreenTheme
     public const string KeyText = "CS.Text";
     public const string KeyMuted = "CS.Muted";
     public const string KeyNavLabel = "CS.NavLabel";
+    public const string KeyNavIcon = "CS.NavIcon";
     public const string KeyStroke = "CS.Stroke";
     public const string KeyCardStroke = "CS.CardStroke";
     public const string KeyHoney = "CS.Honey";
@@ -36,6 +37,7 @@ public static class CustomerScreenTheme
         page.Resources[KeyText] = Color.FromArgb(palette.TextHex);
         page.Resources[KeyMuted] = Color.FromArgb(palette.MutedHex);
         page.Resources[KeyNavLabel] = Color.FromArgb(palette.NavLabelHex);
+        page.Resources[KeyNavIcon] = Color.FromArgb(palette.NavIconHex);
         page.Resources[KeyStroke] = Color.FromArgb(palette.StrokeHex);
         page.Resources[KeyCardStroke] = Color.FromArgb(palette.CardStrokeHex);
         page.Resources[KeyHoney] = Color.FromArgb(palette.HoneyHex);

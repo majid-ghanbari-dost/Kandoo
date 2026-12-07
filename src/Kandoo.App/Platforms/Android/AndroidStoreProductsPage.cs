@@ -153,6 +153,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         root.Add(listHost, 0, 1);
         root.Add(AndroidStorePhoneChrome.CreateBottomNavigation(this, () => _settings, AndroidStoreTab.Products), 0, 2);
         Content = root;
+        KandooTopBar.Attach(this);
         UpdateFilterButtons();
         AndroidStoreOfflineBanner.Attach(this);
     }
@@ -275,7 +276,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (_outbox is null)
         {
-            await DisplayAlert("جفت‌سازی لازم است", "شناسهٔ فروشگاه پیدا نشد؛ ابتدا جفت‌سازی را کامل کنید.", "متوجه شدم");
+            await KandooDialog.ShowAsync(this, "جفت‌سازی لازم است", "شناسهٔ فروشگاه پیدا نشد؛ ابتدا جفت‌سازی را کامل کنید.", "متوجه شدم");
             return;
         }
 

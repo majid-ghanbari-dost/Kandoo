@@ -36,6 +36,40 @@ public sealed class SetupHubDataPathTests : IDisposable
     }
 
     [Fact]
+    public void InstalledConfiguration_KeepsWorkingWhenTheHubFolderHasAStrayDatabase()
+    {
+        // M-025 CI evidence: the installer smoke runs the Hub from {install}\hub with defaults
+        // (step 3), which creates kandoo-hub.db there. The app-launched Hub was then REFUSED by the
+        // legacy guard — hubProcesses=0, nothing listening on any candidate port — even though the
+        // installer had recorded where the owner's shop actually lives.
+        var hub = Path.Combine(_root, "install", "hub");
+        var data = Path.Combine(_root, "data");
+        Directory.CreateDirectory(hub);
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(hub, "kandoo-hub.db"), "synthetic");
+
+        var database = SetupHubDataPath.Resolve(data, hub, configuredDataDirectory: data);
+
+        Assert.Equal(Path.Combine(data, "hub.db"), database);
+    }
+
+    [Fact]
+    public void AnUnrelatedConfiguredFolder_DoesNotDisableTheLegacyGuard()
+    {
+        // Only the folder the owner's shop was provisioned into relaxes the guard; a different
+        // configured value must still refuse instead of silently opening an empty shop.
+        var hub = Path.Combine(_root, "install", "hub");
+        var data = Path.Combine(_root, "data");
+        var other = Path.Combine(_root, "somewhere-else");
+        Directory.CreateDirectory(hub);
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(hub, "kandoo-hub.db"), "synthetic");
+
+        Assert.Throws<InvalidOperationException>(
+            () => SetupHubDataPath.Resolve(data, hub, configuredDataDirectory: other));
+    }
+
+    [Fact]
     public void RejectsRelativePaths()
     {
         Assert.Throws<ArgumentException>(() => SetupHubDataPath.Resolve("relative", _root));
