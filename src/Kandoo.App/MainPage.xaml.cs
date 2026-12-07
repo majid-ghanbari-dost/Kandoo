@@ -120,6 +120,7 @@ public partial class MainPage : ContentPage
         // diagnostically; the page shows a friendly retry state, never a stack dump.
         StatusLabel.IsVisible = false;
         EmptyState.IsVisible = false;
+        EmptySubtitleLabel.IsVisible = true;
         RetryButton.IsVisible = false;
         _lastError = null;
         try
@@ -166,8 +167,10 @@ public partial class MainPage : ContentPage
                 if (hasInvoiceHistory)
                 {
                     // State C — invoices were received/issued before; nothing is waiting now.
+                    // M-030 §4: the empty pending state is the logo + ONE short line, not a
+                    // large empty area — the explanatory subtitle stays out of this state.
                     EmptyTitleLabel.Text = "هیچ فاکتور منتظری نیست";
-                    EmptySubtitleLabel.Text = "همهٔ فاکتورهای دریافت‌شده بررسی و ارسال شده‌اند.";
+                    EmptySubtitleLabel.IsVisible = false;
                     CreateFirstInvoiceButton.IsVisible = false;
                 }
                 else
@@ -187,6 +190,7 @@ public partial class MainPage : ContentPage
         }
 
         EmptyState.IsVisible = false;
+        EmptySubtitleLabel.IsVisible = true;
         CreateFirstInvoiceButton.IsVisible = false;
         foreach (var row in rows)
         {

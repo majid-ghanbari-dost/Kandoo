@@ -184,14 +184,10 @@ internal static class AndroidStorePhoneChrome
             VerticalOptions = LayoutOptions.Center
         };
         titleRow.Add(titleLabel);
-        var brandMark = new Image
-        {
-            Source = "kandoo_logo.png",
-            HeightRequest = 34,
-            WidthRequest = 34,
-            Aspect = Aspect.AspectFit,
-            VerticalOptions = LayoutOptions.Center
-        };
+        // The mark comes from the one shared factory (merged via #130); 34 px is the
+        // Phone-Review-v2 board measure.
+        var brandMark = CreateBrandLogo(34);
+        brandMark.WidthRequest = 34;
         SemanticProperties.SetDescription(brandMark, "لوگوی کندو");
         titleRow.Add(brandMark);
         header.Add(backButton, 0, 0);

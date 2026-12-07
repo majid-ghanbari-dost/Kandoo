@@ -132,17 +132,78 @@ internal static class StoreSidebarHelper
         };
     }
 
+    /// <summary>M-030 §4 content column: 960 px for forms and the home page, 1180 px for
+    /// lists and tables.</summary>
+    public const double FormContentMaxWidth = 960;
+    public const double ListContentMaxWidth = 1180;
+
+    /// <summary>
+    /// M-030 §4 (PO ruling, screenshot 32): page content sits in a CENTRED container — at most
+    /// <paramref name="maxContentWidth"/> wide (960 px forms/home, 1180 px lists/tables), never
+    /// hugging the rail, and always at least 40 px clear of the sidebar and the window edge (the
+    /// horizontal padding floor). In a narrow window the container simply shrinks: the padding
+    /// keeps the margins while MaximumWidthRequest stops the stretch. Applied centrally here so
+    /// every rail page obeys the rule without per-page XAML edits; safe no-op when the page shape
+    /// is not the standard [rail | ScrollView] grid.
+    /// </summary>
+    private static void ApplyContentContainer(VerticalStackLayout sidebarContainer, double maxContentWidth)
+    {
+        try
+        {
+            if (sidebarContainer.Parent is not Grid root)
+            {
+                return;
+            }
+
+            foreach (var child in root.Children)
+            {
+                if (ReferenceEquals(child, sidebarContainer) || child is not View contentHost)
+                {
+                    continue;
+                }
+
+                if (Grid.GetColumn(contentHost) == 0)
+                {
+                    continue; // the rail itself
+                }
+
+                var content = contentHost is ScrollView scroll ? scroll.Content : contentHost;
+                if (content is null)
+                {
+                    continue;
+                }
+
+                content.MaximumWidthRequest = maxContentWidth;
+                content.HorizontalOptions = LayoutOptions.Center;
+                if (content is Layout pad && (pad.Padding.Left < 40 || pad.Padding.Right < 40))
+                {
+                    pad.Padding = new Thickness(
+                        Math.Max(40, pad.Padding.Left), pad.Padding.Top,
+                        Math.Max(40, pad.Padding.Right), pad.Padding.Bottom);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            // Layout shaping must never break page construction.
+            System.Diagnostics.Debug.WriteLine($"ApplyContentContainer skipped: {exception.Message}");
+        }
+    }
+
     public static View AttachSidebar(
         ContentPage hostPage,
         VerticalStackLayout sidebarContainer,
         StoreSidebarSection activeSection,
-        Func<HubConnectionSettings?> settingsAccessor)
+        Func<HubConnectionSettings?> settingsAccessor,
+        bool formLayout = false)
     {
         ArgumentNullException.ThrowIfNull(hostPage);
         ArgumentNullException.ThrowIfNull(sidebarContainer);
         ArgumentNullException.ThrowIfNull(settingsAccessor);
 
         KandooTopBar.Attach(hostPage, isSectionPage: true);
+        ApplyContentContainer(sidebarContainer,
+            activeSection == StoreSidebarSection.Home || formLayout ? FormContentMaxWidth : ListContentMaxWidth);
 
         sidebarContainer.Children.Clear();
         sidebarContainer.BackgroundColor = Ink;

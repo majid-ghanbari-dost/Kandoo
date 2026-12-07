@@ -48,9 +48,11 @@ public sealed class M028LogoEverywhereTests
     public void PhoneStoreHeader_ShowsTheLogo_AtTheBoardMeasure_LeftOfTheTitle()
     {
         var chrome = RepoFile("src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs");
-        Assert.Contains("Source = \"kandoo_logo.png\"", chrome, StringComparison.Ordinal);
+        // The shared factory (merged via #130) is the one source of the phone brand mark.
+        Assert.Contains("CreateBrandLogo(", chrome, StringComparison.Ordinal);
+        Assert.Contains("\"kandoo_logo.png\"", chrome, StringComparison.Ordinal);
         // Phone-Review-v2 board measures the header mark at 34 x 34.
-        Assert.Contains("HeightRequest = 34", chrome, StringComparison.Ordinal);
+        Assert.Contains("CreateBrandLogo(34)", chrome, StringComparison.Ordinal);
         // RTL flow renders the second child to the LEFT of the title — the same order as the rail.
         var titleAt = chrome.IndexOf("titleRow.Add(titleLabel)", StringComparison.Ordinal);
         var logoAt = chrome.IndexOf("titleRow.Add(brandMark)", StringComparison.Ordinal);
