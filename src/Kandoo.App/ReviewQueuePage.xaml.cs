@@ -11,7 +11,7 @@ public partial class ReviewQueuePage : ContentPage
 {
     private readonly ReviewQueueCoordinator _coordinator;
     private readonly HttpClient _httpClient = new();
-    private readonly HubConnectionSettings? _settings;
+    private HubConnectionSettings? _settings;
     private readonly string? _initialReviewId;
     private bool _initialSelectionPending;
     private string? _lastError;
@@ -118,6 +118,7 @@ public partial class ReviewQueuePage : ContentPage
             HubConnectionSettings? settings = null;
             if (!_coordinator.IsDemo)
             {
+                _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
                 settings = _settings;
                 if (settings is null)
                 {
@@ -243,6 +244,7 @@ public partial class ReviewQueuePage : ContentPage
 
     private async Task LoadAttentionCellsAsync(string reviewId)
     {
+        if (!_coordinator.IsDemo) _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (_settings is null)
             return;
 
@@ -288,6 +290,7 @@ public partial class ReviewQueuePage : ContentPage
 
     private async void OnCorrectClicked(object? sender, EventArgs e)
     {
+        if (!_coordinator.IsDemo) _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!ReviewActionPolicy.CanMutate(_coordinator.IsDemo, _settings, _selectedReview) ||
             string.IsNullOrWhiteSpace(CorrectionFieldEntry.Text) ||
             string.IsNullOrWhiteSpace(CorrectionValueEntry.Text) || _settings is null || _selectedReview is null)
@@ -327,6 +330,7 @@ public partial class ReviewQueuePage : ContentPage
 
     private async void OnSetPhoneClicked(object? sender, EventArgs e)
     {
+        if (!_coordinator.IsDemo) _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!ReviewActionPolicy.CanMutate(_coordinator.IsDemo, _settings, _selectedReview) ||
             string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text) || _settings is null || _selectedReview is null)
         {
@@ -362,6 +366,7 @@ public partial class ReviewQueuePage : ContentPage
 
     private async void OnIssueClicked(object? sender, EventArgs e)
     {
+        if (!_coordinator.IsDemo) _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!ReviewActionPolicy.CanMutate(_coordinator.IsDemo, _settings, _selectedReview) ||
             _selectedReview is null || _settings is null)
         {

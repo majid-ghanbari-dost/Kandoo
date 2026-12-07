@@ -7,7 +7,7 @@ namespace Kandoo.App;
 public partial class CreateInvoicePage : ContentPage
 {
     private readonly HttpClient _httpClient = new();
-    private readonly HubConnectionSettings? _settings;
+    private HubConnectionSettings? _settings;
     private readonly List<InvoiceItemRow> _items = new();
     private string? _lastError;
 
@@ -72,6 +72,7 @@ public partial class CreateInvoicePage : ContentPage
 
     private async void OnCreateClicked(object? sender, EventArgs e)
     {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (_settings is null)
         {
             StatusLabel.Text = "تنظیمات هاب لازم است.";
