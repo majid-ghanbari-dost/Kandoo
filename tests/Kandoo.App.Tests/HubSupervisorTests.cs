@@ -469,7 +469,11 @@ public sealed class HubStartupWiringTests
         // wizard going through it is exactly the wiring that keeps a single address for both the
         // app and the Hub. (App lane #897 first real run; same fix as the M-027 lane, PR #129.)
         Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
-        Assert.Contains("EnsureStarted(", wizard, StringComparison.Ordinal);
+        // The wizard's start call goes through the shared supervisor either as EnsureStarted( or,
+        // on the first-run path, EnsureStartedWithCurrentProof( (M-025 bootstrap-proof fix 474d669:
+        // the wizard must evict a stale-proof adopted Hub so owner bootstrap can complete). Both
+        // funnel into the same EnsureStartedCore fixed-port policy — that is what this test pins.
+        Assert.Contains("EnsureStarted", wizard, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
         Assert.DoesNotContain("new TcpListener(IPAddress.Loopback, 0)", wizard, StringComparison.Ordinal);
