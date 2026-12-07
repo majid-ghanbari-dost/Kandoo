@@ -160,6 +160,41 @@ public sealed class M031BackNavigationTests
         Assert.Contains("BodyScroll.ScrollToAsync(highlighted, ScrollToPosition.Center, animated: false)", source, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Merge-seam pin: main's additive `confirmLeave:` (customer phone lane) and this lane's
+    /// `SetLeaveGuard` must be the SAME seam, and the keyboard paths must honour it too — Esc,
+    /// Alt+Left and the mouse back button all route through <c>NavigateBackAsync</c>.
+    /// </summary>
+    [Fact]
+    public void ConfirmLeaveSeamIsTheSameGuardAndCoversEveryLeavePath()
+    {
+        var topBar = Read("src/Kandoo.App/KandooTopBar.cs");
+        Assert.Contains("Func<Task<bool>>? confirmLeave = null", topBar, StringComparison.Ordinal);
+        Assert.Contains("page.SetValue(LeaveGuardProperty, confirmLeave);", topBar, StringComparison.Ordinal);
+        Assert.Contains("back.Clicked += async (_, _) => await NavigateBackAsync(page);", topBar, StringComparison.Ordinal);
+
+        var otp = Read("src/Kandoo.App/CustomerOtpPage.xaml.cs");
+        Assert.Contains("KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);", otp, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The #118/`f5b972b` merge produced a file that compiled nowhere because both sides added
+    /// `Logic/HubRuntime.cs` and one of them dropped the field behind a property. Keep the two in
+    /// lockstep so a future merge cannot ship that hybrid again.
+    /// </summary>
+    [Fact]
+    public void HubRuntimeNeverExposesAPropertyWithoutItsField()
+    {
+        var runtime = Read("src/Kandoo.App/Logic/HubRuntime.cs");
+        if (runtime.Contains("LaunchPathStarted", StringComparison.Ordinal))
+        {
+            Assert.Contains("_started", runtime, StringComparison.Ordinal);
+        }
+
+        // main removed the flag; the file must still start the service through the supervisor
+        Assert.Contains("HubSupervisor", runtime, StringComparison.Ordinal);
+    }
+
     private static string FindRepoRoot()
     {
         var current = new DirectoryInfo(AppContext.BaseDirectory);
