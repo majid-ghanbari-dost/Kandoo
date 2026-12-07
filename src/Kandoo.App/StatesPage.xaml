@@ -9,10 +9,10 @@
                              Grid.Column="0" />
 
         <ScrollView Grid.Column="1">
-            <VerticalStackLayout Padding="32,28"
+            <VerticalStackLayout Padding="40,28"
                                  Spacing="16"
-                                 MaximumWidthRequest="980"
-                                 HorizontalOptions="Fill">
+                                 MaximumWidthRequest="1180"
+                                 HorizontalOptions="Center">
                 <!-- Header matching States.dc.html -->
                 <Label Style="{StaticResource TitleStyle}"
                        Text="حالت‌های خالی و خطا" />

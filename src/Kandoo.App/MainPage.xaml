@@ -14,9 +14,10 @@
                              Grid.Column="0" />
 
         <ScrollView Grid.Column="1">
-            <VerticalStackLayout Padding="32"
+            <VerticalStackLayout Padding="40"
                                  Spacing="20"
-                                 MaximumWidthRequest="1200">
+                                 MaximumWidthRequest="960"
+                                 HorizontalOptions="Center">
 
                 <!-- Honest demo indicator (only when demo data is actually shown) -->
                 <Label x:Name="DemoBanner"

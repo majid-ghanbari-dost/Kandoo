@@ -9,10 +9,10 @@
                              Grid.Column="0" />
 
         <ScrollView Grid.Column="1">
-            <VerticalStackLayout Padding="32,28"
+            <VerticalStackLayout Padding="40,28"
                                  Spacing="18"
-                                 MaximumWidthRequest="880"
-                                 HorizontalOptions="Fill">
+                                 MaximumWidthRequest="960"
+                                 HorizontalOptions="Center">
                 <Label x:Name="PageTitleLabel"
                        Style="{StaticResource TitleStyle}"
                        Text="ثبت کالای جدید" />
