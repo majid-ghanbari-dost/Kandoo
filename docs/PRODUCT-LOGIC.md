@@ -1,6 +1,8 @@
-# PRODUCT LOGIC — how Kandoo works (for agents; mirror of Kandoo-Memory `11_LOGIC_AND_FLOWS.md`, PM, revised 2026-12-01 with the customer-number decision)
+# PRODUCT LOGIC — how Kandoo works (for agents; mirror of Kandoo-Memory `11_LOGIC_AND_FLOWS.md`, PM, revised 2026-12-07 with the navigation decision)
 
 Purpose: the internal logic decided by the PO and the PM. Agents implement and test against this text; a PR that changes behaviour must cite the section it follows. A change to any rule here needs the PO's approval (ask via `docs/questions/`). Tags: **[M]** the PO's own decision or words, **[C]** confirmed from the frozen contract, decisions D1-D14 or merged code, **[T]** designed on the boards, style approved, details not individually confirmed, **[?]** undecided (do not build, ask).
+
+Orders `docs/messages/M-024.md` .. `M-031.md` carry further PO rulings (Settings, printing, products, groups, layout) that are not yet merged into this text; follow them as written. Section 13 below is already integrated.
 
 ## 1. Actors, roles, permissions
 - One app, three modes for a person: **store**, **customer**, **both**, switchable; identity = **verified mobile number**, roles live under that number [M]. Windows software: store mode only in MVP; customer mode exists only on Android [M].
@@ -43,7 +45,7 @@ Purpose: the internal logic decided by the PO and the PM. Agents implement and t
 The manager creates a **short-lived pairing code** on Windows and picks the **level**; the operator enters it on the phone; the manager can change a device's level or cut access later. [?] A store with only phones and no central Windows PC is not decided.
 
 ## 7. First run on Windows [M/T]
-Three steps with a progress indicator: store info (store name, manager name, manager mobile) -> manager verification by SMS code (demo: the code is shown on screen and written to the outbox) -> backup (path and schedule). The Hub starts in the background after step 1. Store verification for public listing is optional, later, post-MVP. [?] Where the Holoo consent screen lives: first-run or settings.
+Three steps with a progress indicator: store info (store name, manager name, manager mobile) -> manager verification by SMS code (demo: the code is shown on screen and written to the outbox) -> backup (path and schedule). The Hub starts in the background after step 1. Store verification for public listing is optional, later, post-MVP. [?] Where the Holoo consent screen lives: first-run or settings (the PO ruled on 2026-12-05: at installation, see M-024).
 
 ## 8. Management accounting (MVP-2) [M/T]
 Derived from events: sales, profit (only for products with a purchase price), receivables, stock value, sales by payment method; a professional-view toggle shows debit/credit terms; Kandoo posts entries itself; an automatic entry is never edited, a manual entry is a new event. No integration with any tax or judicial authority; tax is only a ready-made export.
@@ -59,3 +61,12 @@ Consent screen position; phone-only stores; exact Persian wording of each button
 
 ## 12. Decision log of this document
 - 2026-12-01 (PO): customer-number switch on the invoice (section 3). Hub-side enforcement of levels confirmed as required (section 1).
+- 2026-12-07 (PO): navigation and back button (section 13).
+
+## 13. Navigation and back button [M, approved 2026-12-07; order M-031]
+- Three levels: Home (root); top-level pages from the sidebar (review queue, invoices, products, customers, accounting, devices and access, settings); sub-pages (new/edit product, group management, invoice details, customer details, return details, anything opened from a list or a button).
+- **Back is parent-based, not history-based.** On a sub-page it returns to the page that opened it (a sub-page reachable from two places returns to whichever opened it) with that page's search text, filters, selected row and scroll position restored. On a top-level page it returns to Home; switching sidebar tabs builds no stack. On Home there is no back button. Example: Home, Products, Edit product: back returns to Products, back again returns to Home.
+- Unsaved changes: leaving a form with edits asks "تغییرات ذخیره‌نشده دارید" with "ماندن" and "خروج بدون ذخیره"; no question when nothing changed. After a successful save the app returns to the parent and highlights the new or changed row; "ذخیره و ثبت بعدی" stays and clears the fields.
+- Esc (an open dropdown closes first), Alt+Left and the mouse back button do the same as the button. On the phone the system back follows the same rule and leaves the app from Home.
+- Design: no arrow in the window title bar. A tab-shaped button labelled "بازگشت" with the arrow beside the text pointing LEFT sits inside the page frame at the LEFT corner of the centred content container, on the title row (see M-030 section 4 for the container).
+- Journey test (M-029): Home, Products, new product, back (Products, filter intact), back (Home); edit with a change, back (prompt), stay.

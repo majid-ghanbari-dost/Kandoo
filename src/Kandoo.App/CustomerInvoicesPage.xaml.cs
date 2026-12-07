@@ -20,11 +20,23 @@ public partial class CustomerInvoicesPage : ContentPage
     {
         InitializeComponent();
         KandooTopBar.Attach(this);
+        CustomerScreenTheme.ApplyCurrent(this);
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        CustomerScreenTheme.ApplyCurrent(this);
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged += OnRequestedThemeChanged;
+        if (CustomerScreenCaptureContext.IsActive)
+        {
+            // Capture mode (Decision 30 pattern): explicit synthetic rows for the real
+            // screenshot pipeline — no session, no network. The UIA capture script places
+            // and screenshots this page; the card tap navigates with the real handler.
+            Render(CustomerScreenCaptureContext.SyntheticInvoicesState());
+            return;
+        }
         _session = _sessions.Load();
         if (_session is not { IsLoggedIn: true })
         {
@@ -76,10 +88,10 @@ public partial class CustomerInvoicesPage : ContentPage
         }
     }
 
-    private void Render()
-    {
-        var state = CustomerInvoicesViewBuilder.Build(_response, SearchEntry.Text, _seen.Load());
+    private void Render() => Render(CustomerInvoicesViewBuilder.Build(_response, SearchEntry.Text, _seen.Load()));
 
+    private void Render(CustomerInvoicesViewState state)
+    {
         // Customer-New-Banner
         if (state.NewInvoiceBanner is not null)
         {
@@ -114,10 +126,10 @@ public partial class CustomerInvoicesPage : ContentPage
     {
         var card = new Border
         {
-            BackgroundColor = Colors.White,
             Padding = new Thickness(16),
             Stroke = Colors.Transparent,
         };
+        card.SetDynamicResource(VisualElement.BackgroundColorProperty, CustomerScreenTheme.KeyCard);
         card.StrokeShape = new RoundRectangle { CornerRadius = 16 };
         var tap = new TapGestureRecognizer();
         var captured = invoice;
@@ -137,21 +149,25 @@ public partial class CustomerInvoicesPage : ContentPage
             {
                 Padding = new Thickness(11, 4),
                 Stroke = Colors.Transparent,
-                BackgroundColor = invoice.Badge switch
-                {
-                    CustomerBadgeKind.New => (Color)Application.Current!.Resources["Ink"],
-                    CustomerBadgeKind.Paid => (Color)Application.Current!.Resources["Green"],
-                    _ => (Color)Application.Current!.Resources["Review"],
-                },
             };
+            // Badge surfaces: «جدید» = ink chip (theme pair CS.Chip*); Paid/other badges keep
+            // their approved constant colors in both themes (UiThemePalette badge hexes are
+            // identical light/dark).
+            if (invoice.Badge == CustomerBadgeKind.New)
+                chip.SetDynamicResource(VisualElement.BackgroundColorProperty, CustomerScreenTheme.KeyChipSurface);
+            else if (invoice.Badge == CustomerBadgeKind.Paid)
+                chip.BackgroundColor = Color.FromArgb(UiThemePalette.Light.GreenBadgeHex);
+            else
+                chip.BackgroundColor = Color.FromArgb(UiThemePalette.Light.ReviewBadgeHex);
             chip.StrokeShape = new RoundRectangle { CornerRadius = 999 };
-            chip.Content = new Label
+            var chipLabel = new Label
             {
                 Text = invoice.BadgeText,
-                TextColor = Colors.White,
                 FontFamily = (string)Application.Current!.Resources["FontFamilyBold"],
                 FontSize = 12.5,
             };
+            chipLabel.SetDynamicResource(Label.TextColorProperty, CustomerScreenTheme.KeyChipText);
+            chip.Content = chipLabel;
             top.Add(chip, 1, 0);
         }
 
@@ -291,4 +307,14 @@ public partial class CustomerInvoicesPage : ContentPage
             return new CustomerApiClient(CustomerApiClient.DefaultBaseUrl, device.DeviceId);
         }
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged -= OnRequestedThemeChanged;
+    }
+
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        CustomerScreenTheme.ApplyCurrent(this);
 }
