@@ -355,29 +355,30 @@ public sealed class M028WindowsProductSectionsTests
     // ---------------------------------------------------------------- §8 group management
 
     [Fact]
-    public void Section8_TheProductsPageHasTheGroupManagementButtonAndTheScreenExists()
+    public void Section8_TheProductsPageCarriesTheGroupManagementSurface()
     {
         var productsXaml = AppFile("ProductsPage.xaml");
         Assert.Contains("Text=\"مدیریت گروه‌ها\"", productsXaml, StringComparison.Ordinal);
         Assert.Contains("Clicked=\"OnProductGroupsClicked\"", productsXaml, StringComparison.Ordinal);
-        Assert.Contains("new ProductGroupsPage(_settings)", AppFile("ProductsPage.xaml.cs"),
-            StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"GroupsPanel\"", productsXaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"+ گروه\"", productsXaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"ذخیره\"", productsXaml, StringComparison.Ordinal);
+        Assert.Contains("Text=\"انصراف\"", productsXaml, StringComparison.Ordinal);
 
-        var groupsXaml = AppFile("ProductGroupsPage.xaml");
-        Assert.Contains("Text=\"+ گروه\"", groupsXaml, StringComparison.Ordinal);
-        Assert.Contains("Text=\"ذخیره\"", groupsXaml, StringComparison.Ordinal);
-        Assert.Contains("Text=\"انصراف\"", groupsXaml, StringComparison.Ordinal);
-
-        var groupsCodeBehind = AppFile("ProductGroupsPage.xaml.cs");
-        Assert.Contains("BeginRename(group)", groupsCodeBehind, StringComparison.Ordinal);
-        Assert.Contains("BeginAddSubgroup(group)", groupsCodeBehind, StringComparison.Ordinal);
-        Assert.Contains("ConfirmDeleteAsync(group, productCount, isSubgroup)", groupsCodeBehind,
+        var codeBehind = AppFile("ProductsPage.xaml.cs");
+        Assert.Contains("GroupsPanel.IsVisible = true;", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("BeginGroupRename(group)", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("BeginAddSubgroup(group)", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("ConfirmDeleteGroupAsync(group, productCount, isSubgroup)", codeBehind,
             StringComparison.Ordinal);
         // The delete confirmation carries the affected count and says what happens to the products.
-        Assert.Contains("به «بدون گروه» منتقل می‌شود", groupsCodeBehind, StringComparison.Ordinal);
-        Assert.Contains("در گروه بالای آن باقی می‌ماند", groupsCodeBehind, StringComparison.Ordinal);
+        Assert.Contains("به «بدون گروه» منتقل می‌شود", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("در گروه بالای آن باقی می‌ماند", codeBehind, StringComparison.Ordinal);
         // A duplicate at the same level is reported in the Hub's own words.
-        Assert.Contains("DUPLICATE_GROUP_NAME", groupsCodeBehind, StringComparison.Ordinal);
+        Assert.Contains("DUPLICATE_GROUP_NAME", codeBehind, StringComparison.Ordinal);
+        // There is no separate screen: one products XAML keeps the design-evidence map honest.
+        Assert.False(File.Exists(Path.Combine(
+            FindRepoRoot(), "src", "Kandoo.App", "ProductGroupsPage.xaml")));
     }
 
     [Fact]

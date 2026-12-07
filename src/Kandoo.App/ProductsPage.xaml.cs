@@ -12,6 +12,16 @@ public partial class ProductsPage : ContentPage
     private IReadOnlyList<ProductRow> _allRows = Array.Empty<ProductRow>();
     private IReadOnlyDictionary<string, string> _groupNamesById = new Dictionary<string, string>(StringComparer.Ordinal);
     private ProductListFilter _activeFilter = ProductListFilter.All;
+    private IReadOnlyList<GroupOption> _groups = Array.Empty<GroupOption>();
+    private GroupEditorMode _groupEditorMode = GroupEditorMode.None;
+    private string? _groupEditorGroupId;
+
+    private enum GroupEditorMode
+    {
+        None,
+        Rename,
+        AddSubgroup
+    }
     private string? _lastError;
 
     public ProductsPage(HubConnectionSettings? settings = null)
@@ -26,6 +36,11 @@ public partial class ProductsPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(SearchBorder, 10);
         StoreSidebarHelper.ApplyRoundedCorners(TableCard, 16);
         StoreSidebarHelper.ApplyRoundedCorners(EmptyState, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupsPanel, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupsCard, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupEditorCard, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(CreateGroupNameBorder, 8);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupEditorNameBorder, 8);
 
         UpdateFilterChips();
         StatusLabel.Text = HasValidSettings(_settings)
@@ -67,10 +82,28 @@ public partial class ProductsPage : ContentPage
         await Navigation.PushAsync(new ProductEditorPage(_settings));
     }
 
+    /// <summary>
+    /// M-028 §8: «مدیریت گروه‌ها» opens the panel in this page (there is no separate screen, so the
+    /// design-evidence map keeps seeing one products screen). Operator and manager only; a SELLER
+    /// device is refused by the Hub and told so in Persian.
+    /// </summary>
     private async void OnProductGroupsClicked(object? sender, EventArgs e)
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
-        await Navigation.PushAsync(new ProductGroupsPage(_settings));
+        if (!HasValidSettings(_settings))
+        {
+            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            return;
+        }
+
+        GroupsPanel.IsVisible = true;
+        await LoadGroupsAsync();
+    }
+
+    private void OnCloseGroupsClicked(object? sender, EventArgs e)
+    {
+        CloseGroupEditor();
+        GroupsPanel.IsVisible = false;
     }
 
     private async void OnImportFromOtherSoftwareClicked(object? sender, EventArgs e)
@@ -328,6 +361,323 @@ public partial class ProductsPage : ContentPage
 
         container.Add(grid);
         return container;
+    }
+
+    private HubProductEditorDataSource GroupSource => new(_httpClient, _settings!);
+
+    private async Task LoadGroupsAsync()
+    {
+        try
+        {
+            _groups = await GroupSource.LoadGroupOptionsAsync();
+            RenderGroups();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            _groups = Array.Empty<GroupOption>();
+            GroupsStack.Children.Clear();
+            GroupsCard.IsVisible = false;
+            GroupsEmptyLabel.IsVisible = true;
+            GroupsEmptyLabel.Text = "دریافت گروه‌ها از هاب ناموفق بود. «بروزرسانی» را امتحان کنید.";
+            GroupsStatusLabel.Text = "خطا در دریافت گروه‌ها.";
+        }
+    }
+
+    private void RenderGroups()
+    {
+        GroupsStack.Children.Clear();
+        var roots = HubProductEditorDataSource.FilterRootGroups(_groups);
+        GroupsCard.IsVisible = roots.Count > 0;
+        GroupsEmptyLabel.IsVisible = roots.Count == 0;
+        GroupsEmptyLabel.Text = "هنوز گروهی ساخته نشده است. با «+ گروه» اولین گروه را بسازید.";
+
+        foreach (var root in roots)
+        {
+            var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, root.GroupId);
+            GroupsStack.Children.Add(BuildDivider());
+            GroupsStack.Children.Add(BuildGroupRow(root, subgroups, isSubgroup: false));
+            foreach (var subgroup in subgroups)
+            {
+                GroupsStack.Children.Add(BuildDivider());
+                GroupsStack.Children.Add(BuildGroupRow(subgroup, Array.Empty<GroupOption>(), isSubgroup: true));
+            }
+        }
+
+        GroupsSummaryLabel.Text = roots.Count > 0
+            ? FormattableString.Invariant(
+                $"{roots.Count} گروه و {_groups.Count - roots.Count} زیرگروه. دو سطح: گروه و زیرگروه.")
+            : "دو سطح: گروه و زیرگروه. کالاهای یک گروه حذف‌شده به «بدون گروه» منتقل می‌شوند؛ کالاهای یک زیرگروه حذف‌شده در گروه خود می‌مانند.";
+    }
+
+    private static View BuildDivider() => new BoxView
+    {
+        HeightRequest = 1,
+        Color = StoreSidebarHelper.DividerCream
+    };
+
+    private View BuildGroupRow(GroupOption group, IReadOnlyList<GroupOption> subgroups, bool isSubgroup)
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(new GridLength(isSubgroup ? 40 : 0)),
+                new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
+                new ColumnDefinition(new GridLength(120)),
+                new ColumnDefinition(new GridLength(300))
+            },
+            Padding = new Thickness(16, 12),
+            ColumnSpacing = 8
+        };
+
+        grid.Add(new Label
+        {
+            Text = isSubgroup ? "زیرگروه" : "گروه",
+            FontFamily = "Vazirmatn",
+            FontSize = 12.5,
+            TextColor = RowMuted,
+            VerticalOptions = LayoutOptions.Center
+        }, 0, 0);
+
+        var nameStack = new VerticalStackLayout
+        {
+            Spacing = 2,
+            VerticalOptions = LayoutOptions.Center
+        };
+        nameStack.Add(new Label
+        {
+            Text = isSubgroup ? $"   {group.LeafName}" : group.LeafName,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 15,
+            TextColor = RowInk
+        });
+        if (!isSubgroup && subgroups.Count > 0)
+        {
+            nameStack.Add(new Label
+            {
+                Text = FormattableString.Invariant($"{subgroups.Count} زیرگروه"),
+                FontFamily = "Vazirmatn",
+                FontSize = 12,
+                TextColor = RowMuted
+            });
+        }
+
+        grid.Add(nameStack, 1, 0);
+
+        // What the confirmation says: the group itself plus everything its subgroups hold.
+        var productCount = group.ProductCount + subgroups.Sum(child => child.ProductCount);
+        grid.Add(new Label
+        {
+            Text = FormattableString.Invariant($"{productCount} کالا"),
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = RowMuted,
+            VerticalOptions = LayoutOptions.Center
+        }, 2, 0);
+
+        var actions = new HorizontalStackLayout
+        {
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center
+        };
+        actions.Add(SmallButton("تغییر نام", () => BeginGroupRename(group)));
+        if (!isSubgroup)
+        {
+            actions.Add(SmallButton("+ زیرگروه", () => BeginAddSubgroup(group)));
+        }
+
+        actions.Add(SmallButton("حذف", () => _ = ConfirmDeleteGroupAsync(group, productCount, isSubgroup)));
+        grid.Add(actions, 3, 0);
+
+        return grid;
+    }
+
+    private static Button SmallButton(string text, Action onClick)
+    {
+        var button = new Button
+        {
+            Text = text,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 13,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.Ink,
+            CornerRadius = 8,
+            MinimumHeightRequest = 38,
+            Padding = new Thickness(10, 4),
+            VerticalOptions = LayoutOptions.Center
+        };
+        button.Clicked += (_, _) => onClick();
+        return button;
+    }
+
+    private void BeginGroupRename(GroupOption group)
+    {
+        _groupEditorMode = GroupEditorMode.Rename;
+        _groupEditorGroupId = group.GroupId;
+        GroupEditorTitleLabel.Text = $"تغییر نام «{group.LeafName}»";
+        GroupEditorNameEntry.Text = group.LeafName;
+        GroupEditorCard.IsVisible = true;
+        GroupEditorNameEntry.Focus();
+    }
+
+    private void BeginAddSubgroup(GroupOption root)
+    {
+        _groupEditorMode = GroupEditorMode.AddSubgroup;
+        _groupEditorGroupId = root.GroupId;
+        GroupEditorTitleLabel.Text = $"زیرگروه تازه در «{root.LeafName}»";
+        GroupEditorNameEntry.Text = string.Empty;
+        GroupEditorCard.IsVisible = true;
+        GroupEditorNameEntry.Focus();
+    }
+
+    private void CloseGroupEditor()
+    {
+        _groupEditorMode = GroupEditorMode.None;
+        _groupEditorGroupId = null;
+        GroupEditorCard.IsVisible = false;
+        GroupEditorNameEntry.Text = string.Empty;
+    }
+
+    private void OnGroupEditorCancelClicked(object? sender, EventArgs e) => CloseGroupEditor();
+
+    private async void OnGroupEditorSaveClicked(object? sender, EventArgs e)
+    {
+        var name = GroupEditorNameEntry.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            GroupsStatusLabel.Text = "نام گروه نمی‌تواند خالی باشد.";
+            return;
+        }
+
+        if (!HasValidSettings(_settings) || _groupEditorGroupId is null)
+        {
+            GroupsStatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            return;
+        }
+
+        GroupEditorSaveButton.IsEnabled = false;
+        try
+        {
+            if (_groupEditorMode == GroupEditorMode.Rename)
+            {
+                await GroupSource.RenameGroupAsync(_groupEditorGroupId, name);
+                GroupsStatusLabel.Text = $"نام گروه به «{name}» تغییر کرد.";
+            }
+            else if (_groupEditorMode == GroupEditorMode.AddSubgroup)
+            {
+                var parent = _groups.FirstOrDefault(group =>
+                    string.Equals(group.GroupId, _groupEditorGroupId, StringComparison.Ordinal));
+                await GroupSource.CreateGroupAsync(name, _groupEditorGroupId, parent?.LeafName);
+                GroupsStatusLabel.Text = $"زیرگروه «{name}» ساخته شد.";
+            }
+
+            CloseGroupEditor();
+            await LoadGroupsAsync();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            GroupsStatusLabel.Text = DescribeGroupFailure(exception);
+        }
+        finally
+        {
+            GroupEditorSaveButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnCreateGroupClicked(object? sender, EventArgs e)
+    {
+        var name = CreateGroupNameEntry.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            GroupsStatusLabel.Text = "نام گروه نمی‌تواند خالی باشد.";
+            return;
+        }
+
+        if (!HasValidSettings(_settings))
+        {
+            GroupsStatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            return;
+        }
+
+        CreateGroupButton.IsEnabled = false;
+        try
+        {
+            await GroupSource.CreateGroupAsync(name);
+            CreateGroupNameEntry.Text = string.Empty;
+            GroupsStatusLabel.Text = $"گروه «{name}» ساخته شد.";
+            await LoadGroupsAsync();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            GroupsStatusLabel.Text = DescribeGroupFailure(exception);
+        }
+        finally
+        {
+            CreateGroupButton.IsEnabled = true;
+        }
+    }
+
+    private async Task ConfirmDeleteGroupAsync(GroupOption group, int affectedProducts, bool isSubgroup)
+    {
+        if (!HasValidSettings(_settings))
+        {
+            GroupsStatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            return;
+        }
+
+        var countText = FormattableString.Invariant($"{affectedProducts} کالا");
+        var message = isSubgroup
+            ? $"زیرگروه «{group.LeafName}» حذف می‌شود. {countText} در گروه بالای آن باقی می‌ماند. حذف ادامه یابد؟"
+            : $"گروه «{group.LeafName}» و زیرگروه‌هایش حذف می‌شوند. {countText} به «بدون گروه» منتقل می‌شود. حذف ادامه یابد؟";
+
+        var confirmed = await KandooDialog.ShowAsync(this, "حذف گروه", message, "حذف", "انصراف");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var outcome = await GroupSource.DeleteGroupAsync(group.GroupId);
+            GroupsStatusLabel.Text = FormattableString.Invariant(
+                $"«{group.LeafName}» حذف شد؛ {outcome.AffectedProducts} کالا جابه‌جا شد.");
+            await LoadGroupsAsync();
+            // The list carries the group names, and a deleted group changed them.
+            await LoadFromHubAsync();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            GroupsStatusLabel.Text = DescribeGroupFailure(exception);
+        }
+    }
+
+    /// <summary>
+    /// The Hub's own words decide the message: a duplicate at the same level, a missing level
+    /// permission, or a network problem each read differently and none of them guess.
+    /// </summary>
+    private static string DescribeGroupFailure(Exception exception)
+    {
+        var text = exception.Message;
+        if (text.Contains("DUPLICATE_GROUP_NAME", StringComparison.Ordinal))
+        {
+            return "گروهی با همین نام در این سطح وجود دارد. نام دیگری انتخاب کنید.";
+        }
+
+        if (text.Contains("INSUFFICIENT_LEVEL", StringComparison.Ordinal))
+        {
+            return "سطح دسترسی این دستگاه اجازهٔ مدیریت گروه‌ها را ندارد؛ با مدیر فروشگاه تماس بگیرید.";
+        }
+
+        if (exception is HttpRequestException or TaskCanceledException)
+        {
+            return HubServiceMessages.UnavailableTitle;
+        }
+
+        return "مدیریت گروه‌ها ناموفق بود.";
     }
 
     /// <summary>

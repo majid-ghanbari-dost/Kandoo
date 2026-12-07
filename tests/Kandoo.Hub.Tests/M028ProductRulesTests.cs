@@ -25,14 +25,18 @@ public sealed class M028ProductRulesTests : IDisposable
         _factory.Dispose();
     }
 
-    private async Task<(Guid StoreId, TestSession Session)> PairedStoreAsync(string level = "OPERATOR")
+    private async Task<(Guid StoreId, TestSession Owner, TestSession Session)> PairedStoreAsync(
+        string level = "OPERATOR")
     {
-        return await PairAsync(Guid.NewGuid(), level);
+        var storeId = Guid.NewGuid();
+        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+        var session = await PairDeviceAsync(owner, storeId, level);
+        return (storeId, owner, session);
     }
 
-    private async Task<(Guid StoreId, TestSession Session)> PairAsync(Guid storeId, string level)
+    /// <summary>Pairs one more device in an existing store with the level the test needs.</summary>
+    private async Task<TestSession> PairDeviceAsync(TestSession owner, Guid storeId, string level)
     {
-        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
         var grant = await _api.IssueGrant(owner, storeId, "COMPANION", level);
         Assert.Equal("PAIRING_QR_ISSUED", grant.Body.GetProperty("status").GetString());
         var qr = grant.Body.GetProperty("qr");
@@ -42,11 +46,11 @@ public sealed class M028ProductRulesTests : IDisposable
             Guid.NewGuid(),
             "Counter");
         Assert.Equal("DEVICE_PAIRED", consume.Body.GetProperty("status").GetString());
-        return (storeId, new TestSession(
+        return new TestSession(
             consume.Body.GetProperty("session_token").GetString()!,
             consume.Body.GetProperty("session").GetProperty("session_id").GetString()!,
             consume.Body.GetProperty("device").GetProperty("device_id").GetGuid(),
-            null));
+            null);
     }
 
     private Task<ApiResponse> CreateProductAsync(Guid storeId, TestSession session, object body) =>
@@ -55,7 +59,7 @@ public sealed class M028ProductRulesTests : IDisposable
     [Fact]
     public async Task DifferentColourOrTypeIsADifferentProduct_AndAnExactDuplicateIsRejected()
     {
-        var (storeId, session) = await PairedStoreAsync();
+        var (storeId, _, session) = await PairedStoreAsync();
 
         var green = await CreateProductAsync(storeId, session, new
         {
@@ -118,7 +122,7 @@ public sealed class M028ProductRulesTests : IDisposable
     [Fact]
     public async Task BarcodeIsUniqueOnItsOwn()
     {
-        var (storeId, session) = await PairedStoreAsync();
+        var (storeId, _, session) = await PairedStoreAsync();
 
         var first = await CreateProductAsync(storeId, session, new
         {
@@ -145,7 +149,7 @@ public sealed class M028ProductRulesTests : IDisposable
     [Fact]
     public async Task DigitTagIsUniqueOnItsOwn()
     {
-        var (storeId, session) = await PairedStoreAsync();
+        var (storeId, _, session) = await PairedStoreAsync();
 
         var first = await CreateProductAsync(storeId, session, new
         {
@@ -172,7 +176,7 @@ public sealed class M028ProductRulesTests : IDisposable
     [Fact]
     public async Task EditRejectsTheSameIdentityAndAcceptsAVariant()
     {
-        var (storeId, session) = await PairedStoreAsync();
+        var (storeId, _, session) = await PairedStoreAsync();
 
         var green = await CreateProductAsync(storeId, session, new
         {
@@ -216,9 +220,9 @@ public sealed class M028ProductRulesTests : IDisposable
     [Fact]
     public async Task SoftDeleteHidesTheProduct_KeepsHistory_AndRefusesASeller()
     {
-        var (storeId, session) = await PairedStoreAsync();
-        // Same store, paired at the SELLER level: the refusal must be the level, not the store.
-        var (_, sellerSession) = await PairAsync(storeId, "SELLER");
+        var (storeId, owner, session) = await PairedStoreAsync();
+        // Same store, one more device paired at the SELLER level: the refusal must be the level.
+        var sellerSession = await PairDeviceAsync(owner, storeId, "SELLER");
 
         var created = await CreateProductAsync(storeId, session, new
         {
@@ -258,7 +262,7 @@ public sealed class M028ProductRulesTests : IDisposable
     [Fact]
     public async Task StockEditCarriesAnOptionalReason_AndNeverDemandsOne()
     {
-        var (storeId, session) = await PairedStoreAsync();
+        var (storeId, _, session) = await PairedStoreAsync();
 
         var created = await CreateProductAsync(storeId, session, new
         {
@@ -304,7 +308,7 @@ public sealed class M028ProductRulesTests : IDisposable
     [Fact]
     public async Task GroupManagementRenamesDeletesAndReportsAffectedProducts()
     {
-        var (storeId, session) = await PairedStoreAsync();
+        var (storeId, _, session) = await PairedStoreAsync();
 
         foreach (var (operationId, groupId, parent, name) in new[]
                  {

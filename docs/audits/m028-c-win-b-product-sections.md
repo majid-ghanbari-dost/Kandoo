@@ -80,9 +80,14 @@ Date: 2026-12-06 rulings (`docs/messages/M-028.md`), implemented 2026-11-27 on b
 
 ## §8 Group management screen
 
-* `src/Kandoo.App/ProductGroupsPage.xaml(.cs)`: roots with their subgroups and product counts,
-  «+ گروه», per-row «+ زیرگروه», «تغییر نام» (inline editor) and «حذف» (confirmation carrying the
-  count and what happens to the products: root → «بدون گروه», subgroup → stays in its group).
+* `src/Kandoo.App/ProductsPage.xaml` gained the `GroupsPanel` (opened by the «مدیریت گروه‌ها»
+  button, operator and manager): roots with their subgroups and product counts, «+ گروه», per-row
+  «+ زیرگروه»، «تغییر نام» (inline editor) and «حذف» (confirmation carrying the count and what
+  happens to the products: root → «بدون گروه», subgroup → stays in its group). It is a panel on the
+  products page rather than a new page on purpose: `DesignEvidenceManifestTests` fails any shipped
+  XAML screen missing from `tools/ci/design-boards/screen_boards.py`, and that file belongs to
+  `C-PLAT` — this lane must not edit it. If the PM wants a separate screen, the map needs a row
+  first.
 * Hub: `PATCH /product-groups/{id}` (`{operation_id,name}`) → `RENAMED` |
   `409 DUPLICATE_GROUP_NAME` | `404 UNKNOWN_GROUP`, self-rename allowed;
   `POST /product-groups/{id}/delete` (`{operation_id}`) → `{status, affected_products,

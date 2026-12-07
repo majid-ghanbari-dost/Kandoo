@@ -58,6 +58,152 @@
                             SemanticProperties.Description="بارگذاری دوباره فهرست کالاها از هاب" />
                 </Grid>
 
+                <!-- M-028 §8: «مدیریت گروه‌ها» opens this panel on the products page. It is part of this
+                     screen on purpose: the design-evidence map (tools/ci/design-boards, C-PLAT) has no
+                     row for a separate page yet, and a screen the map cannot see is drift. -->
+                <Border x:Name="GroupsPanel"
+                        IsVisible="False"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                        StrokeThickness="1"
+                        Padding="24">
+                    <VerticalStackLayout Spacing="14">
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="10">
+                            <Label Grid.Column="0"
+                                   Text="مدیریت گروه‌ها"
+                                   FontFamily="{StaticResource FontFamilyBold}"
+                                   FontSize="18"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   VerticalOptions="Center" />
+                            <Button Grid.Column="1"
+                                    x:Name="CloseGroupsButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Wax}"
+                                    TextColor="{StaticResource Ink}"
+                                    CornerRadius="8"
+                                    Text="بستن"
+                                    Clicked="OnCloseGroupsClicked"
+                                    SemanticProperties.Description="بستن مدیریت گروه‌ها" />
+                        </Grid>
+
+                        <Label x:Name="GroupsSummaryLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                               Text="دو سطح: گروه و زیرگروه. کالاهای یک گروه حذف‌شده به «بدون گروه» منتقل می‌شوند؛ کالاهای یک زیرگروه حذف‌شده در گروه خود می‌مانند." />
+
+                        <Grid ColumnDefinitions="120,*,Auto"
+                              ColumnSpacing="10">
+                            <Label Grid.Column="0"
+                                   Text="گروه جدید"
+                                   FontFamily="{StaticResource FontFamilyBold}"
+                                   FontSize="15"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   VerticalOptions="Center" />
+                            <Border x:Name="CreateGroupNameBorder"
+                                    Grid.Column="1"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
+                                    StrokeThickness="1"
+                                    Padding="8,0">
+                                <Entry x:Name="CreateGroupNameEntry"
+                                       BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                       PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                                       FontFamily="{StaticResource FontFamilyRegular}"
+                                       FontSize="16"
+                                       MinimumHeightRequest="44"
+                                       ReturnType="Done"
+                                       Placeholder="[نام گروه]"
+                                       SemanticProperties.Description="نام گروه جدید" />
+                            </Border>
+                            <Button Grid.Column="2"
+                                    x:Name="CreateGroupButton"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    BackgroundColor="{StaticResource Green}"
+                                    TextColor="#FFFFFF"
+                                    CornerRadius="8"
+                                    Text="+ گروه"
+                                    Clicked="OnCreateGroupClicked"
+                                    SemanticProperties.Description="ساخت گروه جدید" />
+                        </Grid>
+
+                        <!-- One inline editor, used for a rename and for a new subgroup -->
+                        <Border x:Name="GroupEditorCard"
+                                IsVisible="False"
+                                BackgroundColor="{AppThemeBinding Light=#FFF8E7, Dark={StaticResource DarkWax}}"
+                                Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                                StrokeThickness="1"
+                                Padding="16">
+                            <VerticalStackLayout Spacing="10">
+                                <Label x:Name="GroupEditorTitleLabel"
+                                       FontFamily="{StaticResource FontFamilyBold}"
+                                       FontSize="15"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Grid ColumnDefinitions="*,Auto,Auto"
+                                      ColumnSpacing="10">
+                                    <Border x:Name="GroupEditorNameBorder"
+                                            Grid.Column="0"
+                                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                            Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
+                                            StrokeThickness="1"
+                                            Padding="8,0">
+                                        <Entry x:Name="GroupEditorNameEntry"
+                                               BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                                               FontFamily="{StaticResource FontFamilyRegular}"
+                                               FontSize="16"
+                                               MinimumHeightRequest="44"
+                                               ReturnType="Done"
+                                               Placeholder="[نام]"
+                                               SemanticProperties.Description="نام گروه یا زیرگروه" />
+                                    </Border>
+                                    <Button Grid.Column="1"
+                                            x:Name="GroupEditorSaveButton"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Honey}"
+                                            TextColor="{StaticResource Ink}"
+                                            CornerRadius="8"
+                                            Text="ذخیره"
+                                            Clicked="OnGroupEditorSaveClicked"
+                                            SemanticProperties.Description="ذخیره نام گروه" />
+                                    <Button Grid.Column="2"
+                                            x:Name="GroupEditorCancelButton"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Wax}"
+                                            TextColor="{StaticResource Ink}"
+                                            CornerRadius="8"
+                                            Text="انصراف"
+                                            Clicked="OnGroupEditorCancelClicked"
+                                            SemanticProperties.Description="انصراف از تغییر نام" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Label x:Name="GroupsStatusLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+
+                        <Border x:Name="GroupsCard"
+                                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                                StrokeThickness="1"
+                                Padding="0">
+                            <VerticalStackLayout x:Name="GroupsStack" Spacing="0" />
+                        </Border>
+
+                        <Label x:Name="GroupsEmptyLabel"
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               IsVisible="False"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                               Text="هنوز گروهی ساخته نشده است. با «+ گروه» اولین گروه را بسازید." />
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Search input matching Products.dc.html -->
                 <Border x:Name="SearchBorder"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"

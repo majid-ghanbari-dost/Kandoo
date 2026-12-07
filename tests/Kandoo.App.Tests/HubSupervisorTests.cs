@@ -459,8 +459,14 @@ public sealed class HubStartupWiringTests
     {
         var wizard = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/SetupWizardPage.xaml.cs"), Encoding.UTF8);
 
-        Assert.Contains("HubPorts.SelectFreePort()", wizard, StringComparison.Ordinal);
-        Assert.Contains("HubPorts.BaseUrl(", wizard, StringComparison.Ordinal);
+        // M-025 final shape: the wizard does not pick a port itself, it asks the same HubSupervisor
+        // that every later launch uses, and the supervisor owns the fixed-port policy (HubPorts).
+        Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
+        Assert.Contains("supervisor.EnsureStarted(", wizard, StringComparison.Ordinal);
+        var supervisor = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/Logic/HubSupervisor.cs"), Encoding.UTF8);
+        Assert.Contains("HubPorts.SelectFreePort(", supervisor, StringComparison.Ordinal);
+        Assert.Contains("HubPorts.BaseUrl(", supervisor, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
         Assert.DoesNotContain("new TcpListener(IPAddress.Loopback, 0)", wizard, StringComparison.Ordinal);
