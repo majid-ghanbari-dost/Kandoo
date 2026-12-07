@@ -106,7 +106,7 @@
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
                                TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
-                               Text="ارتباط با هاب قطع است" />
+                               Text="ارتباط با سرویس کندو برقرار نشد" />
                         <Label x:Name="ErrorDetailLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"

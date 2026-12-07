@@ -530,7 +530,7 @@ public partial class ProductEditorPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ثبت گروه ناموفق بود.", isError: true, allowCopyError: true);
         }
     }
 
@@ -910,7 +910,7 @@ public partial class ProductEditorPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("تنظیمات اتصال به هاب و توکن نشست لازم است.", isError: true);
+            ShowStatus("تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.", isError: true);
             return;
         }
 
@@ -1010,7 +1010,7 @@ public partial class ProductEditorPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ثبت کالا ناموفق بود.", isError: true, allowCopyError: true);
         }
         finally
         {
@@ -1087,7 +1087,7 @@ public partial class ProductEditorPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("تنظیمات اتصال به هاب و توکن نشست لازم است.", isError: true);
+            ShowStatus("تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.", isError: true);
             return;
         }
 
@@ -1145,7 +1145,7 @@ public partial class ProductEditorPage : ContentPage
                 UpdateCurrentStockLabel();
             }
 
-            ShowStatus("تغییرات کالا با موفقیت در هاب ذخیره شد.", isError: false);
+            ShowStatus("تغییرات کالا با موفقیت در سرویس کندو ذخیره شد.", isError: false);
             // M-031 §2: a successful edit returns to the list and marks the changed row.
             ResetFormBaseline();
             ProductsPage.RequestHighlight(_editingProduct.ProductId);
@@ -1154,7 +1154,7 @@ public partial class ProductEditorPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ذخیرهٔ کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ذخیرهٔ کالا ناموفق بود.", isError: true, allowCopyError: true);
         }
         finally
         {
@@ -1223,7 +1223,7 @@ public partial class ProductEditorPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("تنظیمات اتصال به هاب و توکن نشست لازم است.", isError: true);
+            ShowStatus("تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.", isError: true);
             return;
         }
 
@@ -1276,7 +1276,7 @@ public partial class ProductEditorPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت تغییر موجودی ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ثبت تغییر موجودی ناموفق بود.", isError: true, allowCopyError: true);
         }
         finally
         {

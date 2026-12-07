@@ -55,7 +55,7 @@
                             CornerRadius="10"
                             Text="بروزرسانی"
                             Clicked="OnLoadClicked"
-                            SemanticProperties.Description="بارگذاری دوباره فهرست کالاها از هاب" />
+                            SemanticProperties.Description="بارگذاری دوباره فهرست کالاها از سرویس کندو" />
                 </Grid>
 
                 <!-- M-028 §8: «مدیریت گروه‌ها» opens this panel on the products page. It is part of this
@@ -332,7 +332,7 @@
                                     Text="تلاش دوباره"
                                     Clicked="OnLoadClicked"
                                     IsVisible="False"
-                                    SemanticProperties.Description="تلاش دوباره برای اتصال به هاب" />
+                                    SemanticProperties.Description="تلاش دوباره برای اتصال به سرویس کندو" />
                             <Button x:Name="CopyReportButton"
                                     Style="{StaticResource SecondaryButtonStyle}"
                                     BackgroundColor="{StaticResource Wax}"

@@ -53,7 +53,7 @@
                         <Label FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
                                TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
-                               Text="ارتباط با هاب قطع است" />
+                               Text="ارتباط با سرویس کندو برقرار نشد" />
                         <Label FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
@@ -66,7 +66,7 @@
                                 HorizontalOptions="Start"
                                 Text="تلاش دوباره"
                                 Clicked="OnRetryClicked"
-                                SemanticProperties.Description="تلاش دوباره برای اتصال به هاب" />
+                                SemanticProperties.Description="تلاش دوباره برای اتصال به سرویس کندو" />
                     </VerticalStackLayout>
                 </Border>
 

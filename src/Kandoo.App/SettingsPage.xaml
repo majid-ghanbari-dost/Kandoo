@@ -289,7 +289,7 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="شناسه فروشگاه در هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Label Text="شناسه فروشگاه در سرویس کندو" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                 <Border x:Name="StoreIdBorder" BackgroundColor="{AppThemeBinding Light=#FAF5E6, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="StoreIdValueEntry"
                                            IsReadOnly="True"
@@ -509,7 +509,7 @@
                                     CornerRadius="8"
                                     Text="داده واقعی Hub"
                                     Clicked="OnDiagnosticsRealClicked"
-                                    SemanticProperties.Description="صف بازبینی را از هاب واقعی بخوان" />
+                                    SemanticProperties.Description="صف بازبینی را از سرویس کندو واقعی بخوان" />
                         </HorizontalStackLayout>
                         <Label x:Name="DiagnosticsModeLabel"
                                Style="{StaticResource CaptionStyle}"

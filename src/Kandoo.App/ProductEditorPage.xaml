@@ -285,7 +285,7 @@
                                 CornerRadius="10"
                                 Text="ثبت کالا"
                                 Clicked="OnCreateSaveClicked"
-                                SemanticProperties.Description="ثبت کالای جدید در هاب" />
+                                SemanticProperties.Description="ثبت کالای جدید در سرویس کندو" />
                         <Button x:Name="CreateSaveAndNextButton"
                                 Style="{StaticResource SecondaryButtonStyle}"
                                 BackgroundColor="{StaticResource Honey}"
@@ -538,7 +538,7 @@
                             <Label FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13"
                                    TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
-                                   Text="دلیل اختیاری است؛ اگر چیزی انتخاب نکنید، هاب تغییر را «ویرایش دستی» ثبت می‌کند. تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند." />
+                                   Text="دلیل اختیاری است؛ اگر چیزی انتخاب نکنید، سرویس کندو تغییر را «ویرایش دستی» ثبت می‌کند. تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند." />
                         </VerticalStackLayout>
                     </Border>
 

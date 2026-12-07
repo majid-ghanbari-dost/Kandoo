@@ -51,7 +51,7 @@ public partial class ProductsPage : ContentPage
         UpdateFilterChips();
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری کالاها."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
         UpdateEmptyState(isEmpty: true, errorMessage: null);
     }
 
@@ -100,7 +100,7 @@ public partial class ProductsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 
@@ -149,10 +149,10 @@ public partial class ProductsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             UpdateEmptyState(
                 isEmpty: true,
-                errorMessage: "تنظیمات هاب یافت نشد؛ ابتدا راه‌اندازی فروشگاه یا جفت‌سازی را انجام دهید.");
+                errorMessage: "تنظیمات سرویس کندو یافت نشد؛ ابتدا راه‌اندازی فروشگاه یا جفت‌سازی را انجام دهید.");
             return;
         }
 
@@ -411,7 +411,7 @@ public partial class ProductsPage : ContentPage
             GroupsStack.Children.Clear();
             GroupsCard.IsVisible = false;
             GroupsEmptyLabel.IsVisible = true;
-            GroupsEmptyLabel.Text = "دریافت گروه‌ها از هاب ناموفق بود. «بروزرسانی» را امتحان کنید.";
+            GroupsEmptyLabel.Text = "دریافت گروه‌ها از سرویس کندو ناموفق بود. «بروزرسانی» را امتحان کنید.";
             GroupsStatusLabel.Text = "خطا در دریافت گروه‌ها.";
         }
     }
@@ -584,7 +584,7 @@ public partial class ProductsPage : ContentPage
 
         if (!HasValidSettings(_settings) || _groupEditorGroupId is null)
         {
-            GroupsStatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            GroupsStatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 
@@ -629,7 +629,7 @@ public partial class ProductsPage : ContentPage
 
         if (!HasValidSettings(_settings))
         {
-            GroupsStatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            GroupsStatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 
@@ -656,7 +656,7 @@ public partial class ProductsPage : ContentPage
     {
         if (!HasValidSettings(_settings))
         {
-            GroupsStatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            GroupsStatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 
@@ -720,7 +720,7 @@ public partial class ProductsPage : ContentPage
     {
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 

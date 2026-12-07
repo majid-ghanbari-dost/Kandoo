@@ -66,7 +66,7 @@
                             CornerRadius="10"
                             Text="بروزرسانی"
                             Clicked="OnLoadClicked"
-                            SemanticProperties.Description="بارگذاری فهرست مشتری‌ها از هاب" />
+                            SemanticProperties.Description="بارگذاری فهرست مشتری‌ها از سرویس کندو" />
                 </Grid>
 
                 <Label x:Name="StatusLabel"

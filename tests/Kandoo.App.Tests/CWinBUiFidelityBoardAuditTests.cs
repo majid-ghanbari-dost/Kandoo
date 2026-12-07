@@ -443,7 +443,7 @@ public sealed class CWinBUiFidelityBoardAuditTests
 
         // Verify StatesPage.xaml + App.xaml.cs Windows right-side chrome + 8s LAN HttpClient across C-WIN-B pages
         var statesXaml = File.ReadAllText(Path.Combine(appDir, "StatesPage.xaml"));
-        foreach (var expected in new[] { "حالت‌های خالی و خطا", "همه‌چیز بررسی شده است", "ارتباط با هاب قطع است", "خطای غیرمنتظره" })
+        foreach (var expected in new[] { "حالت‌های خالی و خطا", "همه‌چیز بررسی شده است", "ارتباط با سرویس کندو برقرار نشد", "خطای غیرمنتظره" })
         {
             Assert.Contains(expected, statesXaml, StringComparison.Ordinal);
         }

@@ -19,21 +19,6 @@ public static class HubRuntime
     private static readonly object Gate = new();
     private static Timer? _watchdog;
 
-    /// <summary>
-    /// True once the launch path asked the supervisor to start the Service (M-025 item 1). Read-only
-    /// diagnostic: the launch path must stay idempotent without taking the watchdog's retries away.
-    /// </summary>
-    public static bool LaunchPathStarted
-    {
-        get
-        {
-            lock (Gate)
-            {
-                return _started;
-            }
-        }
-    }
-
     /// <summary>How often the watchdog re-checks the Hub while the app is open.</summary>
     public static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(5);
 
