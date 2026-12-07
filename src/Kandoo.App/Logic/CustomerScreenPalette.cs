@@ -58,7 +58,7 @@ public sealed record CustomerScreenPalette(
         HoneyHex: "#F2A900",          // Honey (same token both themes)
         OnHoneyHex: "#2B1D0E",        // Ink (same token both themes)
         ReviewHex: "#F19B6C",         // DarkReview (gaps title text on dark)
-        OnReviewHex: "#FFF8E7",
+        OnReviewHex: "#2B1D0E",        // Ink on the light DarkReview surface (7.5:1)
         ChipSurfaceHex: "#F4EBDD",    // «جدید» chip inverts on dark cards (DarkText fill)
         ChipTextHex: "#2B1D0E",
         NavSurfaceHex: "#2A221C");    // DarkCard (nav/footer surface, main's mapping)
