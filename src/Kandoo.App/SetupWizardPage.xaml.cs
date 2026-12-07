@@ -88,6 +88,9 @@ public partial class SetupWizardPage : ContentPage
     private static Color ThemedUpcomingCircle => IsDark ? DarkWaxColor : WaxColor;
     private static Color ThemedUpcomingText => IsDark ? DarkMutedColor : MutedColor;
     private static Color ThemedBodyText => IsDark ? DarkTextColor : InkColor;
+    // M-030 §2 (PO ruling): stepper titles — ACTIVE step primary text colour, every OTHER step
+    // (done and upcoming) secondary text colour, both >= 4.5:1 in both themes.
+    private static Color ThemedSecondaryText => IsDark ? DarkMutedDeepColor : MutedDeepLightColor;
     private static Color ThemedRestingStroke => IsDark ? DarkBorderColor : LightBorderStrongColor;
     private static Color ThemedErrorText => IsDark ? DarkReviewColor : ReviewLightColor;
     private static Color ThemedStatusMuted => IsDark ? DarkMutedDeepColor : MutedDeepLightColor;
@@ -129,7 +132,7 @@ public partial class SetupWizardPage : ContentPage
                 numbers[i].Text = "✓";
                 numbers[i].TextColor = CreamColor;
                 numbers[i].FontFamily = "Vazirmatn-Bold";
-                captions[i].TextColor = ThemedBodyText;
+                captions[i].TextColor = ThemedSecondaryText;
                 captions[i].FontFamily = "Vazirmatn-Bold";
             }
             else if (n == step) // active
@@ -149,7 +152,7 @@ public partial class SetupWizardPage : ContentPage
                 numbers[i].Text = PersianDigits[i];
                 numbers[i].TextColor = ThemedUpcomingText;
                 numbers[i].FontFamily = "Vazirmatn";
-                captions[i].TextColor = ThemedUpcomingText;
+                captions[i].TextColor = ThemedSecondaryText;
                 captions[i].FontFamily = "Vazirmatn";
             }
         }

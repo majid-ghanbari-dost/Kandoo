@@ -7,7 +7,7 @@ namespace Kandoo.App.Tests;
 /// <summary>
 /// Dark-mode and capture-evidence gates for the customer invoice screens
 /// (dispatch 2026-12-01, C-AND-CUST). Precedence (M-016): where a board is explicit,
-/// the BOARD value is used verbatim even below 4.5:1 (the nav gray #8C7B5E); the dark
+/// board values are used verbatim where they pass 4.5:1 (M-030 §2 lifted the one exception, the nav gray #8C7B5E, to the secondary ramp); the dark
 /// values come from the approved UiThemePalette.Dark slots (M-017) — nothing invented.
 /// </summary>
 public sealed class CustomerInvoiceDarkModeTests
@@ -52,7 +52,7 @@ public sealed class CustomerInvoiceDarkModeTests
                 $"{label} {hex} is not on the Customer-Invoices-v2 / Customer-Invoice-Detail boards");
         }
 
-        Assert.Equal("#8C7B5E", light.NavLabelHex); // board nav gray, verbatim (never #756348)
+        Assert.Equal("#5A4630", light.NavLabelHex); // M-030 §2: board nav gray #8C7B5E (4.11:1) superseded by secondary MutedDeep
         Assert.Equal("#E2D5AE", light.StrokeHex);
         Assert.Equal("#FFFFFF", light.NavSurfaceHex); // board .nv{background:#fff} (C-HOLOO review)
     }
@@ -78,8 +78,9 @@ public sealed class CustomerInvoiceDarkModeTests
         Assert.Equal(Token("DarkCard"), dark.CardHex);
         Assert.Equal(Token("DarkText"), dark.TextHex);
         Assert.Equal(Token("DarkMuted"), dark.MutedHex);
-        Assert.Equal(Token("DarkMuted"), dark.NavLabelHex);
-        Assert.Equal(Token("DarkBorder"), dark.NavIconHex);
+        // M-030 §2: the inactive nav pair rides the secondary ramp (DarkMutedDeep), not DarkMuted.
+        Assert.Equal(Token("DarkMutedDeep"), dark.NavLabelHex);
+        Assert.Equal(Token("DarkMutedDeep"), dark.NavIconHex);
         Assert.Equal(Token("DarkBorder"), dark.StrokeHex);
         Assert.Equal(Token("DarkWax"), dark.CardStrokeHex);
         Assert.Equal(Token("Honey"), dark.HoneyHex);

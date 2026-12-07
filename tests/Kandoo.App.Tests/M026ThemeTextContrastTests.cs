@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
@@ -129,11 +130,42 @@ public sealed class M026ThemeTextContrastTests
     public void Nav_Label_Pair_Meets_4_5_To_1_In_Both_Themes()
     {
         var t = LoadTokens();
-        // NavLabelStyle sits on the white (light) / DarkCard (dark) bottom bar.
+        // NavLabelStyle sits on the white (light) / DarkCard (dark) bottom bar. M-030 §2 moved
+        // the dark inactive label from DarkMuted to the secondary ramp (DarkMutedDeep).
         Assert.True(Contrast(t["MutedDeep"], t["White"]) >= MinBodyContrast,
             $"nav label MutedDeep on White = {Contrast(t["MutedDeep"], t["White"]):F2}:1");
-        Assert.True(Contrast(t["DarkMuted"], t["DarkCard"]) >= MinBodyContrast,
-            $"nav label DarkMuted on DarkCard = {Contrast(t["DarkMuted"], t["DarkCard"]):F2}:1");
+        Assert.True(Contrast(t["DarkMutedDeep"], t["DarkCard"]) >= MinBodyContrast,
+            $"nav label DarkMutedDeep on DarkCard = {Contrast(t["DarkMutedDeep"], t["DarkCard"]):F2}:1");
+    }
+
+    [Fact]
+    public void Stepper_Caption_Pairs_Meet_M030_2_In_Both_Themes()
+    {
+        // M-030 §2 (PO ruling): Setup stepper titles — ACTIVE = primary text colour, every OTHER
+        // step (done/upcoming) = secondary text colour; both >= 4.5:1. The stepper row sits on
+        // the Setup page surface (Cream / DarkPage). Same rule covers every tab label in the app.
+        var t = LoadTokens();
+        foreach (var (fg, bg, theme, role) in new[]
+        {
+            ("Ink", "Cream", "light", "active step (primary)"),
+            ("DarkText", "DarkPage", "dark", "active step (primary)"),
+            ("MutedDeep", "Cream", "light", "done/upcoming step (secondary)"),
+            ("DarkMutedDeep", "DarkPage", "dark", "done/upcoming step (secondary)"),
+            ("MutedDeep", "White", "light", "customer tab label (secondary, white nav bar)"),
+        })
+        {
+            var ratio = Contrast(t[fg], t[bg]);
+            Assert.True(ratio >= MinBodyContrast,
+                $"{theme} stepper/tab {role}: {fg} on {bg} = {ratio:F2}:1 (M-030 §2 requires >= 4.5:1)");
+        }
+
+        // The wizard code must actually apply the rule: non-active captions get the secondary
+        // colour, the active caption the primary one (the SetStep source is the truth).
+        var wizard = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/SetupWizardPage.xaml.cs"), Encoding.UTF8);
+        Assert.Contains("ThemedSecondaryText", wizard);
+        Assert.Contains("captions[i].TextColor = ThemedSecondaryText;", wizard);
+        Assert.Contains("captions[i].TextColor = ThemedBodyText;", wizard); // active step stays primary
     }
 
     [Fact]
