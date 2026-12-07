@@ -9,7 +9,10 @@
              Title="فاکتور"
              BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
-        <Style x:Key="WhiteCardStyle" TargetType="Border">
+        <!-- Page-local styles bound to the customer palette (CS.* keys re-tint on theme change).
+             Customer-prefixed keys so they never shadow a DesignTokens.xaml key
+             (SharedControlStyleTests.NoPageRedeclaresASharedKeyLocally). -->
+        <Style x:Key="CustomerWhiteCardStyle" TargetType="Border">
             <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Stroke" Value="Transparent" />
@@ -24,7 +27,7 @@
             <Setter Property="FontSize" Value="15" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
-        <Style x:Key="SectionTitleStyle" TargetType="Label">
+        <Style x:Key="CustomerSectionTitleStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
@@ -115,7 +118,7 @@
                 </Grid>
 
                 <!-- Facts card: تاریخ / خریدار -->
-                <Border x:Name="FactsCard" Style="{StaticResource WhiteCardStyle}">
+                <Border x:Name="FactsCard" Style="{StaticResource CustomerWhiteCardStyle}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
@@ -132,12 +135,12 @@
                 </Border>
 
                 <!-- Items + payable + payments + balance -->
-                <Border Style="{StaticResource WhiteCardStyle}">
+                <Border Style="{StaticResource CustomerWhiteCardStyle}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="اقلام" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
+                        <Label Text="اقلام" Style="{StaticResource CustomerSectionTitleStyle}" FontSize="16" />
                         <VerticalStackLayout x:Name="ItemsList" Spacing="8" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Padding="0,6,0,0">
                             <Label Grid.Column="0" Text="قابل پرداخت" Style="{StaticResource RowValueStyle}" FontSize="18" />
@@ -153,12 +156,12 @@
                 </Border>
 
                 <!-- Data-gap section (recorded values only — never invented) -->
-                <Border x:Name="GapsCard" IsVisible="False" Style="{StaticResource WhiteCardStyle}">
+                <Border x:Name="GapsCard" IsVisible="False" Style="{StaticResource CustomerWhiteCardStyle}">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="8">
-                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" TextColor="{DynamicResource CS.Review}" />
+                        <Label x:Name="GapsTitle" Text="" Style="{StaticResource CustomerSectionTitleStyle}" TextColor="{DynamicResource CS.Review}" />
                         <VerticalStackLayout x:Name="GapsList" Spacing="6" />
                     </VerticalStackLayout>
                 </Border>
