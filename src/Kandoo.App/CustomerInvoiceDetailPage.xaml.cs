@@ -103,7 +103,8 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         foreach (var item in state.Items)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitionCollection { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }, ColumnSpacing = 12 };
-            var title = new Label { Style = (Style)Resources["RowLabelStyle"] };
+            // Board item rows: the name is ink (not muted) at the inherited 16px.
+            var title = new Label { Style = (Style)Resources["ItemTextStyle"] };
             title.Text = item.Title;
             var amount = new Label { Style = (Style)Resources["RowValueStyle"] };
             amount.Text = item.AmountText;

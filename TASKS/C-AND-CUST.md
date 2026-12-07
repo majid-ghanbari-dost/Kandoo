@@ -13,6 +13,38 @@ Your section **C-AND-CUST** in `docs/BACKLOG.md` on `main`, top to bottom:
 2. Device remembered, logout, session expiry handling, error copy per the board `Customer-Locked`.
 3. Link the customer app to the local PHP Cloud in the demo profile (LAN URL setting).
 
+## Verification — M-031 §2 customer-phone pins on `main` (2026-12-07, evidence)
+
+Verified on `main` as of the dispatch round 2 check (main head `f5b972b`; last code
+merge `58af9f3` = PR #134; every commit after it is docs-only `[skip ci]`, so the code
+state below IS the current main state):
+
+- **Pin source at `origin/main`:** `tests/Kandoo.App.Tests/CustomerBackNavigationTests.cs`
+  carries the ruled-behavior suite: `Back_on_home_root_leaves_the_app`,
+  `Back_on_home_over_a_modal_closes_to_its_parent_instead` (system-back override,
+  `OnBackButtonPressed`), `Back_target_is_the_parent_page_below_the_sub_page`
+  (parent-based detail back, `GoBackToParentAsync`), `Unsaved_prompt_only_when_the_form_has_edits`
+  + `Unsaved_prompt_copy_is_the_ruled_wording` (unsaved-changes guard, `confirmLeave`
+  seam + «تغییرات ذخیره‌نشده دارید»/«ماندن»/«خروج بدون ذخیره»), and
+  `Customer_Phone_Screens_Wire_The_Ruled_Behaviors` (source pins: the three page
+  overrides, `RestoreListStateAsync`/`_selectedInvoiceId`/`_pendingScrollY` state
+  restore, `confirmLeave: ConfirmLeaveAsync` wiring).
+- **Green runs on `58af9f3`** (the exact SHA containing those tests):
+  «App tests + Windows + Android» success —
+  https://github.com/majid-ghanbari-dost/Kandoo/actions/runs/47829188744/job/146663281151
+  (this step runs `dotnet test tests/Kandoo.App.Tests` and FAILS on any failing test —
+  demonstrated by the earlier red runs 47817147770/47818139635 which failed on exactly
+  one test each); «Tests (windows-latest)» success —
+  https://github.com/majid-ghanbari-dost/Kandoo/actions/runs/47829188765/job/146664108653;
+  «Windows app and screenshots» success (12-frame capture) —
+  https://github.com/majid-ghanbari-dost/Kandoo/actions/runs/47829188765/job/146665154482.
+- **LIVE OVERRIDE contradiction resolved:** the note claiming "the App-lane red class
+  persists on every main push" is stale — the last App-workflow runs on main are green
+  (`47823381059` on `c7c7c59`, `47829188744` on `58af9f3`, both success). The fix
+  branch `arena/app-lane-compile-fix-897` @ `e57f50f2` keeps only the superseded
+  `e57f50f` style-shadow fix (renamed local styles); main instead consumes the shared
+  DesignTokens keys (merged #131, `9799f6d`) and is green without the branch.
+
 ## Context
 - PR #26 (P-31 OTP login, invoices per store, invoice detail, role switch) merged 2026-11-27T10:59Z; Decisions 45-50 record your lane's standing choices.
 - Q-C97-01 interim stands until the PM rules: v2 board governs shared chrome (bottom-nav middle tab «فروشگاه‌ها», disabled) — Decision 45.

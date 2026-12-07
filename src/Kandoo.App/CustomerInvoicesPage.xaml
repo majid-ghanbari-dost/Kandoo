@@ -117,7 +117,8 @@
                         Style="{StaticResource WhiteCardStyle}"
                         Padding="16,32">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Customer-Empty board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
                         <!-- Customer-Empty board: brand mark at 36 x 36. -->
