@@ -123,7 +123,7 @@ public sealed class M031BackNavigationTests
         Assert.Contains("Windows.System.VirtualKey.Menu", source, StringComparison.Ordinal);
         Assert.Contains("Microsoft.UI.Xaml.UIElement.KeyUpEvent", source, StringComparison.Ordinal);
         Assert.Contains("handledEventsToo: true", source, StringComparison.Ordinal);
-        Assert.Contains("SetEscapeInterceptor", source, StringComparison.Ordinal);
+        Assert.Contains("public static void SetEscapeInterceptor(ContentPage page, Func<bool>? interceptor)", source, StringComparison.Ordinal);
     }
 
     [Fact]

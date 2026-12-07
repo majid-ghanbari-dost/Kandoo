@@ -235,6 +235,23 @@ internal static class KandooTopBar
             typeof(KandooTopBar),
             null);
 
+    private static readonly BindableProperty EscapeInterceptorProperty =
+        BindableProperty.CreateAttached(
+            "KandooEscapeInterceptor",
+            typeof(Func<bool>),
+            typeof(KandooTopBar),
+            null);
+
+    /// <summary>
+    /// M-031 §2 — «Esc inside a text field first closes any open dropdown»: a page may consume the
+    /// Escape key (returning <c>true</c>) for its own transient surface, e.g. an inline popover.
+    /// </summary>
+    public static void SetEscapeInterceptor(ContentPage page, Func<bool>? interceptor)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        page.SetValue(EscapeInterceptorProperty, interceptor);
+    }
+
     /// <summary>
     /// M-031 §2 — a page registers a guard that runs before the back control navigates away.
     /// Returning <c>false</c> keeps the operator on the form (unsaved-changes prompt).
