@@ -1,0 +1,284 @@
+**********************
+PowerShell transcript start
+Start time: 20261207075606
+Username: runnervmadfh8\runneradmin
+RunAs User: runnervmadfh8\runneradmin
+Configuration Name: 
+Machine: runnervmadfh8 (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\8c2c585f-3eea-4598-add8-54cf9faacd37.ps1'
+Process ID: 1652
+PSVersion: 7.6.10
+PSEdition: Core
+GitCommitId: 7.6.10
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+EVIDENCE_THEME light start
+EVIDENCE_CAPTURE_MODE PrintWindow 880x656
+EVIDENCE_CAPTURED Setup-light.png bounds=880x656 bytes=38427 sha256=b60b29fbf712e0059084da4340d86dcaa2bbc27417bf381d2423f33f541c82de
+EVIDENCE_SETUP_MIN_ATTEMPT requested=700x500 observed=800x600
+EVIDENCE_CAPTURE_MODE PrintWindow 800x600
+EVIDENCE_CAPTURED SetupMinAttempt-light.png bounds=800x600 bytes=33858 sha256=3ce3a181295effe27c118d54f546cc1266bf60a8e475a358f9af7f6d215fae93
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_CAPTURE_MODE PrintWindow 880x720
+EVIDENCE_CAPTURED SetupStep2-light.png bounds=880x720 bytes=45114 sha256=2ce52d6dbb8ca1fc2032a0df7500f55f2e3a669417987dcb1c915f403d2c4c29
+EVIDENCE_CAPTURE_MODE PrintWindow 880x720
+EVIDENCE_CAPTURED SetupStep3-light.png bounds=880x720 bytes=46209 sha256=cc033fdb385a905613e65daf4813f4148ec6e6035742c4f6752d6d932e94cca3
+EVIDENCE_BACKUP_SETUP light dailyVisible=True weeklyVisible=True
+EVIDENCE_CAPTURE_MODE PrintWindow 880x720
+EVIDENCE_CAPTURED SetupBackupSchedule-light.png bounds=880x720 bytes=46209 sha256=cc033fdb385a905613e65daf4813f4148ec6e6035742c4f6752d6d932e94cca3
+EVIDENCE_UICHAIN light: window > ControlType.Pane:'Microsoft.UI.Content.DesktopChildSiteBridge'[8,0 1008x712] > ControlType.Custom:''[8,0 1008x712] > ControlType.Pane:'ScrollViewer'[8,78 788x634] > ControlType.Text:'TextBlock'[40,110 724x44]
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Main-light.png bounds=1024x720 bytes=35814 sha256=bb935c2fc9f1bce8388b32e4c09d2d10502c740a0c1b5e2cbb84411734609fae
+EVIDENCE_CAPTURED SidebarHeader-light.png bounds=244x148 bytes=3513 sha256=9995fbf031acd59be9210b9f9ea76c21bd4a5b8652f1e6d351494e0f2a5dbf64
+EVIDENCE_MAIN_MIN requested=1024x720 observed=1024x720
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED MainMin-light.png bounds=1024x720 bytes=35814 sha256=bb935c2fc9f1bce8388b32e4c09d2d10502c740a0c1b5e2cbb84411734609fae
+EVIDENCE_MAIN_BELOWMIN requested=1000x650 observed=1024x720
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED MainBelowMin-light.png bounds=1024x720 bytes=35814 sha256=bb935c2fc9f1bce8388b32e4c09d2d10502c740a0c1b5e2cbb84411734609fae
+EVIDENCE_MAIN_MAX maximized observed=1040x736 (work area 1024x720)
+EVIDENCE_CAPTURE_MODE PrintWindow 1040x736
+EVIDENCE_CAPTURED MainMax-light.png bounds=1040x736 bytes=36329 sha256=336c95dc1b5a9b93abfc9aab10dc53ca4e439877b6b42d12d199154338c746ec
+EVIDENCE_INVOKE_STATE name=رفتن به صف بازبینی offscreen=False stale=False rect=812,216 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK nav-Review-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Review-light.png bounds=1024x720 bytes=32533 sha256=a9aa1a91e398762750220e23aae657f299971aad5b9311e8aa88a17f814822ed
+EVIDENCE_INVOKE_STATE name=بارگذاری فهرست بازبینی از هاب offscreen=False stale=False rect=45,216 714x48 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK review-load-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ReviewLoaded-light.png bounds=1024x720 bytes=32413 sha256=cd5464de62adcb0a9dd75d8e5d1dbf7ef629914bf831cd9fb68206f4b10966d2
+EVIDENCE_INVOKE_STATE name=رفتن به خانهٔ فروشگاه offscreen=False stale=False rect=812,164 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK review-home-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Home-light.png bounds=1024x720 bytes=35795 sha256=2f41ae6ef3362524d9929e6d9383adc9d769b170908bcb3d26bab0fb3caffaa5
+EVIDENCE_INTERACTION_OK back-light (chip hidden on root by design; pop path proven)
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Back-light.png bounds=1024x720 bytes=35795 sha256=2f41ae6ef3362524d9929e6d9383adc9d769b170908bcb3d26bab0fb3caffaa5
+EVIDENCE_INVOKE_STATE name=رفتن به کالاها offscreen=False stale=False rect=812,320 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK review-from-products-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ReviewFromProducts-light.png bounds=1024x720 bytes=32528 sha256=5e618e421755fb1a24da079e67d623c6452e3a7f3cb696e1bd996d8b32d4b8bc
+EVIDENCE_INVOKE_STATE name=رفتن به فاکتورها offscreen=False stale=False rect=812,268 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK nav-Invoices-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Invoices-light.png bounds=1024x720 bytes=26676 sha256=5d801ff5616226308a604c7fce7e464a7cbfff598ac6a4a7b361f65364e120c3
+EVIDENCE_INTERACTION_OK rail-home-after-Invoices-light
+EVIDENCE_INTERACTION_OK nav-Products-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Products-light.png bounds=1024x720 bytes=42245 sha256=db4db9f4f637fc657300570855d205b13c13fc25e88b937f399d6439fe077912
+EVIDENCE_INTERACTION_OK rail-home-after-Products-light
+EVIDENCE_INVOKE_STATE name=دریافت اطلاعات کالا از نرم‌افزار دیگر offscreen=False stale=False rect=161,106 248x48 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK import-dialog-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ImportDialog-light.png bounds=1024x720 bytes=53031 sha256=0c22c885a135e56aa62fb3a7dfe74d902509376e649cdafc4fa1d2c3e8a07d92
+EVIDENCE_INVOKE_STATE name=رفتن به مشتری‌ها offscreen=False stale=False rect=812,372 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK nav-Customers-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Customers-light.png bounds=1024x720 bytes=50076 sha256=0680dd2665e500040c80c4219b5c49cbbca8b0db386e0a54e4b7020bb6249eb0
+EVIDENCE_INTERACTION_OK rail-home-after-Customers-light
+EVIDENCE_INVOKE_STATE name=رفتن به حسابداری offscreen=False stale=False rect=812,424 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK nav-Accounting-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Accounting-light.png bounds=1024x720 bytes=53946 sha256=1128d2b3a69d5646f1fbec07cce7bc5214906709363d4fb9aade19eb936834de
+EVIDENCE_INTERACTION_OK rail-home-after-Accounting-light
+EVIDENCE_INVOKE_STATE name=روشن/خاموش‌کردن نمای حرفه‌ای حسابداری offscreen=False stale=False rect=163,106 192x48 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK pro-view-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED AccountingPro-light.png bounds=1024x720 bytes=50022 sha256=f8ac3f0de820917df77c6a816e1cae97e65dcb3a345920179eaab80caed899d0
+EVIDENCE_INVOKE_STATE name=نمای حرفه‌ای روشن است؛ برای خاموش‌کردن بزنید offscreen=False stale=False rect=163,106 174x48 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INVOKE_STATE name=رفتن به دستگاه‌ها و دسترسی offscreen=False stale=False rect=812,476 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK nav-Devices-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Devices-light.png bounds=1024x720 bytes=44100 sha256=9921e5547d3ff329731dbae6dbe54a3bec2a1a155fdffebb53306bab09ad9cd0
+EVIDENCE_INTERACTION_OK rail-home-after-Devices-light
+EVIDENCE_INVOKE_STATE name=رفتن به تنظیمات offscreen=False stale=False rect=812,528 188x44 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK nav-Settings-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Settings-light.png bounds=1024x720 bytes=47837 sha256=9867b296e1fbcd884645427640b9fe9a6d8c5f497d060823ab7f82f61801b306
+EVIDENCE_INTERACTION_OK sms-heading-light
+EVIDENCE_HOME_CANDIDATES light count=1
+EVIDENCE_HOME_CANDIDATE light offscreen=False rect=812,164 188x44
+EVIDENCE_INTERACTION_OK home-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Home-light.png bounds=1024x720 bytes=35801 sha256=670354939ce7e6d890c8a6d559d10f1fe3999085914da49f8c1388505e1d6607
+EVIDENCE_INVOKE_STATE name=هفتگی offscreen=False stale=False rect=464,668 120x44 patterns=SelectionItemPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK backup-weekly-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED SettingsBackup-light.png bounds=1024x720 bytes=49467 sha256=53540be362191cefd2e39d2a3ad5e130a15b504c0a5963b5dcc596127016d111
+EVIDENCE_BACKUP_PERSIST_DETAIL light weeklySelected=True
+EVIDENCE_INTERACTION_OK backup-weekly-persisted-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED SettingsBackupPersisted-light.png bounds=1024x720 bytes=47847 sha256=7403a8e8be9e5ef5e1fc686ead4b268dc0b946205aefd00b95171d1bc735b60d
+EVIDENCE_INVOKE_STATE name=روزانه offscreen=False stale=False rect=612,668 120x44 patterns=SelectionItemPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INVOKE_STATE name=ثبت کالای جدید offscreen=False stale=False rect=419,106 121x48 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INVOKE_STATE name=افزودن فیلد بعد از نام کالا offscreen=False stale=False rect=269,302 44x46 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK product-form-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ProductForm-light.png bounds=1024x720 bytes=57473 sha256=d1daa27cc04f2e52a144d05d1c7cfe2a4ddb9fdb2ba82c4ee903370999a896a8
+::warning::EVIDENCE product-form return nav failed (light)
+EVIDENCE_INVOKE_STATE name=ساخت فاکتور جدید offscreen=False stale=False rect=629,424 135x48 patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_INTERACTION_OK invoice-create-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED InvoiceCreate-light.png bounds=1024x720 bytes=23799 sha256=85460a1a324897d11b0ae64f0d0d6088a6f63d51e28483dc417112d6d90caf01
+::warning::EVIDENCE invoice-create return nav failed (light)
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_SETUP_PERSIST light choice=weekly dailySelected=False weeklySelected=True (expected=هفتگی selected=True oppositeNotSelected=True)
+EVIDENCE_INTERACTION_OK setup-persist-weekly-light
+EVIDENCE_CAPTURE_MODE PrintWindow 960x656
+EVIDENCE_CAPTURED SetupPersist-weekly-light.png bounds=960x656 bytes=43436 sha256=f0c30c74198577a91648fb564f4f8cf6df8244ea2ac3225a78b2d93124f85d2b
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_SETUP_PERSIST light choice=daily dailySelected=True weeklySelected=False (expected=روزانه selected=True oppositeNotSelected=True)
+EVIDENCE_INTERACTION_OK setup-persist-daily-light
+EVIDENCE_CAPTURE_MODE PrintWindow 960x656
+EVIDENCE_CAPTURED SetupPersist-daily-light.png bounds=960x656 bytes=43438 sha256=d5a58acaf89b6096040a43b1105cb247d033a9b98636614b5018872dc25e1a83
+EVIDENCE_DIAGNOSTICS collected for light
+EVIDENCE_THEME dark start
+EVIDENCE_CAPTURE_MODE PrintWindow 960x656
+EVIDENCE_CAPTURED Setup-dark.png bounds=960x656 bytes=36980 sha256=49a0943380838f5bbcd231d25458a42977c24b29b32ccff12494845a7edd21a4
+EVIDENCE_SETUP_MIN_ATTEMPT requested=700x500 observed=800x600
+EVIDENCE_CAPTURE_MODE PrintWindow 800x600
+EVIDENCE_CAPTURED SetupMinAttempt-dark.png bounds=800x600 bytes=33457 sha256=6ed2175dd086d9e833c95448aabb0824ff33d9314a1e08c2cf12faaead8c84aa
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_CAPTURE_MODE PrintWindow 880x720
+EVIDENCE_CAPTURED SetupStep2-dark.png bounds=880x720 bytes=44636 sha256=d7db60053b641b916074e40bcc16fcfb86f7079d316c4878eb8898f5cc5fba11
+EVIDENCE_CAPTURE_MODE PrintWindow 880x720
+EVIDENCE_CAPTURED SetupStep3-dark.png bounds=880x720 bytes=44819 sha256=e86523f468328f6a2524c42488ed8ce7a5c1f1208a840704a465c28523cf73b4
+EVIDENCE_BACKUP_SETUP dark dailyVisible=True weeklyVisible=True
+EVIDENCE_CAPTURE_MODE PrintWindow 880x720
+EVIDENCE_CAPTURED SetupBackupSchedule-dark.png bounds=880x720 bytes=46056 sha256=0596970111f658d43d1e10d58e41ac4c915f81c9525dd14446b4a324180bfecc
+EVIDENCE_UICHAIN dark: window > ControlType.Pane:'Microsoft.UI.Content.DesktopChildSiteBridge'[8,0 1008x712] > ControlType.Custom:''[8,0 1008x712] > ControlType.Pane:'ScrollViewer'[8,78 788x634] > ControlType.Text:'TextBlock'[40,110 724x44]
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Main-dark.png bounds=1024x720 bytes=35662 sha256=8e14c3908bfa48e51f0e39d9808e9a018499f7f5ad44e34d122652601acb5eaa
+EVIDENCE_CAPTURED SidebarHeader-dark.png bounds=244x148 bytes=3512 sha256=bc2faf728df44af6faedc320ba6baedc599fb00ec8f006e35d17366468335764
+EVIDENCE_MAIN_MIN requested=1024x720 observed=1024x720
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED MainMin-dark.png bounds=1024x720 bytes=35662 sha256=8e14c3908bfa48e51f0e39d9808e9a018499f7f5ad44e34d122652601acb5eaa
+EVIDENCE_MAIN_BELOWMIN requested=1000x650 observed=1024x720
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED MainBelowMin-dark.png bounds=1024x720 bytes=35662 sha256=8e14c3908bfa48e51f0e39d9808e9a018499f7f5ad44e34d122652601acb5eaa
+EVIDENCE_MAIN_MAX maximized observed=1040x736 (work area 1024x720)
+EVIDENCE_CAPTURE_MODE PrintWindow 1040x736
+EVIDENCE_CAPTURED MainMax-dark.png bounds=1040x736 bytes=36182 sha256=e059a9c984d34a91766a816b496db8a66d9995663d1ed5d914d8a321e957b3f7
+EVIDENCE_INTERACTION_OK nav-Review-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Review-dark.png bounds=1024x720 bytes=32436 sha256=9ac8de55cf5af92ea0e16ef8ea749905b7b7fb02453b025919473267e76a8a40
+EVIDENCE_INTERACTION_OK review-load-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ReviewLoaded-dark.png bounds=1024x720 bytes=32293 sha256=88141b3cba9442a7e725a7828a5e9da2071c8d21472fa57b20a00152133c367c
+EVIDENCE_INTERACTION_OK review-home-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Home-dark.png bounds=1024x720 bytes=35658 sha256=3a85c70cec43f4f39cefa2254c1655bb91faef8748e2481758376f36c8c5379a
+EVIDENCE_INTERACTION_OK back-dark (chip hidden on root by design; pop path proven)
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Back-dark.png bounds=1024x720 bytes=35658 sha256=3a85c70cec43f4f39cefa2254c1655bb91faef8748e2481758376f36c8c5379a
+EVIDENCE_INTERACTION_OK review-from-products-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ReviewFromProducts-dark.png bounds=1024x720 bytes=32441 sha256=78392b86b6e54a83069fae8e09d9f5cd8b7fc034a64aaaf8516f99e20452c07d
+EVIDENCE_INTERACTION_OK nav-Invoices-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Invoices-dark.png bounds=1024x720 bytes=26279 sha256=3f87fb2c2785e5312505bf338ef72e741ac0c91efbebb4831540b73753b62f51
+EVIDENCE_INTERACTION_OK rail-home-after-Invoices-dark
+EVIDENCE_INTERACTION_OK nav-Products-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Products-dark.png bounds=1024x720 bytes=41470 sha256=b801930af9a4a4135ca61740a3e801c233c1ab7758ff0c430c4704c1cf56779f
+EVIDENCE_INTERACTION_OK rail-home-after-Products-dark
+EVIDENCE_INTERACTION_OK import-dialog-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ImportDialog-dark.png bounds=1024x720 bytes=52294 sha256=1624e112f84bad4c4cf6bfd0854cb2dd4d99f0fc24ad2b656b98ef96a2dbc339
+EVIDENCE_INTERACTION_OK nav-Customers-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Customers-dark.png bounds=1024x720 bytes=48569 sha256=1e2fa5a8f9ae8d51d7bd03da4f1f13633a2c4837555922211262148166d7efb6
+EVIDENCE_INTERACTION_OK rail-home-after-Customers-dark
+EVIDENCE_INTERACTION_OK nav-Accounting-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Accounting-dark.png bounds=1024x720 bytes=53785 sha256=1b01489b7bf17f137a0a27a78a18ae0d30b550a6d6f078f85bcc96a9f3456f5b
+EVIDENCE_INTERACTION_OK rail-home-after-Accounting-dark
+EVIDENCE_INTERACTION_OK pro-view-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED AccountingPro-dark.png bounds=1024x720 bytes=49133 sha256=5c3fbb55a1055c239d3db9debef5cd7689b020b0e69adf06dba810dea6c725a5
+EVIDENCE_INTERACTION_OK nav-Devices-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Devices-dark.png bounds=1024x720 bytes=43141 sha256=df084c6c3eb4a94e30425219dfad8204097f7d0f2f62de478012643a7a016814
+EVIDENCE_INTERACTION_OK rail-home-after-Devices-dark
+EVIDENCE_INTERACTION_OK nav-Settings-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Page-Settings-dark.png bounds=1024x720 bytes=46847 sha256=3b127738eb76c4d2a00c0b2bfa4294639817abb00a233cc55b01ed0b1ffe77dd
+EVIDENCE_INTERACTION_OK sms-heading-dark
+EVIDENCE_HOME_CANDIDATES dark count=1
+EVIDENCE_HOME_CANDIDATE dark offscreen=False rect=812,164 188x44
+EVIDENCE_INTERACTION_OK home-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Home-dark.png bounds=1024x720 bytes=35658 sha256=3a85c70cec43f4f39cefa2254c1655bb91faef8748e2481758376f36c8c5379a
+EVIDENCE_INTERACTION_OK backup-weekly-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED SettingsBackup-dark.png bounds=1024x720 bytes=48255 sha256=181c7e56b8b010c13c1e59309d684c93bc62b0e8c88ff8669c70bdd963990a62
+EVIDENCE_BACKUP_PERSIST_DETAIL dark weeklySelected=True
+EVIDENCE_INTERACTION_OK backup-weekly-persisted-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED SettingsBackupPersisted-dark.png bounds=1024x720 bytes=46827 sha256=6900d00095ff1b42d92917345dd3fa37bee98bf4fff460dbf7ab1c35ae947315
+EVIDENCE_INTERACTION_OK product-form-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED ProductForm-dark.png bounds=1024x720 bytes=57435 sha256=c596691f1c52d0fe2c7baa5be2b947796fa07a1ef06a0d1d7ee5747dd0cd9747
+::warning::EVIDENCE product-form return nav failed (dark)
+EVIDENCE_INTERACTION_OK invoice-create-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED InvoiceCreate-dark.png bounds=1024x720 bytes=23979 sha256=f8f797ee26911861a3a2f8d54d23ef8767420eed7e82b118271ff6fc6f70a249
+::warning::EVIDENCE invoice-create return nav failed (dark)
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_SETUP_PERSIST dark choice=weekly dailySelected=False weeklySelected=True (expected=هفتگی selected=True oppositeNotSelected=True)
+EVIDENCE_INTERACTION_OK setup-persist-weekly-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 960x656
+EVIDENCE_CAPTURED SetupPersist-weekly-dark.png bounds=960x656 bytes=42191 sha256=6ac2216dfaca2f325bdb1ac4151dd354a967cb9c00f9df7ba66aa10a9b1f7ca4
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_EDITS attempt=1 count=3
+EVIDENCE_SETUP_PERSIST dark choice=daily dailySelected=True weeklySelected=False (expected=روزانه selected=True oppositeNotSelected=True)
+EVIDENCE_INTERACTION_OK setup-persist-daily-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 960x656
+EVIDENCE_CAPTURED SetupPersist-daily-dark.png bounds=960x656 bytes=42194 sha256=7a08c311d1100f13da4cbaa5a922f49a9179e8810744d543c28a6e935340eb7d
+EVIDENCE_DIAGNOSTICS collected for dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_THEME_LUMINANCE default=0.973571764705882
+EVIDENCE_INTERACTION_OK theme-default-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Theme-Default-Light.png bounds=1024x720 bytes=35814 sha256=fb61d6e8ccafae942d905e8902ca1de1ebfe4b05e1f91ac9afb9df02c0c211e8
+EVIDENCE_INVOKE_STATE name=رفتن به تم تاریک offscreen=False stale=False rect=18,35 39x39 patterns=ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_THEME_LUMINANCE after-moon=0.0948839215686274
+EVIDENCE_INTERACTION_OK theme-select-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Theme-Persist-DarkSelected.png bounds=1024x720 bytes=35631 sha256=7beab309dde0b569a2bf905caa587f59811e159737a170054d88766a0a35a49f
+EVIDENCE_CAPTURED Icon-Taskbar.png bounds=1024x48 bytes=10901 sha256=dba3f3a3f081e70ba10e8413110f93ba5728546ce5ac7009a6cc9c7f6d198188
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_THEME_LUMINANCE relaunch-dark=0.0948839215686274
+EVIDENCE_INTERACTION_OK theme-persisted-dark
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Theme-Persisted-Dark.png bounds=1024x720 bytes=35626 sha256=594938b0cb3330f61537817ddeb43861e6f9d99d2dc70e34cdb26eea2552d0f7
+EVIDENCE_INVOKE_STATE name=بازگشت به تم روشن offscreen=False stale=False rect=18,35 39x39 patterns=ScrollItemPatternIdentifiers.Pattern
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_THEME_LUMINANCE after-sun=0.973571764705882
+EVIDENCE_INTERACTION_OK theme-select-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_THEME_LUMINANCE relaunch-light=0.973571764705882
+EVIDENCE_INTERACTION_OK theme-persisted-light
+EVIDENCE_CAPTURE_MODE PrintWindow 1024x720
+EVIDENCE_CAPTURED Theme-Persisted-Light.png bounds=1024x720 bytes=35814 sha256=fb61d6e8ccafae942d905e8902ca1de1ebfe4b05e1f91ac9afb9df02c0c211e8
+EVIDENCE_CAPTURED Icon-SetupExe.png bounds=32x32 bytes=2169 sha256=526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d
+EVIDENCE_CAPTURED Icon-AppExe.png bounds=32x32 bytes=2169 sha256=526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d
+EVIDENCE_SHORTCUT path=C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Kandoo\Kandoo.lnk target=C:\KandooStage2Evidence\app\Kandoo.App.exe icon=C:\KandooStage2Evidence\app\kandoo.ico,0
+EVIDENCE_CAPTURED Icon-Shortcut.png bounds=32x32 bytes=2169 sha256=526dc79f1edddb7e1c8af5e038faef017b5e9db554a4feb1cc750fa0ee561a5d
+EVIDENCE_CAPTURED Icon-WindowTitleBar.png bytes=1513 sha256=916c11987c17ca881809a3c84b8a716e998793474ae5cac27056935faadbb896
+EVIDENCE_DIAGNOSTICS collected for final
+**********************
+PowerShell transcript end
+End time: 20261207080719
+**********************
