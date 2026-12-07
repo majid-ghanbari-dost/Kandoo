@@ -94,6 +94,15 @@ public sealed class M031BackNavigationTests
     }
 
     [Fact]
+    public void SidebarTabs_DoNotBuildAStackSoBackAlwaysLandsOnHome()
+    {
+        var source = Read("src/Kandoo.App/StoreSidebarHelper.cs");
+        Assert.Contains("navigation.NavigationStack.Count > 1", source, StringComparison.Ordinal);
+        Assert.Contains("await navigation.PopToRootAsync(false);", source, StringComparison.Ordinal);
+        Assert.Contains("await navigation!.PushAsync(destination);", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void BackControl_AsksTheLeaveGuardBeforePopping()
     {
         var source = Read("src/Kandoo.App/KandooTopBar.cs");
