@@ -12,9 +12,35 @@
 - [x] Created TASKS/C-DESIGN.md
 
 ## Current Status
-- **Branch:** arena/17c1114d-kandoo (round 8 — DEF-01/02/03)
-- **Base Commit:** c3568e9c17c1cea19c180f7216769b8b948fc0b0 (then merged origin/main @ eb90ccf)
+- **Branch:** arena/ae34a30a-kandoo (round 9 — M-026 §2 + M-028 §1) — PR #128
+- **Base Commit:** 872a4fde1e1be75d2c3d37114b7c5174b8f12b64 (main)
 - **Status:** active
+
+### Round 9 — M-026 §2 contrast + M-028 §1 logo (PR #128)
+- [x] M-026 §2 dark/light contrast: every text token pair ≥ 4.5:1 in both themes (min measured
+      5.58:1 = DarkMuted on dark surfaces); token-pair unit tests gate the build
+      (`DesignTokenContrastTests`, `M026ThemeTextContrastTests`); custom-field value box moved to
+      the theme field style. Evidence: installed-build captures `docs/evidence/474d669/`
+      (full screen set, both themes) pixel-sampled by `tools/pixel_sample.py` — every dark
+      capture 99.9–100% ink nav with light tokens at antialiasing level; run 47666247449.
+- [x] Pre-existing main damage the evidence job exposed (never run since bd77b4f): HubPorts
+      `IsListening` abandoned timed-out connects (SocketException 995 unobserved-exception spam);
+      HubSupervisor killed a live still-warming Hub at budget expiry (now one grace extension);
+      wizard cached a faulted setup task (verify could never truly retry → now restarts);
+      setup path adopted a Hub whose bootstrap-proof environment it could not verify
+      (503 UNAVAILABLE, then 403 INVALID on every retry) → `EnsureStartedWithCurrentProof`
+      evicts + restarts with the current proof, and the wizard reuses the saved proof.
+- [x] M-028 §1 logo everywhere: golden-hexagon owner mark (assets/brand/, id `kandoo_logo`) in
+      the sidebar header in an LTR-pinned [logo][«کندو»] row (rail on every page = logo on every
+      page), on the Setup page (48 px, pre-existing, now pinned), and in the phone app header
+      (34×34 per Phone-Review-v2 board, left of the title). Evidence: `SidebarHeader-{theme}.png`
+      crop in the stage-2 screenshot index; pixel tool asserts honey presence in the crop.
+      Tests: `M028LogoEverywhereTests` pin all three placements + order + board measure.
+- [x] C-DESIGN reviewer duty (M-018 §2): reviewed #127 (M-021 switch — matches), #121 (customer
+      dark mode — pairs re-measured 6.60–17.18:1, matches), #118 (M-026 §1 flow + M-027 §3
+      Settings strings — matches; flagged HubPorts overlap with #128, second merger rebases).
+- [ ] Stage-2 evidence run for the M-028 §1 head: SidebarHeader crops pixel-verified, PR body
+      updated with the run URL (in progress at push `0dd88cb`).
 
 ### Round 8 — owner real-install DEF-01/02/03 (this branch)
 - [x] DEF-01 (BLOCKER, caption buttons missing): custom title-bar override path removed entirely —
