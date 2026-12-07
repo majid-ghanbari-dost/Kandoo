@@ -74,7 +74,7 @@
         </Grid>
 
         <!-- Body -->
-        <ScrollView Grid.Row="1">
+        <ScrollView x:Name="InvoicesScroll" Grid.Row="1">
             <VerticalStackLayout Padding="16,6,16,16" Spacing="12">
                 <!-- Customer-New-Banner -->
                 <Border x:Name="NewInvoiceBanner"

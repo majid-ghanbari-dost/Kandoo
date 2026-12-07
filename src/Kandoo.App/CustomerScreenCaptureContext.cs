@@ -28,6 +28,8 @@ public static class CustomerScreenCaptureContext
     public static void ResetForTests() => CustomerScreenCaptureTour.ResetForTests();
     public static IReadOnlyList<CustomerInvoiceCard> SyntheticCards() => CustomerScreenCaptureTour.SyntheticCards();
     public static CustomerInvoicesViewState SyntheticInvoicesState() => CustomerScreenCaptureTour.SyntheticInvoicesState();
+    public static CustomerInvoicesViewState SyntheticBannerState() => CustomerScreenCaptureTour.SyntheticBannerState();
+    public static CustomerInvoicesViewState SyntheticEmptyState() => CustomerScreenCaptureTour.SyntheticEmptyState();
     public static CustomerInvoiceDetailViewState SyntheticDetail() => CustomerScreenCaptureTour.SyntheticDetail();
 
     /// <summary>Progress file path (read by the capture script; also survives as a diagnostic).</summary>
@@ -71,13 +73,25 @@ public static class CustomerScreenCaptureContext
                     {
                         // NavigationPage wrapper: the UIA script taps an invoice card on the
                         // list, which pushes the detail page through the real navigation.
-                        window.Page = placement == CustomerCaptureScreen.Detail
-                            ? new NavigationPage(new CustomerInvoiceDetailPage(
+                        // Login/Locked place the REAL login page modally over the invoices
+                        // home — the same navigation shape the shipped app uses (M-029 §2
+                        // evidence for the customer phone screens).
+                        if (placement == CustomerCaptureScreen.Detail)
+                        {
+                            window.Page = new NavigationPage(new CustomerInvoiceDetailPage(
                                 CustomerScreenCaptureTour.CaptureFixtureStoreId,
                                 CustomerScreenCaptureTour.CaptureFixtureStoreName,
                                 CustomerScreenCaptureTour.CaptureFixtureInvoiceId,
-                                CustomerScreenCaptureTour.CaptureFixtureDisplayNumber))
-                            : new NavigationPage(new CustomerInvoicesPage());
+                                CustomerScreenCaptureTour.CaptureFixtureDisplayNumber));
+                            return;
+                        }
+
+                        var home = new NavigationPage(new CustomerInvoicesPage());
+                        window.Page = home;
+                        if (placement is CustomerCaptureScreen.Login or CustomerCaptureScreen.Locked)
+                        {
+                            _ = home.PushModalAsync(new CustomerOtpPage());
+                        }
                     });
                     return;
                 }

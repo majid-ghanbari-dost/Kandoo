@@ -4,7 +4,19 @@ namespace Kandoo.App;
 public enum CustomerCaptureScreen
 {
     Invoices,
-    Detail
+    Detail,
+
+    /// <summary>Customer-New-Banner state of the invoices screen (new-invoice banner over the list).</summary>
+    InvoicesBanner,
+
+    /// <summary>Customer-Empty state of the invoices screen.</summary>
+    InvoicesEmpty,
+
+    /// <summary>Customer-Login-v2 (OTP form) as the phone shows it first.</summary>
+    Login,
+
+    /// <summary>Customer-Locked state of the login screen.</summary>
+    Locked
 }
 
 /// <summary>Capture-mode theme keys (plain enum so the net8.0 app-tests can pin the plan).</summary>
@@ -41,11 +53,47 @@ public static class CustomerScreenCaptureTour
         (CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Dark),
         (CustomerCaptureScreen.Detail, CustomerCaptureTheme.Light),
         (CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark),
+        (CustomerCaptureScreen.InvoicesBanner, CustomerCaptureTheme.Light),
+        (CustomerCaptureScreen.InvoicesBanner, CustomerCaptureTheme.Dark),
+        (CustomerCaptureScreen.InvoicesEmpty, CustomerCaptureTheme.Light),
+        (CustomerCaptureScreen.InvoicesEmpty, CustomerCaptureTheme.Dark),
+        (CustomerCaptureScreen.Login, CustomerCaptureTheme.Light),
+        (CustomerCaptureScreen.Login, CustomerCaptureTheme.Dark),
+        (CustomerCaptureScreen.Locked, CustomerCaptureTheme.Light),
+        (CustomerCaptureScreen.Locked, CustomerCaptureTheme.Dark),
     };
 
-    public static string EvidenceFileName(CustomerCaptureScreen screen, CustomerCaptureTheme theme) =>
-        $"{(screen == CustomerCaptureScreen.Invoices ? "CustomerInvoices" : "CustomerInvoiceDetail")}"
-        + $"-{(theme == CustomerCaptureTheme.Dark ? "dark" : "light")}.png";
+    /// <summary>
+    /// One evidence file per (screen-state, theme). Invoices/Detail use the canonical
+    /// names tools/ci/design-boards/board_manifest.py expects (M-017 all-screens evidence);
+    /// the extra states carry explicit suffixes and travel only in the customer artifact.
+    /// </summary>
+    public static string EvidenceFileName(CustomerCaptureScreen screen, CustomerCaptureTheme theme)
+    {
+        string slug = screen switch
+        {
+            CustomerCaptureScreen.Invoices => "CustomerInvoices",
+            CustomerCaptureScreen.Detail => "CustomerInvoiceDetail",
+            CustomerCaptureScreen.InvoicesBanner => "CustomerInvoices-banner",
+            CustomerCaptureScreen.InvoicesEmpty => "CustomerInvoices-empty",
+            CustomerCaptureScreen.Login => "CustomerOtp",
+            CustomerCaptureScreen.Locked => "CustomerOtp-locked",
+            _ => throw new ArgumentOutOfRangeException(nameof(screen))
+        };
+        return $"{slug}-{(theme == CustomerCaptureTheme.Dark ? "dark" : "light")}.png";
+    }
+
+    /// <summary>UIA marker text: the new-invoice banner label (Customer-New-Banner state).</summary>
+    public const string BannerMarkerText = "فاکتور جدید";
+
+    /// <summary>UIA marker text: the empty-state line (Customer-Empty).</summary>
+    public const string EmptyMarkerText = "هنوز فاکتوری ندارید";
+
+    /// <summary>UIA marker text: the login board title (Customer-Login-v2).</summary>
+    public const string LoginMarkerText = "ورود به کندو";
+
+    /// <summary>UIA marker text: the locked-card title (Customer-Locked).</summary>
+    public const string LockedMarkerText = "تعداد دفعات دریافت کد تمام شد";
 
     // ---- capture-mode placement state (set once from Program.Main before any UI) ----
 
@@ -108,6 +156,21 @@ public static class CustomerScreenCaptureTour
         },
         NewInvoiceBanner: null,
         IsEmpty: false);
+
+    /// <summary>Synthetic/fictional banner state (new-invoice banner over the list) — Decision 30.</summary>
+    public static CustomerInvoicesViewState SyntheticBannerState() => new(
+        Stores: new[]
+        {
+            new CustomerStoreSection(CaptureFixtureStoreId, CaptureFixtureStoreName, SyntheticCards()),
+        },
+        NewInvoiceBanner: SyntheticCards()[0],
+        IsEmpty: false);
+
+    /// <summary>Synthetic empty state (Customer-Empty) for UI layout capture only (Decision 30).</summary>
+    public static CustomerInvoicesViewState SyntheticEmptyState() => new(
+        Stores: Array.Empty<CustomerStoreSection>(),
+        NewInvoiceBanner: null,
+        IsEmpty: true);
 
     /// <summary>Synthetic/fictional detail state for UI layout capture only (Decision 30).</summary>
     public static CustomerInvoiceDetailViewState SyntheticDetail() => new(

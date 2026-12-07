@@ -167,14 +167,23 @@ public sealed class CustomerInvoiceDarkModeTests
             Assert.True(CustomerScreenCaptureTour.IsActive);
             Assert.Equal(CustomerCaptureScreen.Detail, CustomerScreenCaptureTour.Placement);
 
-            // Four real frames: two screens x light/dark. The names must match what
+            // Twelve real frames: the two M-017 screens x light/dark at the names
             // tools/ci/design-boards/board_manifest.py expects (slug = XAML name minus
-            // "Page.xaml"), so the captures count as M-017 all-screens evidence.
-            Assert.Equal(4, CustomerScreenCaptureTour.Plan.Length);
+            // "Page.xaml"), plus the four customer-phone screen states x theme (M-029 §2
+            // checklist evidence; state files travel only in the customer artifact).
+            Assert.Equal(12, CustomerScreenCaptureTour.Plan.Length);
             Assert.Equal("CustomerInvoices-light.png",
                 CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Light));
             Assert.Equal("CustomerInvoiceDetail-dark.png",
                 CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark));
+            Assert.Equal("CustomerInvoices-banner-light.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.InvoicesBanner, CustomerCaptureTheme.Light));
+            Assert.Equal("CustomerInvoices-empty-dark.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.InvoicesEmpty, CustomerCaptureTheme.Dark));
+            Assert.Equal("CustomerOtp-light.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Login, CustomerCaptureTheme.Light));
+            Assert.Equal("CustomerOtp-locked-dark.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Locked, CustomerCaptureTheme.Dark));
         }
         finally
         {
@@ -197,6 +206,21 @@ public sealed class CustomerInvoiceDarkModeTests
         Assert.Contains("Decision 30", source);
         Assert.Contains("not real data", source);
         Assert.Contains("board values verbatim", source);
+
+        // M-029 §2: the state markers the app renders and the script waits for must agree.
+        var script = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "scripts/Capture-CustomerScreens.ps1"));
+        foreach (var marker in new[]
+                 {
+                     CustomerScreenCaptureTour.BannerMarkerText,
+                     CustomerScreenCaptureTour.EmptyMarkerText,
+                     CustomerScreenCaptureTour.LoginMarkerText,
+                     CustomerScreenCaptureTour.LockedMarkerText,
+                 })
+        {
+            Assert.Contains(marker, source);
+            Assert.Contains(marker, script);
+        }
     }
 
     [Fact]
