@@ -93,3 +93,27 @@ captured, so nothing was checked"*). Two things worth recording:
    in M-029 §1/§2 depends on step 17 succeeding. The pack is what would let the *checklist's*
    `UNVERIFIED` cells become PASS/FAIL; until the Hub adopt issue above is fixed, they stay
    `UNVERIFIED`, which is the honest state and already how they are marked.
+
+---
+
+## Confirmed on a second, independent head (`7251f75`) — deterministic, not flaky
+
+Run **47874232933** on head `7251f75` (a docs-only push above `4d27942`) reproduces the failure
+**identically**, which settles the "is it a flake?" question for good:
+
+| job | 4d27942 | 7251f75 |
+|---|---|---|
+| Changed paths, Build ×2, Tests (windows), Hub publish + smokes, Design evidence, Render boards | success | **success** |
+| Windows app and screenshots | failure | **failure** |
+| Screen audit pack and visual gate | failure | **failure** |
+| Installer / smoke / Stage-2 | skipped | skipped |
+
+And the annotations on the second head carry the same two markers: `AUDIT_SETUP_NO_FINISH theme=dark
+step3=False` and `theme=light step3=False`, with the wizard's own text
+«خطا در راه‌اندازی خودکار: سرویس کندو در زمان راه‌اندازی در دسترس نشد» present in **both** themes.
+
+Two consecutive heads, identical failure, identical application-level cause. The setup section of
+the pack is therefore **deterministically unproducible on `main`** until
+`HubSupervisor.EnsureStartedWithCurrentProof` (or an equivalent setup-path eviction) lands. This is
+the strongest available evidence that #129 should be judged on **everything except step 17**, and
+that step 17 is #128's + C-PLAT's to unblock — not a driver bug to keep debugging.
