@@ -71,6 +71,7 @@ public partial class ProductEditorPage : ContentPage
         }
 
         KandooTopBar.SetLeaveGuard(this, ConfirmLeaveAsync);
+        KandooTopBar.SetEscapeInterceptor(this, CloseOpenPopoverOnEscape);
         ResetFormBaseline();
     }
 
@@ -118,6 +119,25 @@ public partial class ProductEditorPage : ContentPage
         }
 
         return values;
+    }
+
+    /// <summary>M-031 §2: Esc closes the inline group popover before it navigates back.</summary>
+    private bool CloseOpenPopoverOnEscape()
+    {
+        bool closed = false;
+        if (CreateGroupPopover.IsVisible)
+        {
+            CreateGroupPopover.IsVisible = false;
+            closed = true;
+        }
+
+        if (EditGroupPopover.IsVisible)
+        {
+            EditGroupPopover.IsVisible = false;
+            closed = true;
+        }
+
+        return closed;
     }
 
     private static string? SelectedPickerText(Picker? picker) =>

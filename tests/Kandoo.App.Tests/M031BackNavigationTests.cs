@@ -68,6 +68,23 @@ public sealed class M031BackNavigationTests
     }
 
     [Fact]
+    public void BackControl_OwnsTheLeftCornerOfTheTitleRow()
+    {
+        var source = Read("src/Kandoo.App/KandooTopBar.cs");
+        Assert.Contains("Grid.SetColumn(back, 2);", source, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(moon, 1);", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProductEditor_EscapeClosesTheGroupPopoverFirst()
+    {
+        var source = Read("src/Kandoo.App/ProductEditorPage.xaml.cs");
+        Assert.Contains("KandooTopBar.SetEscapeInterceptor(this, CloseOpenPopoverOnEscape);", source, StringComparison.Ordinal);
+        Assert.Contains("CreateGroupPopover.IsVisible = false;", source, StringComparison.Ordinal);
+        Assert.Contains("EditGroupPopover.IsVisible = false;", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SidebarShell_MarksHomeAsTheOnlyPageWithoutAParent()
     {
         var source = Read("src/Kandoo.App/StoreSidebarHelper.cs");
@@ -97,6 +114,7 @@ public sealed class M031BackNavigationTests
         Assert.Contains("Windows.System.VirtualKey.Menu", source, StringComparison.Ordinal);
         Assert.Contains("Microsoft.UI.Xaml.UIElement.KeyUpEvent", source, StringComparison.Ordinal);
         Assert.Contains("handledEventsToo: true", source, StringComparison.Ordinal);
+        Assert.Contains("SetEscapeInterceptor", source, StringComparison.Ordinal);
     }
 
     [Fact]

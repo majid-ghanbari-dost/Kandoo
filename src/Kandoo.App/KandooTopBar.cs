@@ -189,6 +189,13 @@ internal static class KandooTopBar
                     if (args.Key is Windows.System.VirtualKey.Escape or Windows.System.VirtualKey.GoBack)
                     {
                         args.Handled = true;
+                        // M-031 §2: Esc closes an open dropdown/popover before it navigates.
+                        if (page.GetValue(EscapeInterceptorProperty) is Func<bool> interceptor &&
+                            interceptor())
+                        {
+                            return;
+                        }
+
                         goBack();
                     }
                 }),
@@ -364,11 +371,15 @@ internal static class KandooTopBar
         integrated = TryPlaceControlsBesidePageTitle(original, back, moon, sun);
         if (!integrated)
         {
-            bar.Children.Add(back);
+            // Fallback layout (no page title found): same order as the integrated row —
+            // toggle first, back control on the LEFT corner (M-031 §1).
             bar.Children.Add(moon);
             bar.Children.Add(sun);
-            Grid.SetColumn(moon, 2);
-            Grid.SetColumn(sun, 2);
+            bar.Children.Add(back);
+            Grid.SetColumn(moon, 0);
+            Grid.SetColumn(sun, 0);
+            Grid.SetColumn(back, 2);
+            back.HorizontalOptions = LayoutOptions.End;
         }
 
         var divider = new BoxView { HeightRequest = 1, VerticalOptions = LayoutOptions.End };
@@ -421,10 +432,12 @@ internal static class KandooTopBar
                     layout.Children.RemoveAt(i);
                     title.HorizontalOptions = LayoutOptions.End;
                     title.VerticalOptions = LayoutOptions.Center;
+                    // M-031 §1: the back control owns the LEFT corner of the content container and
+                    // the theme toggle keeps the same row position on every page (§6 consistency).
                     Grid.SetColumn(title, 0);
-                    Grid.SetColumn(back, 1);
-                    Grid.SetColumn(moon, 2);
-                    Grid.SetColumn(sun, 2);
+                    Grid.SetColumn(back, 2);
+                    Grid.SetColumn(moon, 1);
+                    Grid.SetColumn(sun, 1);
                     header.Children.Add(title);
                     header.Children.Add(back);
                     header.Children.Add(moon);
