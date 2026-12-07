@@ -18,16 +18,23 @@ public static class Program
         // HOTFIX-1 / M-007: the headless smoke runs BEFORE any MAUI or WinUI object exists, so
         // `Kandoo.App.exe --self-check <file>` works on a fresh install with no UI thread.
         // Capture mode (dispatch 2026-12-01, C-AND-CUST; issue #120): the CI-only env var
-        // KANDOO_CAPTURE_SCREENS=1|invoices|detail places the first window on the requested
-        // customer screen so scripts/Capture-CustomerScreens.ps1 can screenshot the REAL app
+        // KANDOO_CAPTURE_SCREENS=1|invoices|detail|banner|empty|login|locked places the first
+        // window on the requested customer screen so scripts/Capture-CustomerScreens.ps1 can
+        // screenshot the REAL app
         // (same harness pattern as KANDOO_FORCE_SETUP / KANDOO_THEME from PR #100). Role
         // policy is untouched — Windows stays Store-only.
         var captureMode = Environment.GetEnvironmentVariable("KANDOO_CAPTURE_SCREENS");
         if (!string.IsNullOrEmpty(captureMode))
         {
-            var placement = string.Equals(captureMode, "detail", StringComparison.OrdinalIgnoreCase)
-                ? CustomerCaptureScreen.Detail
-                : CustomerCaptureScreen.Invoices;
+            var placement = captureMode.ToLowerInvariant() switch
+            {
+                "detail" => CustomerCaptureScreen.Detail,
+                "banner" => CustomerCaptureScreen.InvoicesBanner,
+                "empty" => CustomerCaptureScreen.InvoicesEmpty,
+                "login" => CustomerCaptureScreen.Login,
+                "locked" => CustomerCaptureScreen.Locked,
+                _ => CustomerCaptureScreen.Invoices
+            };
             CustomerScreenCaptureContext.Activate(placement);
         }
 
