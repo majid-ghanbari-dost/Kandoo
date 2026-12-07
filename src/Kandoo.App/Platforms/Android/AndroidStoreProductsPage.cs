@@ -63,15 +63,18 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             ColumnDefinitions =
             {
+                new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto)
             },
             ColumnSpacing = 8
         };
-        headingGrid.Add(heading, 0, 0);
-        headingGrid.Add(createButton, 1, 0);
-        headingGrid.Add(refreshButton, 2, 0);
+        // M-028 §1: brand logo at the head of the phone app header (D-N, never redrawn).
+        headingGrid.Add(AndroidStorePhoneChrome.CreateBrandLogo(), 0, 0);
+        headingGrid.Add(heading, 1, 0);
+        headingGrid.Add(createButton, 2, 0);
+        headingGrid.Add(refreshButton, 3, 0);
 
         _searchEntry = new Entry
         {
@@ -448,10 +451,26 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         };
         price.SetBinding(Label.TextProperty, nameof(ProductRow.TablePriceDisplay));
 
+        var tag = new Label
+        {
+            FontFamily = "Vazirmatn",
+            FontSize = 13,
+            TextColor = StoreSidebarHelper.MutedInk
+        };
+        tag.SetBinding(Label.TextProperty, nameof(ProductRow.TagDisplay));
+        var barcode = new Label
+        {
+            FontFamily = "Vazirmatn",
+            FontSize = 13,
+            TextColor = StoreSidebarHelper.MutedInk,
+            LineBreakMode = LineBreakMode.TailTruncation
+        };
+        barcode.SetBinding(Label.TextProperty, nameof(ProductRow.BarcodeDisplay));
+
         var content = new VerticalStackLayout
         {
             Spacing = 7,
-            Children = { heading, detail, stock, price }
+            Children = { heading, detail, tag, barcode, stock, price }
         };
         var card = new Border
         {

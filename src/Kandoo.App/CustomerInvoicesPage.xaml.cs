@@ -16,24 +16,74 @@ public partial class CustomerInvoicesPage : ContentPage
     private CustomerSessionRecord? _session;
     private CustomerInvoicesResponse? _response;
 
+    // M-031 §2 phone half: parent state restored after returning from the detail sub-page —
+    // selected row (the invoice just viewed) and the list scroll offset. Search text and
+    // filters live in the controls themselves and survive navigation untouched.
+    private string? _selectedInvoiceId;
+    private double _pendingScrollY;
+    private bool _loginAutoShown;
+
     public CustomerInvoicesPage()
     {
         InitializeComponent();
         KandooTopBar.Attach(this);
+        CustomerScreenTheme.ApplyCurrent(this);
+        var gateTap = new TapGestureRecognizer();
+        gateTap.Tapped += OnGateStatusTapped;
+        StatusLabel.GestureRecognizers.Add(gateTap);
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        CustomerScreenTheme.ApplyCurrent(this);
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged += OnRequestedThemeChanged;
+        if (CustomerScreenCaptureContext.IsActive)
+        {
+            // Capture mode (Decision 30 pattern): explicit synthetic rows for the real
+            // screenshot pipeline — no session, no network. The UIA capture script places
+            // and screenshots this page; the card tap navigates with the real handler.
+            Render(CustomerScreenCaptureContext.Placement switch
+            {
+                CustomerCaptureScreen.InvoicesEmpty => CustomerScreenCaptureContext.SyntheticEmptyState(),
+                CustomerCaptureScreen.InvoicesBanner => CustomerScreenCaptureContext.SyntheticBannerState(),
+                _ => CustomerScreenCaptureContext.SyntheticInvoicesState()
+            });
+            return;
+        }
         _session = _sessions.Load();
         if (_session is not { IsLoggedIn: true })
         {
             StatusLabel.Text = "ورود مشتری لازم است.";
-            await ShowLoginAsync();
+            // M-031 §2: leaving the login form returns to THIS gate; auto-open login only
+            // once so the parent-based leave has a parent to land on. Tapping the gate
+            // line re-opens login (below).
+            if (!_loginAutoShown)
+            {
+                _loginAutoShown = true;
+                await ShowLoginAsync();
+            }
             return;
         }
 
         await LoadAsync();
+        await RestoreListStateAsync();
+    }
+
+    /// <summary>M-031 §2: restore the list scroll offset saved when a row was opened.</summary>
+    private async Task RestoreListStateAsync()
+    {
+        if (_pendingScrollY <= 0)
+        {
+            return;
+        }
+
+        var y = _pendingScrollY;
+        _pendingScrollY = 0;
+        // Let the re-rendered list lay out before scrolling back to the saved offset.
+        await Task.Delay(50);
+        await InvoicesScroll.ScrollToAsync(0, y, false);
     }
 
     private async Task LoadAsync()
@@ -76,10 +126,10 @@ public partial class CustomerInvoicesPage : ContentPage
         }
     }
 
-    private void Render()
-    {
-        var state = CustomerInvoicesViewBuilder.Build(_response, SearchEntry.Text, _seen.Load());
+    private void Render() => Render(CustomerInvoicesViewBuilder.Build(_response, SearchEntry.Text, _seen.Load()));
 
+    private void Render(CustomerInvoicesViewState state)
+    {
         // Customer-New-Banner
         if (state.NewInvoiceBanner is not null)
         {
@@ -114,10 +164,17 @@ public partial class CustomerInvoicesPage : ContentPage
     {
         var card = new Border
         {
-            BackgroundColor = Colors.White,
             Padding = new Thickness(16),
             Stroke = Colors.Transparent,
         };
+        // M-031 §2: the row that was open stays selected after returning to the parent.
+        // Honey is the same token in both themes (CustomerScreenPalette pins the pair).
+        if (_selectedInvoiceId is not null && invoice.InvoiceId == _selectedInvoiceId)
+        {
+            card.Stroke = Color.FromArgb(CustomerScreenPalette.Light.HoneyHex);
+            card.StrokeThickness = 2;
+        }
+        card.SetDynamicResource(VisualElement.BackgroundColorProperty, CustomerScreenTheme.KeyCard);
         card.StrokeShape = new RoundRectangle { CornerRadius = 16 };
         var tap = new TapGestureRecognizer();
         var captured = invoice;
@@ -137,21 +194,25 @@ public partial class CustomerInvoicesPage : ContentPage
             {
                 Padding = new Thickness(11, 4),
                 Stroke = Colors.Transparent,
-                BackgroundColor = invoice.Badge switch
-                {
-                    CustomerBadgeKind.New => (Color)Application.Current!.Resources["Ink"],
-                    CustomerBadgeKind.Paid => (Color)Application.Current!.Resources["Green"],
-                    _ => (Color)Application.Current!.Resources["Review"],
-                },
             };
+            // Badge surfaces: «جدید» = ink chip (theme pair CS.Chip*); Paid/other badges keep
+            // their approved constant colors in both themes (UiThemePalette badge hexes are
+            // identical light/dark).
+            if (invoice.Badge == CustomerBadgeKind.New)
+                chip.SetDynamicResource(VisualElement.BackgroundColorProperty, CustomerScreenTheme.KeyChipSurface);
+            else if (invoice.Badge == CustomerBadgeKind.Paid)
+                chip.BackgroundColor = Color.FromArgb(UiThemePalette.Light.GreenBadgeHex);
+            else
+                chip.BackgroundColor = Color.FromArgb(UiThemePalette.Light.ReviewBadgeHex);
             chip.StrokeShape = new RoundRectangle { CornerRadius = 999 };
-            chip.Content = new Label
+            var chipLabel = new Label
             {
                 Text = invoice.BadgeText,
-                TextColor = Colors.White,
                 FontFamily = (string)Application.Current!.Resources["FontFamilyBold"],
                 FontSize = 12.5,
             };
+            chipLabel.SetDynamicResource(Label.TextColorProperty, CustomerScreenTheme.KeyChipText);
+            chip.Content = chipLabel;
             top.Add(chip, 1, 0);
         }
 
@@ -188,6 +249,10 @@ public partial class CustomerInvoicesPage : ContentPage
     private async Task OpenInvoiceAsync(CustomerInvoiceCard invoice)
     {
         _seen.MarkSeen(invoice.InvoiceId);
+        // M-031 §2: remember what was open and where the list was, so back from the
+        // sub-page restores the parent exactly as it was (selected row + scroll).
+        _selectedInvoiceId = invoice.InvoiceId;
+        _pendingScrollY = InvoicesScroll.ScrollY;
         await Navigation.PushAsync(new CustomerInvoiceDetailPage(
             invoice.StoreId,
             invoice.StoreName,
@@ -206,6 +271,24 @@ public partial class CustomerInvoicesPage : ContentPage
 
     private void OnSearchChanged(object? sender, TextChangedEventArgs e) => Render();
 
+    /// <summary>
+    /// M-031 §2 phone half: back on Home. Over a modal (the store workspace opened this
+    /// panel) it closes to its parent; as the app root it leaves the app — same rule for
+    /// the system back gesture and the in-page control (the chrome back is hidden here).
+    /// </summary>
+    protected override bool OnBackButtonPressed()
+    {
+        switch (CustomerBackNavigation.BackOnHome(homeIsModal: Navigation.ModalStack.Count > 0))
+        {
+            case CustomerBackNavigation.HomeBackAction.CloseToParent:
+                _ = Navigation.PopModalAsync();
+                return true;
+            case CustomerBackNavigation.HomeBackAction.LeaveApp:
+            default:
+                return false; // platform default: leave the app (phone ruling)
+        }
+    }
+
     private async void OnRolesTabTapped(object? sender, TappedEventArgs e)
     {
         // Role switch (C-92): the «نقش‌ها» tab opens role selection; the app then
@@ -213,6 +296,16 @@ public partial class CustomerInvoicesPage : ContentPage
         var profiles = new PreferencesUserProfileStore();
         var current = profiles.Load();
         await Navigation.PushModalAsync(new RoleSelectionPage(profiles, current));
+    }
+
+    /// <summary>Gate line tap: re-open login from the logged-out Home (M-031 §2).</summary>
+    private async void OnGateStatusTapped(object? sender, TappedEventArgs e)
+    {
+        if (_session is not { IsLoggedIn: true })
+        {
+            _loginAutoShown = true;
+            await ShowLoginAsync();
+        }
     }
 
     /// <summary>Open the login board once (Customer-Login-v2 OTP page) as a modal.</summary>
@@ -291,4 +384,14 @@ public partial class CustomerInvoicesPage : ContentPage
             return new CustomerApiClient(CustomerApiClient.DefaultBaseUrl, device.DeviceId);
         }
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged -= OnRequestedThemeChanged;
+    }
+
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        CustomerScreenTheme.ApplyCurrent(this);
 }

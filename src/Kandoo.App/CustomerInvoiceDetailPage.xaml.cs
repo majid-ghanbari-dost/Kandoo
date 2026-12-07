@@ -19,6 +19,7 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         _invoiceId = invoiceId;
         InitializeComponent();
         KandooTopBar.Attach(this);
+        CustomerScreenTheme.ApplyCurrent(this);
         HeaderTitle.Text = CustomerInvoicesViewBuilder.CardTitle(displayNumber);
         StoreNameLabel.Text = storeName;
     }
@@ -26,6 +27,17 @@ public partial class CustomerInvoiceDetailPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        CustomerScreenTheme.ApplyCurrent(this);
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged += OnRequestedThemeChanged;
+        if (CustomerScreenCaptureContext.IsActive)
+        {
+            // Capture mode (Decision 30 pattern): explicit synthetic state for the real
+            // screenshot pipeline — no session, no network. Placed directly or via the
+            // UIA-tapped card; the CI script screenshots this page.
+            Render(CustomerScreenCaptureContext.SyntheticDetail());
+            return;
+        }
         await LoadAsync();
     }
 
@@ -200,9 +212,30 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         await LoadAsync();
     }
 
-    private async void OnBackClicked(object? sender, EventArgs e) => await Navigation.PopAsync();
+    private async void OnBackClicked(object? sender, EventArgs e) => await GoBackToParentAsync();
 
-    private async void OnInvoicesTabTapped(object? sender, TappedEventArgs e) => await Navigation.PopAsync();
+    private async void OnInvoicesTabTapped(object? sender, TappedEventArgs e) => await GoBackToParentAsync();
+
+    /// <summary>
+    /// M-031 §2 phone half: back is parent-based, not history-based — this sub-page
+    /// returns to the page that opened it (its parent, the invoices list) through one
+    /// path used by the in-page control and the system back gesture alike. The parent
+    /// restores its own state (search text, selection, scroll) when it re-appears.
+    /// </summary>
+    private async Task GoBackToParentAsync()
+    {
+        if (CustomerBackNavigation.BackGoesToParent(Navigation.NavigationStack.Count))
+        {
+            await Navigation.PopAsync();
+        }
+    }
+
+    /// <summary>System back gesture = the same parent-based rule as the in-page control.</summary>
+    protected override bool OnBackButtonPressed()
+    {
+        _ = GoBackToParentAsync();
+        return true; // handled: parent-based navigation, never the platform default
+    }
 
     private async void OnRolesTabTapped(object? sender, TappedEventArgs e)
     {
@@ -293,4 +326,14 @@ public partial class CustomerInvoiceDetailPage : ContentPage
             return new CustomerApiClient(CustomerApiClient.DefaultBaseUrl, device.DeviceId);
         }
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is Application app)
+            app.RequestedThemeChanged -= OnRequestedThemeChanged;
+    }
+
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        CustomerScreenTheme.ApplyCurrent(this);
 }

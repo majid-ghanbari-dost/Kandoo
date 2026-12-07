@@ -39,7 +39,16 @@ internal static class KandooTopBar
     private static readonly Color DividerLight = Color.FromArgb("#F0E4C2");
     private static readonly Color DividerDark = Color.FromArgb("#3D3225");
 
-    public static void Attach(ContentPage page, bool isSectionPage = false, bool isHomePage = false)
+    /// <param name="confirmLeave">
+    /// Optional leave guard (the M-031 §2 unsaved-changes rule, also reachable through
+    /// <see cref="SetLeaveGuard"/>): the back control asks it first and pops only on
+    /// <c>true</c>. Default <c>null</c> keeps the plain behaviour for pages that do not opt in.
+    /// </param>
+    public static void Attach(
+        ContentPage page,
+        bool isSectionPage = false,
+        bool isHomePage = false,
+        Func<Task<bool>>? confirmLeave = null)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (page.Content is null)
@@ -50,6 +59,11 @@ internal static class KandooTopBar
         if ((bool)page.GetValue(AttachedProperty))
         {
             return;
+        }
+
+        if (confirmLeave is not null)
+        {
+            page.SetValue(LeaveGuardProperty, confirmLeave);
         }
 
         NavigationPage.SetHasNavigationBar(page, false);

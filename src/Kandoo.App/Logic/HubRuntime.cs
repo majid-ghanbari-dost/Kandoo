@@ -18,7 +18,6 @@ public static class HubRuntime
 {
     private static readonly object Gate = new();
     private static Timer? _watchdog;
-    private static bool _started;
 
     /// <summary>
     /// True once the launch path asked the supervisor to start the Service (M-025 item 1). Read-only
@@ -61,11 +60,6 @@ public static class HubRuntime
         if (!OperatingSystem.IsWindows())
         {
             return null;
-        }
-
-        lock (Gate)
-        {
-            _started = true;
         }
 
         try

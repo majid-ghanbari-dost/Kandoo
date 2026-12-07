@@ -23,12 +23,67 @@ public partial class CustomerOtpPage : ContentPage
     public CustomerOtpPage()
     {
         InitializeComponent();
-        KandooTopBar.Attach(this);
+        // M-031 §2: the in-page back control and the system back gesture run the same
+        // unsaved-changes guard on this form (typed phone/code = edits).
+        KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
+    }
+
+    /// <summary>M-031 §2: a form with typed input has edits; an untouched form does not.</summary>
+    private bool HasEdits =>
+        !string.IsNullOrWhiteSpace(PhoneEntry.Text) || !string.IsNullOrWhiteSpace(CodeEntry.Text);
+
+    /// <summary>
+    /// Ruled prompt (M-031 §2) on leaving with edits: «تغییرات ذخیره‌نشده دارید» /
+    /// «ماندن» / «خروج بدون ذخیره». Returns true when the leave may proceed.
+    /// </summary>
+    private async Task<bool> ConfirmLeaveAsync()
+    {
+        if (!CustomerBackNavigation.ShouldPromptUnsaved(HasEdits))
+        {
+            return true;
+        }
+
+        var stay = await DisplayAlert(
+            CustomerBackNavigation.UnsavedQuestion,
+            string.Empty,
+            CustomerBackNavigation.UnsavedStayChoice,
+            CustomerBackNavigation.UnsavedLeaveChoice);
+        return !stay;
+    }
+
+    /// <summary>System back gesture = the same guard as the in-page control.</summary>
+    protected override bool OnBackButtonPressed()
+    {
+        _ = LeaveAsync();
+        return true; // handled: the guard decides, then the leave runs explicitly
+    }
+
+    private async Task LeaveAsync()
+    {
+        if (!await ConfirmLeaveAsync())
+        {
+            return;
+        }
+
+        if (Navigation.ModalStack.Count > 0 && ReferenceEquals(Navigation.ModalStack[^1], this))
+        {
+            await Navigation.PopModalAsync();
+        }
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (CustomerScreenCaptureContext.IsActive)
+        {
+            // Capture mode: the real login page as shipped (form state or the locked
+            // card) — no session, no network (M-029 §2 evidence).
+            if (CustomerScreenCaptureContext.Placement == CustomerCaptureScreen.Locked)
+            {
+                ShowLockedState();
+            }
+            return;
+        }
         var session = _sessions.Load();
         if (!_forwarding && session is { IsLoggedIn: true })
         {
@@ -173,7 +228,12 @@ public partial class CustomerOtpPage : ContentPage
         if (Navigation.ModalStack.Count > 0 && ReferenceEquals(Navigation.ModalStack[^1], this))
         {
             await Navigation.PopModalAsync();
-            if (Application.Current?.MainPage is NavigationPage navigationPage)
+            // M-031 §2: a successful save returns to the page that opened the form (its
+            // parent). When the parent is already the invoices Home it simply re-appears
+            // and reloads; only the store-workspace entry path needs the Home pushed —
+            // never a duplicate Home on the stack (parent-based, not history-based).
+            if (Application.Current?.MainPage is NavigationPage navigationPage &&
+                navigationPage.CurrentPage is not CustomerInvoicesPage)
             {
                 await navigationPage.CurrentPage.Navigation.PushAsync(new CustomerInvoicesPage());
             }

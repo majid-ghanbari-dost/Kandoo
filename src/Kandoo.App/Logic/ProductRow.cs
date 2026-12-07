@@ -42,6 +42,16 @@ public sealed record ProductRow(
     public string PriceDisplay => FormattableString.Invariant($"{UnitPriceRials:N0} ریال");
     public string TablePriceDisplay => UnitPriceRials > 0 ? PriceDisplay : "—";
     public string ActiveDisplay => IsActive ? "فعال" : "غیرفعال";
+
+    /// <summary>M-028 §5: the digit tag is shown on every catalog row (Persian digits).</summary>
+    public string TagDisplay => ProductTagNumber is { } tag
+        ? $"تگ {ProductIdentityNormalizer.NormalizeDigits(tag.ToString())}"
+        : "تگ —";
+
+    /// <summary>M-028 §5: the barcode is shown on every catalog row when present.</summary>
+    public string BarcodeDisplay => string.IsNullOrWhiteSpace(Barcode)
+        ? "بارکد —"
+        : $"بارکد {Barcode.Trim()}";
     public string GroupDisplay => GroupId is null ? "بدون گروه" : GroupId;
 
     public string CodeDisplay =>
