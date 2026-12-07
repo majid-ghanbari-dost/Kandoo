@@ -116,3 +116,12 @@ screen shows.
   every earlier run.
 - Parked items from `docs/questions/Q-M028-PHONE.md` (soft delete, full-identity duplicate
   key) stay parked on the C-PLAT Hub endpoints and are NOT part of these rows.
+- **Fidelity pass 2026-12-07 (this change):** every board CSS value was re-compared with
+  the app values (`docs/audits/customer-ui-fidelity.md` — evidence table). Eight
+  element-local deltas were found and fixed (Empty-state card radius 12, detail cards
+  radius 12 ×3, detail buttons 8/48, detail row fonts 16/16, item labels ink, detail
+  back glyph 22 / title 20); the rows above stay accurate (the captures regenerate on
+  every CI run under the same file names). The v2 boards' shared-chrome contradiction
+  (light `.top` vs dark bar headers, plain role line vs wax pill chip, nav variants) is
+  a documented deviation — one chrome per Decision 113, board question in
+  `docs/questions/Q-C97-03.md`.
