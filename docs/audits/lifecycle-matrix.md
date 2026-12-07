@@ -16,7 +16,7 @@
 
 Screens marked **W** = Windows store app (`src/Kandoo.App/*Page.xaml`), **P** = phone (`src/Kandoo.App/Platforms/Android/AndroidStore*Page.cs`), **Hub** = `src/Kandoo.Hub`.
 
-**Headline** (details per object below): of 8 objects, **product, group/subgroup, invoice, return, device/pairing, backup** each have at least one `missing` cell on a rule the PO has already ruled on; **customer** is entirely `missing` as an object (no Hub route, no create/edit, no delete); **setup** is `implemented` with one `missing` (no re-run/repair path). Twelve questions are filed (§Filing index at the end).
+**Headline** (details per object below): of 8 objects, **product, group/subgroup, invoice, return, device/pairing, backup** each have at least one `missing` cell on a rule the PO has already ruled on; **customer** is entirely `missing` as an object (no Hub route, no create/edit, no delete); **setup** is `implemented` with one `missing` (no re-run/repair path). Thirteen questions are filed (§Filing index at the end).
 
 ---
 
@@ -77,7 +77,7 @@ Screens marked **W** = Windows store app (`src/Kandoo.App/*Page.xaml`), **P** = 
 | **defaults + preselection on edit** | not applicable today (`missing`); the search box defaults to empty and the detail panel defaults to «مشتری انتخاب نشده» — `implemented`. | `src/Kandoo.App/CustomersPage.xaml` (detail card) |
 | **empty state** | `implemented` and honest: «هیچ مشتری ثبت نشده است» + "a customer is added to this list by issuing an invoice with their mobile". | `src/Kandoo.App/CustomersPage.xaml`; screenshot `Page-Customers-light.png` |
 | **error state** | `implemented` in words, **`missing` in cleanliness**: the Hub-unavailable card is right, but the *detail* line printed on the real screen is «مسیر خواندن مشتری‌ها در هاب هنوز فعال نیست (HTTP 404)…» — an HTTP status code and the word «هاب» in front of a shopkeeper. | `src/Kandoo.App/Logic/HubCustomersDataSource.cs:109`; screenshot `Page-Customers-light.png` |
-| **store-visible vs technical** | Two leaks: the HTTP 404 sentence above, and «هاب» in it. The synthetic-preview banner is correct (marked non-real). | as above |
+| **store-visible vs technical** | Two leaks: the HTTP 404 sentence above, and «هاب» in it. The synthetic-preview banner is correct (marked non-real). Separately, the Windows build also carries a **customer-facing** surface (OTP login, «فاکتورهای من», invoice detail) that §1 says exists only on Android — see `Q-C-HOLOO-14`. | as above; `src/Kandoo.App/MainPage.xaml.cs:97,108-112` |
 
 **Unclear (filed):** `Q-C-HOLOO-06` (is a customer an object with a life at all, or a projection of invoices? does it need edit/forget?).
 
@@ -202,6 +202,7 @@ Screens marked **W** = Windows store app (`src/Kandoo.App/*Page.xaml`), **P** = 
 | `Q-C-HOLOO-09` | Store-facing wording sweep: «هاب», `HTTP 404`, `HUB`, `localhost`, the Q-id in the import dialog, `exception.Message` in 30+ places. Which string set is authoritative? | all screens |
 | `Q-C-HOLOO-10` | Backup: the app-started Hub runs with `Backup:Enabled=false`, so a saved schedule backs nothing up; and Settings (manager-only per §1) is open to every level. | §7 backup |
 | `Q-C-HOLOO-11` | Setup: no repair/reset path, and step 2 prints an internal folder path. In scope? | §8 setup |
+| `Q-C-HOLOO-14` | Windows ships a reachable customer mode (OTP + invoice list + detail) although `PRODUCT-LOGIC.md` §1 says customer mode exists only on Android. Match the spec, or amend it? | §3 customer, all W screens |
 | `Q-C-HOLOO-12` | Dark theme: 59 C# call sites paint light-only `Ink`/`MutedInk` into code-built rows, giving 1.05–1.98:1 in dark, and the selected chip is 1.90:1 in light. The token unit test cannot see it. Which lane fixes it, and should the rule be "no imperative tokens" plus a pixel gate? | all W screens |
 
 `Q-C-HOLOO-01` (already on `main`) is unrelated to this audit and stays as it is.

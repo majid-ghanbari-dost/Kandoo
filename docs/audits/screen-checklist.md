@@ -24,7 +24,7 @@ Verdicts: **PASS** · **FAIL** · **N/A** (the question does not apply to that s
 
 ## Summary table
 
-Windows (**W**) screens are the 17 `ContentPage`s with a `Title` in `src/Kandoo.App/*.xaml`; the phone (**P**) has 6 code-built pages in `src/Kandoo.App/Platforms/Android/`.
+Windows (**W**) has **20** `ContentPage`s with a `Title` in `src/Kandoo.App/*.xaml` (17 store/admin pages plus **3 customer-mode pages**: `CustomerOtpPage`, `CustomerInvoicesPage`, `CustomerInvoiceDetailPage`) and **6** code-built phone pages in `src/Kandoo.App/Platforms/Android/`. Only two of the Windows XAML files carry no `Title` (`KandooDialogPage`, `KandooToastPage`) and they are dialogs, not screens.
 
 | Screen | 1 no typed id | 2 nothing technical | 3 defaults/preselection | 4 minimal fields | 5 edit+remove | 6 duplicates | 7 appears after save | 8 Hub slow/down | 9 contrast/clipping |
 |---|---|---|---|---|---|---|---|---|---|
@@ -45,6 +45,9 @@ Windows (**W**) screens are the 17 `ContentPage`s with a `Title` in `src/Kandoo.
 | W Role selection (`انتخاب نقش`) | PASS | PASS | PASS | N/A | N/A | N/A | N/A | N/A | UNVERIFIED |
 | W States gallery (`حالت‌های خالی و خطا`) | N/A | **FAIL** | N/A | N/A | N/A | N/A | N/A | N/A | PASS |
 | W Crash report (`گزارش خطا`) | N/A | **FAIL** | N/A | N/A | N/A | N/A | N/A | N/A | UNVERIFIED |
+| W Customer login (`ورود به کندو`) | PASS | PASS | PASS | PASS | N/A | N/A | PASS | **FAIL** | UNVERIFIED |
+| W My invoices (`فاکتورهای من`) | PASS | PASS | PASS | N/A | N/A | N/A | PASS | **FAIL** | UNVERIFIED |
+| W My invoice detail (`فاکتور`) | PASS | PASS | N/A | N/A | N/A | N/A | N/A | **FAIL** | UNVERIFIED |
 | P More / menu (`بیشتر`) | PASS | PASS | N/A | N/A | N/A | N/A | N/A | N/A | UNVERIFIED |
 | P Products (`کالاها`) | PASS | PASS | PASS | N/A | **FAIL** | **FAIL** | PASS | PASS | UNVERIFIED |
 | P Product create (`کالای جدید`) | PASS | **FAIL** | PASS | PASS | **FAIL** | PASS | PASS | PASS | UNVERIFIED |
@@ -53,7 +56,7 @@ Windows (**W**) screens are the 17 `ContentPage`s with a `Title` in `src/Kandoo.
 | P Accounting (`حسابداری`) | PASS | PASS | PASS | N/A | N/A | N/A | N/A | PASS | UNVERIFIED |
 | P Pairing (`Phone-Pair`) | **FAIL** | **FAIL** | PASS | **FAIL** | N/A | PASS | PASS | **FAIL** | UNVERIFIED |
 
-**Totals** (computed from the table above by a script over the 24 rows × 9 checks = 216 cells): **PASS 81 · FAIL 59 · N/A 64 · UNVERIFIED 12.** **Five** screens carry no `FAIL` (W Home, W Accounting, W Role selection, P More, P Accounting), and only **two** of those — **W Home and W Accounting** — have nothing left `UNVERIFIED` either. The worst are **W Invoice create** (6 fails), **W Returns** (6), **W Devices** (5), **P Return** (5), then **W Products list**, **W Product create/edit**, **W Invoice details** and **W Customers** (4 each).
+**Totals** (computed by a script over the table: 27 screens × 9 checks = 243 cells): **PASS 92 · FAIL 62 · N/A 74 · UNVERIFIED 15.** No screen passes all nine once `N/A`/`UNVERIFIED` are set aside, and only **W Home and W Accounting** are fully clean (no `FAIL`, nothing `UNVERIFIED`). The worst are **W Invoice create** (6 fails), **W Returns** (6), **W Devices** (5), **P Return** (5), then **W Products list**, **W Product create/edit**, **W Invoice details** and **W Customers** (4 each).
 
 **Three cross-cutting failures** that explain most red cells (each is a question in `docs/questions/`, not a decision of mine):
 
@@ -290,6 +293,17 @@ Evidence: no capture.
 | 2 | **FAIL** | A crash screen by definition shows technical detail; the open question is whether it is reachable from store flows. Filed as wording sweep (`Q-C-HOLOO-09`). |
 | 9 | UNVERIFIED | No capture. |
 
+### W Customer login / My invoices / My invoice detail (`ورود به کندو`, `فاکتورهای من`, `فاکتور`)
+Evidence: no capture. These three pages are reachable **on Windows** from the store root: the «حساب مشتری» card renders whenever the local profile is Customer or Both (`MainPage.xaml.cs:97`) and its two buttons push `CustomerOtpPage` / `CustomerInvoicesPage` (`MainPage.xaml.cs:108-112`; `RoleStartPages.cs:21`).
+
+| # | Verdict | Evidence |
+|---|---|---|
+| 2 | PASS | Copy is Persian and store-appropriate for a customer («ورود به حساب مشتری», «هنوز فاکتوری ندارید»), no token or port. |
+| 3/7 | PASS | Empty state explains *when* a first invoice appears; the OTP page has a locked state (`CustomerOtpPage.xaml.cs:167-168`). |
+| 8 | **FAIL** | All three depend on the Cloud/OTP path with no shared unavailable card; failures surface through the same raw-exception pattern as the store pages. |
+| 9 | UNVERIFIED | No capture. |
+| — | **POLICY** | `PRODUCT-LOGIC.md` §1 is explicit: «Windows software: store mode only in MVP; customer mode exists only on Android», yet the Windows app ships a customer mode reachable from the store root. Either the pages should not be reachable on Windows, or §1 needs updating. Filed as `Q-C-HOLOO-14`, not decided here. |
+
 ---
 
 ## Phone screens (`src/Kandoo.App/Platforms/Android/`)
@@ -366,4 +380,4 @@ Evidence: no capture.
 
 ## Question index (files in `docs/questions/`)
 
-`Q-C-HOLOO-02` stock delta vs absolute · `Q-C-HOLOO-03` product delete owner · `Q-C-HOLOO-04` two group buttons + group screen · `Q-C-HOLOO-05` group duplicate semantics · `Q-C-HOLOO-06` customer as object · `Q-C-HOLOO-07` invoice screen rebuild · `Q-C-HOLOO-08` `invoice.return` + local fallback · `Q-C-HOLOO-09` store-facing wording sweep (this file's checks 2 and 8) · `Q-C-HOLOO-10` backup schedule not running + Settings level gate · `Q-C-HOLOO-11` setup repair/reset · `Q-C-HOLOO-12` imperative-token dark-theme defect (this file's check 9) · `Q-C-HOLOO-13` phone pairing typed code.
+`Q-C-HOLOO-02` stock delta vs absolute · `Q-C-HOLOO-03` product delete owner · `Q-C-HOLOO-04` two group buttons + group screen · `Q-C-HOLOO-05` group duplicate semantics · `Q-C-HOLOO-06` customer as object · `Q-C-HOLOO-07` invoice screen rebuild · `Q-C-HOLOO-08` `invoice.return` + local fallback · `Q-C-HOLOO-09` store-facing wording sweep (this file's checks 2 and 8) · `Q-C-HOLOO-10` backup schedule not running + Settings level gate · `Q-C-HOLOO-11` setup repair/reset · `Q-C-HOLOO-12` imperative-token dark-theme defect (this file's check 9) · `Q-C-HOLOO-13` phone pairing typed code · `Q-C-HOLOO-14` Windows ships customer mode that §1 says is Android-only.
