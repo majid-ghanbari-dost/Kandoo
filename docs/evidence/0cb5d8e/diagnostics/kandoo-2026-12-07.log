@@ -1,0 +1,76 @@
+2026-12-07T12:55:39Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T12:55:48Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T12:56:11Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T12:56:11Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:56:12Z NOTE Sidebar pushed ProductsPage
+2026-12-07T12:56:13Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T12:56:14Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T12:56:15Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:56:16Z NOTE Sidebar pushed InvoicesListPage
+2026-12-07T12:56:20Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T12:56:20Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:56:22Z NOTE Sidebar pushed ProductsPage
+2026-12-07T12:56:26Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T12:56:26Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:56:27Z NOTE Sidebar pushed ProductsPage
+2026-12-07T12:56:41Z NOTE Sidebar pushed CustomersPage
+2026-12-07T12:56:45Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T12:56:45Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:56:47Z NOTE Sidebar pushed AccountingPage
+2026-12-07T12:56:51Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T12:56:51Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:56:52Z NOTE Sidebar pushed AccountingPage
+2026-12-07T12:57:04Z NOTE Sidebar pushed DevicesPage
+2026-12-07T12:57:08Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T12:57:08Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:57:10Z NOTE Sidebar pushed SettingsPage
+2026-12-07T12:57:18Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T12:57:18Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:57:20Z NOTE Sidebar pushed SettingsPage
+2026-12-07T12:57:26Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T12:57:26Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:57:27Z NOTE Sidebar pushed SettingsPage
+2026-12-07T12:57:30Z NOTE Sidebar pushed ProductsPage
+2026-12-07T12:57:45Z INFO Sidebar home clicked, stackCount=4
+2026-12-07T12:57:45Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T12:58:29Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T12:59:28Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T12:59:59Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T13:00:59Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T13:01:08Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T13:01:31Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T13:01:31Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:01:32Z NOTE Sidebar pushed ProductsPage
+2026-12-07T13:01:33Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T13:01:34Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T13:01:34Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:01:36Z NOTE Sidebar pushed InvoicesListPage
+2026-12-07T13:01:40Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T13:01:40Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:01:41Z NOTE Sidebar pushed ProductsPage
+2026-12-07T13:01:45Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T13:01:46Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:01:47Z NOTE Sidebar pushed ProductsPage
+2026-12-07T13:02:01Z NOTE Sidebar pushed CustomersPage
+2026-12-07T13:02:05Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T13:02:05Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:02:07Z NOTE Sidebar pushed AccountingPage
+2026-12-07T13:02:11Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T13:02:11Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:02:12Z NOTE Sidebar pushed AccountingPage
+2026-12-07T13:02:24Z NOTE Sidebar pushed DevicesPage
+2026-12-07T13:02:28Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T13:02:28Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:02:30Z NOTE Sidebar pushed SettingsPage
+2026-12-07T13:02:37Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T13:02:37Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:02:39Z NOTE Sidebar pushed SettingsPage
+2026-12-07T13:02:45Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T13:02:45Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:02:46Z NOTE Sidebar pushed SettingsPage
+2026-12-07T13:02:50Z NOTE Sidebar pushed ProductsPage
+2026-12-07T13:03:04Z INFO Sidebar home clicked, stackCount=4
+2026-12-07T13:03:04Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T13:03:49Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T13:04:48Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T13:05:18Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
