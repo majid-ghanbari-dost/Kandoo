@@ -455,14 +455,14 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             FontFamily = "Vazirmatn",
             FontSize = 13,
-            TextColor = StoreSidebarHelper.MutedInk
+            TextColor = StoreSidebarHelper.SecondaryText
         };
         tag.SetBinding(Label.TextProperty, nameof(ProductRow.TagDisplay));
         var barcode = new Label
         {
             FontFamily = "Vazirmatn",
             FontSize = 13,
-            TextColor = StoreSidebarHelper.MutedInk,
+            TextColor = StoreSidebarHelper.SecondaryText,
             LineBreakMode = LineBreakMode.TailTruncation
         };
         barcode.SetBinding(Label.TextProperty, nameof(ProductRow.BarcodeDisplay));

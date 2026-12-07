@@ -146,7 +146,7 @@ public sealed class ShellTitleAndEmptyStateThemeTests
         // M-030 §4 (PO ruling): content sits in a CENTRED container — 960 px forms/home, 1180 px
         // lists/tables — at least 40 px clear of the sidebar and the window edge, shrinking in
         // narrow windows. Applied centrally by the rail helper.
-        var helper = Read(Path.Combine("src", "Kandoo.App", "StoreSidebarHelper.cs"));
+        var helper = Read("StoreSidebarHelper.cs");
         Assert.Contains("FormContentMaxWidth = 960", helper, StringComparison.Ordinal);
         Assert.Contains("ListContentMaxWidth = 1180", helper, StringComparison.Ordinal);
         Assert.Contains("MaximumWidthRequest = maxContentWidth", helper, StringComparison.Ordinal);
@@ -160,8 +160,8 @@ public sealed class ShellTitleAndEmptyStateThemeTests
     {
         // M-030 §4: Home = the «فاکتورهای منتظر تأیید» and «عملیات سریع» cards inside the
         // container; the empty pending state is the logo with one short line.
-        var xaml = Read(Path.Combine("src", "Kandoo.App", "MainPage.xaml"));
-        var code = Read(Path.Combine("src", "Kandoo.App", "MainPage.xaml.cs"));
+        var xaml = Read("MainPage.xaml");
+        var code = Read("MainPage.xaml.cs");
         Assert.Contains("Style=\"{StaticResource BoardCardStyle}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Source=\"kandoo_logo.png\"", xaml, StringComparison.Ordinal);
         Assert.Contains("EmptySubtitleLabel.IsVisible = false;", code, StringComparison.Ordinal);
