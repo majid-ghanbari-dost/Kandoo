@@ -90,7 +90,9 @@ public static class CustomerScreenCaptureContext
                         window.Page = home;
                         if (placement is CustomerCaptureScreen.Login or CustomerCaptureScreen.Locked)
                         {
-                            _ = home.PushModalAsync(new CustomerOtpPage());
+                            // The login page is placed modally over the home — the same
+                            // shape the shipped app uses (PushModalAsync is on INavigation).
+                            _ = home.Navigation.PushModalAsync(new CustomerOtpPage());
                         }
                     });
                     return;
