@@ -56,7 +56,7 @@ Windows (**W**) has **20** `ContentPage`s with a `Title` in `src/Kandoo.App/*.xa
 | P Accounting (`حسابداری`) | PASS | PASS | PASS | N/A | N/A | N/A | N/A | PASS | UNVERIFIED |
 | P Pairing (`Phone-Pair`) | **FAIL** | **FAIL** | PASS | **FAIL** | N/A | PASS | PASS | **FAIL** | UNVERIFIED |
 
-**Totals** (computed by a script over the table: 27 screens × 9 checks = 243 cells): **PASS 92 · FAIL 62 · N/A 74 · UNVERIFIED 15.** No screen passes all nine once `N/A`/`UNVERIFIED` are set aside, and only **W Home and W Accounting** are fully clean (no `FAIL`, nothing `UNVERIFIED`). The worst are **W Invoice create** (6 fails), **W Returns** (6), **W Devices** (5), **P Return** (5), then **W Products list**, **W Product create/edit**, **W Invoice details** and **W Customers** (4 each).
+**Totals** (computed by a script over the table: 27 screens × 9 checks = 243 cells): **PASS 92 · FAIL 62 · N/A 74 · UNVERIFIED 15.** Only **W Home and W Accounting** are clean: every applicable check passes and nothing is left `UNVERIFIED`. **Three** more carry no `FAIL` but do carry an `UNVERIFIED` row (W Role selection, P More, P Accounting), so they are not claimed as passing. The worst are **W Invoice create** (6 fails), **W Returns** (6), **W Devices** (5), **P Return** (5), then **W Products list**, **W Product create/edit**, **W Invoice details** and **W Customers** (4 each).
 
 **Three cross-cutting failures** that explain most red cells (each is a question in `docs/questions/`, not a decision of mine):
 
