@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class MainPage : ContentPage
@@ -143,8 +145,10 @@ public partial class MainPage : ContentPage
 #endif
             _lastError = StorePageDiagnostics.RecordPageError(nameof(MainPage), exception, ResolveStoreSettings());
             QueueItems.Children.Clear();
-            EmptyTitleLabel.Text = "ارتباط با هاب برقرار نشد";
-            EmptySubtitleLabel.Text = "اتصال به هاب کندو یا اینترنت را بررسی کنید و دوباره تلاش کنید.";
+            // M-025 item 4: one shared sentence across the app; the technical detail is in the
+            // copied report.
+            EmptyTitleLabel.Text = HubServiceMessages.UnavailableTitle;
+            EmptySubtitleLabel.Text = HubServiceMessages.UnavailableSubtitle;
             RetryButton.IsVisible = true;
             CreateFirstInvoiceButton.IsVisible = false;
             EmptyState.IsVisible = true;

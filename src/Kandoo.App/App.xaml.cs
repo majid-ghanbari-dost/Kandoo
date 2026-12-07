@@ -1,3 +1,4 @@
+using Kandoo.App.Logic;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Internals;
 
@@ -11,6 +12,15 @@ public partial class App : Application
     public App()
     {
         UserAppTheme = KandooTheme.ResolveStartup();
+
+        // M-025 item 2: the Hub now starts WITH the app. Before this call existed only the
+        // First-Run Setup wizard and --self-check started a Hub, so after a close/reopen (or a
+        // reboot) every screen talked to a saved URL whose process was long gone: the owner saw
+        // "actively refused it (localhost:49545)". EnsureStarted() is bounded and never throws;
+        // when it fails the pages show the shared "سرویس کندو در دسترس نیست" card and the
+        // watchdog keeps retrying, instead of the app dying on startup.
+        HubRuntime.EnsureStarted();
+        HubRuntime.StartWatchdog();
 
         InitializeComponent();
         IUserProfileStore profiles = new PreferencesUserProfileStore();
@@ -85,6 +95,11 @@ public partial class App : Application
         // the taskbar button label and the floating preview all show one consistent name.
         // Persian stays untouched inside the pages (ContentPage titles / navigation bar).
         window.Title = "Kandoo";
+
+        // M-025 item 2: stop the Hub this app started when the window closes, so a closed app
+        // leaves no orphaned Kandoo.Hub.exe holding the fixed port. The next launch starts it
+        // again (and adopts a survivor if this event never fired, e.g. the process was killed).
+        window.Destroying += static (_, _) => HubRuntime.Stop();
 
         // DEF-01 (round 8): caption buttons are the OS-standard, always-visible ones.
         // The Windows-only lifecycle hook in MauiProgram/Platforms/Windows/WindowChrome.cs

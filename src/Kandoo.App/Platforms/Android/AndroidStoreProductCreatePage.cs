@@ -15,6 +15,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
     private readonly Entry _priceEntry;
     private readonly Entry _purchasePriceEntry;
     private readonly Entry _stockEntry;
+    private readonly Entry _tagEntry;
     private readonly Picker _groupPicker;
     private readonly Picker _subGroupPicker;
     private readonly Label _statusLabel;
@@ -41,6 +42,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         _priceEntry = CreateEntry("۰", Keyboard.Numeric);
         _purchasePriceEntry = CreateEntry("اختیاری", Keyboard.Numeric);
         _stockEntry = CreateEntry("۰", Keyboard.Numeric);
+        _tagEntry = CreateEntry("خودکار", Keyboard.Numeric);
         _groupPicker = CreatePicker("انتخاب گروه");
         _subGroupPicker = CreatePicker("انتخاب زیرگروه");
         _groupPicker.Items.Add("بدون گروه");
@@ -75,15 +77,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             CreateField("قیمت خرید", _purchasePriceEntry));
         var stockAndTag = CreateTwoColumnRow(
             CreateField("تعداد در انبار", _stockEntry),
-            CreateField("تگ رقمی", new Label
-            {
-                Text = "خودکار",
-                FontFamily = "Vazirmatn",
-                FontSize = 16,
-                TextColor = StoreSidebarHelper.Ink,
-                VerticalTextAlignment = TextAlignment.Center,
-                HeightRequest = 48
-            }));
+            CreateField("تگ رقمی", _tagEntry));
 
         var cardContent = new VerticalStackLayout
         {
@@ -166,7 +160,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                 _priceEntry.Text,
                 _stockEntry.Text,
                 _purchasePriceEntry.Text,
-                tagText: null,
+                _tagEntry.Text,
                 out var unitPrice,
                 out var stockMillis,
                 out var purchasePrice,
@@ -213,20 +207,36 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             }
 
             var source = new HubProductEditorDataSource(_httpClient, _settings!);
-            await source.CreateProductDetailedAsync(request);
+            var outcome = await AndroidStoreProductCreateFlow.SubmitAsync(
+                request,
+                submittedRequest => source.CreateProductDetailedAsync(submittedRequest),
+                warning => DisplayAlert(
+                    "هشدار کالای مشابه",
+                    $"{warning.Message}\nآیا این کالا مجزا است و می‌خواهید با وجود تشابه ثبت شود؟",
+                    "بله، ثبت شود",
+                    "انصراف"));
+            if (outcome.DeclinedWarning is not null)
+            {
+                _statusLabel.Text = outcome.DeclinedWarning.Message;
+                return;
+            }
+
+            if (outcome.Created is null)
+            {
+                _statusLabel.Text = "پاسخی از Hub دریافت نشد؛ ثبت کالا تأیید نشده است.";
+                return;
+            }
+
             _statusLabel.Text = "کالا ثبت شد.";
             await Navigation.PopAsync();
         }
+        catch (AndroidStoreProductCreateRetryException retry)
+        {
+            await QueueAndReturnAsync(retry.RequestToQueue);
+        }
         catch (Exception exception) when (IsExpected(exception))
         {
-            if (IsRetryableNetworkFailure(exception))
-            {
-                await QueueAndReturnAsync(request);
-            }
-            else
-            {
-                _statusLabel.Text = $"ثبت کالا ناموفق بود: {exception.Message}";
-            }
+            _statusLabel.Text = $"ثبت کالا ناموفق بود: {exception.Message}";
         }
         catch (Exception exception)
         {
@@ -367,13 +377,6 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null && !string.IsNullOrWhiteSpace(settings.BaseUrl) &&
         settings.StoreId != Guid.Empty && !string.IsNullOrWhiteSpace(settings.SessionToken);
-
-    private static bool IsRetryableNetworkFailure(Exception exception) =>
-        (exception is HttpRequestException or TaskCanceledException) ||
-        (exception is InvalidOperationException &&
-         (exception.Message.Contains("HTTP 5", StringComparison.Ordinal) ||
-          exception.Message.Contains("HTTP 408", StringComparison.Ordinal) ||
-          exception.Message.Contains("HTTP 429", StringComparison.Ordinal)));
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or
         FormatException or HttpRequestException or InvalidOperationException or JsonException or

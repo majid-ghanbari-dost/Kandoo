@@ -127,7 +127,7 @@ public sealed class C92PhoneChromeBoardTextTests
     // (HubPairingDataSource.PairAsync), not the desktop Settings/Devices admin pages.
     [InlineData("docs/design/Phone-Pair.dc.html",
         new[] { "src/Kandoo.App/MainPage.xaml", "src/Kandoo.App/MainPage.xaml.cs" },
-        new[] { "کد جفت‌سازی", "اتصال" })]
+        new[] { "اتصال به فروشگاه", "کد جفت‌سازی را از صفحه‌ی «دستگاه‌ها» در ویندوز مرکزی فروشگاه بخوانید و اینجا بنویسید.", "سطح دسترسی شما را مدیر فروشگاه هنگام صدور کد تعیین کرده است.", "کد جفت‌سازی", "اتصال" })]
     public void C92_Remaining_Phone_Board_Texts_Are_Verbatim_In_Screens(string board, string[] files, string[] required)
     {
         var boardText = Normalize(File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(board)));

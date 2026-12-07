@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public partial class ReviewQueuePage : ContentPage
@@ -480,9 +482,9 @@ public partial class ReviewQueuePage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyStatusLabel.Text = "گزارش کپی شد.";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyStatusLabel.Text = FormattableString.Invariant($"کپی ناموفق: {exception.Message}");
+            CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

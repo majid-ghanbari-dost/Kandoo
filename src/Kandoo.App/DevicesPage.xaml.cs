@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 public sealed partial class DevicesPage : ContentPage
@@ -85,7 +87,7 @@ public sealed partial class DevicesPage : ContentPage
             DeviceItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = isOffline ? "ارتباط با هاب قطع است." : $"خطا در دریافت دستگاه‌ها: {exception.Message}";
+            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : $"خطا در دریافت دستگاه‌ها: {exception.Message}";
             UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
         }
         finally
@@ -200,7 +202,7 @@ public sealed partial class DevicesPage : ContentPage
         CopyReportButton.IsVisible = hasError;
         CopyReportButton.Text = "کپی گزارش خطا";
         EmptyTitleLabel.Text = hasError
-            ? (isHubOffline ? "ارتباط با هاب قطع است" : "خطای غیرمنتظره")
+            ? (isHubOffline ? HubServiceMessages.UnavailableTitle : HubServiceMessages.UnexpectedTitle)
             : "هنوز دستگاه متصلی دریافت نشده است";
         // PO defect round (empty state unreadable in one theme): the title color is owned by
         // the XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyTitleLabel — same fix
@@ -210,11 +212,12 @@ public sealed partial class DevicesPage : ContentPage
         // stroke plus the Review/DarkReview EmptyErrorLabel.
         EmptySubtitleLabel.Text = hasError
             ? (isHubOffline
-                ? "ارتباط با هاب فروشگاه قطع است. پس از بررسی سرویس هاب، «تلاش دوباره» را بزنید."
-                : "دریافت فهرست دستگاه‌های متصل با خطا مواجه شد.")
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle)
             : "با صدور کد جفت‌سازی در بالا، گوشی فروشنده یا اپراتور را متصل کنید.";
-        EmptyErrorLabel.Text = errorMessage ?? string.Empty;
-        EmptyErrorLabel.IsVisible = hasError;
+        // M-025 item 4: no exception text (and no port number) on screen.
+        EmptyErrorLabel.Text = string.Empty;
+        EmptyErrorLabel.IsVisible = false;
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)
@@ -229,9 +232,9 @@ public sealed partial class DevicesPage : ContentPage
             await Clipboard.Default.SetTextAsync(_lastError);
             CopyReportButton.Text = "گزارش کپی شد";
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            CopyReportButton.Text = $"کپی ناموفق: {exception.Message}";
+            CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
