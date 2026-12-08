@@ -59,3 +59,24 @@ state below IS the current main state):
 
 ## Rules in force
 `docs/OPERATING-RULES-v2.md`, `docs/messages/M-013.md`, `docs/messages/M-014.md` on `main` of `Kandoo`. Key standing rules: **PM-30** (decide technical/process yourself; one line per decision in `docs/decisions-made.md`; consult the PM only for board/spec/vision conflicts or anything costing money) · **PM-31** (merge your OWN green PRs into `main`; merge `origin/main` into your branch first; never force-push; fix a red `main` first) · **PM-32** (ONE owner per path; touching another owner's path = PR against that owner's branch) · **PM-33** (status in the PR description: task, head SHA, run URL, one-line result — no per-task Persian report files) · **PM-36** (never idle; blocked = switch, not stop) · honesty labeling (every synthetic fixture/sample clearly marked, never presented as a real scan).
+
+## Dispatch round 4 — M-032 §2 parity rows (2026-12-08 → merged same day)
+- Row 5 Logo evidence (M-028 §1 parity) → PR #136 (merged). Header brand mark on every
+  customer screen incl. the detail header (later PO order wins over the old board-fidelity
+  call; documented in the XAML comment). Pixel evidence per frame: `logo_mark`/`logo_evidence`
+  manifest fields + `CUST_LOGO_EVIDENCE`/`CUST_LOGO_MARK_MISSING` job-log lines (capture step
+  is continue-on-error by workflow design; the SOURCE contract fails the build via
+  `M028CustomerLogoEvidenceTests`). Brand matcher = #FE8002± family from
+  `assets/brand/kandoo-logo-128.png` (excludes the CS.Honey token family).
+- Row 6 Contrast gate (M-026 §2 / M-030 §1–§2 parity) → PR #137 (merged).
+  `CustomerTokenContrastGateTests` = failing-build full-matrix gate (22 CS palette pairs +
+  OTP literal/ladder pairs + nav-tab pairs, drift-pinned); matrix min 5.58:1 today —
+  preventive. Fixed the one rendered gap: disabled nav tab dim moved to the icon only
+  (M-030 §2 label rule).
+- Row 8 Hub-connection wording (M-025 §4 parity) → PR #138 (merged). Ruled Persian sentence +
+  retry + «کپی گزارش خطا» on all customer connection states; technical detail only in
+  `CustomerErrorReport.Build(...)` (clipboard); labels verbatim from `HubServiceMessages`;
+  `CustomerConnectionWordingTests` guards (no Latin/digits/«هاب»/ports/tokens on screen).
+- R-028 row 3 (Products customer cell): **n/a** — the customer app has no products surface
+  (M-028 §2 "wherever it has the same screen").
+- Decisions 115–117. Q-M028-PHONE parked items untouched (Hub endpoints still missing).
