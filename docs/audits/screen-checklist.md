@@ -414,6 +414,12 @@ screen shows.
 - Parked items from `docs/questions/Q-M028-PHONE.md` (soft delete, full-identity duplicate
   key) stay parked on the C-PLAT Hub endpoints and are NOT part of these rows.
 
+- **Logo pixel evidence 2026-12-08 (M-028 §1 parity):** every captured frame now carries a
+  `logo_mark` record (UIA region + brand-pixel count) in `customer-screens-<theme>-manifest.json`,
+  and the detail screen gained the header mark its board header omits (M-032 §2 parity, the
+  later order wins). Evidence names: `logo_mark` / `logo_evidence` manifest fields,
+  `CUST_LOGO_EVIDENCE` job-log lines, `M028CustomerLogoEvidenceTests`.
+
 - **Fidelity pass 2026-12-07 (this change):** every board CSS value was re-compared with
   the app values (`docs/audits/customer-ui-fidelity.md` — evidence table). Eight
   element-local deltas were found and fixed (Empty-state card radius 12, detail cards

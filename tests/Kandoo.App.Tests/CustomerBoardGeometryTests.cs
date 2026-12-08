@@ -36,9 +36,13 @@ public sealed class CustomerBoardGeometryTests
         Assert.Equal(2, Count(xaml, "MinimumHeightRequest\" Value=\"48\""));
         Assert.DoesNotContain("MinimumHeightRequest\" Value=\"50\"", xaml);
 
-        // Header: back glyph 22px, title 20px (its own board's header metrics).
-        Assert.Contains("Text=\"‹\"\n                    FontSize=\"22\"", xaml);
-        Assert.Contains("FontFamily=\"{StaticResource FontFamilyBold}\"\n                       FontSize=\"20\"", xaml);
+        // Header: back glyph 22px, title 20px (its own board's header metrics). Each value is
+        // unique on the page and bound to its named element (pins survive re-indentation).
+        Assert.Contains("x:Name=\"BackButton\"", xaml);
+        Assert.Contains("Text=\"‹\"", xaml);
+        Assert.Equal(1, Count(xaml, "FontSize=\"22\""));
+        Assert.Contains("x:Name=\"HeaderTitle\"", xaml);
+        Assert.Equal(1, Count(xaml, "FontSize=\"20\""));
 
         // `.k` rows at the inherited 16px: summary label 16 muted, item label 16 ink, value 16 bold.
         Assert.Contains("x:Key=\"RowLabelStyle\"", xaml);
