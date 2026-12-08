@@ -58,3 +58,24 @@ than kept.
   pipeline pushed; PM-31 forbids rewriting history). I restored the folder **forward**, in the merge
   resolution, so the branch state is correct without touching published history.
 - I did not touch `src/`, did not weaken the visual gate, and did not skip step 17.
+
+## Confirmed fixed in two places, and verified by a real CI run
+
+The first fix (`pack_build.py` not pruning on an empty pack) was **exercised by the next run** on
+head `9056283`: that run's evidence commit was **4 additions, 0 deletions** — `9a84e8b` survived,
+where the run before it had deleted 67 screenshots. That is the regression test passing in
+production, not just locally.
+
+But it exposed a second half: the pack was still **committed**, so the PR carried an empty
+`screens=0/FAIL` folder beside main's real one. An empty pack is a failed capture, not evidence —
+the gate already reports it and the step is already red, and the raw frames still travel as a
+workflow artifact. The commit step now exits `AUDIT_NOTHING_TO_COMMIT` when `screens.json` is empty.
+Guard verified locally on three paths: empty → skip, non-empty → commit, missing file → skip
+(fails safe). The `9056283` shell was removed, so the branch carries one folder again.
+
+**Both changes are in `tools/ci/audit/pack_build.py`, `tools/ci/audit/test_pack_build.py` and
+`ci.yml` — all C-PLAT paths.** I made them because M-033 §2 explicitly instructs me to keep main's
+evidence-script behaviour and guarantees one folder, and because the alternative was knowingly
+leaving a destructive step in a PR I own. If C-PLAT prefers rule (2) from above (prune only
+own-writes) or wants these steps written differently, these are two small, isolated commits that can
+be reverted or replaced without touching anything else in #129.
