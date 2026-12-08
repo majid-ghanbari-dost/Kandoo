@@ -1887,6 +1887,14 @@ jobs:
           sha7="${GITHUB_SHA:0:7}"
           evidence="docs/evidence/$sha7"
           if [ ! -d "$evidence" ]; then echo "AUDIT_NOTHING_TO_COMMIT no pack at $evidence"; exit 0; fi
+          # An EMPTY pack is a failed capture, not evidence: committing it would put a
+          # screens=0/FAIL folder in the PR next to the real one it could not replace
+          # (Q-AUDIT-PRUNE-DESTROYS-EVIDENCE). The failure is already reported by the gate and
+          # the step red; the raw frames still travel as a workflow artifact.
+          if [ "$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['screens']))" "$evidence/screens.json" 2>/dev/null || echo 0)" = "0" ]; then
+            echo "AUDIT_NOTHING_TO_COMMIT empty pack (screens=0); existing evidence left untouched"
+            exit 0
+          fi
           git config user.name 'Kandoo C-DESIGN'
           git config user.email 'c-design@kandoo.local'
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
