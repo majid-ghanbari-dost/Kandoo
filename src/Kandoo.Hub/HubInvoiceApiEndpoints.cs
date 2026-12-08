@@ -459,20 +459,3 @@ public static partial class HubApiFirstEndpoints
             }));
     }
 }
-
-public static class HubInvoiceCurrency
-{
-    public const string Code = "IRR";
-    public const string Unit = "Iranian Rial";
-    public const string ProductSource = "src/Kandoo.Core/ProductCatalog.cs:Product.UnitPriceRials";
-    public const string InvoiceSource = "src/Kandoo.Core/Invoice.cs:InvoiceItem.UnitPriceRials/LineTotalRials";
-
-    public static readonly object Body = new
-    {
-        code = Code,
-        unit = Unit,
-        integer_amounts = true,
-        product_source = ProductSource,
-        invoice_source = InvoiceSource
-    };
-}
