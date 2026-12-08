@@ -133,3 +133,89 @@ wizard.** Two independent reviews of two different symptoms are pointing at the 
 the #125 lane and its three fixes are runtime-correctness, while mine is the setup-path proof
 mismatch — but a lane fixing one should read the other, and I have noted the cross-reference in both
 directions is worth having if the PM wants a single supervisor work item.
+
+---
+
+# UPDATE 2026-11-28 — #128 IS merged, the Hub still fails, and the real blocker is now diagnosability
+
+Everything above was written before `#128` landed. Correcting it with what the merge actually changed.
+
+## What #128 fixed, and what it did not
+
+`972b129` is on `main`. Its fix **is** present and wired:
+`HubSupervisor.EnsureStartedWithCurrentProof` (`HubSupervisor.cs:150`) now calls
+`EnsureStartedCore(..., evictListeningHub: true)`, and `SetupWizardPage.xaml.cs:438` uses it. So the
+"adopt a Hub we cannot prove we own" path is gone from the setup flow — **my earlier root-cause
+claim is resolved and no longer applies.**
+
+The audit pack **still** fails identically on the merged head (`4b8eede`, run **48018696626**): eight
+jobs green, `Windows app and screenshots` red at step 17, `Screen audit pack and visual gate` red
+because no frames arrive. Annotations: `AUDIT_SETUP_NO_FINISH step3=False` in both themes, with the
+wizard's own text «خطا در راه‌اندازی خودکار: سرویس کندو در زمان راه‌اندازی در دسترس نشد».
+
+## What the evidence now says instead
+
+The app's diagnostics in `main`'s own committed pack (`docs/evidence/9a84e8b/diagnostics/`, produced
+by the C-DESIGN lane) are decisive:
+
+- `hub-20261207.log` contains **15** `HOST_STARTED` lines at ~25–31 s intervals — the Hub *does*
+  start, repeatedly, and dies each time;
+- `kandoo-2026-12-07.log` has **no** Hub/supervisor lines at all;
+- `last-crash-detail.txt` is an **unobserved** `AggregateException` from `System.Net.Http` /
+  `SocketException (10054)` "existing connection was forcibly closed" — a health probe hitting a
+  socket the Hub had already dropped.
+
+So the loop is: the supervisor starts the Hub, probes `/health`, the probe gets a forcibly-closed
+connection, the Hub exits or is declared unhealthy, and it retries — 15 times — until the 30 s setup
+budget expires and the wizard throws. **`main`'s own evidence pack from the same script family
+contains `SetupStep3-*` and 14 `Page-*` store screens**, i.e. that path *does* complete there, which
+means this is specific to how the audit job stages and launches the Hub — not a universal defect.
+
+## The blocking issue is that nobody can see the reason
+
+`HubSupervisor` records the precise cause in `_lastError` at three distinct points
+(`HubSupervisor.cs:349` "Hub exited with code {code} before answering /health", `:380` "did not
+answer /health within {n} s", `:206` "No candidate Hub port is free", plus `:278/:301/:330` for a
+missing executable, unusable data folder and process-start failure).
+
+`SetupWizardPage.xaml.cs:438-442` then **throws a generic string and discards it**:
+
+```csharp
+_hubBaseUrl = supervisor.EnsureStartedWithCurrentProof(waitTimeout: TimeSpan.FromSeconds(30));
+if (_hubBaseUrl is null)
+{
+    throw new InvalidOperationException(
+        "سرویس کندو در زمان راه‌اندازی در دسترس نشد. دوباره تلاش کنید.");
+}
+```
+
+That single omission is why three separate rounds of this lane (and C-DESIGN before it) could only
+report "step 3 did not appear". The capture job also collects no Hub log, so even a good message
+would not reach the annotation.
+
+## Questions for the PM/owner — this is where I stop, not a fix I take
+
+Both halves sit on paths I do not own (R-026 §4: `src/Kandoo.App` = C-WIN-A, `scripts/` = C-PLAT),
+and the *diagnosis* needs a decision I must not make privately:
+
+1. **C-WIN-A, small:** surface `supervisor.LastError` in the thrown message (or write it to
+   `AppCrashReports`). One line, and the next run names the cause instead of the symptom. Is that
+   acceptable as a standalone change, given it puts a technical string where a storekeeper-facing
+   wizard shows text? My recommendation is: log it, do **not** show it — `LastError` belongs in the
+   diagnostics artifact, not in «خطا در راه‌اندازی خودکار».
+2. **C-PLAT:** the audit job should collect `%LOCALAPPDATA%\Kandoo\diagnostics\hub-*.log` and
+   `last-crash-detail.txt` into `artifacts/audit-raw` so the reason travels with the failing run.
+   Right now the annotation is the only channel and it carries the generic string.
+3. **PM, the actual decision:** #129 cannot be green while step 17 cannot photograph setup. Either
+   (a) #129 merges with the gate honestly red on step 17 and the setup section recorded as empty
+   (the gate already refuses to report a pass — see the `empty-pack` finding), or (b) #129 waits for
+   the two diagnosability items above and then for a real fix. M-033 §2 says "wait for a green CI of
+   that exact head", so literally read I cannot satisfy it, and I will not fake it by weakening the
+   gate or skipping the step.
+
+## What I did not do
+
+I did not weaken or skip step 17, did not add `[skip ci]`, did not touch `src/Kandoo.App` or
+`scripts/`, and did not re-run the pack hoping for a different result — the failure is deterministic
+across `4d27942`, `7251f75` and `4b8eede`.
+
