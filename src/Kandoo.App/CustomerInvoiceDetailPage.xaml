@@ -216,8 +216,11 @@
                 <Label Text="فاکتورها" Style="{StaticResource NavLabelActiveStyle}" />
             </VerticalStackLayout>
 
-            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
+            <!-- M-030 §2: the tab LABEL renders at the secondary colour at full opacity
+                 (≥ 4.5:1 both themes); only the icon carries the disabled dim. -->
+            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
+                      Opacity="0.6"
                       Stroke="{DynamicResource CS.NavIcon}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
