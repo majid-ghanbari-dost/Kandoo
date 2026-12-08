@@ -79,3 +79,20 @@ evidence-script behaviour and guarantees one folder, and because the alternative
 leaving a destructive step in a PR I own. If C-PLAT prefers rule (2) from above (prune only
 own-writes) or wants these steps written differently, these are two small, isolated commits that can
 be reverted or replaced without touching anything else in #129.
+
+## End-to-end confirmation on head `4c45a27` (run 48027765266)
+
+The final run of this branch failed — as expected, on step 17 and therefore the visual gate — and its
+`screen-audit` job shows both fixes holding:
+
+| step | result |
+|---|---|
+| Self-test the audit (synthetic broken frames must fail) | **success** (my 3 new assertions included) |
+| Build the pack (… prune old evidence) | **success** — `PACK_PRUNE_SKIPPED`, no folder deleted |
+| Visual gate | **failure** (`empty-pack` — correct, there were no frames to pass) |
+| Upload the audit report and the pack | **success** (the failure is still reviewable) |
+| Commit the audit pack to the branch | **success** — and it committed **nothing** |
+
+Result on the branch: **`git log 4c45a27..origin` is empty** and `docs/evidence/` holds exactly
+**`9a84e8b`**, main's 67 screenshots, untouched. Before these two fixes the same failure deleted all
+67 and pushed a 4-file shell. That is the whole point: **a failing capture now costs nothing.**
