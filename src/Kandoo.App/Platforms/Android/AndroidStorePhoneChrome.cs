@@ -135,7 +135,7 @@ internal static class AndroidStorePhoneChrome
     {
         host.Title = title;
         host.FlowDirection = FlowDirection.RightToLeft;
-        host.BackgroundColor = StoreSidebarHelper.Cream;
+        host.BackgroundColor = StoreSidebarHelper.PageSurface;
 
         var header = new Grid
         {
@@ -174,8 +174,24 @@ internal static class AndroidStorePhoneChrome
             TextColor = StoreSidebarHelper.Cream,
             VerticalTextAlignment = TextAlignment.Center
         };
+        // M-028 §1 (PO ruling): the golden-hexagon mark rides in the phone app header too —
+        // the Phone-Review-v2 board measures it at 34 x 34. RTL flow renders the second child
+        // to the LEFT of the title, mirroring the sidebar's [logo][کندو] order. The theme toggle
+        // keeps its PO-ordered fixed spot at the far end (column 2).
+        var titleRow = new HorizontalStackLayout
+        {
+            Spacing = 10,
+            VerticalOptions = LayoutOptions.Center
+        };
+        titleRow.Add(titleLabel);
+        // The mark comes from the one shared factory (merged via #130); 34 px is the
+        // Phone-Review-v2 board measure.
+        var brandMark = CreateBrandLogo(34);
+        brandMark.WidthRequest = 34;
+        SemanticProperties.SetDescription(brandMark, "لوگوی کندو");
+        titleRow.Add(brandMark);
         header.Add(backButton, 0, 0);
-        header.Add(titleLabel, 1, 0);
+        header.Add(titleRow, 1, 0);
         // PO 2026-12-01 Stage-2 §4: fixed-position theme toggle at the far end of every page.
         header.Add(BuildHeaderThemeToggle(), 2, 0);
 

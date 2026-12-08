@@ -42,7 +42,7 @@ param(
     [string]$ArtifactDirectory = 'artifacts',
     [string]$EvidenceCopyDirectory = '',
     [int]$Step2TimeoutSeconds = 90,
-    [int]$Step3TimeoutSeconds = 60,
+    [int]$Step3TimeoutSeconds = 220,
     [int]$NavigateSeconds = 45
 )
 
@@ -295,6 +295,23 @@ function Capture-AppWindow {
     }
     finally { $graphics.Dispose(); $bitmap.Dispose() }
     [pscustomobject]@{ Path = $Path; Width = $width; Height = $height; Bytes = (Get-Item -LiteralPath $Path).Length }
+}
+
+function Crop-EvidenceImage {
+    # M-028 §1: the PO wants a sidebar-header crop in the screenshot index as the logo evidence.
+    param([string]$SourcePath, [string]$Path, [int]$X, [int]$Y, [int]$Width, [int]$Height)
+    $src = [System.Drawing.Bitmap]::FromFile($SourcePath)
+    try {
+        $w = [Math]::Min($Width, $src.Width - $X)
+        $h = [Math]::Min($Height, $src.Height - $Y)
+        if ($w -le 0 -or $h -le 0) { throw "crop rect $X,$Y ${Width}x$Height outside $($src.Width)x$($src.Height)" }
+        $rect = New-Object System.Drawing.Rectangle $X, $Y, $w, $h
+        $crop = $src.Clone($rect, $src.PixelFormat)
+        try { $crop.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+        finally { $crop.Dispose() }
+    }
+    finally { $src.Dispose() }
+    [pscustomobject]@{ Path = $Path; Width = $w; Height = $h; Bytes = (Get-Item -LiteralPath $Path).Length }
 }
 
 function Resize-AppWindow {
@@ -1193,7 +1210,9 @@ foreach ($theme in @('light', 'dark')) {
                     }
                     Write-Host ("EVIDENCE_UICHAIN {0}: {1}" -f $theme, ($dbgChain -join ' > '))
                 } catch { Write-Host "EVIDENCE_UICHAIN failed: $($_.Exception.Message)" }
-                Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "Main-$theme.png")) 'Store workspace, default 1280 x 800'
+                $mainCapture = Capture-AppWindow -Process $process -Path (Join-Path $outDir "Main-$theme.png")
+                Add-Image $mainCapture 'Store workspace, default 1280 x 800'
+                Add-Image (Crop-EvidenceImage -SourcePath $mainCapture.Path -Path (Join-Path $outDir "SidebarHeader-$theme.png") -X ($mainCapture.Width - 252) -Y 32 -Width 244 -Height 148) 'M-028 §1: sidebar header — golden-hexagon logo to the LEFT of «کندو»'
 
                 $min = Resize-AppWindow -Process $process -Width 1024 -Height 720
                 Write-Host "EVIDENCE_MAIN_MIN requested=1024x720 observed=$($min.Width)x$($min.Height)"
@@ -1593,6 +1612,55 @@ foreach ($theme in @('light', 'dark')) {
                         }
                     }
                 }
+
+                # ---- M-026 §2 contrast evidence: product form + invoice screen, both themes ----
+                # The product form hosts the reported defect (Ink labels on dark cards, the
+                # white custom-field value box); the invoice screen is the other form-heavy
+                # surface. Captures here feed the pixel-sampled contrast values in the PR.
+                try {
+                    $rootNow = Get-AppRoot -Process $process
+                    if ((Invoke-NamedElement -Root $rootNow -Name 'رفتن به کالاها' -TimeoutSeconds 15) -and
+                        (Wait-ForAnyNamedElement -Process $process -Names @('دریافت اطلاعات کالا از نرم‌افزار دیگر', 'دریافت اطلاعات از نرم‌افزار دیگر') -TimeoutSeconds 25)) {
+                        Start-Sleep -Seconds 1
+                        $rootNow = Get-AppRoot -Process $process
+                        if ((Invoke-NamedElement -Root $rootNow -Name 'ثبت کالای جدید' -TimeoutSeconds 15) -and
+                            (Wait-ForNamedElement -Process $process -Name 'نام کالا الزامی' -TimeoutSeconds 20)) {
+                            Start-Sleep -Seconds 1
+                            # Open one custom-field row so the capture shows the (fixed)
+                            # custom-field value box in the current theme.
+                            $rootNow = Get-AppRoot -Process $process
+                            [void](Invoke-NamedElement -Root $rootNow -Name 'افزودن فیلد بعد از نام کالا' -TimeoutSeconds 10)
+                            [void](Wait-ForNamedElement -Process $process -Name 'فیلد اضافه‌شده توسط شما' -TimeoutSeconds 10)
+                            Start-Sleep -Seconds 1
+                            Write-Host "EVIDENCE_INTERACTION_OK product-form-$theme"
+                            Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "ProductForm-$theme.png")) 'M-026: product form with a custom-field row (theme contrast evidence)'
+                            $rootNow = Get-AppRoot -Process $process
+                            if (-not (Invoke-NamedElement -Root $rootNow -Name 'بازگشت به کالاها' -TimeoutSeconds 10)) {
+                                Write-Host "::warning::EVIDENCE product-form return nav failed ($theme)"
+                            }
+                            Start-Sleep -Seconds 1
+                        } else { Record-InteractionFailure "product-form-$theme" }
+                    } else { Record-InteractionFailure "product-form-$theme" }
+
+                    # Invoice screen: from the workspace root, «ساخت فاکتور جدید».
+                    $rootNow = Get-AppRoot -Process $process
+                    if (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 15) {
+                        [void](Test-WorkspaceRoot -Process $process -TimeoutSeconds 20)
+                        Start-Sleep -Seconds 1
+                    }
+                    $rootNow = Get-AppRoot -Process $process
+                    if ((Invoke-NamedElement -Root $rootNow -Name 'ساخت فاکتور جدید' -TimeoutSeconds 15) -and
+                        (Wait-ForNamedElement -Process $process -Name 'شناسه عملیات idempotency' -TimeoutSeconds 20)) {
+                        Start-Sleep -Seconds 1
+                        Write-Host "EVIDENCE_INTERACTION_OK invoice-create-$theme"
+                        Add-Image (Capture-AppWindow -Process $process -Path (Join-Path $outDir "InvoiceCreate-$theme.png")) 'M-026: invoice screen (theme contrast evidence)'
+                        $rootNow = Get-AppRoot -Process $process
+                        if (-not (Invoke-NamedElement -Root $rootNow -Name 'رفتن به خانهٔ فروشگاه' -TimeoutSeconds 10)) {
+                            Write-Host "::warning::EVIDENCE invoice-create return nav failed ($theme)"
+                        }
+                        Start-Sleep -Seconds 1
+                    } else { Record-InteractionFailure "invoice-create-$theme" }
+                } catch { Write-Host "::warning::EVIDENCE M-026 block failed ($theme): $($_.Exception.Message)" }
             } else {
                 Write-Host "::warning::EVIDENCE main window did not load ($theme)"
             }

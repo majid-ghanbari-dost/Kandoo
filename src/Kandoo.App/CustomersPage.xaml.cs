@@ -207,7 +207,7 @@ public partial class CustomersPage : ContentPage
             Text = row.Name,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -216,7 +216,7 @@ public partial class CustomersPage : ContentPage
             Text = row.Phone,
             FontFamily = "Vazirmatn",
             FontSize = 14,
-            TextColor = StoreSidebarHelper.MutedInk,
+            TextColor = StoreSidebarHelper.SecondaryText,
             VerticalOptions = LayoutOptions.Center
         }, 1, 0);
 
@@ -225,7 +225,7 @@ public partial class CustomersPage : ContentPage
             Text = row.TotalDisplay,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 14,
-            TextColor = StoreSidebarHelper.Green,
+            TextColor = StoreSidebarHelper.StatusGreen,
             VerticalOptions = LayoutOptions.Center
         }, 2, 0);
 
@@ -259,13 +259,13 @@ public partial class CustomersPage : ContentPage
             DetailPhoneLabel.Text = "—";
             DetailTotalLabel.Text = "۰ ریال";
             DetailOutstandingLabel.Text = "۰ ریال";
-            DetailOutstandingLabel.TextColor = StoreSidebarHelper.Ink;
+            DetailOutstandingLabel.TextColor = StoreSidebarHelper.FieldText;
             RecentInvoicesStack.Add(new Label
             {
                 Text = "برای مشاهدهٔ جزئیات و آخرین فاکتورها، یک مشتری را از فهرست انتخاب کنید.",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = StoreSidebarHelper.SecondaryText
             });
             return;
         }
@@ -285,7 +285,7 @@ public partial class CustomersPage : ContentPage
                 Text = "فاکتور ثبت‌شده‌ای برای نمایش وجود ندارد.",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = StoreSidebarHelper.SecondaryText
             });
             return;
         }
@@ -306,14 +306,14 @@ public partial class CustomersPage : ContentPage
                 Text = invoice.InvoiceNumber,
                 FontFamily = "Vazirmatn",
                 FontSize = 14,
-                TextColor = StoreSidebarHelper.Ink
+                TextColor = StoreSidebarHelper.FieldText
             }, 0, 0);
             invRow.Add(new Label
             {
                 Text = invoice.AmountDisplay,
                 FontFamily = "Vazirmatn-Bold",
                 FontSize = 14,
-                TextColor = StoreSidebarHelper.Ink
+                TextColor = StoreSidebarHelper.FieldText
             }, 1, 0);
             RecentInvoicesStack.Add(invRow);
             RecentInvoicesStack.Add(new BoxView

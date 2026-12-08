@@ -88,6 +88,9 @@ public partial class SetupWizardPage : ContentPage
     private static Color ThemedUpcomingCircle => IsDark ? DarkWaxColor : WaxColor;
     private static Color ThemedUpcomingText => IsDark ? DarkMutedColor : MutedColor;
     private static Color ThemedBodyText => IsDark ? DarkTextColor : InkColor;
+    // M-030 §2 (PO ruling): stepper titles — ACTIVE step primary text colour, every OTHER step
+    // (done and upcoming) secondary text colour, both >= 4.5:1 in both themes.
+    private static Color ThemedSecondaryText => IsDark ? DarkMutedDeepColor : MutedDeepLightColor;
     private static Color ThemedRestingStroke => IsDark ? DarkBorderColor : LightBorderStrongColor;
     private static Color ThemedErrorText => IsDark ? DarkReviewColor : ReviewLightColor;
     private static Color ThemedStatusMuted => IsDark ? DarkMutedDeepColor : MutedDeepLightColor;
@@ -129,7 +132,7 @@ public partial class SetupWizardPage : ContentPage
                 numbers[i].Text = "✓";
                 numbers[i].TextColor = CreamColor;
                 numbers[i].FontFamily = "Vazirmatn-Bold";
-                captions[i].TextColor = ThemedBodyText;
+                captions[i].TextColor = ThemedSecondaryText;
                 captions[i].FontFamily = "Vazirmatn-Bold";
             }
             else if (n == step) // active
@@ -149,7 +152,7 @@ public partial class SetupWizardPage : ContentPage
                 numbers[i].Text = PersianDigits[i];
                 numbers[i].TextColor = ThemedUpcomingText;
                 numbers[i].FontFamily = "Vazirmatn";
-                captions[i].TextColor = ThemedUpcomingText;
+                captions[i].TextColor = ThemedSecondaryText;
                 captions[i].FontFamily = "Vazirmatn";
             }
         }
@@ -337,6 +340,15 @@ public partial class SetupWizardPage : ContentPage
         try
         {
             ShowStatus("کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…");
+            // A faulted background setup (a slow first Hub boot that outlasted the wait budget)
+            // must not brick the wizard: restart it, so every «تأیید کد» is a real retry.
+            if (_setupTask?.IsFaulted == true)
+            {
+                SetupActivityIndicator.IsRunning = true;
+                SetupActivityIndicator.IsVisible = true;
+                SetupProgressCaption.IsVisible = true;
+                _setupTask = InitializeInBackgroundAsync(StoreNameEntry.Text?.Trim() ?? string.Empty);
+            }
             await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی هاب شروع نشده است."));
             AdvanceToStep3();
         }
@@ -401,7 +413,9 @@ public partial class SetupWizardPage : ContentPage
 
         // C-95: Generate OwnerBootstrapProof so the First-Run Setup can configure
         // owner bootstrap without editing JSON or using PowerShell.
-        var bootstrapProof = Guid.NewGuid().ToString("D");
+        // Reuse the proof an earlier attempt saved: the running Hub keeps the proof from its own
+        // start environment, so minting a new one per attempt makes every retry fail 403.
+        var bootstrapProof = HubConnectionResolver.LoadBootstrapProof() ?? Guid.NewGuid().ToString("D");
 
         // M-025 item 2: ONE fixed local port (with a short ordered fallback) through the shared
         // supervisor, so setup and every later app launch start the SAME Hub on the SAME address.
@@ -420,7 +434,8 @@ public partial class SetupWizardPage : ContentPage
         var supervisor = new HubSupervisor(
             resolveHubExe: () => hubExe,
             resolveDataRoot: () => dataDirectory);
-        _hubBaseUrl = supervisor.EnsureStarted(waitTimeout: TimeSpan.FromSeconds(30));
+        // The Hub must run with THIS proof; an adopted Hub may carry an older one or none at all.
+        _hubBaseUrl = supervisor.EnsureStartedWithCurrentProof(waitTimeout: TimeSpan.FromSeconds(30));
         if (_hubBaseUrl is null)
         {
             throw new InvalidOperationException(

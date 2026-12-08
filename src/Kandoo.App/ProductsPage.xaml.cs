@@ -198,7 +198,7 @@ public partial class ProductsPage : ContentPage
             Text = row.CodeDisplay,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -212,7 +212,7 @@ public partial class ProductsPage : ContentPage
             Text = row.Name,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink
+            TextColor = StoreSidebarHelper.FieldText
         });
         var subtitle = row.FormatVariantSubtitle(_groupNamesById);
         if (!string.IsNullOrWhiteSpace(subtitle))
@@ -222,7 +222,7 @@ public partial class ProductsPage : ContentPage
                 Text = subtitle,
                 FontFamily = "Vazirmatn",
                 FontSize = 12,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = StoreSidebarHelper.SecondaryText
             });
         }
 
@@ -242,7 +242,7 @@ public partial class ProductsPage : ContentPage
             Text = row.StockDisplay,
             FontFamily = "Vazirmatn",
             FontSize = 15,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 3, 0);
 
@@ -269,8 +269,8 @@ public partial class ProductsPage : ContentPage
             Text = "ویرایش",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
-            BackgroundColor = StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.Ink,
+            BackgroundColor = StoreSidebarHelper.WaxSurface,
+            TextColor = StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),

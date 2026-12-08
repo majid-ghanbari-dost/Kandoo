@@ -35,7 +35,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
         Title = "کالای جدید";
         FlowDirection = FlowDirection.RightToLeft;
-        BackgroundColor = StoreSidebarHelper.Cream;
+        BackgroundColor = StoreSidebarHelper.PageSurface;
 
         _nameEntry = CreateEntry("مثلاً بادکنک", Keyboard.Default);
         _typeEntry = CreateEntry("کرومی", Keyboard.Default);
@@ -61,7 +61,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         {
             FontFamily = "Vazirmatn",
             FontSize = 14,
-            TextColor = StoreSidebarHelper.MutedInk
+            TextColor = StoreSidebarHelper.SecondaryText
         };
         _saveButton = new Button
         {
@@ -102,7 +102,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         };
         var card = new Border
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Stroke = StoreSidebarHelper.DividerCream,
             StrokeThickness = 1,
             Padding = 16,
@@ -128,14 +128,14 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                             Text = "کالای جدید",
                             FontFamily = "Vazirmatn-Bold",
                             FontSize = 24,
-                            TextColor = StoreSidebarHelper.Ink
+                            TextColor = StoreSidebarHelper.FieldText
                         },
                         new Label
                         {
                             Text = "کالا را ریز کنید",
                             FontFamily = "Vazirmatn",
                             FontSize = 13,
-                            TextColor = StoreSidebarHelper.MutedInk
+                            TextColor = StoreSidebarHelper.SecondaryText
                         }
                     }
                 },
@@ -369,8 +369,8 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
     private static Picker CreatePicker(string title) => new()
     {
         Title = title,
-        BackgroundColor = Colors.White,
-        TextColor = StoreSidebarHelper.Ink,
+        BackgroundColor = StoreSidebarHelper.FieldBackground,
+        TextColor = StoreSidebarHelper.FieldText,
         FontFamily = "Vazirmatn",
         FontSize = 16,
         MinimumHeightRequest = 48
@@ -380,9 +380,9 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
     {
         Placeholder = placeholder,
         Keyboard = keyboard,
-        BackgroundColor = Colors.White,
-        TextColor = StoreSidebarHelper.Ink,
-        PlaceholderColor = StoreSidebarHelper.MutedInk,
+        BackgroundColor = StoreSidebarHelper.FieldBackground,
+        TextColor = StoreSidebarHelper.FieldText,
+        PlaceholderColor = StoreSidebarHelper.FieldPlaceholder,
         FontFamily = "Vazirmatn",
         FontSize = 16,
         MinimumHeightRequest = 48
@@ -398,7 +398,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                 Text = title,
                 FontFamily = "Vazirmatn-Bold",
                 FontSize = 14,
-                TextColor = StoreSidebarHelper.MutedInk
+                TextColor = StoreSidebarHelper.SecondaryText
             },
             input
         }

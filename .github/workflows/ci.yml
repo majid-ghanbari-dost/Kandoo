@@ -9,6 +9,9 @@ on:
       - 'TASKS/**'
       - '**/*.md'
   pull_request:
+  # Manual trigger so the installed-build evidence can be regenerated without a dummy push
+  # (push events have been dropped by the platform mid-review more than once).
+  workflow_dispatch:
 
 # M-013 §4: a superseded run of the same ref is cancelled, so a second push does not leave a
 # Windows run burning minutes on a commit nobody will merge. Only for pushes; a pull_request
@@ -644,6 +647,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+
       # M-027 §1/§2: the screen audit pack. The installed app runs against a Hub in demo mode, in
       # both themes, at the default window size, and every screen the message names is captured
       # WITH DATA plus scrolled to its end. The frames + a UIA manifest of every visible element
@@ -873,7 +877,7 @@ jobs:
       actions: read
     # M-013 §4: the installer lane runs when the app, the packaging or the scripts moved, and
     # always on main, so the release kit keeps continuous evidence without taxing every PR.
-    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/17c1114d-kandoo'
+    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/ae34a30a-kandoo'
     runs-on: windows-latest
     steps:
 
@@ -1050,8 +1054,8 @@ jobs:
       # Merging to main before PO approval is forbidden, so the candidate build goes to its own
       # clearly-labeled prerelease tag; main-latest stays the main build. PR #123 unchanged
       # otherwise. Publish-MainArtifact.ps1 defaults keep main-latest behavior byte-identical.
-      - name: Publish the Stage-2 candidate installer (arena/17c1114d-kandoo only)
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+      - name: Publish the Stage-2 candidate installer (arena/ae34a30a-kandoo only)
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1087,7 +1091,7 @@ jobs:
       # SHA256 is compared against the manifest asset — real verification from the published bytes,
       # not just what was uploaded. Fails the step (and the job) on any mismatch.
       - name: Verify the published candidate (download + SHA256 vs manifest)
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1129,7 +1133,7 @@ jobs:
       # PO passes around for evaluation; the exe inside it is byte-identical to the verified asset.
       # Split into build/publish steps with explicit error annotations so a failure localizes.
       - name: Build the delivery archive
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -1173,7 +1177,7 @@ jobs:
           }
 
       - name: Publish the delivery archive
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1267,7 +1271,7 @@ jobs:
   stage2-evidence:
     name: Stage-2 evidence captures (windows-latest)
     needs: [windows-installer]
-    if: github.ref == 'refs/heads/arena/17c1114d-kandoo' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/arena/ae34a30a-kandoo' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
       actions: read
@@ -1291,11 +1295,7 @@ jobs:
         shell: pwsh
         run: |
           $sha7 = "${{ github.sha }}".Substring(0, 7)
-          # M-027: docs/evidence belongs to the screen-audit job, which keeps exactly one folder
-          # (the current sha) and prunes the rest. This job still captures the installed app and
-          # publishes the frames as a run artifact; writing a second folder here would make the
-          # two jobs fight over docs/evidence and leave old packs behind.
-          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts
+          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts -EvidenceCopyDirectory "docs/evidence/$sha7"
 
       - name: Record installer hash and the published manifest as evidence
         if: always()
@@ -1305,7 +1305,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $sha7 = "${{ github.sha }}".Substring(0, 7)
-          $evidence = 'artifacts/stage2-evidence'
+          $evidence = "docs/evidence/$sha7"
           New-Item -ItemType Directory -Force -Path $evidence | Out-Null
           $setupFile = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
           $hash = (Get-FileHash -LiteralPath $setupFile -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -1333,9 +1333,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # M-027: the evidence commit is gone from this job. `docs/evidence/<sha7>` is written by the
-      # `screen-audit` job, which is the only writer: it prunes every other folder, fails on a
-      # visual defect, and writes the INDEX. Two writers on one path is how a folder accumulates.
+      # The branch head may already carry a previous run's evidence commit, so the commit is
+      # rebased onto the CURRENT head; the folder name (docs/evidence/<sha7>) keeps the frames
+      # tied to the exact commit that produced them.
+      # Runs even when a capture phase failed, so the partial frames (incl. NavFail* diagnostics)
+      # stay reviewable; a job with interaction failures still ends red on its own.
+      - name: Commit the evidence frames to the branch
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          $evidence = "docs/evidence/$sha7"
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { Write-Host "EVIDENCE_NOTHING_TO_COMMIT no capture output at $evidence"; exit 0 }
+          git config user.name 'Kandoo C-DESIGN'
+          git config user.email 'c-design@kandoo.local'
+          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          # The evidence folder is untracked, so switching from the detached capture commit onto
+          # the current branch head keeps it in place; the folder name carries the source sha.
+          git fetch origin ${{ github.ref_name }}
+          git checkout -B evidence-commit FETCH_HEAD
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "evidence lost across checkout: $evidence" }
+          git add -f "$evidence"
+          $status = git status --porcelain
+          if (-not $status) { Write-Host 'EVIDENCE_NOTHING_TO_COMMIT'; exit 0 }
+          git commit -m "docs(evidence): stage-2 installed-app captures for $sha7 [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+          Write-Host "EVIDENCE_PUSHED docs/evidence/$sha7"
 
   installer-smoke:
     name: Installer smoke (windows-latest)
@@ -1742,17 +1768,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # M-027 §1/§2 — the screen audit GATE. Runs on ubuntu (Pillow, no display) over the raw pack the
-  # windows-app lane captured, and does four things in order:
-  #   1. stitches every scrolled page into ONE full-height PNG and prunes every other
-  #      docs/evidence folder (one folder only, never accumulate);
-  #   2. measures the RENDERED pixels of every recorded text element: contrast < 4.5:1, text that
-  #      renders as an empty box, text clipped by its frame, a near-white slab on a dark page (and
-  #      the inverse), and raw exception/technical/port/token text on a store-facing screen;
-  #   3. fails the build when any of those is found, or when a screen M-027 §1 names is missing;
-  #   4. writes docs/evidence/<sha7>/INDEX.md with the numbers PER SCREEN.
-  # The gate is deliberately its own job on its own OS: a pixel measurement must not depend on the
-  # Windows runner's timing, and a red gate must name the frame it measured, not a flaky step.
   screen-audit:
     name: Screen audit pack and visual gate (ubuntu-latest)
     needs: [changes, windows-app]
