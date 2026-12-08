@@ -145,6 +145,22 @@
             </Border>
 
             <Label x:Name="StatusLabel" Style="{StaticResource FooterNoteStyle}" />
+
+            <!-- M-025 §4 parity: retry here IS the primary button above (send/enter); the
+                 technical detail lives only behind the copy-error-report action. -->
+            <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                <Button x:Name="CopyReportButton"
+                        Clicked="OnCopyErrorReportClicked"
+                        BackgroundColor="Transparent"
+                        TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                        BorderColor="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkMuted}}"
+                        BorderWidth="1"
+                        CornerRadius="10"
+                        FontFamily="{StaticResource FontFamilyRegular}"
+                        FontSize="13"
+                        Padding="14,8"
+                        SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+            </HorizontalStackLayout>
             <Label Text="کد به همین شماره پیامک می‌شود. اگر فاکتوری برای این شماره ثبت نشده باشد، پیامکی نمی‌رود."
                    Style="{StaticResource FooterNoteStyle}" />
         </VerticalStackLayout>
