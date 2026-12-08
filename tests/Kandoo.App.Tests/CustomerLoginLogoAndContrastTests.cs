@@ -64,11 +64,11 @@ public sealed class CustomerLoginLogoAndContrastTests
         var page = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/CustomerOtpPage.xaml"));
         Assert.Contains("#5A4630", page); // muted label color is hardcoded on this screen
 
-        // M-016 precedence: the BOARD is the design. The Customer-Invoices-v2 / Detail boards
-        // specify #8C7B5E for inactive nav labels (3.40:1 on Wax — below the spec's 4.5 text
-        // bar, but board wins where the board is explicit). Fidelity now lives in
-        // CustomerScreenPalette.Light (the pages consume theme keys):
-        Assert.Equal("#8C7B5E", CustomerScreenPalette.Light.NavLabelHex);
+        // M-016 precedence said the board wins, but M-030 §2 (2026-12-07) is the later ruling:
+        // EVERY stepper/tab label reaches 4.5:1 with active=primary / others=secondary. The
+        // board's inactive-nav gray #8C7B5E (4.11:1 on the white nav bar) is therefore
+        // superseded by the secondary token MutedDeep (#5A4630, 8.92:1 on white).
+        Assert.Equal("#5A4630", CustomerScreenPalette.Light.NavLabelHex);
         foreach (var screen in new[]
                  {
                      "src/Kandoo.App/CustomerInvoicesPage.xaml",
@@ -76,7 +76,7 @@ public sealed class CustomerLoginLogoAndContrastTests
                  })
         {
             var xaml = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(screen));
-            Assert.Contains("{StaticResource NavLabelStyle}", xaml); // shared DesignTokens style (board #8C7B5E light)
+            Assert.Contains("{StaticResource NavLabelStyle}", xaml); // shared DesignTokens style (M-030 §2 secondary ramp)
             Assert.DoesNotContain("#756348", xaml); // the spec-driven darkening must not come back
         }
     }

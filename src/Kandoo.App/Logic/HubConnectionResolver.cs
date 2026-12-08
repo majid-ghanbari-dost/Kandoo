@@ -36,6 +36,34 @@ public static class HubConnectionResolver
         File.WriteAllText(Path.Combine(folder, HubBootstrapProofFileName), bootstrapProof.Trim());
     }
 
+    /// <summary>
+    /// Reads the proof saved by an earlier setup attempt, or null when none exists. First-Run
+    /// Setup reuses it instead of minting a new one per attempt: a Hub that is already running
+    /// keeps the proof from ITS start environment, and retrying with a different proof is an
+    /// automatic 403 OWNER_BOOTSTRAP_INVALID (the 2a52f16 evidence run failed exactly this way).
+    /// </summary>
+    public static string? LoadBootstrapProof(string? localAppDataFolder = null)
+    {
+        try
+        {
+            var folder = string.IsNullOrWhiteSpace(localAppDataFolder)
+                ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+                : localAppDataFolder;
+            var path = Path.Combine(folder, HubBootstrapProofFileName);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            var proof = File.ReadAllText(path).Trim();
+            return string.IsNullOrWhiteSpace(proof) ? null : proof;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public static HubConnectionSettings? Resolve(
         HubConnectionSettings? provided = null,
         string? localAppDataFolder = null)

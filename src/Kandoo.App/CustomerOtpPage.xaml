@@ -6,7 +6,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.CustomerOtpPage"
              Title="ورود به کندو"
-             BackgroundColor="{StaticResource Wax}">
+             BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}">
     <ContentPage.Resources>
         <Style x:Key="LoginCardStyle" TargetType="Border">
             <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
