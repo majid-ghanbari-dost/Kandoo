@@ -130,3 +130,9 @@ screen shows.
   (light `.top` vs dark bar headers, plain role line vs wax pill chip, nav variants) is
   a documented deviation — one chrome per Decision 113, board question in
   `docs/questions/Q-C97-03.md`.
+- **Token contrast gate 2026-12-08 (M-026 §2 / M-030 §1–§2 parity):** `CustomerTokenContrastGateTests`
+  now fails the build if ANY customer-screen text pair drops below 4.5:1 in either theme (23 palette
+  pairs + OTP literal/ladder pairs + nav-tab pairs, drift-pinned to sources). The disabled nav tab's
+  opacity dim moved from the label to the icon only (M-030 §2 label rule). Evidence names:
+  `Customer_Palette_Text_Pairs_Meet_4_5_In_Both_Themes`, `Customer_Otp_Page_Text_Pairs_Meet_4_5_In_Both_Themes`,
+  `Customer_Nav_Tab_Labels_Meet_The_M030_Ruling_In_Both_Themes`.
