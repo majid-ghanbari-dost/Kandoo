@@ -1,3 +1,20 @@
+# LIVE OVERRIDE — 2026-12-08 ~05:45Z (M-032 processed; PM merge-order + evidence rule executed; supersedes the ~21:25Z block below)
+
+Refresh this before any further work. This snapshot supersedes the 2026-12-07 ~21:25Z block below (and the older dated blocks under it); it does not replace the source PRs, CI runs, PM messages, or the manager answers R-026/R-027/R-028. Next answer file if a new trigger sentence arrives: **R-029**.
+
+- **M-032 read and processed** (`5d7b3ee9` on main): the trigger sentence is now `M-018.md` through **M-032**, and the answer file **R-028** is written (commit `eecaa4a8` + timestamp alignment `86a1232d`, 05:42:07Z). R-028 carries: the decision acks, the #124 single blocking item with the PR link, and the **M-032 §2 Android parity table** (8 rules × Windows / Android store / Android customer, with owners and dates for every not-started cell).
+- **PM decisions executed (late 12-07 relay):**
+  1. **#128 → #129 approved, no re-asking.** #128's update-branch head is **`46c0fed`** (22:22:10Z). Check-run read at ~05:30Z: **ZERO check runs registered on `46c0fed`** — consistent with the Stage-2 evidence job still running; no green claimed. The PM merges only when every job of that exact head is green, then #129 the same way (fresh head, fresh CI).
+  2. **Evidence rule (M-023 ruling (a)) dispatched to C-DESIGN** (trigger issued to the owner ~05:40Z): on `arena/ae34a30a-kandoo`, delete every `docs/evidence/*` directory except the single newest (the running Stage-2 job's product, else keep only `cd7905c`), in ONE normal commit WITHOUT `[skip ci]`, no force-push, no history rewrite; then full green on that exact head (every job incl. the two Installer jobs); run URLs into the PR description; one PR comment naming the kept directory; stop at the PM gate. Branch evidence dirs known before cleanup: `474d669`, `0dd88cb`, `cd7905c`. **The kept directory is to be recorded in R-028 the moment C-DESIGN's commit lands.**
+  3. **#118 / #127:** PM reviews after #128 lands — #118 rebases on main, its M-031 §2 navigation supersedes #128's back tab, and it ports #128's two Home pieces + the M-030 §4 container; #127 reviewed against `PRODUCT-LOGIC.md` §3. This also answers #129's open question: **#129 follows #128, same newest-evidence-only rule** (its step-17 blocker stays filed at `docs/questions/Q-AUDIT-SETUP-HUB-ADOPT.md`; C-PLAT owns the adoption answer once #128 lands).
+  4. **#124 by 2026-12-10, top priority; everything yields except lane green.** Single blocking item (link, not a plan): **C-PLAT's Hub-side completion of #124 — `customer_phone_declined` support + the C-99 `GET /v1/stores/{id}/invoices` route/projection are absent from main** — https://github.com/majid-ghanbari-dost/Kandoo/pull/124 (head `34978fcc`, conflicts with main, zero check runs). A C-PLAT unblock trigger was issued to the owner this round; the #124↔#118 top-bar conflict sits in `docs/questions/Q-CWIN-A-124-INTEGRATION.md`.
+  5. **Galaxy J8 session deferred** until after the Windows PO acceptance; #127 evidence via emulator/CI screenshots; J8 hands-on = FINAL Android acceptance, same rules as Windows (M-032 §2 parity, delivered in R-028 §2).
+  6. **`arena/app-lane-compile-fix-897` is closed history:** merged by inclusion via #131; PR #132 closed; **every earlier mention in the blocks below is VOID**; App lane green on main (CI #1621 / Kandoo App #1036 on `7d58032`). `docs/STATUS.md` stays CI-generated — not hand-edited; stale notes age out on the next refresh.
+- **Rules in force (M-032 §3):** no merge on a red lane; no merge from a `[skip ci]` head; the PM reads the check runs of the real head; every PR description carries the order sections + real-head run URL + evidence names; lane overlap → the later order wins and the PM names the winner in a PR comment.
+- The manager merged nothing and published nothing this round.
+
+---
+
 # LIVE OVERRIDE — 2026-12-07 ~21:25Z (round-2 liveness audit; supersedes the ~14:20Z block below)
 
 Refresh this before any further work. This snapshot supersedes the 2026-12-07 ~14:20Z block below (and the older dated blocks under it); it does not replace the source PRs, CI runs, PM messages, or the manager answers R-026/R-027. Next answer file if a new trigger sentence arrives: **R-028**.
@@ -219,7 +236,7 @@ At the start of every work round, read in this order:
 1. Search the relevant repo for the answer: decisions, product UX spec, design boards, frozen contracts, backlog, role task file, PM messages, prior PR discussions and reports.
 2. Inspect current main/head commits, open PRs, CI results and artifacts; distinguish VERIFIED / INFERRED / UNKNOWN.
 3. Check whether the question is already answered by a previous PM ruling or PO approval.
-4. If the answer is in the repository, act on it and cite the file/decision/commit in the task or report. Do not ask again.
+4. If the answer is in the repository, act on it and cite the file/commit/decision in the task or report. Do not ask again.
 5. If a fact is not available, mark it UNKNOWN, continue independent work, and ask only if it blocks the next safe action.
 
 **Only these four categories justify stopping for PO/PM input:**
