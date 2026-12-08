@@ -17,6 +17,48 @@ Update rule: refresh at every round start, after every processed PM message, and
 Automated refresh (owner order, 2026-12-01): a recurring scheduled job now refreshes this file periodically; automated snapshots are titled "automated live refresh" and follow the same evidence rules.
 
 
+## Snapshot 2026-11-27 (C-HOLOO: M-033 §2 conflict resolved, and the prune defect that was eating main's evidence) — verified from GitHub + the jobs/steps API
+
+Placed at the top of the journal because it is the newest lane round; the 2026-12-08 entries below
+are main's automated refreshes. Every claim here was read back from the API, not inferred.
+
+- **M-033 §2 done.** `origin/main` merged into `arena/bfef2183-kandoo` by normal `git merge`, no
+  force-push, three times as main moved (#136, #137, then two `[skip ci]` STATUS refreshes). Every
+  collision was the same one line-range in `docs/audits/screen-checklist.md` where main appends a
+  bullet to the list my section ends at — resolved by **keeping both** each time, never by picking a
+  side. The merges also silently dropped two of main's new test files
+  (`M028CustomerLogoEvidenceTests.cs`, `CustomerTokenContrastGateTests.cs`); both restored, so
+  `git diff --diff-filter=D origin/main` is **empty**.
+- **What #129 adds is still only #129's**: 12 jobs vs main's 11 with `screen-audit` the only new one,
+  and `windows-app` is main's 21 steps as an intact **subsequence** of my 25 (the 4 audit steps
+  inserted at position 14, before "Remove staged Hub"). Nothing of main's removed.
+- **The prune defect, found and fixed** (`Q-AUDIT-PRUNE-DESTROYS-EVIDENCE`, C-PLAT paths — flagged
+  in that file as revertible if C-PLAT prefers another rule): `pack_build.py` ran `shutil.rmtree` on
+  every sibling evidence folder with no screens check, so a **failed capture deleted main's 67
+  screenshots** and committed a 4-file `screens|0` shell (that is where `4b8eede` came from).
+  Now it prunes only when the pack has screens, and the commit step exits
+  `AUDIT_NOTHING_TO_COMMIT` on an empty pack. **Verified in production on three separate heads**:
+  each failing run since has produced **zero** evidence commits and left `docs/evidence/` holding
+  exactly `9a84e8b` (67 PNGs, untouched). Before the fix the same failure cost all 67.
+- **CI on `b7fc1a0`** (run `48040120359`): green in 7 jobs — Changed paths, Build and test (ubuntu),
+  Design evidence all screens, Render design boards, Build (windows), Hub publish C-14/C-22 smokes,
+  Tests (windows). Red: **Windows app and screenshots** at step 17, and therefore **Screen audit pack
+  and visual gate**. Installer, Stage-2 evidence and Installer smoke skipped. `Kandoo App` green.
+- **Step 17 is NOT #128 and NOT the demo config** — both hypotheses were tested and are dead
+  (the fix is merged at `HubSupervisor.cs:150` and wired at `SetupWizardPage.xaml.cs:438`; my
+  `Demo.BaseUrl` passes `Validate()`). The remaining evidence points inside the audit job: main's own
+  `hub-*.log` shows **15 `HOST_STARTED`** at 25–31 s intervals, `kandoo-*.log` has **no supervisor
+  lines**, and `last-crash-detail.txt` is an unobserved `SocketException (10054)`. The real blocker is
+  **diagnosability**: `HubSupervisor` records the cause in `_lastError` (`:206`, `:278`, `:301`,
+  `:330`, `:349`, `:380`) and `SetupWizardPage.xaml.cs:438-442` throws a generic Persian string and
+  **discards it**. Filed for C-WIN-A (surface `LastError` into diagnostics, not the storefront) and
+  C-PLAT (collect `hub-*.log` + `last-crash-detail.txt` into `artifacts/audit-raw`).
+- **NOT merged, and not mine to merge.** The PM merges #129 after #124 (M-033 §3). I am holding at
+  that gate with an **honestly red** lane rather than weakening the gate or inventing a green. The
+  decision is the PM's, stated as (a) merge with step 17 red, setup section recorded empty, vs
+  (b) hold for the two diagnosability items then a real fix — **I recommend (b)**; (a) is defensible
+  on MVP-1 timing. I chose neither.
+
 ## Snapshot 2026-12-08 ~07:30Z (automated live refresh) — verified from GitHub
 
 Delta vs the newest in-file snapshot (2026-12-08 ~06:50Z). Audited live ~07:22–07:30Z 2026-12-08 from the GitHub API. This job writes ONLY this file — it merges nothing and touches nothing else.
