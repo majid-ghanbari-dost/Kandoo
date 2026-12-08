@@ -182,12 +182,17 @@ def build(raw_dir: Path, evidence_dir: Path, repo_root: Path | None = None, keep
     (evidence_dir / "screens.json").write_text(
         json.dumps({"screens": screens}, ensure_ascii=False, indent=1), encoding="utf-8")
     removed = []
-    if not keep_others:
+    # An EMPTY pack must never destroy an existing one (Q-AUDIT-PRUNE-DESTROYS-EVIDENCE): a run
+    # whose capture failed produced nothing to replace anything with, and pruning here deleted 67
+    # real screenshots in favour of a 4-file shell. Prune only when this pack actually has screens.
+    if not keep_others and screens:
         root = repo_root or evidence_dir.parent
         for sibling in sorted(root.iterdir()):
             if sibling.is_dir() and sibling.resolve() != evidence_dir.resolve():
                 shutil.rmtree(sibling)
                 removed.append(sibling.name)
+    elif not keep_others:
+        print("PACK_PRUNE_SKIPPED empty pack: existing evidence folders left untouched")
 
     pack = {key: manifest.get(key) for key in ("sha", "run", "app_commit", "window", "theme_order", "hub", "dataset")}
     pack["screens"] = len(screens)

@@ -139,6 +139,28 @@ def run() -> int:
               [e["rect"][1] for e in elements] == [200 + top for top in tops],
               str([e["rect"][1] for e in elements]))
 
+    # Q-AUDIT-PRUNE-DESTROYS-EVIDENCE: an EMPTY pack must never delete an existing one. A run whose
+    # capture failed produced nothing to replace anything with; pruning there deleted 67 real
+    # screenshots from main in favour of a 4-file shell.
+    with tempfile.TemporaryDirectory() as empty:
+        tmp = Path(empty)
+        raw_dir = tmp / "raw"
+        raw_dir.mkdir()
+        (raw_dir / "manifest.json").write_text(
+            json.dumps({"sha": "empty01", "window": "1280x800", "screens": []}), encoding="utf-8")
+        evidence_root = tmp / "evidence"
+        keep = evidence_root / "9a84e8b"
+        keep.mkdir(parents=True)
+        (keep / "SetupStep3-light.png").write_bytes(b"\x89PNG")
+        (keep / "screens.json").write_text('{"screens": [{"key": "kept"}]}', encoding="utf-8")
+        result = pack_build.build(raw_dir, evidence_root / "empty01", repo_root=evidence_root)
+        check("empty pack prunes NOTHING (existing evidence survives)",
+              result["removed"] == [], str(result["removed"]))
+        check("empty pack leaves the previous folder's frames on disk",
+              (keep / "SetupStep3-light.png").exists())
+        check("empty pack still reports zero screens (the gate must see the failure)",
+              result["screens"] == 0, str(result["screens"]))
+
     print("")
     if failures:
         print("PACK_SELFTEST_FAILED %d" % len(failures))
