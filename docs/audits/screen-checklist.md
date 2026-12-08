@@ -429,6 +429,12 @@ screen shows.
   (light `.top` vs dark bar headers, plain role line vs wax pill chip, nav variants) is
   a documented deviation — one chrome per Decision 113, board question in
   `docs/questions/Q-C97-03.md`.
+- **Token contrast gate 2026-12-08 (M-026 §2 / M-030 §1–§2 parity):** `CustomerTokenContrastGateTests`
+  now fails the build if ANY customer-screen text pair drops below 4.5:1 in either theme (23 palette
+  pairs + OTP literal/ladder pairs + nav-tab pairs, drift-pinned to sources). The disabled nav tab's
+  opacity dim moved from the label to the icon only (M-030 §2 label rule). Evidence names:
+  `Customer_Palette_Text_Pairs_Meet_4_5_In_Both_Themes`, `Customer_Otp_Page_Text_Pairs_Meet_4_5_In_Both_Themes`,
+  `Customer_Nav_Tab_Labels_Meet_The_M030_Ruling_In_Both_Themes`.
 ---
 
 ## Phone screens (`src/Kandoo.App/Platforms/Android/`)
@@ -520,4 +526,5 @@ Because of that last row, the totals above stay as they are: they measure the ni
 ## Question index (files in `docs/questions/`)
 
 `Q-C-HOLOO-02` stock delta vs absolute · `Q-C-HOLOO-03` product delete owner · `Q-C-HOLOO-04` two group buttons + group screen · `Q-C-HOLOO-05` group duplicate semantics · `Q-C-HOLOO-06` customer as object · `Q-C-HOLOO-07` invoice screen rebuild · `Q-C-HOLOO-08` `invoice.return` + local fallback · `Q-C-HOLOO-09` store-facing wording sweep (this file's checks 2 and 8) · `Q-C-HOLOO-10` backup schedule not running + Settings level gate · `Q-C-HOLOO-11` setup repair/reset · `Q-C-HOLOO-12` imperative-token dark-theme defect (this file's check 9) · `Q-C-HOLOO-13` phone pairing typed code · `Q-C-HOLOO-14` Windows ships customer mode that §1 says is Android-only.
+
 
