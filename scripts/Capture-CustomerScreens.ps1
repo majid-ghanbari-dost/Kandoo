@@ -164,6 +164,84 @@ function Capture-AppWindow {
     Get-Item -LiteralPath $Path
 }
 
+# M-028 §1 / M-032 §2 parity (C-AND-CUST dispatch round 4): pixel evidence that the brand
+# mark (the owner's golden hexagon from assets/brand/, never redrawn) renders on every
+# captured customer frame. The evidence lands in the per-theme manifests as `logo_mark`
+# (uia region + brand-pixel count). The brand PNG's core pixels are the orange family
+# around #FE8002 (measured from the asset: ~202 core pixels at a 34x34 render), so the
+# matcher targets that family - it deliberately does NOT match the CS.Honey token (#F2A900)
+# used by banners/buttons, keeping the mark test specific to the logo.
+function Get-FrameBrandMarkEvidence {
+    param([System.Diagnostics.Process]$Process, [string]$FramePath)
+    $evidence = [ordered]@{
+        method       = 'none'
+        uia_elements = 0
+        region       = ''
+        brand_pixels = 0
+        ok           = $false
+    }
+    $bitmap = $null
+    try {
+        $bitmap = New-Object System.Drawing.Bitmap $FramePath
+        $win = New-Object CustomerCaptureNative+RECT
+        $null = [CustomerCaptureNative]::GetWindowRect((Resolve-AppWindowHandle -Process $Process), [ref]$win)
+
+        $region = $null
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $Process))
+        $condition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, 'لوگوی کندو')
+        $marks = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        $evidence.uia_elements = $marks.Count
+        if ($marks.Count -gt 0) {
+            $topmost = $null
+            foreach ($mark in $marks) {
+                $rect = $mark.Current.BoundingRectangle
+                if ($rect.Width -le 0 -or $rect.Height -le 0) { continue }
+                if ($null -eq $topmost -or $rect.Top -lt $topmost.Top) { $topmost = $rect }
+            }
+            if ($null -ne $topmost) {
+                $evidence.method = 'uia'
+                $region = [ordered]@{
+                    x = [int]($topmost.Left - $win.Left)
+                    y = [int]($topmost.Top - $win.Top)
+                    w = [int]$topmost.Width
+                    h = [int]$topmost.Height
+                }
+            }
+        }
+        if ($null -eq $region) {
+            # Fallback: the header band (top 15% of the frame, at least 80 px) - the mark
+            # always sits in the header row of a customer screen.
+            $evidence.method = 'band-fallback'
+            $region = [ordered]@{ x = 0; y = 0; w = $bitmap.Width; h = [Math]::Max(80, [int]($bitmap.Height * 0.15)) }
+        }
+        $evidence.region = "$($region.x),$($region.y),$($region.w),$($region.h)"
+
+        $x1 = [Math]::Max(0, $region.x)
+        $y1 = [Math]::Max(0, $region.y)
+        $x2 = [Math]::Min($bitmap.Width - 1, $region.x + $region.w - 1)
+        $y2 = [Math]::Min($bitmap.Height - 1, $region.y + $region.h - 1)
+        $pixels = 0
+        for ($y = $y1; $y -le $y2; $y++) {
+            for ($x = $x1; $x -le $x2; $x++) {
+                $c = $bitmap.GetPixel($x, $y)
+                if ($c.R -ge 225 -and $c.G -ge 100 -and $c.G -le 160 -and $c.B -le 55) { $pixels++ }
+            }
+        }
+        $evidence.brand_pixels = $pixels
+        # 60 = the calibrated floor (a 34x34 render carries ~202 core pixels; the margin
+        # absorbs antialiasing, DPI rounding and UIA rect rounding).
+        $evidence.ok = ($pixels -ge 60)
+    }
+    catch {
+        $evidence.method = "error: $($_.Exception.Message)"
+    }
+    finally {
+        if ($null -ne $bitmap) { $bitmap.Dispose() }
+    }
+    return $evidence
+}
+
 function Find-TextElement {
     param($Root, [string]$Name)
     $condition = New-Object System.Windows.Automation.PropertyCondition(
@@ -256,7 +334,10 @@ foreach ($theme in @('light', 'dark')) {
         $evidenceName = "CustomerInvoices-$theme.png"
         $file1 = Capture-AppWindow -Process $process -Path (Join-Path $screensDir $evidenceName)
         Copy-Item -LiteralPath $file1.FullName -Destination (Join-Path $outDir $evidenceName) -Force
-        $record.files += [ordered]@{ name = $evidenceName; bytes = $file1.Length; sha256 = (Get-FileHash -LiteralPath $file1.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+        $logo1 = Get-FrameBrandMarkEvidence -Process $process -FramePath $file1.FullName
+        Write-Host ("::notice::CUST_LOGO_EVIDENCE {0} method={1} region={2} pixels={3}" -f $evidenceName, $logo1.method, $logo1.region, $logo1.brand_pixels)
+        if (-not $logo1.ok) { Write-Host "::error::CUST_LOGO_MARK_MISSING $evidenceName (method=$($logo1.method) pixels=$($logo1.brand_pixels))" }
+        $record.files += [ordered]@{ name = $evidenceName; bytes = $file1.Length; sha256 = (Get-FileHash -LiteralPath $file1.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); logo_mark = $logo1 }
 
         # 2) Navigate to the detail page with a real UIA tap on the first invoice card.
         $root = [System.Windows.Automation.AutomationElement]::FromHandle((Resolve-AppWindowHandle -Process $process))
@@ -286,7 +367,10 @@ foreach ($theme in @('light', 'dark')) {
         $evidenceName = "CustomerInvoiceDetail-$theme.png"
         $file2 = Capture-AppWindow -Process $process -Path (Join-Path $screensDir $evidenceName)
         Copy-Item -LiteralPath $file2.FullName -Destination (Join-Path $outDir $evidenceName) -Force
-        $record.files += [ordered]@{ name = $evidenceName; bytes = $file2.Length; sha256 = (Get-FileHash -LiteralPath $file2.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+        $logo2 = Get-FrameBrandMarkEvidence -Process $process -FramePath $file2.FullName
+        Write-Host ("::notice::CUST_LOGO_EVIDENCE {0} method={1} region={2} pixels={3}" -f $evidenceName, $logo2.method, $logo2.region, $logo2.brand_pixels)
+        if (-not $logo2.ok) { Write-Host "::error::CUST_LOGO_MARK_MISSING $evidenceName (method=$($logo2.method) pixels=$($logo2.brand_pixels))" }
+        $record.files += [ordered]@{ name = $evidenceName; bytes = $file2.Length; sha256 = (Get-FileHash -LiteralPath $file2.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); logo_mark = $logo2 }
 
         # 4) The remaining customer phone screen states (M-029 §2 evidence): banner,
         #    empty, login and locked — each a real app window at its own placement.
@@ -309,7 +393,10 @@ foreach ($theme in @('light', 'dark')) {
             }
             Start-Sleep -Milliseconds $SettleMilliseconds
             $fileState = Capture-AppWindow -Process $process -Path (Join-Path $outDir $state.name)
-            $record.files += [ordered]@{ name = $state.name; bytes = $fileState.Length; sha256 = (Get-FileHash -LiteralPath $fileState.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+            $logoState = Get-FrameBrandMarkEvidence -Process $process -FramePath $fileState.FullName
+            Write-Host ("::notice::CUST_LOGO_EVIDENCE {0} method={1} region={2} pixels={3}" -f $state.name, $logoState.method, $logoState.region, $logoState.brand_pixels)
+            if (-not $logoState.ok) { Write-Host "::error::CUST_LOGO_MARK_MISSING $($state.name) (method=$($logoState.method) pixels=$($logoState.brand_pixels))" }
+            $record.files += [ordered]@{ name = $state.name; bytes = $fileState.Length; sha256 = (Get-FileHash -LiteralPath $fileState.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); logo_mark = $logoState }
         }
     }
     catch {
@@ -339,6 +426,7 @@ $summary = [ordered]@{
     mode       = 'real app window driven by Windows UI Automation (scripts/Capture-CustomerScreens.ps1); frames are real renders of the shipped pages, not compositions'
     fixtures   = 'synthetic/fictional rows for UI layout capture only (Decision 30) - not real data'
     theme_tokens = 'light = board values verbatim (M-016); dark = UiThemePalette.Dark slots (M-017)'
+    logo_evidence = 'per-frame logo_mark fields in customer-screens-<theme>-manifest.json (M-028 §1 / M-032 §2 parity): UIA region of the topmost لوگوی کندو mark plus the brand-orange pixel count inside it (core family #FE8002, floor 60; a 34x34 render carries ~202). CUST_LOGO_EVIDENCE notice lines carry the same numbers into the job log; CUST_LOGO_MARK_MISSING marks a frame whose mark did not render.'
     note       = 'Invoices/Detail names match tools/ci/design-boards/board_manifest.py (slug = XAML name minus "Page.xaml"); the -banner/-empty/locked state files and CustomerOtp-<theme>.png travel only in this customer artifact. A capture that was not taken is missing, never captured.'
 }
 $summary | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $outDir 'customer-screens-manifest.json') -Encoding utf8

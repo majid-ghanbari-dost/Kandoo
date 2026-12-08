@@ -65,8 +65,10 @@
                            FontSize="13"
                            TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                 </VerticalStackLayout>
-                <!-- Board measures the mark at 34 x 34 (Customer-Login-v2 header). -->
+                <!-- Board measures the mark at 34 x 34 (Customer-Login-v2 header).
+                     M-028 §1 / M-032 §2 parity: named so the pixel-evidence contract can pin it. -->
                 <Image Grid.Column="1"
+                       x:Name="HeaderBrandMark"
                        Source="kandoo_logo.png"
                        HeightRequest="34"
                        WidthRequest="34"

@@ -65,26 +65,39 @@
                     TextColor="{DynamicResource CS.Text}"
                     Clicked="OnBackClicked"
                     SemanticProperties.Description="بازگشت" />
-            <VerticalStackLayout Grid.Column="1" Spacing="2">
-                <Label x:Name="HeaderTitle"
-                       Text="فاکتور"
-                       FontFamily="{StaticResource FontFamilyBold}"
-                       FontSize="20"
-                       TextColor="{DynamicResource CS.Text}" />
-                <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
-                       FontFamily="{StaticResource FontFamilyRegular}"
-                       FontSize="13"
-                       TextColor="{DynamicResource CS.Muted}">
-                    <!-- Interim identity-chip actions (Q-C97-02): tap = switch account,
-                         double-tap = demo LAN URL setting. Same as the invoices page. -->
-                    <Label.GestureRecognizers>
-                        <TapGestureRecognizer NumberOfTapsRequired="1" Tapped="OnRoleChipTapped" />
-                        <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnRoleChipDoubleTapped" />
-                    </Label.GestureRecognizers>
-                </Label>
-            </VerticalStackLayout>
-            <!-- M-015 §3: the old hex placeholder is REMOVED here — Customer-Invoice-Detail's
-                 board header shows no mark (title + role chip only), so nothing replaces it. -->
+            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                    <Label x:Name="HeaderTitle"
+                           Text="فاکتور"
+                           FontFamily="{StaticResource FontFamilyBold}"
+                           FontSize="20"
+                           TextColor="{DynamicResource CS.Text}" />
+                    <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
+                           FontFamily="{StaticResource FontFamilyRegular}"
+                           FontSize="13"
+                           TextColor="{DynamicResource CS.Muted}">
+                        <!-- Interim identity-chip actions (Q-C97-02): tap = switch account,
+                             double-tap = demo LAN URL setting. Same as the invoices page. -->
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer NumberOfTapsRequired="1" Tapped="OnRoleChipTapped" />
+                            <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnRoleChipDoubleTapped" />
+                        </Label.GestureRecognizers>
+                    </Label>
+                </VerticalStackLayout>
+                <!-- M-028 §1 / M-032 §2 parity (2026-12-07 PO ruling): the header mark is on
+                     EVERY customer screen. This header carried no mark while Customer-Invoice-
+                     Detail's board header drew none (M-016 fidelity call); the later order wins
+                     (M-032 §3) and the mark returns at 34 x 34 next to the title (phone chrome).
+                     Pixel evidence: customer-screens-<theme>-manifest.json `logo_mark` fields. -->
+                <Image Grid.Column="1"
+                       x:Name="HeaderBrandMark"
+                       Source="kandoo_logo.png"
+                       HeightRequest="34"
+                       WidthRequest="34"
+                       Aspect="AspectFit"
+                       VerticalOptions="Center"
+                       SemanticProperties.Description="لوگوی کندو" />
+            </Grid>
         </Grid>
 
         <ScrollView Grid.Row="1">
