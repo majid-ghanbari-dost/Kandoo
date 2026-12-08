@@ -1,3 +1,5 @@
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 /// <summary>
@@ -26,6 +28,8 @@ public partial class CustomerOtpPage : ContentPage
         // M-031 §2: the in-page back control and the system back gesture run the same
         // unsaved-changes guard on this form (typed phone/code = edits).
         KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
+        // M-025 §4 parity: the action comes from the shared error component verbatim.
+        CopyReportButton.Text = HubServiceMessages.CopyReportLabel;
     }
 
     /// <summary>M-031 §2: a form with typed input has edits; an untouched form does not.</summary>
@@ -136,9 +140,10 @@ public partial class CustomerOtpPage : ContentPage
                     break;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+            ShowConnectionActions(ex);
         }
         finally
         {
@@ -189,13 +194,39 @@ public partial class CustomerOtpPage : ContentPage
                 }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+            ShowConnectionActions(ex);
         }
         finally
         {
             LoginButton.IsEnabled = true;
+        }
+    }
+
+    // M-025 §4 parity: connection failure shows only the ruled sentence (retry = the primary
+    // send/enter button right above); the technical detail (exception, endpoint) is captured
+    // here and surfaces only through the «کپی گزارش خطا» action — never on screen.
+    private Exception? _lastConnectionError;
+
+    private void ShowConnectionActions(Exception? error)
+    {
+        _lastConnectionError = error;
+        ConnectionActionsRow.IsVisible = true;
+    }
+
+    private async void OnCopyErrorReportClicked(object? sender, EventArgs e)
+    {
+        var report = CustomerErrorReport.Build("customer-otp", _config.ApiBaseUrl, _lastConnectionError);
+        try
+        {
+            await Clipboard.Default.SetTextAsync(report);
+            StatusLabel.Text = HubServiceMessages.CopyReportSucceeded;
+        }
+        catch (Exception)
+        {
+            StatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

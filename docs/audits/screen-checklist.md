@@ -136,3 +136,7 @@ screen shows.
   opacity dim moved from the label to the icon only (M-030 §2 label rule). Evidence names:
   `Customer_Palette_Text_Pairs_Meet_4_5_In_Both_Themes`, `Customer_Otp_Page_Text_Pairs_Meet_4_5_In_Both_Themes`,
   `Customer_Nav_Tab_Labels_Meet_The_M030_Ruling_In_Both_Themes`.
+- **Hub-connection wording 2026-12-08 (M-025 §4 parity):** customer connection states = ruled
+  Persian sentence + retry («تلاش دوباره») + «کپی گزارش خطا» (technical detail only in the copied
+  report). Evidence names: `CustomerConnectionWordingTests` (sentence guards + shared-component
+  pins + `CustomerErrorReport` report contract).
