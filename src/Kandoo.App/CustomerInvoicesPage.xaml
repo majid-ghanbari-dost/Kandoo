@@ -55,8 +55,10 @@
                     </Label.GestureRecognizers>
                 </Label>
             </VerticalStackLayout>
-            <!-- Brand logo (M-015 §3/§4), board measures the mark at 34 x 34. -->
+            <!-- Brand logo (M-015 §3/§4), board measures the mark at 34 x 34.
+                 M-028 §1 / M-032 §2 parity: named so the pixel-evidence contract can pin it. -->
             <Image Grid.Column="1"
+                   x:Name="HeaderBrandMark"
                    Source="kandoo_logo.png"
                    HeightRequest="34"
                    WidthRequest="34"
