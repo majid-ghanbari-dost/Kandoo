@@ -1,0 +1,33 @@
+{
+  "ok": false,
+  "screens": [
+    {
+      "screen": "(pack)",
+      "file": "(none)",
+      "theme": "-",
+      "scroll": "",
+      "caption": "",
+      "checks": {},
+      "warnings": [],
+      "failures": [
+        {
+          "check": "empty-pack",
+          "detail": "no screens in the pack — nothing was captured, so nothing was checked"
+        }
+      ]
+    }
+  ],
+  "failed_screens": [
+    "(pack)"
+  ],
+  "totals": {
+    "screens": 0,
+    "elements": 0,
+    "measured": 0,
+    "contrast_failures": 0,
+    "blank_text": 0,
+    "clipped": 0,
+    "inverted": 0,
+    "technical": 0
+  }
+}
