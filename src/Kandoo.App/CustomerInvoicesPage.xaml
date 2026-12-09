@@ -9,19 +9,10 @@
              Title="فاکتورهای من"
              BackgroundColor="{DynamicResource CS.PageBackground}">
     <ContentPage.Resources>
-        <Style x:Key="CustomerListWhiteCardStyle" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="Stroke" Value="Transparent" />
-        </Style>
-        <Style x:Key="CustomerListInputStyle" TargetType="Entry">
-            <Setter Property="BackgroundColor" Value="{DynamicResource CS.Card}" />
-            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
-            <Setter Property="PlaceholderColor" Value="{DynamicResource CS.Text}" />
-            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="HeightRequest" Value="48" />
-        </Style>
+        <!-- WhiteCardStyle/BoardInputStyle come from the shared DesignTokens ladder
+             (SharedControlStyleTests: never re-declare a shared key locally). Light is
+             board-identical; dark consumes the ladder's input/card tokens (one ladder,
+             C-HOLOO review ruling). Card corner radii stay per-instance from the board. -->
         <Style x:Key="StoreHeaderStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
@@ -64,8 +55,10 @@
                     </Label.GestureRecognizers>
                 </Label>
             </VerticalStackLayout>
-            <!-- Brand logo (M-015 §3/§4), board measures the mark at 34 x 34. -->
+            <!-- Brand logo (M-015 §3/§4), board measures the mark at 34 x 34.
+                 M-028 §1 / M-032 §2 parity: named so the pixel-evidence contract can pin it. -->
             <Image Grid.Column="1"
+                   x:Name="HeaderBrandMark"
                    Source="kandoo_logo.png"
                    HeightRequest="34"
                    WidthRequest="34"
@@ -74,7 +67,7 @@
         </Grid>
 
         <!-- Body -->
-        <ScrollView Grid.Row="1">
+        <ScrollView x:Name="InvoicesScroll" Grid.Row="1">
             <VerticalStackLayout Padding="16,6,16,16" Spacing="12">
                 <!-- Customer-New-Banner -->
                 <Border x:Name="NewInvoiceBanner"
@@ -106,7 +99,7 @@
                         <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <Entry x:Name="SearchEntry"
-                           Style="{StaticResource CustomerListInputStyle}"
+                           Style="{StaticResource BoardInputStyle}"
                            Placeholder="جست‌وجو در فروشگاه‌ها و فاکتورها"
                            TextChanged="OnSearchChanged"
                            SemanticProperties.Description="جست‌وجو در فروشگاه‌ها و فاکتورها" />
@@ -117,16 +110,44 @@
                        FontSize="13"
                        TextColor="{DynamicResource CS.Muted}" />
 
+                <!-- M-025 §4 parity: on connection failure the screen shows only the ruled
+                     sentence plus retry; the technical detail lives behind copy-error-report. -->
+                <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                    <Button x:Name="RetryButton"
+                            Clicked="OnRetryConnectionClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Text}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyBold}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="تلاش دوباره برای ارتباط با سرور" />
+                    <Button x:Name="CopyReportButton"
+                            Clicked="OnCopyErrorReportClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Muted}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+                </HorizontalStackLayout>
+
                 <!-- Store-grouped invoice cards -->
                 <VerticalStackLayout x:Name="InvoicesList" Spacing="12" />
 
                 <!-- Customer-Empty state -->
                 <Border x:Name="EmptyState"
                         IsVisible="False"
-                        Style="{StaticResource CustomerListWhiteCardStyle}"
+                        Style="{StaticResource WhiteCardStyle}"
                         Padding="16,32">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Customer-Empty board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
                         <!-- Customer-Empty board: brand mark at 36 x 36. -->
@@ -168,9 +189,12 @@
                 <Label Text="فاکتورها" Style="{StaticResource NavLabelActiveStyle}" />
             </VerticalStackLayout>
 
-            <!-- Disabled until after MVP («به‌زودی») -->
-            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
+            <!-- Disabled until after MVP («به‌زودی»). M-030 §2: the tab LABEL renders at the
+                 secondary colour at full opacity (≥ 4.5:1 both themes); only the icon carries
+                 the disabled dim (icon rule 3:1 — rendered ≈3.1:1 at 0.6). -->
+            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
+                      Opacity="0.6"
                       Stroke="{DynamicResource CS.NavIcon}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"
