@@ -2,9 +2,10 @@ namespace Kandoo.App;
 
 /// <summary>
 /// Theme palette for the customer screens (C-AND-CUST dark-mode work, dispatch 2026-12-01).
-/// Light values are the BOARD values verbatim (M-016: the board wins — e.g. the nav gray
-/// #8C7B5E, the white nav bar and the stroke #E2D5AE are board colors and stay exactly as
-/// drawn). Dark values are the SHARED ladder from <c>Resources/DesignTokens.xaml</c>
+/// Light values are the BOARD values verbatim (M-016: the board wins — e.g. the white nav bar
+/// and the stroke #E2D5AE stay exactly as drawn). ONE exception: the board's nav gray #8C7B5E
+/// (4.11:1 on the white nav bar) is superseded by M-030 §2 — every stepper/tab label reaches
+/// 4.5:1 with active=primary / others=secondary, so the inactive nav pair reads MutedDeep. Dark values are the SHARED ladder from <c>Resources/DesignTokens.xaml</c>
 /// (#123, C-DESIGN-owned) so the customer screens and the store screens are one dark app —
 /// C-HOLOO review of PR #121 finding 2. No new dark hexes are invented here; every dark
 /// value is pinned equal to its DesignTokens key by CustomerInvoiceDarkModeTests.
@@ -33,8 +34,10 @@ public sealed record CustomerScreenPalette(
         CardHex: "#FFFFFF",           // board cards + inputs
         TextHex: "#2B1D0E",           // board primary text (Ink)
         MutedHex: "#5A4630",          // board muted text (MutedDeep)
-        NavLabelHex: "#8C7B5E",       // board inactive nav label (Customer-Invoices-v2 .nv a)
-        NavIconHex: "#8C7B5E",        // board inactive nav icon stroke
+        // M-030 §2 (2026-12-07) SUPERSEDES the board nav gray #8C7B5E (4.11:1 on the white nav
+        // bar): every stepper/tab label must reach 4.5:1 with active=primary / others=secondary.
+        NavLabelHex: "#5A4630",       // MutedDeep (secondary) — 8.92:1 on the white nav bar
+        NavIconHex: "#5A4630",        // paired with the label (icon alone only needed 3:1)
         StrokeHex: "#E2D5AE",         // board input/nav strokes
         CardStrokeHex: "#E2D5AE",
         HoneyHex: "#F2A900",
@@ -51,14 +54,14 @@ public sealed record CustomerScreenPalette(
         CardHex: "#2A221C",           // DarkCard
         TextHex: "#F4EBDD",           // DarkText
         MutedHex: "#B9AC93",          // DarkMuted
-        NavLabelHex: "#B9AC93",       // DarkMuted (shared NavLabelStyle dark)
-        NavIconHex: "#8C7A68",        // DarkBorder (nav icon strokes)
+        NavLabelHex: "#CDBC9F",       // DarkMutedDeep (M-030 §2 secondary) — 9.50:1 on DarkPage
+        NavIconHex: "#CDBC9F",        // paired with the label
         StrokeHex: "#8C7A68",         // DarkBorder
         CardStrokeHex: "#3D3225",     // DarkWax (nav hairline, main's mapping)
         HoneyHex: "#F2A900",          // Honey (same token both themes)
         OnHoneyHex: "#2B1D0E",        // Ink (same token both themes)
         ReviewHex: "#F19B6C",         // DarkReview (gaps title text on dark)
-        OnReviewHex: "#2B1D0E",        // Ink on the light DarkReview surface (7.5:1)
+        OnReviewHex: "#2B1D0E",       // Ink on the light DarkReview surface (7.5:1); cream was 2.0:1
         ChipSurfaceHex: "#F4EBDD",    // «جدید» chip inverts on dark cards (DarkText fill)
         ChipTextHex: "#2B1D0E",
         NavSurfaceHex: "#2A221C");    // DarkCard (nav/footer surface, main's mapping)

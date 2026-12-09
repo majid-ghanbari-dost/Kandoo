@@ -18,7 +18,6 @@ public static class HubRuntime
 {
     private static readonly object Gate = new();
     private static Timer? _watchdog;
-    private static bool _started;
 
     /// <summary>How often the watchdog re-checks the Hub while the app is open.</summary>
     public static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(5);
@@ -35,6 +34,10 @@ public static class HubRuntime
     /// </remarks>
     public static readonly TimeSpan LaunchPathBudget = TimeSpan.FromSeconds(15);
 
+    // True between StartWatchdog and Stop. Timer.Dispose does not wait for a queued callback, so
+    // Tick re-checks this flag under Gate: a queued tick must not restart the Hub after Stop.
+    private static bool _started;
+
     /// <summary>
     /// Starts the Hub if it is not already answering, before the first screen loads. Bounded by
     /// <see cref="LaunchPathBudget"/> and never throws: a failure must surface as the shared
@@ -46,11 +49,6 @@ public static class HubRuntime
         if (!OperatingSystem.IsWindows())
         {
             return null;
-        }
-
-        lock (Gate)
-        {
-            _started = true;
         }
 
         try
