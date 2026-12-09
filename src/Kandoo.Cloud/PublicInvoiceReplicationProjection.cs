@@ -96,6 +96,14 @@ internal static class PublicInvoiceReplicationProjection
             .FirstOrDefault(entry => IsDraftFor(entry, invoiceId));
         if (draft is not null)
         {
+            // A sale explicitly issued without a customer number is Hub-local only:
+            // do not mint a public capability token or expose it through customer accounts.
+            if (draft.Payload.TryGetProperty("customer_phone_declined", out var declined) &&
+                declined.ValueKind == JsonValueKind.True)
+            {
+                return;
+            }
+
             if (draft.Payload.TryGetProperty("customer_phone", out var phone) && phone.ValueKind == JsonValueKind.String)
             {
                 customerPhone = PhoneNormalizer.Normalize(phone.GetString()!);

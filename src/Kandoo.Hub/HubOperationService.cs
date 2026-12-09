@@ -299,7 +299,34 @@ public sealed class HubOperationService
 
     private string CreateDraft(OperationRequest request, IHubTransaction transaction)
     {
-        var phone = PhoneNormalizer.Normalize(RequiredString(request.Payload, "customer_phone"));
+        var declined = request.Payload.TryGetProperty("customer_phone_declined", out var declinedValue) &&
+            declinedValue.ValueKind == JsonValueKind.True;
+        if (request.Payload.TryGetProperty("customer_phone_declined", out declinedValue) &&
+            declinedValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            throw new DomainException("VALIDATION_ERROR");
+        }
+
+        string? phone = null;
+        if (request.Payload.TryGetProperty("customer_phone", out var phoneValue))
+        {
+            if (phoneValue.ValueKind != JsonValueKind.String)
+            {
+                throw new DomainException("VALIDATION_ERROR");
+            }
+
+            var enteredPhone = phoneValue.GetString();
+            if (!string.IsNullOrWhiteSpace(enteredPhone))
+            {
+                phone = PhoneNormalizer.Normalize(enteredPhone);
+            }
+        }
+
+        if (declined != (phone is null))
+        {
+            throw new DomainException("VALIDATION_ERROR");
+        }
+
         string? externalInvoiceNumber = null;
         if (request.Payload.TryGetProperty("external_invoice_number", out _))
         {
@@ -308,6 +335,7 @@ public sealed class HubOperationService
 
         var invoiceId = Guid.NewGuid();
         var invoice = new Invoice(invoiceId, request.StoreId, request.OperationId, request.DeviceId, _clock.UtcNow, externalInvoiceNumber);
+        invoice.SetCustomerPhoneDeclined(declined);
         // Acquire before any write: a conflict must not leave a second draft in the rejected transaction.
         var draftLock = _locks.Acquire(
             request.StoreId, phone, invoiceId, request.DeviceId, Guid.NewGuid(), 300);
@@ -356,7 +384,7 @@ public sealed class HubOperationService
         invoice.AddItem(new InvoiceItem(
             Guid.NewGuid(), request.StoreId, invoice.Items.Count + 1, description,
             quantity, unitPrice, lineTotal, productId));
-        if (!_locks.AcceptChange(request.StoreId, draftLock.CustomerPhone, request.DeviceId, DraftChangeKind.Item))
+        if (!_locks.AcceptChange(draftLock, request.DeviceId, DraftChangeKind.Item))
         {
             throw new DomainException("LOCK_NOT_OWNED");
         }
@@ -396,7 +424,7 @@ public sealed class HubOperationService
         var payload = CanonicalJson.Serialize(snapshot);
         var digest = CanonicalJson.Sha256Hex(snapshot);
         invoice.Issue(next, _clock.UtcNow, payload, digest);
-        if (!_locks.Release(request.StoreId, draftLock.CustomerPhone, request.DeviceId, LockReleaseReason.Issue))
+        if (!_locks.Release(draftLock, request.DeviceId, LockReleaseReason.Issue))
         {
             throw new DomainException("LOCK_NOT_OWNED");
         }
@@ -450,7 +478,7 @@ public sealed class HubOperationService
             ?? throw new DomainException("INVOICE_NOT_FOUND");
         var draftLock = RequireOwnedLock(request, invoiceId);
         invoice.Retire(_clock.UtcNow, RetirementReason.Cancel);
-        if (!_locks.Release(request.StoreId, draftLock.CustomerPhone, request.DeviceId, LockReleaseReason.Cancel))
+        if (!_locks.Release(draftLock, request.DeviceId, LockReleaseReason.Cancel))
         {
             throw new DomainException("LOCK_NOT_OWNED");
         }

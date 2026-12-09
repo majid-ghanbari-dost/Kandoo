@@ -189,6 +189,43 @@ public sealed class R1VerticalSliceTests : IDisposable
     }
 
     [Fact]
+    public async Task C15_R1_ExplicitNoNumberSaleIsReplicatedAsPrivateLogOnly()
+    {
+        var storeId = Guid.NewGuid();
+        var owner = await Owner(storeId, _writerDeviceId);
+        var device = await Pair(owner, storeId, Guid.NewGuid());
+        var draft = await Submit(storeId, device.Session, "r1-anon-draft", "invoice.draft_create", new
+        {
+            customer_phone_declined = true,
+            store_name = "Private test store"
+        });
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var invoiceId = draft.Body.Response.GetProperty("invoice").GetProperty("invoice_id").GetGuid();
+        var item = await Submit(storeId, device.Session, "r1-anon-item", "invoice.item_add", new
+        {
+            invoice_id = invoiceId,
+            description = "Anonymous sale",
+            quantity_millis = 1000,
+            unit_price_rials = 5000,
+            line_total_rials = 5000
+        });
+        Assert.Equal(HttpStatusCode.OK, item.StatusCode);
+        var issue = await Submit(storeId, device.Session, "r1-anon-issue", "invoice.issue", new { invoice_id = invoiceId });
+        Assert.Equal(HttpStatusCode.OK, issue.StatusCode);
+
+        _hubStore.SaveDeviceSecret(storeId, _writerDeviceId, "r1-test-device-secret");
+        _database.Store.Seed(CloudSeed(storeId, _writerDeviceId));
+        var replication = new HubCloudReplicationClient(
+            _hubStore, new HttpCloudReplicationTransport(_cloud), ReplicationOptions());
+        var result = await replication.ReplicateAsync(storeId);
+        Assert.Equal("ACCEPTED", result.Status);
+        Assert.Equal(3, _database.Store.GetSnapshot(storeId)!.OperationIdCount);
+
+        // No public token means the customer app and public invoice route cannot expose this sale.
+        Assert.Null(_database.Store.GetPublicToken(storeId, invoiceId));
+    }
+
+    [Fact]
     public async Task C15_R1_SecondDeviceCannotOpenTheSamePhoneDraftWhileTheFirstIsActive()
     {
         var storeId = Guid.NewGuid();

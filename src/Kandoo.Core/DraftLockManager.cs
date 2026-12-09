@@ -35,13 +35,16 @@ public sealed class DraftLockException : InvalidOperationException
 
 public sealed class DraftLock
 {
-    internal DraftLock(Guid lockId, Guid storeId, string customerPhone, Guid invoiceId, Guid deviceId, DateTimeOffset acquiredAt, int timeoutSeconds)
+    internal DraftLock(Guid lockId, Guid storeId, string? customerPhone, Guid invoiceId, Guid deviceId, DateTimeOffset acquiredAt, int timeoutSeconds)
     {
         LockId = lockId;
         StoreId = storeId;
         CustomerPhone = customerPhone;
         InvoiceId = invoiceId;
         DeviceId = deviceId;
+        LockKey = string.IsNullOrWhiteSpace(customerPhone)
+            ? AnonymousKey(deviceId, invoiceId)
+            : PhoneKey(PhoneNormalizer.Normalize(customerPhone));
         AcquiredAt = acquiredAt;
         LastActivityAt = acquiredAt;
         TimeoutSeconds = timeoutSeconds;
@@ -50,8 +53,12 @@ public sealed class DraftLock
 
     public Guid LockId { get; }
     public Guid StoreId { get; }
-    public string CustomerPhone { get; }
+    public string? CustomerPhone { get; }
+    internal string LockKey { get; }
     public Guid InvoiceId { get; }
+
+    internal static string PhoneKey(string phone) => $"phone:{phone}";
+    internal static string AnonymousKey(Guid deviceId, Guid invoiceId) => $"draft:{deviceId:D}:{invoiceId:D}";
     public Guid DeviceId { get; }
     public DateTimeOffset AcquiredAt { get; }
     public DateTimeOffset LastActivityAt { get; private set; }
@@ -97,7 +104,7 @@ public sealed class DraftLockManager
     private readonly object _gate = new();
     private readonly IClock _clock;
     private readonly Action<Guid>? _timeoutRetirement;
-    private readonly Dictionary<(Guid StoreId, string Phone), DraftLock> _locks = new();
+    private readonly Dictionary<(Guid StoreId, string LockKey), DraftLock> _locks = new();
 
     public DraftLockManager(IClock clock, Action<Guid>? timeoutRetirement = null)
     {
@@ -105,17 +112,20 @@ public sealed class DraftLockManager
         _timeoutRetirement = timeoutRetirement;
     }
 
-    public DraftLock Acquire(Guid storeId, string phone, Guid invoiceId, Guid deviceId, Guid lockId, int timeoutSeconds = 300)
+    public DraftLock Acquire(Guid storeId, string? phone, Guid invoiceId, Guid deviceId, Guid lockId, int timeoutSeconds = 300)
     {
         if (storeId == Guid.Empty || invoiceId == Guid.Empty || deviceId == Guid.Empty || lockId == Guid.Empty || timeoutSeconds <= 0)
         {
             throw new ArgumentException("A lock requires store, invoice, device, lock ID, and a positive timeout.");
         }
 
-        var normalizedPhone = PhoneNormalizer.Normalize(phone);
+        var normalizedPhone = string.IsNullOrWhiteSpace(phone) ? null : PhoneNormalizer.Normalize(phone);
+        var lockKey = normalizedPhone is null
+            ? DraftLock.AnonymousKey(deviceId, invoiceId)
+            : DraftLock.PhoneKey(normalizedPhone);
         lock (_gate)
         {
-            var key = (storeId, normalizedPhone);
+            var key = (storeId, lockKey);
             if (_locks.TryGetValue(key, out var existing))
             {
                 ExpireIfNeeded(existing);
@@ -137,7 +147,7 @@ public sealed class DraftLockManager
         var normalizedPhone = PhoneNormalizer.Normalize(phone);
         lock (_gate)
         {
-            if (!_locks.TryGetValue((storeId, normalizedPhone), out var current))
+            if (!_locks.TryGetValue((storeId, DraftLock.PhoneKey(normalizedPhone)), out var current))
             {
                 return false;
             }
@@ -156,12 +166,34 @@ public sealed class DraftLockManager
         }
     }
 
+    public bool AcceptChange(DraftLock draftLock, Guid deviceId, DraftChangeKind changeKind)
+    {
+        ArgumentNullException.ThrowIfNull(draftLock);
+        lock (_gate)
+        {
+            if (!_locks.TryGetValue((draftLock.StoreId, draftLock.LockKey), out var current) ||
+                !ReferenceEquals(current, draftLock))
+            {
+                return false;
+            }
+
+            ExpireIfNeeded(current);
+            if (current.State != DraftLockState.Active || current.DeviceId != deviceId)
+            {
+                return false;
+            }
+
+            current.AcceptChange(_clock.UtcNow);
+            return true;
+        }
+    }
+
     public bool PassiveHeartbeat(Guid storeId, string phone, Guid deviceId)
     {
         var normalizedPhone = PhoneNormalizer.Normalize(phone);
         lock (_gate)
         {
-            if (!_locks.TryGetValue((storeId, normalizedPhone), out var current))
+            if (!_locks.TryGetValue((storeId, DraftLock.PhoneKey(normalizedPhone)), out var current))
             {
                 return false;
             }
@@ -176,7 +208,7 @@ public sealed class DraftLockManager
         var normalizedPhone = PhoneNormalizer.Normalize(phone);
         lock (_gate)
         {
-            if (!_locks.TryGetValue((storeId, normalizedPhone), out var current))
+            if (!_locks.TryGetValue((storeId, DraftLock.PhoneKey(normalizedPhone)), out var current))
             {
                 return false;
             }
@@ -191,7 +223,29 @@ public sealed class DraftLockManager
         var normalizedPhone = PhoneNormalizer.Normalize(phone);
         lock (_gate)
         {
-            if (!_locks.TryGetValue((storeId, normalizedPhone), out var current))
+            if (!_locks.TryGetValue((storeId, DraftLock.PhoneKey(normalizedPhone)), out var current))
+            {
+                return false;
+            }
+
+            ExpireIfNeeded(current);
+            if (current.State != DraftLockState.Active || current.DeviceId != deviceId)
+            {
+                return false;
+            }
+
+            current.Release(_clock.UtcNow, reason);
+            return true;
+        }
+    }
+
+    public bool Release(DraftLock draftLock, Guid deviceId, LockReleaseReason reason)
+    {
+        ArgumentNullException.ThrowIfNull(draftLock);
+        lock (_gate)
+        {
+            if (!_locks.TryGetValue((draftLock.StoreId, draftLock.LockKey), out var current) ||
+                !ReferenceEquals(current, draftLock))
             {
                 return false;
             }
@@ -227,7 +281,7 @@ public sealed class DraftLockManager
         var normalizedPhone = PhoneNormalizer.Normalize(phone);
         lock (_gate)
         {
-            var current = _locks.GetValueOrDefault((storeId, normalizedPhone));
+            var current = _locks.GetValueOrDefault((storeId, DraftLock.PhoneKey(normalizedPhone)));
             if (current is not null)
             {
                 ExpireIfNeeded(current);
@@ -260,7 +314,7 @@ public sealed class DraftLockManager
             _locks.Clear();
             foreach (var restored in restoredLocks)
             {
-                _locks[(restored.StoreId, restored.CustomerPhone)] = restored;
+                _locks[(restored.StoreId, restored.LockKey)] = restored;
             }
         }
     }

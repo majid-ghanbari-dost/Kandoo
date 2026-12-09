@@ -17,9 +17,24 @@
                        SemanticProperties.Description="شناسه عملیات idempotency" />
                 <Entry x:Name="CustomerPhoneEntry"
                        Style="{StaticResource InputStyle}"
-                       Placeholder="شماره مشتری (اختیاری)"
+                       Placeholder="شماره موبایل مشتری (الزامی)"
+                       IsEnabled="True"
                        Keyboard="Telephone"
-                       SemanticProperties.Description="شماره تماس مشتری" />
+                       SemanticProperties.Description="شماره تماس مشتری، برای ارسال فاکتور دیجیتال لازم است" />
+                <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
+                    <Switch x:Name="CustomerNoNumberSwitch"
+                            IsToggled="False"
+                            Toggled="OnCustomerNoNumberToggled"
+                            SemanticProperties.Description="فعال کردن فروش بدون شماره مشتری" />
+                    <Label Style="{StaticResource BodyStyle}"
+                           Text="مشتری شماره نمی‌دهد"
+                           VerticalTextAlignment="Center" />
+                </HorizontalStackLayout>
+                <Label x:Name="NoDigitalInvoiceNotice"
+                       Style="{StaticResource BodyStyle}"
+                       Text="فاکتور دیجیتال ارسال نمی‌شود"
+                       IsVisible="False"
+                       SemanticProperties.HeadingLevel="Level3" />
 
                 <Label Style="{StaticResource SectionTitleStyle}" Text="محصولات" />
                 <Entry x:Name="ProductIdEntry"

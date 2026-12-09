@@ -114,6 +114,8 @@ public sealed class HubInvoiceRestore
     public string? IssuedPayload { get; set; }
     public string? IssuedContentSha256 { get; set; }
     public Guid? CustomerId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CustomerPhoneDeclined { get; set; }
 
     public static HubInvoiceRestore FromInvoice(Invoice invoice) => new()
     {
@@ -130,7 +132,8 @@ public sealed class HubInvoiceRestore
         IssuedAt = invoice.IssuedAt,
         IssuedPayload = invoice.IssuedPayload,
         IssuedContentSha256 = invoice.IssuedContentSha256,
-        CustomerId = invoice.CustomerId
+        CustomerId = invoice.CustomerId,
+        CustomerPhoneDeclined = invoice.CustomerPhoneDeclined
     };
 
     public Invoice ToInvoice(IEnumerable<InvoiceItem> items)
@@ -142,7 +145,8 @@ public sealed class HubInvoiceRestore
         }
 
         invoice.RestoreForPersistence(
-            DisplayNumber, Status, RetiredAt, RetirementReason, IssuedAt, IssuedPayload, IssuedContentSha256, CustomerId);
+            DisplayNumber, Status, RetiredAt, RetirementReason, IssuedAt, IssuedPayload, IssuedContentSha256, CustomerId,
+            CustomerPhoneDeclined);
         return invoice;
     }
 }
@@ -180,7 +184,7 @@ public sealed class HubDraftLockRestore
 {
     public Guid LockId { get; set; }
     public Guid StoreId { get; set; }
-    public string CustomerPhone { get; set; } = string.Empty;
+    public string? CustomerPhone { get; set; }
     public Guid InvoiceId { get; set; }
     public Guid DeviceId { get; set; }
     public DateTimeOffset AcquiredAt { get; set; }

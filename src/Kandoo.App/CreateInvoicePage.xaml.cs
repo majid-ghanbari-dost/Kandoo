@@ -22,6 +22,18 @@ public partial class CreateInvoicePage : ContentPage
             : "آماده ساخت فاکتور.";
     }
 
+    private void OnCustomerNoNumberToggled(object? sender, ToggledEventArgs e)
+    {
+        CustomerPhoneEntry.IsEnabled = !e.Value;
+        if (e.Value)
+        {
+            CustomerPhoneEntry.Text = string.Empty;
+        }
+
+        NoDigitalInvoiceNotice.IsVisible = e.Value;
+        CreateButton.Text = e.Value ? "ثبت فروش بدون فاکتور دیجیتال" : "ساخت فاکتور دیجیتال";
+    }
+
     private async void OnAddItemClicked(object? sender, EventArgs e)
     {
         if (_settings is null)
@@ -84,6 +96,13 @@ public partial class CreateInvoicePage : ContentPage
             return;
         }
 
+        var customerPhoneDeclined = CustomerNoNumberSwitch.IsToggled;
+        if (!customerPhoneDeclined && string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text))
+        {
+            StatusLabel.Text = "شماره موبایل مشتری را وارد کنید یا گزینه «مشتری شماره نمی‌دهد» را فعال کنید.";
+            return;
+        }
+
         _lastError = null;
         try
         {
@@ -96,7 +115,8 @@ public partial class CreateInvoicePage : ContentPage
             var invoiceId = await dataSource.CreateDraftAsync(
                 operationId,
                 "SALE",
-                string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text) ? null : CustomerPhoneEntry.Text);
+                customerPhoneDeclined ? null : CustomerPhoneEntry.Text,
+                customerPhoneDeclined);
 
             foreach (var item in _items)
             {
@@ -110,10 +130,16 @@ public partial class CreateInvoicePage : ContentPage
 
             await dataSource.IssueAsync(invoiceId);
 
-            if (PrintCheckbox.IsChecked is true)
+            if (customerPhoneDeclined)
             {
-                // Print is optional; mark intent but don't block on it.
-                StatusLabel.Text = "فاکتور ساخته شد؛ چاپ در صف چاپ قرار می‌گیرد.";
+                StatusLabel.Text = PrintCheckbox.IsChecked
+                    ? "فروش ثبت شد؛ فاکتور دیجیتال ارسال نمی‌شود. چاپ در صف چاپ قرار می‌گیرد."
+                    : "فروش ثبت شد؛ فاکتور دیجیتال ارسال نمی‌شود.";
+            }
+            else if (PrintCheckbox.IsChecked is true)
+            {
+                // Print remains optional and never changes digital delivery.
+                StatusLabel.Text = "فاکتور دیجیتال ارسال شد؛ چاپ در صف چاپ قرار می‌گیرد.";
             }
             else
             {
