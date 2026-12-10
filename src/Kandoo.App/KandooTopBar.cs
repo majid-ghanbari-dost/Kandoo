@@ -131,12 +131,13 @@ internal static class KandooTopBar
             pushed = false;
         }
 
-        // Sidebar pages are top-level sections, not nested detail screens. Their persistent
-        // active rail is the navigation affordance; showing Back here incorrectly popped to
-        // the Review workspace and made the selected section appear lost.
-        // Hidden on Home and on top-level sidebar sections (M-031 §1/§2); the cream tab keeps
-        // its fixed PO-chosen scheme in both themes (ink on cream = 15.44:1).
-        parts.BackButton.IsVisible = pushed && !parts.IsSectionPage;
+        // Parent-based back (M-031 §2, PO ruling 2026-12-07; replaces M-030 §3): the tab is
+        // visible on every pushed page — sub-pages return to their parent, top-level sidebar
+        // pages return to Home — and hidden only on Home. The earlier history-based pop (the
+        // incident this guard replaced) no longer exists: parent-based back never pops to an
+        // arbitrary previous page. The cream tab keeps its fixed PO-chosen scheme in both
+        // themes (ink on cream = 15.44:1).
+        parts.BackButton.IsVisible = pushed;
         parts.MoonButton.IsVisible = !dark;
         parts.SunButton.IsVisible = dark;
         parts.MoonButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");

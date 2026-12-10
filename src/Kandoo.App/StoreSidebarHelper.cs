@@ -195,13 +195,14 @@ internal static class StoreSidebarHelper
         VerticalStackLayout sidebarContainer,
         StoreSidebarSection activeSection,
         Func<HubConnectionSettings?> settingsAccessor,
-        bool formLayout = false)
+        bool formLayout = false,
+        Func<Task<bool>>? confirmLeave = null)
     {
         ArgumentNullException.ThrowIfNull(hostPage);
         ArgumentNullException.ThrowIfNull(sidebarContainer);
         ArgumentNullException.ThrowIfNull(settingsAccessor);
 
-        KandooTopBar.Attach(hostPage, isSectionPage: true);
+        KandooTopBar.Attach(hostPage, isSectionPage: true, confirmLeave);
         ApplyContentContainer(sidebarContainer,
             activeSection == StoreSidebarSection.Home || formLayout ? FormContentMaxWidth : ListContentMaxWidth);
 

@@ -25,6 +25,7 @@ public partial class ProductEditorPage : ContentPage
     private long _currentVersion = 1;
     private long _currentStockMillis;
     private string? _lastError;
+    private string _editBaselineSnapshot = string.Empty;
 
     public ProductEditorPage(HubConnectionSettings? settings = null)
         : this(settings, existingProduct: null)
@@ -37,11 +38,14 @@ public partial class ProductEditorPage : ContentPage
         _editingProduct = existingProduct;
 
         InitializeComponent();
+        // M-031 §2 / PRODUCT-LOGIC §13: leaving a form with edits asks the ruled
+        // question first («تغییرات ذخیره‌نشده دارید» / «ماندن» / «خروج بدون ذخیره»).
         StoreSidebarHelper.AttachSidebar(
             this,
             SidebarHost,
             StoreSidebarSection.Products,
-            () => _settings);
+            () => _settings,
+            confirmLeave: ConfirmLeaveAsync);
 
         ApplyRoundedChrome();
         WireKeyboardFocusChain();
@@ -54,6 +58,88 @@ public partial class ProductEditorPage : ContentPage
         {
             ConfigureEditMode(_editingProduct);
         }
+
+        // Baseline for the unsaved-changes guard: the form as it was configured,
+        // before the user touches anything. Any later difference means edits.
+        _editBaselineSnapshot = SnapshotForm();
+    }
+
+    private const char SnapshotFieldSeparator = '\u001F';
+    private const char SnapshotRowSeparator = '\u001E';
+
+    /// <summary>
+    /// Canonical text of every editable field in the current mode, in a fixed order.
+    /// Custom operator field rows are included (key=value pairs in row order). The edit
+    /// mode's read-only tag entry and the stock-adjustment controls are deliberately
+    /// excluded: the tag cannot change, and stock changes go through their own confirmed
+    /// flow with their own reason and approval.
+    /// </summary>
+    private string SnapshotForm()
+    {
+        var sb = new System.Text.StringBuilder();
+        void Append(string? value)
+        {
+            sb.Append(value ?? string.Empty);
+            sb.Append(SnapshotFieldSeparator);
+        }
+
+        if (_editingProduct is null)
+        {
+            Append(CreateNameEntry.Text);
+            Append(CreateTypeEntry.Text);
+            Append(CreateColorEntry.Text);
+            Append(CreatePriceEntry.Text);
+            Append(CreatePurchasePriceEntry.Text);
+            Append(CreateTagEntry.Text);
+            Append(CreateStockEntry.Text);
+            Append(CreateLegacyCodeEntry.Text);
+            foreach (var row in _customFieldRows)
+            {
+                Append(row.KeyEntry.Text);
+                Append(row.ValueEntry.Text);
+                sb.Append(SnapshotRowSeparator);
+            }
+        }
+        else
+        {
+            Append(EditNameEntry.Text);
+            Append(EditPriceEntry.Text);
+            Append(EditPurchasePriceEntry.Text);
+            Append(EditTypeEntry.Text);
+            Append(EditColorEntry.Text);
+            foreach (var row in _editCustomFieldRows)
+            {
+                Append(row.KeyEntry.Text);
+                Append(row.ValueEntry.Text);
+                sb.Append(SnapshotRowSeparator);
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>M-031 §2: the leave question is asked only when something changed.</summary>
+    private bool HasEdits => SnapshotForm() != _editBaselineSnapshot;
+
+    /// <summary>
+    /// Ruled prompt (M-031 §2) on leaving with edits: «تغییرات ذخیره‌نشده دارید» with
+    /// «ماندن» and «خروج بدون ذخیره». No question when nothing changed. Returns true when
+    /// the leave may proceed. A dismissed dialog (system back) keeps the user on the form.
+    /// </summary>
+    private async Task<bool> ConfirmLeaveAsync()
+    {
+        if (!HasEdits)
+        {
+            return true;
+        }
+
+        var stay = await KandooDialog.ShowAsync(
+            this,
+            CustomerBackNavigation.UnsavedQuestion,
+            "اگر خارج شوید، تغییرات ذخیره نمی‌شود.",
+            CustomerBackNavigation.UnsavedStayChoice,
+            CustomerBackNavigation.UnsavedLeaveChoice);
+        return !stay;
     }
 
     protected override async void OnAppearing()
@@ -854,6 +940,10 @@ public partial class ProductEditorPage : ContentPage
             }
 
             ShowStatus("تغییرات کالا با موفقیت در هاب ذخیره شد.", isError: false);
+            // The save is acknowledged by the Hub: the form is clean now. Re-pin the
+            // baseline so leaving afterwards does not re-ask the unsaved-changes
+            // question for changes that are already persisted (M-031 §2).
+            _editBaselineSnapshot = SnapshotForm();
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -965,6 +1055,11 @@ public partial class ProductEditorPage : ContentPage
 
     private async void OnBackToCatalogClicked(object? sender, EventArgs e)
     {
+        if (!await ConfirmLeaveAsync())
+        {
+            return; // M-031 §2: the user chose «ماندن» — stay on the form.
+        }
+
         await Navigation.PopAsync();
     }
 

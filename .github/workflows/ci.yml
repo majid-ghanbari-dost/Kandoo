@@ -647,6 +647,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # M-029 §3 / PRODUCT-LOGIC §13 (C-PLAT, T-001): the store navigation journey against
+      # the real published app and the real published Hub with seeded demo data: Home →
+      # Products → new product → back (Products, filter intact) → back (Home); edit with a
+      # change → back (the ruled unsaved-changes prompt «تغییرات ذخیره‌نشده دارید») → stay.
+      # A red journey fails the build. Runs while the Hub is still staged next to the app.
+      - name: M-029 §3 navigation journey (Windows app, real Hub, demo data)
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'M-029 §3 navigation journey' -ScriptPath scripts/Test-NavigationJourney.ps1 -ScriptArguments @('-ArtifactDirectory', 'artifacts/store-journeys/navigation')
+
+      - name: Upload navigation journey evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-navigation-journey
+          path: artifacts/store-journeys/navigation/*
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Remove staged Hub (the app publish artifact must not contain a Hub)
         if: always()
         shell: pwsh
