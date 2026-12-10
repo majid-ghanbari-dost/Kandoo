@@ -59,8 +59,9 @@ public static class HubPorts
             return false;
         }
 
-        // Uri.Port is -1 for http/https with no explicit port.
-        if (uri.Port is <= 0 or > 65535)
+        // Uri.Port returns the scheme default when no explicit port is present; the local Hub
+        // always uses its fixed non-default port range, so reject a portless saved URL.
+        if (uri.IsDefaultPort || uri.Port is <= 0 or > 65535)
         {
             return false;
         }

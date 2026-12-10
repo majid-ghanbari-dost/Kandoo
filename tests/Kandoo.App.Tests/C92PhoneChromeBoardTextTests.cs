@@ -25,6 +25,8 @@ public sealed class C92PhoneChromeBoardTextTests
         Assert.Contains("_subGroupPicker.IsEnabled = root is not null", source, StringComparison.Ordinal);
         Assert.Contains("_subGroupCreateHint.Text = root is null ? \"اول گروه را انتخاب کنید\"", source, StringComparison.Ordinal);
         Assert.Contains("_subGroupCreateHint.IsVisible = root is null", source, StringComparison.Ordinal);
+        Assert.Contains("_groupPicker.Items.Add(\"بدون گروه\")", source, StringComparison.Ordinal);
+        Assert.Contains("_subGroupPicker.Items.Add(\"بدون زیرگروه\")", source, StringComparison.Ordinal);
         Assert.Contains("CreatePickerField(\"گروه (اختیاری)\"", source, StringComparison.Ordinal);
         Assert.Contains("CreatePickerField(\"زیرگروه (اختیاری)\"", source, StringComparison.Ordinal);
         Assert.Contains("CreateSmallButton(\"+ گروه\")", source, StringComparison.Ordinal);
@@ -173,9 +175,12 @@ public sealed class C92PhoneChromeBoardTextTests
     [InlineData("docs/design/Phone-Products.dc.html",
         new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductsPage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
         new[] { "کالاها", "همه", "قیمت ناقص", "کالای جدید", "بازبینی", "فاکتور", "بیشتر" })]
+    // M-026's group controls, empty options, and disabled hint are asserted in
+    // M026_AndroidProductGroupFlow_WiresDisabledHintAndCreateAutoSelection above.
+    // Phone-Product-v2 predates that ruling and does not contain those newer strings.
     [InlineData("docs/design/Phone-Product-v2.dc.html",
         new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
-        new[] { "ثبت کالا", "کالای جدید", "کالا را ریز کنید", "نام کالا", "گروه (اختیاری)", "+ گروه", "زیرگروه (اختیاری)", "+ زیرگروه", "بدون گروه", "بدون زیرگروه", "اول گروه را انتخاب کنید", "نوع", "رنگ", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "خودکار", "بازبینی", "فاکتور" })]
+        new[] { "ثبت کالا", "کالای جدید", "کالا را ریز کنید", "نام کالا", "گروه (اختیاری)", "زیرگروه (اختیاری)", "نوع", "رنگ", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "خودکار", "بازبینی", "فاکتور" })]
     // Q-REVIEW-PR75 note 1: the phone pairing consumer is MainPage's PairingSection
     // (HubPairingDataSource.PairAsync), not the desktop Settings/Devices admin pages.
     [InlineData("docs/design/Phone-Pair.dc.html",
