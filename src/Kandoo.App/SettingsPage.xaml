@@ -9,7 +9,7 @@
                              Grid.Column="0" />
 
         <ScrollView Grid.Column="1">
-            <VerticalStackLayout Padding="32,28"
+            <VerticalStackLayout Padding="40,28"
                                  Spacing="16"
                                  MaximumWidthRequest="860"
                                  HorizontalOptions="Fill">
@@ -23,7 +23,7 @@
                             x:Name="RefreshStatusButton"
                             Style="{StaticResource SecondaryButtonStyle}"
                             CornerRadius="10"
-                            Text="بررسی وضعیت هاب"
+                            Text="بررسی وضعیت سرویس کندو"
                             Clicked="OnRefreshStatusClicked" />
                 </Grid>
 
@@ -43,7 +43,7 @@
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="16"
                                TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
-                               Text="ارتباط با هاب قطع است" />
+                               Text="سرویس کندو در دسترس نیست" />
                         <Label x:Name="ErrorDetailLabel"
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
@@ -77,45 +77,48 @@
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="وضعیت هاب"
+                        <Label Text="وضعیت سرویس کندو"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
-
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
-                            <Label Grid.Column="0" Text="نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
-                            <Label x:Name="HubVersionValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            <Label Grid.Column="0" Text="وضعیت سرویس" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="ServiceStateValueLabel" Grid.Column="1" Text="نامعلوم" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
-
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
                             <Label Grid.Column="0" Text="آخرین هماهنگی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             <Label x:Name="HubLastSyncValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
-
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
                             <Label Grid.Column="0" Text="آخرین پشتیبان‌گیری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             <Label x:Name="HubLastBackupValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
-
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
                             <Label Grid.Column="0" Text="فضای خالی دیسک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             <Label x:Name="HubFreeDiskValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
+                        <!-- M-027 §3: developer detail. Hidden in a release build; the same values
+                             travel inside the copied report so support still sees them. -->
+                        <VerticalStackLayout x:Name="StatusDevDetails" IsVisible="False" Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                            <Label Grid.Column="0" Text="نسخه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                            <Label x:Name="HubVersionValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6">
                             <Label Grid.Column="0" Text="پیامک" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             <Label x:Name="HubSmsStateValueLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                         </Grid>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
-
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
                                 <Label Text="صف همگام‌سازی ابر" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
-                                <Label x:Name="SyncDetailValueLabel" Text="پس از اتصال به هاب بررسی می‌شود." FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="SyncDetailValueLabel" Text="پس از اتصال به سرویس کندو بررسی می‌شود." FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                             </VerticalStackLayout>
                             <Border x:Name="SyncChipBadge"
                                     Grid.Column="1"
@@ -130,6 +133,25 @@
                                        TextColor="#FFFFFF" />
                             </Border>
                         </Grid>
+                        </VerticalStackLayout>
+
+                        <HorizontalStackLayout Spacing="10" Padding="0,10">
+                            <Button x:Name="CopyStatusReportButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                    TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                    CornerRadius="8"
+                                    MinimumHeightRequest="40"
+                                    Padding="16,6"
+                                    Text="کپی گزارش"
+                                    Clicked="OnCopyStatusReportClicked"
+                                    SemanticProperties.Description="کپی وضعیت سرویس، همگام‌سازی، پشتیبان‌گیری و فضای دیسک برای فرستادن به پشتیبانی" />
+                            <Label x:Name="ReportCopiedLabel"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="13"
+                                   TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
                         <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
                         <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
@@ -154,9 +176,10 @@
                                     Clicked="OnOpenLatestReleaseClicked"
                                     SemanticProperties.Description="باز کردن صفحه دانلود دستی آخرین نسخه بدون ردیابی" />
                         </Grid>
-                        <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
+                        <BoxView x:Name="LogsDirectoryDivider" HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
-                        <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
+                        <!-- M-027 §3: the log folder is developer detail; it lives in the copied report. -->
+                        <Grid x:Name="LogsDirectoryRow" IsVisible="False" ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="10">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
                                 <Label Text="پوشهٔ گزارش‌های خطا و تشخیصی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                                 <Label x:Name="LogsDirectoryValueLabel"
@@ -266,7 +289,7 @@
                             </VerticalStackLayout>
 
                             <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="شناسه فروشگاه در هاب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                <Label Text="شناسه فروشگاه در سرویس کندو" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
                                 <Border x:Name="StoreIdBorder" BackgroundColor="{AppThemeBinding Light=#FAF5E6, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Entry x:Name="StoreIdValueEntry"
                                            IsReadOnly="True"
@@ -486,7 +509,7 @@
                                     CornerRadius="8"
                                     Text="داده واقعی Hub"
                                     Clicked="OnDiagnosticsRealClicked"
-                                    SemanticProperties.Description="صف بازبینی را از هاب واقعی بخوان" />
+                                    SemanticProperties.Description="صف بازبینی را از سرویس کندو واقعی بخوان" />
                         </HorizontalStackLayout>
                         <Label x:Name="DiagnosticsModeLabel"
                                Style="{StaticResource CaptionStyle}"

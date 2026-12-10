@@ -9,7 +9,7 @@
                              Grid.Column="0" />
 
         <ScrollView Grid.Column="1">
-            <VerticalStackLayout Padding="32,28"
+            <VerticalStackLayout Padding="40,28"
                                  Spacing="18"
                                  MaximumWidthRequest="880"
                                  HorizontalOptions="Fill">
@@ -147,31 +147,31 @@
                                 <Label Grid.Column="4" Text="الزامی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Row 8: کد قدیمی / بارکد (اختیاری per UX spec §4) -->
+                            <!-- Row 8: بارکد (اختیاری per UX spec §4 + M-028 §4: scanner types it in, no image upload) -->
                             <Grid x:Name="CreateLegacyCodeRow"
                                   ColumnDefinitions="130,*,44,44,140"
                                   ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="کد قدیمی" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Label Grid.Column="0" Text="بارکد" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
                                 <Border x:Name="CreateLegacyCodeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="CreateLegacyCodeEntry" ReturnType="Done" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[کد قدیمی یا بارکد]" SemanticProperties.Description="کد قدیمی اختیاری" />
+                                    <!-- M-028 §4: an ordinary text field. A USB or Bluetooth scanner types the code in and presses
+                                     Enter; Enter moves the cursor on and must never submit the form. -->
+                                <Entry x:Name="CreateLegacyCodeEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[با بارکدخوان وارد کنید یا تایپ کنید]" SemanticProperties.Description="بارکد (با بارکدخوان وارد کنید یا تایپ کنید)" />
                                 </Border>
-                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از کد قدیمی" />
-                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideLegacyCodeRowClicked" SemanticProperties.Description="بستن ردیف کد قدیمی" />
+                                <Button Grid.Column="2" Text="+" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnAddCustomFieldClicked" SemanticProperties.Description="افزودن فیلد بعد از بارکد" />
+                                <Button Grid.Column="3" Text="−" FontFamily="{StaticResource FontFamilyBold}" FontSize="18" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="8" MinimumWidthRequest="44" MinimumHeightRequest="44" Padding="0" Clicked="OnHideLegacyCodeRowClicked" SemanticProperties.Description="بستن ردیف بارکد" />
                                 <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" VerticalOptions="Center" />
                             </Grid>
 
-                            <!-- Row 9: Cascading Group / Subgroup (اختیاری، آبشاری per UX spec §4) -->
+                            <!-- Row 9: گروه و زیرگروه (M-026 §1: two fields, each with its own "+" button,
+                                 right to left: group field, + گروه, subgroup field, + زیرگروه). -->
                             <Grid x:Name="CreateGroupRow"
-                                  ColumnDefinitions="130,*,*,Auto,Auto"
+                                  ColumnDefinitions="130,*,Auto,*,Auto"
                                   ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
                                 <Border x:Name="CreateGroupBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="گروه اصلی (اختیاری)" SelectedIndexChanged="OnCreateGroupChanged" />
+                                    <Picker x:Name="CreateGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه" SelectedIndexChanged="OnCreateGroupChanged" />
                                 </Border>
-                                <Border x:Name="CreateSubGroupBorder" Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="CreateSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه (آبشاری)" IsEnabled="False" />
-                                </Border>
-                                <Button Grid.Column="3"
+                                <Button Grid.Column="2"
                                         x:Name="CreateNewGroupButton"
                                         Text="+ گروه"
                                         FontFamily="{StaticResource FontFamilyBold}"
@@ -182,8 +182,85 @@
                                         MinimumHeightRequest="44"
                                         Padding="12,0"
                                         Clicked="OnCreateNewGroupClicked" />
-                                <Label Grid.Column="4" Text="اختیاری" FontFamily="{StaticResource FontFamilyRegular}" FontSize="13" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" VerticalOptions="Center" />
+                                <Border x:Name="CreateSubGroupBorder" Grid.Column="3" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="CreateSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون زیرگروه" IsEnabled="False" />
+                                </Border>
+                                <Button Grid.Column="4"
+                                        x:Name="CreateNewSubgroupButton"
+                                        Text="+ زیرگروه"
+                                        FontFamily="{StaticResource FontFamilyBold}"
+                                        FontSize="13"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                        CornerRadius="8"
+                                        MinimumHeightRequest="44"
+                                        Padding="12,0"
+                                        IsEnabled="False"
+                                        Clicked="OnCreateNewSubgroupClicked" />
                             </Grid>
+                            <Label x:Name="CreateGroupHint"
+                                   Text="اول گروه را انتخاب کنید"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="13"
+                                   TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+
+                            <!-- Inline popover (M-026 §1): one name field, Enter or «ثبت» saves through the Hub. -->
+                            <Border x:Name="CreateGroupPopover"
+                                    IsVisible="False"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
+                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
+                                    StrokeThickness="1"
+                                    Padding="14,12"
+                                    MaximumWidthRequest="460"
+                                    HorizontalOptions="Start">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label x:Name="CreateGroupPopoverTitle"
+                                           Text="گروه تازه"
+                                           FontFamily="{StaticResource FontFamilyBold}"
+                                           FontSize="15"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                    <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
+                                        <Entry x:Name="CreateGroupNameEntry"
+                                               BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                                               FontFamily="{StaticResource FontFamilyRegular}"
+                                               FontSize="15"
+                                               MinimumHeightRequest="44"
+                                               Placeholder="نام گروه"
+                                               Completed="OnCreateGroupNameCompleted"
+                                               SemanticProperties.Description="نام گروه تازه" />
+                                    </Border>
+                                    <Label x:Name="CreateGroupPopoverError"
+                                           IsVisible="False"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="13"
+                                           TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+                                    <HorizontalStackLayout Spacing="8">
+                                        <Button x:Name="CreateGroupSaveButton"
+                                                Text="ثبت"
+                                                FontFamily="{StaticResource FontFamilyBold}"
+                                                FontSize="13"
+                                                BackgroundColor="{StaticResource Green}"
+                                                TextColor="{StaticResource Cream}"
+                                                CornerRadius="8"
+                                                MinimumHeightRequest="40"
+                                                Padding="18,0"
+                                                Clicked="OnCreateGroupNameConfirmClicked"
+                                                SemanticProperties.Description="ثبت گروه تازه" />
+                                        <Button x:Name="CreateGroupCancelButton"
+                                                Text="انصراف"
+                                                FontFamily="{StaticResource FontFamilyRegular}"
+                                                FontSize="13"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                                CornerRadius="8"
+                                                MinimumHeightRequest="40"
+                                                Padding="18,0"
+                                                Clicked="OnCreateGroupCancelClicked" />
+                                    </HorizontalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
 
                             <Button x:Name="RestoreHiddenFieldsButton"
                                     IsVisible="False"
@@ -208,7 +285,7 @@
                                 CornerRadius="10"
                                 Text="ثبت کالا"
                                 Clicked="OnCreateSaveClicked"
-                                SemanticProperties.Description="ثبت کالای جدید در هاب" />
+                                SemanticProperties.Description="ثبت کالای جدید در سرویس کندو" />
                         <Button x:Name="CreateSaveAndNextButton"
                                 Style="{StaticResource SecondaryButtonStyle}"
                                 BackgroundColor="{StaticResource Honey}"
@@ -264,6 +341,15 @@
                                 </Border>
                             </Grid>
 
+                            <!-- M-028 §4/§5: the barcode is editable here as well, so a wrong scan
+                                 can be corrected without deleting and re-creating the product. -->
+                            <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
+                                <Label Grid.Column="0" Text="بارکد" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <Border x:Name="EditBarcodeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Entry x:Name="EditBarcodeEntry" ReturnType="Next" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[با بارکدخوان وارد کنید یا تایپ کنید]" SemanticProperties.Description="بارکد کالا (با بارکدخوان وارد کنید یا تایپ کنید)" />
+                                </Border>
+                            </Grid>
+
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="نوع کالا (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
                                 <Border x:Name="EditTypeBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
@@ -278,15 +364,100 @@
                                 </Border>
                             </Grid>
 
-                            <Grid ColumnDefinitions="190,*,*" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="190,*,Auto,*,Auto" ColumnSpacing="10">
                                 <Label Grid.Column="0" Text="گروه / زیرگروه" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
                                 <Border x:Name="EditGroupBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
                                     <Picker x:Name="EditGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون گروه" SelectedIndexChanged="OnEditGroupChanged" />
                                 </Border>
-                                <Border x:Name="EditSubGroupBorder" Grid.Column="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Picker x:Name="EditSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="زیرگروه" IsEnabled="False" />
+                                <Button Grid.Column="2"
+                                        x:Name="EditNewGroupButton"
+                                        Text="+ گروه"
+                                        FontFamily="{StaticResource FontFamilyBold}"
+                                        FontSize="13"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                        CornerRadius="8"
+                                        MinimumHeightRequest="44"
+                                        Padding="12,0"
+                                        Clicked="OnEditNewGroupClicked" />
+                                <Border x:Name="EditSubGroupBorder" Grid.Column="3" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
+                                    <Picker x:Name="EditSubGroupPicker" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" MinimumHeightRequest="44" Title="بدون زیرگروه" IsEnabled="False" />
                                 </Border>
+                                <Button Grid.Column="4"
+                                        x:Name="EditNewSubgroupButton"
+                                        Text="+ زیرگروه"
+                                        FontFamily="{StaticResource FontFamilyBold}"
+                                        FontSize="13"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                        CornerRadius="8"
+                                        MinimumHeightRequest="44"
+                                        Padding="12,0"
+                                        IsEnabled="False"
+                                        Clicked="OnEditNewSubgroupClicked" />
                             </Grid>
+                            <Label x:Name="EditGroupHint"
+                                   Text="اول گروه را انتخاب کنید"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="13"
+                                   TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
+
+                            <Border x:Name="EditGroupPopover"
+                                    IsVisible="False"
+                                    BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
+                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
+                                    StrokeThickness="1"
+                                    Padding="14,12"
+                                    MaximumWidthRequest="460"
+                                    HorizontalOptions="Start">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label x:Name="EditGroupPopoverTitle"
+                                           Text="گروه تازه"
+                                           FontFamily="{StaticResource FontFamilyBold}"
+                                           FontSize="15"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                                    <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
+                                        <Entry x:Name="EditGroupNameEntry"
+                                               BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                                               FontFamily="{StaticResource FontFamilyRegular}"
+                                               FontSize="15"
+                                               MinimumHeightRequest="44"
+                                               Placeholder="نام گروه"
+                                               Completed="OnEditGroupNameCompleted"
+                                               SemanticProperties.Description="نام گروه تازه" />
+                                    </Border>
+                                    <Label x:Name="EditGroupPopoverError"
+                                           IsVisible="False"
+                                           FontFamily="{StaticResource FontFamilyRegular}"
+                                           FontSize="13"
+                                           TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+                                    <HorizontalStackLayout Spacing="8">
+                                        <Button x:Name="EditGroupSaveButton"
+                                                Text="ثبت"
+                                                FontFamily="{StaticResource FontFamilyBold}"
+                                                FontSize="13"
+                                                BackgroundColor="{StaticResource Green}"
+                                                TextColor="{StaticResource Cream}"
+                                                CornerRadius="8"
+                                                MinimumHeightRequest="40"
+                                                Padding="18,0"
+                                                Clicked="OnEditGroupNameConfirmClicked"
+                                                SemanticProperties.Description="ثبت گروه تازه" />
+                                        <Button x:Name="EditGroupCancelButton"
+                                                Text="انصراف"
+                                                FontFamily="{StaticResource FontFamilyRegular}"
+                                                FontSize="13"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                                CornerRadius="8"
+                                                MinimumHeightRequest="40"
+                                                Padding="18,0"
+                                                Clicked="OnEditGroupCancelClicked" />
+                                    </HorizontalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
 
                             <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
@@ -341,11 +512,17 @@
                                 </Border>
                             </Grid>
 
+                            <!-- M-028 §7: no typed reason and no interruption. Four optional quick
+                                 choices; leaving all of them unselected is a complete answer and the
+                                 Hub records the change as «ویرایش دستی». -->
                             <Grid ColumnDefinitions="190,*" ColumnSpacing="10">
-                                <Label Grid.Column="0" Text="دلیل (الزامی)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
-                                <Border x:Name="StockReasonBorder" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}" StrokeThickness="1" Padding="8,0">
-                                    <Entry x:Name="StockReasonEntry" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" FontFamily="{StaticResource FontFamilyRegular}" FontSize="16" MinimumHeightRequest="44" Placeholder="[شمارش انبار، ضایعات، …]" />
-                                </Border>
+                                <Label Grid.Column="0" Text="دلیل (اختیاری)" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" VerticalOptions="Center" />
+                                <HorizontalStackLayout Grid.Column="1" Spacing="8">
+                                    <Button x:Name="StockReasonReceiptChip" Text="ورود کالا" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: ورود کالا" />
+                                    <Button x:Name="StockReasonCountChip" Text="شمارش انبار" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: شمارش انبار" />
+                                    <Button x:Name="StockReasonDamageChip" Text="خرابی" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: خرابی" />
+                                    <Button x:Name="StockReasonCorrectionChip" Text="اصلاح اشتباه" FontFamily="{StaticResource FontFamilyRegular}" FontSize="14" BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" CornerRadius="16" MinimumHeightRequest="40" Padding="14,6" Clicked="OnStockReasonChipClicked" SemanticProperties.Description="دلیل اختیاری: اصلاح اشتباه" />
+                                </HorizontalStackLayout>
                             </Grid>
 
                             <Button x:Name="RecordStockAdjustmentButton"
@@ -361,7 +538,7 @@
                             <Label FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13"
                                    TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
-                                   Text="تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند." />
+                                   Text="دلیل اختیاری است؛ اگر چیزی انتخاب نکنید، سرویس کندو تغییر را «ویرایش دستی» ثبت می‌کند. تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند." />
                         </VerticalStackLayout>
                     </Border>
 

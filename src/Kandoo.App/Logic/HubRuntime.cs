@@ -34,6 +34,10 @@ public static class HubRuntime
     /// </remarks>
     public static readonly TimeSpan LaunchPathBudget = TimeSpan.FromSeconds(15);
 
+    // True between StartWatchdog and Stop. Timer.Dispose does not wait for a queued callback, so
+    // Tick re-checks this flag under Gate: a queued tick must not restart the Hub after Stop.
+    private static bool _started;
+
     /// <summary>
     /// Starts the Hub if it is not already answering, before the first screen loads. Bounded by
     /// <see cref="LaunchPathBudget"/> and never throws: a failure must surface as the shared
@@ -81,6 +85,7 @@ public static class HubRuntime
                 return;
             }
 
+            _started = true;
             // Fully qualified: this file also imports System.Diagnostics, which has its own Timer.
             _watchdog = new System.Threading.Timer(
                 static _ => Tick(),
@@ -92,14 +97,19 @@ public static class HubRuntime
 
     private static void Tick()
     {
-        try
+        // Timer.Dispose does not wait for a queued callback. Serialize a tick with Stop so
+        // no queued tick can restart the Hub after the application has closed.
+        lock (Gate)
         {
-            HubSupervisor.Shared.EnsureHealthy();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            // A watchdog must never take the app down; the next tick tries again.
-            Debug.WriteLine("HubRuntime watchdog tick failed: " + exception.Message);
+            if (!_started) return;
+            try
+            {
+                HubSupervisor.Shared.EnsureHealthy();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                Debug.WriteLine("HubRuntime watchdog tick failed: " + exception.Message);
+            }
         }
     }
 
@@ -108,22 +118,18 @@ public static class HubRuntime
     {
         lock (Gate)
         {
+            _started = false;
             _watchdog?.Dispose();
             _watchdog = null;
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        try
-        {
-            HubSupervisor.Shared.Stop();
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            Debug.WriteLine("HubRuntime.Stop failed: " + exception.Message);
+            if (!OperatingSystem.IsWindows()) return;
+            try
+            {
+                HubSupervisor.Shared.Stop();
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                Debug.WriteLine("HubRuntime.Stop failed: " + exception.Message);
+            }
         }
     }
 }

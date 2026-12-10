@@ -159,17 +159,6 @@ public sealed class HubOperationService
             name = RequiredString(request.Payload, "name").Trim();
             normalizedName = ProductNameNormalizer.Normalize(name);
             similarityKey = ProductNameNormalizer.SimilarityKey(name);
-            var conflict = transaction.GetProducts().FirstOrDefault(product =>
-                product.StoreId == request.StoreId && product.IsActive && product.ProductId != productId &&
-                product.NormalizedName == normalizedName);
-            if (conflict is not null)
-            {
-                return Rejected("PRODUCT_NAME_CONFLICT", new
-                {
-                    conflicting_product_id = conflict.ProductId,
-                    product = ProductProjection(conflict)
-                });
-            }
         }
 
         var category = current.Category;
@@ -224,12 +213,54 @@ public sealed class HubOperationService
             }
         }
 
+        // M-028 §4/§5: the barcode is an editable field of the product (a scanner types it in).
+        var barcode = current.Barcode;
+        if (request.Payload.TryGetProperty("barcode", out var barcodeElement))
+        {
+            barcode = barcodeElement.ValueKind switch
+            {
+                JsonValueKind.Null => null,
+                JsonValueKind.String => string.IsNullOrWhiteSpace(barcodeElement.GetString())
+                    ? null
+                    : barcodeElement.GetString()!.Trim(),
+                _ => throw new DomainException("VALIDATION_ERROR")
+            };
+        }
+
         var specification = current.Specification;
         if (request.Payload.TryGetProperty("specification", out var specificationElement))
         {
             specification = specificationElement.ValueKind == JsonValueKind.Null
                 ? null
                 : specificationElement.GetString() ?? throw new DomainException("VALIDATION_ERROR");
+        }
+
+        // M-024 §5 / PRODUCT-LOGIC §4: an edit must be able to move a product between groups.
+        // Before this a group_id in the payload was accepted and silently ignored, so the edit
+        // reported success while the saved group stayed as it was.
+        var groupId = current.GroupId;
+        if (request.Payload.TryGetProperty("group_id", out var groupElement))
+        {
+            if (groupElement.ValueKind == JsonValueKind.Null)
+            {
+                groupId = null;
+            }
+            else if (groupElement.ValueKind != JsonValueKind.String)
+            {
+                throw new DomainException("VALIDATION_ERROR");
+            }
+            else
+            {
+                var suppliedGroupId = groupElement.GetString();
+                suppliedGroupId = string.IsNullOrWhiteSpace(suppliedGroupId) ? null : suppliedGroupId.Trim();
+                if (suppliedGroupId is not null &&
+                    transaction.GetProductGroup(request.StoreId, suppliedGroupId) is null)
+                {
+                    return Rejected("UNKNOWN_GROUP");
+                }
+
+                groupId = suppliedGroupId;
+            }
         }
 
         IReadOnlyList<ProductOperatorField>? operatorFields = null;
@@ -255,6 +286,26 @@ public sealed class HubOperationService
         var currentStock = transaction.GetInventoryEvents()
             .Where(value => value.StoreId == request.StoreId && value.ProductId == productId)
             .Aggregate(0L, (stock, value) => checked(stock + value.QuantityDeltaMillis));
+        // M-028 §7: editing the quantity no longer demands a typed reason. The reason is OPTIONAL and
+        // picked from quick choices; the Hub still records who/when/old/new and the source.
+        var stockReason = StockEditReasons.ManualEdit;
+        if (request.Payload.TryGetProperty("stock_reason", out var reasonElement))
+        {
+            if (reasonElement.ValueKind == JsonValueKind.Null)
+            {
+                stockReason = StockEditReasons.ManualEdit;
+            }
+            else if (reasonElement.ValueKind != JsonValueKind.String ||
+                     !StockEditReasons.TryMap(reasonElement.GetString(), out var mappedReason))
+            {
+                throw new DomainException("VALIDATION_ERROR");
+            }
+            else
+            {
+                stockReason = mappedReason;
+            }
+        }
+
         var nextStock = currentStock;
         if (request.Payload.TryGetProperty("stock_millis", out var stockElement))
         {
@@ -262,6 +313,34 @@ public sealed class HubOperationService
             {
                 throw new DomainException("VALIDATION_ERROR");
             }
+        }
+
+        // M-028 §3: on edit the same identity rule applies — name + type + colour + custom-field
+        // values — so a variant may exist but two identical products may not.
+        var effectiveFields = operatorFields ?? transaction.GetProductOperatorFields(request.StoreId, productId);
+        var identity = ProductIdentity.Key(name, category, color, effectiveFields);
+        var identityConflict = transaction.GetProducts().FirstOrDefault(product =>
+            product.StoreId == request.StoreId && product.IsActive && product.ProductId != productId &&
+            ProductIdentity.Key(
+                product.Name,
+                product.Category,
+                product.Color,
+                transaction.GetProductOperatorFields(request.StoreId, product.ProductId)) == identity);
+        if (identityConflict is not null)
+        {
+            return Rejected("PRODUCT_NAME_CONFLICT", new
+            {
+                conflicting_product_id = identityConflict.ProductId,
+                product = ProductProjection(identityConflict)
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(barcode) &&
+            transaction.GetProducts().Any(product =>
+                product.StoreId == request.StoreId && product.IsActive && product.ProductId != productId &&
+                string.Equals((product.Barcode ?? string.Empty).Trim(), barcode, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Rejected("DUPLICATE_BARCODE");
         }
 
         var updated = current with
@@ -274,6 +353,8 @@ public sealed class HubOperationService
             Specification = specification,
             Category = category,
             Color = color,
+            Barcode = barcode,
+            GroupId = groupId,
             Version = checked(current.Version + 1)
         };
         transaction.SaveProduct(updated);
@@ -287,7 +368,7 @@ public sealed class HubOperationService
         {
             transaction.AppendInventory(new InventoryEvent(
                 Guid.NewGuid(), request.StoreId, productId, delta, InventoryEventType.Adjustment,
-                request.OperationId, request.DeviceId, Reason: "PRODUCT_STOCK_EDIT"));
+                request.OperationId, request.DeviceId, Reason: stockReason));
         }
 
         return Accepted(new
@@ -595,7 +676,7 @@ public sealed class HubOperationService
         "SUCCEEDED" => 200,
         "PRODUCT_NOT_FOUND" or "INVOICE_NOT_FOUND" => 404,
         "VERSION_CONFLICT" or "PRODUCT_NAME_CONFLICT" or "DRAFT_LOCK_CONFLICT" or "DRAFT_ALREADY_ACTIVE" or
-            "LOCK_NOT_OWNED" or "INVOICE_NOT_ISSUABLE" => 409,
+            "LOCK_NOT_OWNED" or "INVOICE_NOT_ISSUABLE" or "UNKNOWN_GROUP" or "DUPLICATE_BARCODE" => 409,
         "INSUFFICIENT_LEVEL" => 403,
         _ => 400
     };
@@ -625,7 +706,8 @@ public sealed class HubOperationService
         size = product.Size,
         material = product.Material,
         brand = product.Brand,
-        barcode = product.Barcode
+        barcode = product.Barcode,
+        group_id = product.GroupId
     };
 
     private static object InvoiceProjection(Invoice invoice) => new

@@ -195,14 +195,21 @@ internal static class StoreSidebarHelper
         VerticalStackLayout sidebarContainer,
         StoreSidebarSection activeSection,
         Func<HubConnectionSettings?> settingsAccessor,
-        bool formLayout = false,
-        Func<Task<bool>>? confirmLeave = null)
+        bool formLayout = false)
     {
         ArgumentNullException.ThrowIfNull(hostPage);
         ArgumentNullException.ThrowIfNull(sidebarContainer);
         ArgumentNullException.ThrowIfNull(settingsAccessor);
 
-        KandooTopBar.Attach(hostPage, isSectionPage: true, confirmLeave);
+        // M-031 §2 — the rail's top-level pages are still children of Home: the back control
+        // pops to the workspace root (never Home itself, which has no parent).
+        KandooTopBar.Attach(
+            hostPage,
+            isSectionPage: true,
+            isHomePage: activeSection == StoreSidebarSection.Home);
+
+        // M-030 §4 (main, #128): the centred content container is applied centrally here, so the
+        // pages carry no per-page width/centring XAML (this lane dropped its own copy).
         ApplyContentContainer(sidebarContainer,
             activeSection == StoreSidebarSection.Home || formLayout ? FormContentMaxWidth : ListContentMaxWidth);
 
@@ -392,7 +399,16 @@ internal static class StoreSidebarHelper
             return;
         }
 
-        await current.Navigation.PushAsync(destination);
+        // M-031 §2: the seven sidebar sections are SIBLINGS, not a stack — switching tabs must
+        // always leave exactly «Home → section», so back from any section lands on Home whichever
+        // page the operator was on before.
+        var navigation = current.Navigation;
+        if (navigation is not null && navigation.NavigationStack.Count > 1)
+        {
+            await navigation.PopToRootAsync(false);
+        }
+
+        await navigation!.PushAsync(destination);
         AppCrashReports.LogNote("Sidebar", $"pushed {destination.GetType().Name}");
     }
 

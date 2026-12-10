@@ -29,6 +29,12 @@ public partial class SettingsPage : ContentPage
 
         // M-024 §1: developer tools are visible only in a debug build or with KANDOO_DEV=1.
         DiagnosticsCard.IsVisible = DevToolsGate.Enabled;
+        // M-027 §3: the version hash, the cloud-queue detail and the log folder are developer
+        // detail now; the store user keeps status, last sync, last backup and disk space, and the
+        // same hidden values travel inside the copied report.
+        StatusDevDetails.IsVisible = DevToolsGate.Enabled;
+        LogsDirectoryRow.IsVisible = DevToolsGate.Enabled;
+        LogsDirectoryDivider.IsVisible = DevToolsGate.Enabled;
 
         LoadLocalSettings();
         if (DevToolsGate.Enabled)
@@ -37,8 +43,8 @@ public partial class SettingsPage : ContentPage
         }
 
         StatusLabel.Text = HasValidSettings(_settings)
-            ? "آماده بررسی وضعیت هاب."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            ? "آماده بررسی وضعیت سرویس کندو."
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
     }
 
     protected override async void OnAppearing()
@@ -150,7 +156,8 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = $"ذخیرهٔ زمان‌بندی پشتیبان ناموفق بود: {exception.Message}";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            BackupValueLabel.Text = $"ذخیرهٔ زمان‌بندی پشتیبان ناموفق بود.";
             return;
         }
 
@@ -198,6 +205,41 @@ public partial class SettingsPage : ContentPage
         SpoolDirectory: _loadedRecord?.SpoolDirectory ?? string.Empty,
         CaptureDirectory: _loadedRecord?.CaptureDirectory ?? string.Empty);
 
+    /// <summary>
+    /// M-027 §3: the store user gets one «کپی گزارش» button. It copies the four store lines plus
+    /// the developer detail that is hidden from the screen (version, cloud queue, log folder), so
+    /// support still receives the full picture.
+    /// </summary>
+    private async void OnCopyStatusReportClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await Clipboard.Default.SetTextAsync(BuildStatusReport());
+            ReportCopiedLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            ReportCopiedLabel.Text = "گزارش کپی شد.";
+        }
+        catch (Exception)
+        {
+            ReportCopiedLabel.TextColor = StoreSidebarHelper.StatusReview;
+            ReportCopiedLabel.Text = "کپی گزارش ناموفق بود.";
+        }
+    }
+
+    private string BuildStatusReport() => string.Join(Environment.NewLine, new[]
+    {
+        "گزارش وضعیت کندو",
+        FormattableString.Invariant($"زمان: {DateTimeOffset.Now:yyyy-MM-dd HH:mm}"),
+        $"وضعیت سرویس: {ServiceStateValueLabel.Text}",
+        $"آخرین همگام‌سازی: {HubLastSyncValueLabel.Text}",
+        $"آخرین پشتیبان‌گیری: {HubLastBackupValueLabel.Text}",
+        $"فضای خالی دیسک: {HubFreeDiskValueLabel.Text}",
+        $"نسخه سرویس: {HubVersionValueLabel.Text}",
+        $"نسخه برنامه: {CurrentAppVersion()}",
+        $"صف همگام‌سازی ابر: {SyncChipLabel.Text} — {SyncDetailValueLabel.Text}",
+        $"پوشه گزارش‌ها: {LogsDirectoryValueLabel.Text}",
+        _lastError is null ? "آخرین خطا: ندارد" : $"آخرین خطا: {_lastError}"
+    });
+
     private async void OnRefreshStatusClicked(object? sender, EventArgs e)
     {
         await RefreshStatusFromHubAsync();
@@ -208,8 +250,10 @@ public partial class SettingsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
+            ServiceStateValueLabel.Text = "در حال اجرا نیست";
+            ServiceStateValueLabel.TextColor = StatusReviewColor;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 
@@ -231,6 +275,8 @@ public partial class SettingsPage : ContentPage
                 replication = null;
             }
 
+            ServiceStateValueLabel.Text = "در حال اجرا";
+            ServiceStateValueLabel.TextColor = StatusGreenColor;
             HubVersionValueLabel.Text = status.VersionDisplay;
             HubLastSyncValueLabel.Text = status.LastSyncDisplay;
             HubLastBackupValueLabel.Text = status.LastBackupDisplay;
@@ -248,17 +294,19 @@ public partial class SettingsPage : ContentPage
             {
                 SyncChipLabel.Text = "در دسترس نیست";
                 SyncChipBadge.BackgroundColor = StoreSidebarHelper.MutedInk;
-                SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از هاب فعال نیست.";
+                SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از سرویس کندو فعال نیست.";
             }
 
             StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StatusLabel.Text = FormattableString.Invariant(
-                $"وضعیت هاب بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
+                $"وضعیت سرویس کندو بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
+            ServiceStateValueLabel.Text = "در حال اجرا نیست";
+            ServiceStateValueLabel.TextColor = StatusReviewColor;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             StatusLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
@@ -290,7 +338,8 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             StoreProfileStatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StoreProfileStatusLabel.Text = $"ذخیرهٔ مشخصات فروشگاه ناموفق بود: {exception.Message}";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            StoreProfileStatusLabel.Text = $"ذخیرهٔ مشخصات فروشگاه ناموفق بود.";
         }
     }
 
@@ -312,7 +361,7 @@ public partial class SettingsPage : ContentPage
             {
                 BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
                 BackupValueLabel.Text =
-                    "فایل پایگاه دادهٔ محلی هاب (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر هاب روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه هاب اجرا شود.";
+                    "فایل پایگاه دادهٔ محلی سرویس کندو (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر سرویس کندو روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه اجرا شود.";
                 return;
             }
 
@@ -333,7 +382,7 @@ public partial class SettingsPage : ContentPage
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود: {exception.Message}";
+            BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود.";
         }
     }
 
@@ -361,7 +410,7 @@ public partial class SettingsPage : ContentPage
         if (dbPath is null)
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = "پایگاه دادهٔ محلی هاب روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان هاب امکان‌پذیر است.";
+            BackupValueLabel.Text = "پایگاه دادهٔ محلی سرویس کندو روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان سرویس کندو امکان‌پذیر است.";
             return;
         }
 
@@ -378,7 +427,7 @@ public partial class SettingsPage : ContentPage
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
+            BackupValueLabel.Text = $"بازیابی ناموفق بود.";
             return;
         }
 
@@ -425,7 +474,7 @@ public partial class SettingsPage : ContentPage
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
+            BackupValueLabel.Text = $"بازیابی ناموفق بود.";
         }
     }
 
@@ -441,7 +490,8 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             PrinterStatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            PrinterStatusLabel.Text = $"ذخیرهٔ تنظیمات چاپگر ناموفق بود: {exception.Message}";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            PrinterStatusLabel.Text = $"ذخیرهٔ تنظیمات چاپگر ناموفق بود.";
         }
     }
 
@@ -563,7 +613,8 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            DiagnosticsStatusLabel.Text = $"ذخیره ناموفق: {exception.Message}";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            DiagnosticsStatusLabel.Text = $"ذخیره ناموفق.";
         }
     }
 
@@ -735,6 +786,15 @@ public partial class SettingsPage : ContentPage
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
+
+    // Measured theme pairs for the service state: Review #9A3B0A on White (6.99:1) and Green
+    // #256B43 on White (6.44:1) for light; the design system's DarkReview #F19B6C and DarkGreen
+    // #6FD096 on DarkCard #2A221C (6.4:1 / 8.29:1) for dark, so a status never drops below 4.5:1.
+    private static Color StatusReviewColor =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#F19B6C") : StoreSidebarHelper.Review;
+
+    private static Color StatusGreenColor =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#6FD096") : StoreSidebarHelper.Green;
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null &&

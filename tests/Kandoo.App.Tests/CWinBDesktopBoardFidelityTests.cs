@@ -149,6 +149,17 @@ public sealed class CWinBDesktopBoardFidelityTests
             var expected = (boardFileName, phrase) switch
             {
                 ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
+                // M-027 §3 (PM 2026-12-06) renames the store-facing service: the word «هاب» is
+                // replaced by «سرویس کندو» in every store-facing string. The board is PM-owned and
+                // is updated afterwards, so the gate enforces the approved replacement.
+                ("Settings.dc.html", "وضعیت هاب") => "وضعیت سرویس کندو",
+                // M-025 §4 / M-027 §3: the states screen no longer names the Hub on the surface
+                // the store reads; the board phrase is enforced as its approved replacement.
+                ("States.dc.html", "ارتباط با هاب قطع است") => "ارتباط با سرویس کندو برقرار نشد",
+                // M-028 §4/§7 (PO 2026-12-06): the row the board calls «کد قدیمی» is the barcode
+                // field now, and the stock reason stopped being mandatory. The board is PM-owned
+                // and is updated afterwards, so the gate enforces the approved replacement.
+                ("Product-Edit.dc.html", "دلیل (الزامی)") => "دلیل (اختیاری)",
                 ("Inventory-Value.dc.html", "موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.") =>
                     "موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.",
                 _ => phrase

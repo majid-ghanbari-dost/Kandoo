@@ -25,7 +25,18 @@ public partial class ProductEditorPage : ContentPage
     private long _currentVersion = 1;
     private long _currentStockMillis;
     private string? _lastError;
-    private string _editBaselineSnapshot = string.Empty;
+    // M-028 §7: the optional quick choice picked next to the quantity (null = no reason).
+    private string? _selectedStockReasonCode;
+    private bool _popoverIsEdit;
+    private bool _popoverIsSubgroup;
+    // M-031 §2: snapshot of the form when it was filled, so leaving with unsaved edits can ask
+    // «تغییرات ذخیره‌نشده دارید» instead of silently dropping the operator's work.
+    private IReadOnlyList<string?> _formBaseline = Array.Empty<string?>();
+
+    // M-026 §2: rows built at runtime (custom fields) must follow the theme. A fixed white box
+    // on a dark card was one of the two defects the PO photographed. Main's #128 turned these
+    // into the shared StoreSidebarHelper.FieldBackground / FieldBorder / FieldText /
+    // FieldPlaceholder accessors, so this page no longer keeps a private copy of the ladder.
 
     public ProductEditorPage(HubConnectionSettings? settings = null)
         : this(settings, existingProduct: null)
@@ -38,14 +49,11 @@ public partial class ProductEditorPage : ContentPage
         _editingProduct = existingProduct;
 
         InitializeComponent();
-        // M-031 §2 / PRODUCT-LOGIC §13: leaving a form with edits asks the ruled
-        // question first («تغییرات ذخیره‌نشده دارید» / «ماندن» / «خروج بدون ذخیره»).
         StoreSidebarHelper.AttachSidebar(
             this,
             SidebarHost,
             StoreSidebarSection.Products,
-            () => _settings,
-            confirmLeave: ConfirmLeaveAsync);
+            () => _settings);
 
         ApplyRoundedChrome();
         WireKeyboardFocusChain();
@@ -59,87 +67,95 @@ public partial class ProductEditorPage : ContentPage
             ConfigureEditMode(_editingProduct);
         }
 
-        // Baseline for the unsaved-changes guard: the form as it was configured,
-        // before the user touches anything. Any later difference means edits.
-        _editBaselineSnapshot = SnapshotForm();
+        KandooTopBar.SetLeaveGuard(this, ConfirmLeaveAsync);
+        KandooTopBar.SetEscapeInterceptor(this, CloseOpenPopoverOnEscape);
+        ResetFormBaseline();
     }
 
-    private const char SnapshotFieldSeparator = '\u001F';
-    private const char SnapshotRowSeparator = '\u001E';
-
     /// <summary>
-    /// Canonical text of every editable field in the current mode, in a fixed order.
-    /// Custom operator field rows are included (key=value pairs in row order). The edit
-    /// mode's read-only tag entry and the stock-adjustment controls are deliberately
-    /// excluded: the tag cannot change, and stock changes go through their own confirmed
-    /// flow with their own reason and approval.
+    /// M-031 §2 — the fields that make the form "dirty". Only the section the operator can see is
+    /// compared, so the hidden mode's default values never look like an unsaved edit.
     /// </summary>
-    private string SnapshotForm()
+    private IReadOnlyList<string?> CaptureFormValues()
     {
-        var sb = new System.Text.StringBuilder();
-        void Append(string? value)
+        var values = new List<string?>();
+        bool edit = _editingProduct is not null;
+        if (edit)
         {
-            sb.Append(value ?? string.Empty);
-            sb.Append(SnapshotFieldSeparator);
-        }
-
-        if (_editingProduct is null)
-        {
-            Append(CreateNameEntry.Text);
-            Append(CreateTypeEntry.Text);
-            Append(CreateColorEntry.Text);
-            Append(CreatePriceEntry.Text);
-            Append(CreatePurchasePriceEntry.Text);
-            Append(CreateTagEntry.Text);
-            Append(CreateStockEntry.Text);
-            Append(CreateLegacyCodeEntry.Text);
-            foreach (var row in _customFieldRows)
+            values.Add(EditNameEntry.Text);
+            values.Add(EditTypeEntry.Text);
+            values.Add(EditColorEntry.Text);
+            values.Add(EditPriceEntry.Text);
+            values.Add(EditPurchasePriceEntry.Text);
+            values.Add(EditBarcodeEntry.Text);
+            values.Add(SelectedPickerText(EditGroupPicker));
+            values.Add(SelectedPickerText(EditSubGroupPicker));
+            foreach (var custom in _editCustomFieldRows)
             {
-                Append(row.KeyEntry.Text);
-                Append(row.ValueEntry.Text);
-                sb.Append(SnapshotRowSeparator);
+                values.Add(custom.KeyEntry.Text);
+                values.Add(custom.ValueEntry.Text);
             }
         }
         else
         {
-            Append(EditNameEntry.Text);
-            Append(EditPriceEntry.Text);
-            Append(EditPurchasePriceEntry.Text);
-            Append(EditTypeEntry.Text);
-            Append(EditColorEntry.Text);
-            foreach (var row in _editCustomFieldRows)
+            values.Add(CreateNameEntry.Text);
+            values.Add(CreateTypeEntry.Text);
+            values.Add(CreateColorEntry.Text);
+            values.Add(CreatePriceEntry.Text);
+            values.Add(CreatePurchasePriceEntry.Text);
+            values.Add(CreateTagEntry.Text);
+            values.Add(CreateStockEntry.Text);
+            values.Add(CreateLegacyCodeEntry.Text);
+            values.Add(SelectedPickerText(CreateGroupPicker));
+            values.Add(SelectedPickerText(CreateSubGroupPicker));
+            foreach (var custom in _customFieldRows)
             {
-                Append(row.KeyEntry.Text);
-                Append(row.ValueEntry.Text);
-                sb.Append(SnapshotRowSeparator);
+                values.Add(custom.KeyEntry.Text);
+                values.Add(custom.ValueEntry.Text);
             }
         }
 
-        return sb.ToString();
+        return values;
     }
 
-    /// <summary>M-031 §2: the leave question is asked only when something changed.</summary>
-    private bool HasEdits => SnapshotForm() != _editBaselineSnapshot;
+    /// <summary>M-031 §2: Esc closes the inline group popover before it navigates back.</summary>
+    private bool CloseOpenPopoverOnEscape()
+    {
+        bool closed = false;
+        if (CreateGroupPopover.IsVisible)
+        {
+            CreateGroupPopover.IsVisible = false;
+            closed = true;
+        }
 
-    /// <summary>
-    /// Ruled prompt (M-031 §2) on leaving with edits: «تغییرات ذخیره‌نشده دارید» with
-    /// «ماندن» and «خروج بدون ذخیره». No question when nothing changed. Returns true when
-    /// the leave may proceed. A dismissed dialog (system back) keeps the user on the form.
-    /// </summary>
+        if (EditGroupPopover.IsVisible)
+        {
+            EditGroupPopover.IsVisible = false;
+            closed = true;
+        }
+
+        return closed;
+    }
+
+    private static string? SelectedPickerText(Picker? picker) =>
+        picker is null || picker.SelectedIndex < 0 ? null : picker.SelectedItem as string;
+
+    private void ResetFormBaseline() => _formBaseline = CaptureFormValues();
+
+    /// <summary>M-031 §2: «تغییرات ذخیره‌نشده دارید» — «ماندن» stays, «خروج بدون ذخیره» leaves.</summary>
     private async Task<bool> ConfirmLeaveAsync()
     {
-        if (!HasEdits)
+        if (!FormDirtyState.HasChanges(_formBaseline, CaptureFormValues()))
         {
             return true;
         }
 
-        var stay = await KandooDialog.ShowAsync(
+        return await KandooDialog.ShowAsync(
             this,
-            CustomerBackNavigation.UnsavedQuestion,
-            "اگر خارج شوید، تغییرات ذخیره نمی‌شود.",
-            CustomerBackNavigation.UnsavedStayChoice,
-            CustomerBackNavigation.UnsavedLeaveChoice);
-        return !stay;
+            "تغییرات ذخیره‌نشده دارید",
+            "اگر اکنون برگردید، تغییرات این فرم ذخیره نمی‌شوند.",
+            "خروج بدون ذخیره",
+            "ماندن");
     }
 
     protected override async void OnAppearing()
@@ -184,6 +200,7 @@ public partial class ProductEditorPage : ContentPage
         EditTagEntry.Text = product.ProductTagNumber?.ToString(CultureInfo.InvariantCulture) ?? product.CodeDisplay;
         EditTypeEntry.Text = product.Type ?? string.Empty;
         EditColorEntry.Text = product.Color ?? string.Empty;
+        EditBarcodeEntry.Text = product.Barcode ?? string.Empty;
 
         _editCustomFieldRows.Clear();
         EditCustomFieldsStack.Children.Clear();
@@ -192,6 +209,8 @@ public partial class ProductEditorPage : ContentPage
             InsertEditCustomFieldRow(field.Key, field.Value);
         }
 
+        _selectedStockReasonCode = null;
+        StyleStockReasonChips();
         UpdateCurrentStockLabel();
     }
 
@@ -208,14 +227,20 @@ public partial class ProductEditorPage : ContentPage
             CreatePurchasePriceBorder, CreateTagBorder, CreateStockBorder, CreateLegacyCodeBorder,
             CreateGroupBorder, CreateSubGroupBorder,
             EditNameBorder, EditPriceBorder, EditPurchasePriceBorder, EditTagBorder,
-            EditTypeBorder, EditColorBorder, EditGroupBorder, EditSubGroupBorder,
-            StockDeltaBorder, StockReasonBorder
+            EditTypeBorder, EditColorBorder, EditBarcodeBorder, EditGroupBorder, EditSubGroupBorder,
+            StockDeltaBorder
         };
         foreach (var border in inputBorders)
         {
             StoreSidebarHelper.ApplyRoundedCorners(border, 8);
         }
+
+        // M-028 §7: the chips are pills and the unselected state is the honest default.
+        StyleStockReasonChips();
     }
+
+    private IReadOnlyList<Button> StockReasonChips =>
+        new[] { StockReasonReceiptChip, StockReasonCountChip, StockReasonDamageChip, StockReasonCorrectionChip };
 
     private void WireKeyboardFocusChain()
     {
@@ -232,6 +257,8 @@ public partial class ProductEditorPage : ContentPage
                 CreateLegacyCodeEntry.Focus();
             }
         };
+        // M-028 §4: the scanner's Enter only moves the cursor. It must not save the form.
+        CreateLegacyCodeEntry.Completed += (_, _) => CreateGroupPicker.Focus();
     }
 
     private static void FocusNextVisibleEntry(
@@ -276,6 +303,10 @@ public partial class ProductEditorPage : ContentPage
             EditSubGroupPicker,
             selectedGroupKey: _editingProduct?.GroupId,
             isEdit: true);
+        UpdateGroupControlState(isEdit: false);
+        UpdateGroupControlState(isEdit: true);
+        // The cascade fill is part of "what the operator was shown", not an edit.
+        ResetFormBaseline();
     }
 
     private void PopulateCascadePickers(
@@ -319,7 +350,9 @@ public partial class ProductEditorPage : ContentPage
         }
 
         subPicker.Items.Clear();
-        subPicker.Items.Add("همه / بدون زیرگروه");
+        // M-026 §1: in the form the empty choices read «بدون گروه» / «بدون زیرگروه».
+        // The word «همه» belongs to the list filters only.
+        subPicker.Items.Add("بدون زیرگروه");
         var subIdx = 0;
         for (var i = 0; i < subGroups.Count; i++)
         {
@@ -332,54 +365,170 @@ public partial class ProductEditorPage : ContentPage
         }
 
         subPicker.SelectedIndex = subIdx;
-        subPicker.IsEnabled = subGroups.Count > 0;
+        // The subgroup field stays disabled until a group is selected, whatever the group has
+        // inside it (M-026 §1), so an operator never sees an empty subgroup box that looks usable.
+        subPicker.IsEnabled = selectedRootGroupId is not null;
     }
 
     private void OnCreateGroupChanged(object? sender, EventArgs e)
     {
         var rootId = GetSelectedRootGroupId(CreateGroupPicker);
         RefreshSubGroupPicker(rootId, CreateSubGroupPicker, selectedSubGroupId: null, isEdit: false);
-    }
-
-    private async void OnCreateNewGroupClicked(object? sender, EventArgs e)
-    {
-        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
-        if (!HasValidSettings(_settings))
-        {
-            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به هاب لازم است.", isError: true);
-            return;
-        }
-
-        var parentId = GetSelectedRootGroupId(CreateGroupPicker);
-        var parentName = parentId is not null
-            ? _rootGroups.FirstOrDefault(g => string.Equals(g.GroupId, parentId, StringComparison.Ordinal))?.LeafName
-            : null;
-        var promptTitle = parentId is null ? "تعریف گروه اصلی جدید" : $"تعریف زیرگروه در «{parentName}»";
-        var entered = await DisplayPromptAsync(promptTitle, "نام گروه یا زیرگروه را وارد کنید:", "ثبت", "انصراف");
-        if (string.IsNullOrWhiteSpace(entered))
-        {
-            return;
-        }
-
-        try
-        {
-            var source = new HubProductEditorDataSource(_httpClient, _settings!);
-            var created = await source.CreateGroupAsync(entered.Trim(), parentId, parentName);
-            await TryLoadGroupsAsync();
-            PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
-            ShowStatus($"گروه «{created.Name}» ثبت و انتخاب شد.", isError: false);
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت گروه ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
-        }
+        UpdateGroupControlState(isEdit: false);
     }
 
     private void OnEditGroupChanged(object? sender, EventArgs e)
     {
         var rootId = GetSelectedRootGroupId(EditGroupPicker);
         RefreshSubGroupPicker(rootId, EditSubGroupPicker, selectedSubGroupId: null, isEdit: true);
+        UpdateGroupControlState(isEdit: true);
+    }
+
+    /// <summary>M-026 §1: the subgroup field and «+ زیرگروه» are dimmed until a group is selected.</summary>
+    private void UpdateGroupControlState(bool isEdit)
+    {
+        var rootId = GetSelectedRootGroupId(isEdit ? EditGroupPicker : CreateGroupPicker);
+        var hasGroup = rootId is not null;
+        if (isEdit)
+        {
+            EditSubGroupPicker.IsEnabled = hasGroup;
+            EditNewSubgroupButton.IsEnabled = hasGroup;
+            EditGroupHint.IsVisible = !hasGroup;
+        }
+        else
+        {
+            CreateSubGroupPicker.IsEnabled = hasGroup;
+            CreateNewSubgroupButton.IsEnabled = hasGroup;
+            CreateGroupHint.IsVisible = !hasGroup;
+        }
+    }
+
+    // «+ گروه» always creates a TOP-LEVEL group, whatever is selected (M-026 §1).
+    private void OnCreateNewGroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: false, isSubgroup: false);
+
+    private void OnEditNewGroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: true, isSubgroup: false);
+
+    // «+ زیرگروه» creates a child of the group selected right now; the button is disabled otherwise.
+    private void OnCreateNewSubgroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: false, isSubgroup: true);
+
+    private void OnEditNewSubgroupClicked(object? sender, EventArgs e) => OpenGroupPopover(isEdit: true, isSubgroup: true);
+
+    private void OpenGroupPopover(bool isEdit, bool isSubgroup)
+    {
+        _popoverIsEdit = isEdit;
+        _popoverIsSubgroup = isSubgroup;
+
+        var parentId = isSubgroup ? GetSelectedRootGroupId(isEdit ? EditGroupPicker : CreateGroupPicker) : null;
+        if (isSubgroup && parentId is null)
+        {
+            UpdateGroupControlState(isEdit);
+            return;
+        }
+
+        var parentName = parentId is null
+            ? null
+            : _rootGroups.FirstOrDefault(group => string.Equals(group.GroupId, parentId, StringComparison.Ordinal))?.LeafName;
+
+        var title = isSubgroup
+            ? (string.IsNullOrWhiteSpace(parentName) ? "زیرگروه تازه" : $"زیرگروه تازه در «{parentName}»")
+            : "گروه تازه (سطح اول)";
+        var entry = isEdit ? EditGroupNameEntry : CreateGroupNameEntry;
+        var error = isEdit ? EditGroupPopoverError : CreateGroupPopoverError;
+        var popover = isEdit ? EditGroupPopover : CreateGroupPopover;
+
+        (isEdit ? EditGroupPopoverTitle : CreateGroupPopoverTitle).Text = title;
+        entry.Text = string.Empty;
+        error.Text = string.Empty;
+        error.IsVisible = false;
+        popover.IsVisible = true;
+        entry.Focus();
+    }
+
+    private void OnCreateGroupNameCompleted(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnEditGroupNameCompleted(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnCreateGroupNameConfirmClicked(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnEditGroupNameConfirmClicked(object? sender, EventArgs e) => SaveGroupFromPopover();
+
+    private void OnCreateGroupCancelClicked(object? sender, EventArgs e) => CloseGroupPopover(isEdit: false);
+
+    private void OnEditGroupCancelClicked(object? sender, EventArgs e) => CloseGroupPopover(isEdit: true);
+
+    private void CloseGroupPopover(bool isEdit)
+    {
+        (isEdit ? EditGroupPopover : CreateGroupPopover).IsVisible = false;
+        (isEdit ? EditGroupPopoverError : CreateGroupPopoverError).IsVisible = false;
+        (isEdit ? EditGroupNameEntry : CreateGroupNameEntry).Text = string.Empty;
+    }
+
+    private async void SaveGroupFromPopover()
+    {
+        var isEdit = _popoverIsEdit;
+        var isSubgroup = _popoverIsSubgroup;
+        var entry = isEdit ? EditGroupNameEntry : CreateGroupNameEntry;
+        var error = isEdit ? EditGroupPopoverError : CreateGroupPopoverError;
+        var rootPicker = isEdit ? EditGroupPicker : CreateGroupPicker;
+
+        var parentId = isSubgroup ? GetSelectedRootGroupId(rootPicker) : null;
+        if (isSubgroup && parentId is null)
+        {
+            UpdateGroupControlState(isEdit);
+            return;
+        }
+
+        var siblings = isSubgroup
+            ? HubProductEditorDataSource.FilterSubGroups(_groupOptions, parentId).Select(group => group.LeafName)
+            : _rootGroups.Select(group => group.LeafName);
+        var message = ProductGroupNameRules.Validate(entry.Text, siblings);
+        if (message is not null)
+        {
+            error.Text = message;
+            error.IsVisible = true;
+            return;
+        }
+
+        error.IsVisible = false;
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            ShowStatus("برای تعریف گروه یا زیرگروه جدید، اتصال فعال به سرویس کندو لازم است.", isError: true);
+            return;
+        }
+
+        var parentName = parentId is null
+            ? null
+            : _rootGroups.FirstOrDefault(group => string.Equals(group.GroupId, parentId, StringComparison.Ordinal))?.LeafName;
+
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            var created = await source.CreateGroupAsync(entry.Text!.Trim(), parentId, parentName);
+            CloseGroupPopover(isEdit);
+            await TryLoadGroupsAsync();
+            // Auto-selection (M-026 §1): a new group becomes the selected group and clears the
+            // subgroup; a new subgroup becomes the selected subgroup of the current group.
+            if (isEdit)
+            {
+                PopulateCascadePickers(EditGroupPicker, EditSubGroupPicker, created.GroupId, isEdit: true);
+                UpdateGroupControlState(isEdit: true);
+            }
+            else
+            {
+                PopulateCascadePickers(CreateGroupPicker, CreateSubGroupPicker, created.GroupId, isEdit: false);
+                UpdateGroupControlState(isEdit: false);
+            }
+
+            ShowStatus(
+                isSubgroup ? $"زیرگروه «{created.Name}» ثبت و انتخاب شد." : $"گروه «{created.Name}» ثبت و انتخاب شد.",
+                isError: false);
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
+            ShowStatus($"ثبت گروه ناموفق بود.", isError: true, allowCopyError: true);
+        }
     }
 
     private string? GetSelectedRootGroupId(Picker rootPicker)
@@ -758,7 +907,7 @@ public partial class ProductEditorPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("تنظیمات اتصال به هاب و توکن نشست لازم است.", isError: true);
+            ShowStatus("تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.", isError: true);
             return;
         }
 
@@ -783,6 +932,26 @@ public partial class ProductEditorPage : ContentPage
             try
             {
                 created = await source.CreateProductDetailedAsync(request);
+            }
+            catch (ProductExactDuplicateException duplicate) when (!string.IsNullOrWhiteSpace(duplicate.CandidateProductId))
+            {
+                // M-028 §3: «این کالا قبلاً ثبت شده» plus a button that opens that product for editing.
+                var openExisting = await KandooDialog.ShowAsync(
+                    this,
+                    "این کالا قبلاً ثبت شده است",
+                    "کالایی با همین نام، نوع، رنگ و فیلدهای دلخواه در فروشگاه ثبت شده است. همان کالا را باز کنید و موجودی یا قیمت را تغییر دهید.",
+                    "باز کردن برای ویرایش",
+                    "بمانم");
+                if (openExisting)
+                {
+                    await OpenExistingProductAsync(duplicate.CandidateProductId);
+                }
+                else
+                {
+                    ShowStatus("این کالا قبلاً ثبت شده است؛ برای تغییر آن، کالا را از فهرست باز کنید.", isError: true);
+                }
+
+                return;
             }
             catch (ProductNearDuplicateException nearDup)
             {
@@ -822,20 +991,52 @@ public partial class ProductEditorPage : ContentPage
             }
 
             HighlightMandatoryBordersToDefault();
+            ResetFormBaseline();
             if (focusNextAfterSave)
             {
+                // «ثبت و بعدی» stays on the form with cleared fields.
                 CreateNameEntry.Focus();
+            }
+            else
+            {
+                // M-031 §2: «ثبت کالا» returns to the products list and marks the new row.
+                ProductsPage.RequestHighlight(created.ProductId);
+                await KandooTopBar.NavigateBackAsync(this);
             }
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ثبت کالا ناموفق بود.", isError: true, allowCopyError: true);
         }
         finally
         {
             CreateSaveButton.IsEnabled = true;
             CreateSaveAndNextButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>M-028 §3: the edit page for the product the Hub already has.</summary>
+    private async Task OpenExistingProductAsync(string productId)
+    {
+        try
+        {
+            var source = new HubProductDataSource(_httpClient, _settings!);
+            var rows = await source.LoadAllProductsAsync();
+            var existing = rows.FirstOrDefault(row =>
+                string.Equals(row.ProductId, productId, StringComparison.Ordinal));
+            if (existing is null)
+            {
+                ShowStatus("کالای تکراری در فهرست پیدا نشد؛ فهرست کالاها را دوباره بارگذاری کنید.", isError: true);
+                return;
+            }
+
+            await Navigation.PushAsync(new ProductEditorPage(_settings, existing));
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
+            ShowStatus("باز کردن کالای تکراری ناموفق بود.", isError: true);
         }
     }
 
@@ -883,7 +1084,7 @@ public partial class ProductEditorPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("تنظیمات اتصال به هاب و توکن نشست لازم است.", isError: true);
+            ShowStatus("تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.", isError: true);
             return;
         }
 
@@ -929,7 +1130,9 @@ public partial class ProductEditorPage : ContentPage
                 IncludePurchasePrice: true,
                 OperatorFields: mergedFields,
                 GroupId: selectedGroupId,
-                UnassignGroup: EditGroupPicker.SelectedIndex == 0 && _editingProduct.GroupId is not null));
+                UnassignGroup: EditGroupPicker.SelectedIndex == 0 && _editingProduct.GroupId is not null,
+                Barcode: EditBarcodeEntry.Text,
+                IncludeBarcode: true));
 
             _currentVersion = updated.Version;
             _currentOperatorFields = mergedFields;
@@ -939,20 +1142,60 @@ public partial class ProductEditorPage : ContentPage
                 UpdateCurrentStockLabel();
             }
 
-            ShowStatus("تغییرات کالا با موفقیت در هاب ذخیره شد.", isError: false);
-            // The save is acknowledged by the Hub: the form is clean now. Re-pin the
-            // baseline so leaving afterwards does not re-ask the unsaved-changes
-            // question for changes that are already persisted (M-031 §2).
-            _editBaselineSnapshot = SnapshotForm();
+            ShowStatus("تغییرات کالا با موفقیت در سرویس کندو ذخیره شد.", isError: false);
+            // M-031 §2: a successful edit returns to the list and marks the changed row.
+            ResetFormBaseline();
+            ProductsPage.RequestHighlight(_editingProduct.ProductId);
+            await KandooTopBar.NavigateBackAsync(this);
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ذخیرهٔ کالا ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ذخیرهٔ کالا ناموفق بود.", isError: true, allowCopyError: true);
         }
         finally
         {
             EditSaveButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>M-028 §7: a quick choice is a toggle; tapping the chosen one again clears it.</summary>
+    private void OnStockReasonChipClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button chip)
+        {
+            return;
+        }
+
+        var code = ReasonCodeForChip(chip);
+        _selectedStockReasonCode = string.Equals(code, _selectedStockReasonCode, StringComparison.Ordinal)
+            ? null
+            : code;
+        StyleStockReasonChips();
+    }
+
+    private string ReasonCodeForChip(Button chip)
+    {
+        var label = chip.Text ?? string.Empty;
+        foreach (var (code, chipLabel) in StockEditReasons.Choices)
+        {
+            if (string.Equals(chipLabel, label, StringComparison.Ordinal))
+            {
+                return code;
+            }
+        }
+
+        return StockEditReasons.ManualEdit;
+    }
+
+    private void StyleStockReasonChips()
+    {
+        foreach (var chip in StockReasonChips)
+        {
+            var selected = string.Equals(
+                ReasonCodeForChip(chip), _selectedStockReasonCode, StringComparison.Ordinal);
+            chip.BackgroundColor = selected ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+            chip.FontFamily = selected ? "Vazirmatn-Bold" : "Vazirmatn";
         }
     }
 
@@ -961,10 +1204,11 @@ public partial class ProductEditorPage : ContentPage
         if (_editingProduct is null)
             return;
 
+        // M-028 §7: no reason is required and nothing can interrupt the edit here.
         if (!HubProductEditorDataSource.TryValidateStockAdjustment(
                 _currentStockMillis,
                 StockDeltaEntry.Text,
-                StockReasonEntry.Text,
+                _selectedStockReasonCode,
                 out var nextStockMillis,
                 out var deltaMillis,
                 out var validationError))
@@ -976,7 +1220,7 @@ public partial class ProductEditorPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("تنظیمات اتصال به هاب و توکن نشست لازم است.", isError: true);
+            ShowStatus("تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.", isError: true);
             return;
         }
 
@@ -999,6 +1243,7 @@ public partial class ProductEditorPage : ContentPage
                 ProductId: _editingProduct.ProductId,
                 BaseVersion: _currentVersion,
                 StockMillis: nextStockMillis,
+                StockReason: HubProductEditorDataSource.ResolveStockReason(_selectedStockReasonCode),
                 OperatorFields: confirmedFields,
                 Specification: cleanedSpecification,
                 IncludeSpecification: hadUnconfirmedSpecMarker));
@@ -1018,7 +1263,8 @@ public partial class ProductEditorPage : ContentPage
             _stockUnconfirmed = false;
             UpdateCurrentStockLabel();
             StockDeltaEntry.Text = string.Empty;
-            StockReasonEntry.Text = string.Empty;
+            _selectedStockReasonCode = null;
+            StyleStockReasonChips();
 
             ShowStatus(
                 $"رویداد تغییر موجودی ({HubConnectionResolver.FormatSignedStockDelta(deltaMillis)}) ثبت شد. موجودی جدید: {HubConnectionResolver.FormatStockMillis(_currentStockMillis)}.",
@@ -1027,7 +1273,7 @@ public partial class ProductEditorPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductEditorPage), exception, _settings);
-            ShowStatus($"ثبت تغییر موجودی ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ثبت تغییر موجودی ناموفق بود.", isError: true, allowCopyError: true);
         }
         finally
         {
@@ -1055,9 +1301,12 @@ public partial class ProductEditorPage : ContentPage
 
     private async void OnBackToCatalogClicked(object? sender, EventArgs e)
     {
+        // M-031 §2: the in-page exit asks as well — «ماندن» keeps the operator on the
+        // form. This restores the guard this PR carried since T-001 onto #118's
+        // ConfirmLeaveAsync (flagged on #141; PM/C-DESIGN may veto with a 4-line revert).
         if (!await ConfirmLeaveAsync())
         {
-            return; // M-031 §2: the user chose «ماندن» — stay on the form.
+            return;
         }
 
         await Navigation.PopAsync();

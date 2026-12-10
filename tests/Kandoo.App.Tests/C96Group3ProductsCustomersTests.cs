@@ -269,11 +269,14 @@ public sealed class C96Group3ProductsCustomersTests
     }
 
     [Fact]
-    public void TryValidateStockAdjustment_RequiresSignedDeltaReasonAndNonNegativeBalance()
+    public void TryValidateStockAdjustment_AcceptsSignedDeltaWithoutAReasonAndBlocksNegativeBalance()
     {
-        Assert.False(HubProductEditorDataSource.TryValidateStockAdjustment(
-            5_000, "2", "", out _, out _, out var missingReason));
-        Assert.Contains("دلیل", missingReason);
+        // M-028 §7 (PO ruling 2026-12-06): the reason is optional; an empty one no longer blocks.
+        Assert.True(HubProductEditorDataSource.TryValidateStockAdjustment(
+            5_000, "2", "", out var plusNext, out var plusDelta, out var plusError));
+        Assert.Equal(2_000, plusDelta);
+        Assert.Equal(7_000, plusNext);
+        Assert.Empty(plusError);
 
         Assert.False(HubProductEditorDataSource.TryValidateStockAdjustment(
             5_000, "−۶", "ضایعات", out _, out _, out var negativeStock));
