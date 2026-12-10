@@ -32,7 +32,7 @@ public partial class CustomersPage : ContentPage
         SizeChanged += OnPageSizeChanged;
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری مشتری‌ها."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
         RenderDetailCard(null);
         UpdateEmptyState(isEmpty: true, errorMessage: null);
     }
@@ -122,7 +122,7 @@ public partial class CustomersPage : ContentPage
         if (!HasValidSettings(_settings))
         {
             ToggleSyntheticButton.IsVisible = true;
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             UpdateEmptyState(isEmpty: true, errorMessage: null);
             return;
         }

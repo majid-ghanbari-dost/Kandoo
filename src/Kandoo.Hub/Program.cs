@@ -412,6 +412,14 @@ app.MapPost("/v1/stores/{store_id}/products", (
         return HubHttp.Error(400, "VALIDATION_ERROR", "type and legacy category cannot disagree.");
     }
 
+    // M-024 §5 (PRODUCT-LOGIC §4): a product may only be created inside a group this store owns,
+    // so a stale client group cannot leave an orphan reference behind.
+    if (!string.IsNullOrWhiteSpace(request.GroupId) &&
+        catalog.GetProductGroup(store_id, request.GroupId.Trim()) is null)
+    {
+        return HubHttp.Error(409, "UNKNOWN_GROUP", "The product group does not exist in this store.");
+    }
+
     HubProductRegistrationResult result;
     ProductRegistrationInput input;
     try
@@ -451,6 +459,7 @@ app.MapPost("/v1/stores/{store_id}/products", (
         ProductRegistrationStatus.ExactDuplicate => "EXACT_DUPLICATE",
         ProductRegistrationStatus.NearDuplicateWarning => "NEAR_DUPLICATE_WARNING",
         ProductRegistrationStatus.DuplicateProductTag => "DUPLICATE_PRODUCT_TAG",
+        ProductRegistrationStatus.DuplicateProductBarcode => "DUPLICATE_BARCODE",
         _ => "REVIEW"
     };
     var httpStatus = result.Status == ProductRegistrationStatus.Created ? 200 : 409;
@@ -533,13 +542,15 @@ app.MapGet("/v1/stores/{store_id}/product-groups", (
     return Results.Json(new
     {
         status = "OK",
-        groups = catalog.GetProductGroups(store_id).Select(group => new
+        // M-028 §8: the management screen shows how many products sit in each group.
+        groups = catalog.GetProductGroupViews(store_id).Select(view => new
         {
-            group_id = group.GroupId,
-            parent_group_id = group.ParentGroupId,
-            name = group.Name,
-            is_active = group.IsActive,
-            created_at = group.CreatedAt
+            group_id = view.Group.GroupId,
+            parent_group_id = view.Group.ParentGroupId,
+            name = view.Group.Name,
+            is_active = view.Group.IsActive,
+            created_at = view.Group.CreatedAt,
+            product_count = view.ProductCount
         }).ToArray()
     }, HubJson.Options);
 });
@@ -618,6 +629,162 @@ app.MapPost("/v1/stores/{store_id}/products/{product_id}/group", (
         "UNKNOWN_PRODUCT" => HubHttp.Error(404, "UNKNOWN_PRODUCT", "The product does not exist in this store."),
         "UNKNOWN_GROUP" => HubHttp.Error(404, "UNKNOWN_GROUP", "The group does not exist in this store."),
         _ => HubHttp.Error(500, "REVIEW", "The product group could not be changed.")
+    };
+});
+
+// M-028 §8: rename a group or subgroup (operator and manager only).
+app.MapPatch("/v1/stores/{store_id}/product-groups/{group_id}", (
+    Guid store_id,
+    string group_id,
+    HubProductGroupRenameRequest? request,
+    HttpContext context,
+    IHubAccessStore access,
+    IClock clock,
+    HubProductCatalogService catalog) =>
+{
+    var auth = Authenticate(context, store_id, access, clock);
+    if (!auth.IsAuthenticated)
+    {
+        return AuthError(auth.Code);
+    }
+
+    if (IsSeller(auth))
+    {
+        return HubHttp.Error(403, "INSUFFICIENT_LEVEL", "This level may not change product groups.");
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.OperationId) || string.IsNullOrWhiteSpace(request.Name))
+    {
+        return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id and name are required.");
+    }
+
+    string result;
+    try
+    {
+        result = catalog.RenameProductGroup(store_id, auth.Session!.DeviceId, request.OperationId, group_id, request.Name);
+    }
+    catch (ArgumentException)
+    {
+        return HubHttp.Error(400, "VALIDATION_ERROR", "Invalid group or name.");
+    }
+    catch (InvalidOperationException exception) when (exception.Message == "OPERATION_ID_CONFLICT")
+    {
+        return HubHttp.Error(409, "OPERATION_ID_CONFLICT", "The operation ID was already used for different content.");
+    }
+
+    return result switch
+    {
+        "RENAMED" => Results.Json(new { status = "RENAMED", group_id, name = request.Name.Trim() }, HubJson.Options),
+        "UNKNOWN_GROUP" => HubHttp.Error(404, "UNKNOWN_GROUP", "The group does not exist in this store."),
+        "DUPLICATE_GROUP_NAME" => HubHttp.Error(409, "DUPLICATE_GROUP_NAME", "A group with this name already exists at this level."),
+        _ => HubHttp.Error(500, "REVIEW", "The group could not be renamed.")
+    };
+});
+
+// M-028 §8: delete a group or subgroup; the answer carries the affected product count.
+app.MapPost("/v1/stores/{store_id}/product-groups/{group_id}/delete", (
+    Guid store_id,
+    string group_id,
+    HubProductGroupDeleteRequest? request,
+    HttpContext context,
+    IHubAccessStore access,
+    IClock clock,
+    HubProductCatalogService catalog) =>
+{
+    var auth = Authenticate(context, store_id, access, clock);
+    if (!auth.IsAuthenticated)
+    {
+        return AuthError(auth.Code);
+    }
+
+    if (IsSeller(auth))
+    {
+        return HubHttp.Error(403, "INSUFFICIENT_LEVEL", "This level may not change product groups.");
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.OperationId))
+    {
+        return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id is required.");
+    }
+
+    HubProductGroupDeleteResult result;
+    try
+    {
+        result = catalog.DeleteProductGroup(store_id, auth.Session!.DeviceId, request.OperationId, group_id);
+    }
+    catch (ArgumentException)
+    {
+        return HubHttp.Error(400, "VALIDATION_ERROR", "Invalid group.");
+    }
+    catch (InvalidOperationException exception) when (exception.Message == "OPERATION_ID_CONFLICT")
+    {
+        return HubHttp.Error(409, "OPERATION_ID_CONFLICT", "The operation ID was already used for different content.");
+    }
+
+    return result.Code switch
+    {
+        "DELETED" => Results.Json(new
+        {
+            status = "DELETED",
+            group_id,
+            affected_products = result.AffectedProducts,
+            deleted_group_ids = result.DeletedGroupIds
+        }, HubJson.Options),
+        "UNKNOWN_GROUP" => HubHttp.Error(404, "UNKNOWN_GROUP", "The group does not exist in this store."),
+        _ => HubHttp.Error(500, "REVIEW", "The group could not be deleted.")
+    };
+});
+
+// M-028 §5: soft delete. The row stays for old invoices and stock events, it leaves the list and
+// stops being offered on new invoices. Operator and manager only.
+app.MapPost("/v1/stores/{store_id}/products/{product_id}/retire", (
+    Guid store_id,
+    string product_id,
+    HubProductRetireRequest? request,
+    HttpContext context,
+    IHubAccessStore access,
+    IClock clock,
+    HubProductCatalogService catalog) =>
+{
+    var auth = Authenticate(context, store_id, access, clock);
+    if (!auth.IsAuthenticated)
+    {
+        return AuthError(auth.Code);
+    }
+
+    if (IsSeller(auth))
+    {
+        return HubHttp.Error(403, "INSUFFICIENT_LEVEL", "This level may not delete a product.");
+    }
+
+    if (request is null || string.IsNullOrWhiteSpace(request.OperationId) || request.BaseVersion is null)
+    {
+        return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id and base_version are required.");
+    }
+
+    HubProductRetirementResult result;
+    try
+    {
+        result = catalog.Retire(store_id, auth.Session!.DeviceId, request.OperationId, product_id, request.BaseVersion.Value);
+    }
+    catch (InvalidOperationException exception) when (exception.Message == "OPERATION_ID_CONFLICT")
+    {
+        return HubHttp.Error(409, "OPERATION_ID_CONFLICT", "The operation ID was already used for different content.");
+    }
+
+    return result.Status switch
+    {
+        ProductUpdateStatus.Updated => Results.Json(new
+        {
+            status = "RETIRED",
+            product = result.Product is null ? null : HubApiFirstEndpoints.ProductBody(result.Product),
+            version = result.CurrentVersion,
+            operation_seq = result.OperationSeq,
+            idempotent_replay = result.IdempotentReplay
+        }, HubJson.Options),
+        ProductUpdateStatus.NotFound => HubHttp.Error(404, "PRODUCT_NOT_FOUND", "The product does not exist in this store."),
+        ProductUpdateStatus.VersionConflict => HubHttp.Error(409, "VERSION_CONFLICT", "The product changed; reload it and try again."),
+        _ => HubHttp.Error(500, "REVIEW", "The product could not be deleted.")
     };
 });
 
@@ -921,6 +1088,11 @@ static HubAuthenticationResult Authenticate(HttpContext context, Guid storeId, I
 
     return auth;
 }
+
+// M-028 §5/§8: deleting a product or changing a group is operator/manager work. A device paired at
+// the SELLER level is refused; the Hub's own owner device carries no seller level.
+static bool IsSeller(HubAuthenticationResult auth) =>
+    string.Equals(auth.Device?.OperatorLevel, HubOperatorLevel.Seller, StringComparison.OrdinalIgnoreCase);
 
 static bool IsOwner(HubAuthenticationResult auth) =>
     auth.Session?.DeviceRole == HubDeviceRole.Hub && auth.Session.OwnerUserId is not null;

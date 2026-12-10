@@ -348,9 +348,9 @@ public sealed class CWinBUiFidelityBoardAuditTests
         var productsXaml = File.ReadAllText(Path.Combine(appDir, "ProductsPage.xaml"));
         foreach (var expected in new[]
                  {
-                     "کالاها", "کالای جدید", "دریافت اطلاعات از نرم‌افزار دیگر", "جست‌وجو: نام یا کد کالا",
-                     "همه", "قیمت ناقص", "موجودی تأییدنشده", "موجودی کم",
-                     "کد", "نام", "قیمت", "موجودی", "وضعیت",
+                     "کالاها", "کالای جدید", "دریافت اطلاعات از نرم‌افزار دیگر", "جست‌وجو: نام، کد رقمی یا بارکد",
+                     "همه", "قیمت ناقص", "موجودی تأییدنشده", "موجودی کم", "مدیریت گروه‌ها",
+                     "کد رقمی", "نام", "بارکد", "قیمت", "موجودی", "وضعیت",
                      "کالای «قیمت ناقص» تا ثبت قیمت قابل فروش نیست."
                  })
         {
@@ -362,9 +362,11 @@ public sealed class CWinBUiFidelityBoardAuditTests
         foreach (var expected in new[]
                  {
                      "ثبت کالای جدید", "نام کالا", "نوع کالا", "رنگ", "قیمت", "قیمت خرید",
-                     "تگ رقمی", "تعداد در انبار", "کد قدیمی", "گروه / زیرگروه", "ثبت کالا",
+                     // M-028 §4 supersedes the board: the old «کد قدیمی» row is «بارکد» now, the reason
+                     // is optional, and the search also matches the barcode.
+                     "تگ رقمی", "تعداد در انبار", "بارکد", "گروه / زیرگروه", "ثبت کالا",
                      "اگر نام، قیمت یا تعداد خالی باشد، کالا ساخته نمی‌شود و خطا نشان داده می‌شود.",
-                     "تغییر موجودی", "تعداد (مثبت یا منفی)", "دلیل (الزامی)", "ثبت تغییر",
+                     "تغییر موجودی", "تعداد (مثبت یا منفی)", "دلیل (اختیاری)", "ثبت تغییر",
                      "تغییر موجودی یک رویداد جدید ثبت می‌کند و گذشته را پاک نمی‌کند.", "ذخیره",
                      "فیلدهای دلخواه فروشگاه", "ReturnType=\"Next\""
                  })
@@ -401,7 +403,11 @@ public sealed class CWinBUiFidelityBoardAuditTests
         var settingsXaml = File.ReadAllText(Path.Combine(appDir, "SettingsPage.xaml"));
         foreach (var expected in new[]
                  {
-                     "تنظیمات", "وضعیت سرویس کندو", "نسخه", "آخرین هماهنگی", "آخرین پشتیبان‌گیری", "فضای خالی دیسک",
+                     // M-027 §3 (PM 2026-12-06): store-facing Settings says «سرویس کندو», keeps one
+                     // line each for service status / last sync / last backup / disk space plus a
+                     // copy-report button; version, cloud queue and log folder moved behind the dev flag.
+                     "تنظیمات", "وضعیت سرویس کندو", "وضعیت سرویس", "کپی گزارش",
+                     "نسخه", "آخرین هماهنگی", "آخرین پشتیبان‌گیری", "فضای خالی دیسک",
                      "صف همگام‌سازی ابر", "دریافت نسخهٔ جدید (بدون ردیابی)", "مشخصات فروشگاه",
                      "پیامک", "پشتیبان‌گیری", "پشتیبان‌گیری الان", "بازیابی از پشتیبان",
                      "چاپگر"
@@ -437,7 +443,7 @@ public sealed class CWinBUiFidelityBoardAuditTests
 
         // Verify StatesPage.xaml + App.xaml.cs Windows right-side chrome + 8s LAN HttpClient across C-WIN-B pages
         var statesXaml = File.ReadAllText(Path.Combine(appDir, "StatesPage.xaml"));
-        foreach (var expected in new[] { "حالت‌های خالی و خطا", "همه‌چیز بررسی شده است", "ارتباط با هاب قطع است", "خطای غیرمنتظره" })
+        foreach (var expected in new[] { "حالت‌های خالی و خطا", "همه‌چیز بررسی شده است", "ارتباط با سرویس کندو برقرار نشد", "خطای غیرمنتظره" })
         {
             Assert.Contains(expected, statesXaml, StringComparison.Ordinal);
         }

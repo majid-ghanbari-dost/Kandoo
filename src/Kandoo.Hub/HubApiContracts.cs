@@ -66,6 +66,12 @@ public sealed record HubProductGroupRequest(
     string? ParentGroupId,
     string? Name);
 
+public sealed record HubProductGroupRenameRequest(string? OperationId, string? Name);
+
+public sealed record HubProductGroupDeleteRequest(string? OperationId);
+
+public sealed record HubProductRetireRequest(string? OperationId, int? BaseVersion);
+
 public sealed record HubProductGroupAssignRequest(
     string? OperationId,
     string? GroupId);

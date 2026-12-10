@@ -43,7 +43,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
         RenderDeviceRows();
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری دستگاه‌های متصل."
-            : "اتصال به سرویس کندو آماده نیست؛ ابتدا راه‌اندازی فروشگاه را انجام دهید.";
+            : "تنظیمات نشست مالک سرویس کندو یافت نشد؛ ابتدا راه‌اندازی فروشگاه را انجام دهید.";
     }
 
     private bool HasUnsavedChanges =>
@@ -90,8 +90,8 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
         if (!HasValidSettings(_settings))
         {
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = "اتصال به سرویس کندو برای مدیریت دستگاه‌ها لازم است.";
-            UpdateEmptyState(isEmpty: true, errorMessage: "اتصال آماده نیست.", isHubOffline: false);
+            StatusLabel.Text = "نشست مالک سرویس کندو برای مدیریت دستگاه‌ها لازم است.";
+            UpdateEmptyState(isEmpty: true, errorMessage: "تنظیمات نشست مالک سرویس کندو یافت نشد.", isHubOffline: false);
             return;
         }
 
@@ -110,10 +110,10 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
             _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             _devices = Array.Empty<DeviceRow>();
             DeviceItems.Children.Clear();
-            var isOffline = HubServiceMessages.IsUnavailable(exception);
+            var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage);
-            UpdateEmptyState(isEmpty: true, errorMessage: "error", isHubOffline: isOffline);
+            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : $"خطا در دریافت دستگاه‌ها.";
+            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
         }
         finally
         {
@@ -127,7 +127,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
         if (!HasValidSettings(_settings))
         {
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = "برای ساخت کد جفت‌سازی، اتصال فعال مدیر به سرویس کندو لازم است.";
+            StatusLabel.Text = "برای ساخت کد جفت‌سازی واقعی، نشست فعال مالک روی سرویس کندو لازم است.";
             return;
         }
 
@@ -145,7 +145,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
             if (activeHub is null)
             {
                 StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-                StatusLabel.Text = "دستگاه مرکزی فعال در فهرست فروشگاه پیدا نشد.";
+                StatusLabel.Text = "دستگاه خود سرویس کندو در فهرست دستگاه‌های فروشگاه یافت نشد.";
                 return;
             }
 
@@ -169,7 +169,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = HubServiceMessages.ForFailure(exception, "صدور کد جفت‌سازی انجام نشد. دوباره تلاش کنید.");
+            StatusLabel.Text = $"صدور کد جفت‌سازی ناموفق بود.";
         }
         finally
         {
@@ -192,7 +192,8 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
         catch (Exception exception)
         {
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = "کپی بستهٔ جفت‌سازی انجام نشد.";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
+            StatusLabel.Text = $"کپی بسته جفت‌سازی ناموفق بود.";
         }
     }
 
@@ -372,7 +373,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = HubServiceMessages.ForFailure(exception, "تغییر سطح دسترسی انجام نشد. دوباره تلاش کنید.");
+            StatusLabel.Text = $"تغییر سطح دسترسی ناموفق بود.";
         }
     }
 
@@ -401,7 +402,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = HubServiceMessages.ForFailure(exception, "قطع دسترسی انجام نشد. دوباره تلاش کنید.");
+            StatusLabel.Text = $"قطع دسترسی ناموفق بود.";
         }
     }
 

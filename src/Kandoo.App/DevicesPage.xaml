@@ -9,7 +9,7 @@
                              Grid.Column="0" />
 
         <ScrollView Grid.Column="1">
-            <VerticalStackLayout Padding="32,28"
+            <VerticalStackLayout Padding="40,28"
                                  Spacing="20"
                                  MaximumWidthRequest="880"
                                  HorizontalOptions="Fill">
@@ -85,7 +85,7 @@
                         </Grid>
 
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="نشانی اتصال شبکه برای گوشی"
+                            <Label Text="نشانی سرویس کندو در شبکهٔ محلی برای گوشی"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13"
                                    TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />

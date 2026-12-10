@@ -126,6 +126,14 @@ public sealed class HubProductEditorDataSource
                 throw new ProductNearDuplicateException(nearMessage, candidateId);
             }
 
+            // M-028 §3: a true duplicate is not an error to guess about — the Hub names the product
+            // that already exists, and the form offers to open it for editing.
+            if (TryExtractExactDuplicate(response.StatusCode, responseText, out var existingProductId))
+            {
+                throw new ProductExactDuplicateException(
+                    "این کالا قبلاً ثبت شده است؛ همان کالا را باز کنید و ویرایش کنید.", existingProductId);
+            }
+
             var conflictReason = TryFormatCreateConflict(response.StatusCode, responseText);
             throw new InvalidOperationException(conflictReason ??
                 $"Hub product creation failed with HTTP {(int)response.StatusCode}: {responseText}.");
@@ -186,6 +194,12 @@ public sealed class HubProductEditorDataSource
             payload["purchase_price_rials"] = input.PurchasePriceRials;
         if (input.StockMillis is long stockMillis)
             payload["stock_millis"] = stockMillis;
+        if (input.IncludeBarcode)
+            payload["barcode"] = string.IsNullOrWhiteSpace(input.Barcode) ? null : input.Barcode.Trim();
+        // M-028 §7: the reason is optional. Nothing picked means the field is not sent at all and
+        // the Hub records the change as «ویرایش دستی» (PRODUCT_STOCK_EDIT).
+        if (!string.IsNullOrWhiteSpace(input.StockReason))
+            payload["stock_reason"] = input.StockReason.Trim();
         if (input.IncludeSpecification)
             payload["specification"] = string.IsNullOrWhiteSpace(input.Specification) ? null : input.Specification.Trim();
         if (input.OperatorFields is not null)
@@ -335,9 +349,166 @@ public sealed class HubProductEditorDataSource
         return new GroupOption(effectiveGroupId, display, effectiveParentId, trimmedName);
     }
 
+    /// <summary>M-028 §8: rename a group or a subgroup in place (operator and manager).</summary>
+    public async Task RenameGroupAsync(
+        string groupId,
+        string name,
+        string? operationId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(groupId) || string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("A group ID and a name are required.", nameof(name));
+        }
+
+        var body = new Dictionary<string, object?>
+        {
+            ["operation_id"] = string.IsNullOrWhiteSpace(operationId)
+                ? $"group-rename-{Guid.NewGuid():N}"
+                : operationId.Trim(),
+            ["name"] = name.Trim()
+        };
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Patch,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/product-groups/{Uri.EscapeDataString(groupId.Trim())}");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(body);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException(
+                $"Hub group rename failed with HTTP {(int)response.StatusCode}: {errorBody}.");
+        }
+    }
+
+    /// <summary>
+    /// M-028 §8: delete a group or a subgroup. The answer carries how many products the delete
+    /// affected, which the confirmation screen has already shown.
+    /// </summary>
+    public async Task<ProductGroupDeleteOutcome> DeleteGroupAsync(
+        string groupId,
+        string? operationId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(groupId))
+        {
+            throw new ArgumentException("A group ID is required.", nameof(groupId));
+        }
+
+        var body = new Dictionary<string, object?>
+        {
+            ["operation_id"] = string.IsNullOrWhiteSpace(operationId)
+                ? $"group-delete-{Guid.NewGuid():N}"
+                : operationId.Trim()
+        };
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/product-groups/{Uri.EscapeDataString(groupId.Trim())}/delete");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(body);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException(
+                $"Hub group delete failed with HTTP {(int)response.StatusCode}: {text}.");
+        }
+
+        using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text);
+        var root = document.RootElement;
+        var affected = root.TryGetProperty("affected_products", out var affectedProp) &&
+                       affectedProp.ValueKind == JsonValueKind.Number &&
+                       affectedProp.TryGetInt32(out var parsedAffected)
+            ? parsedAffected
+            : 0;
+        var deleted = new List<string>();
+        if (root.TryGetProperty("deleted_group_ids", out var deletedProp) &&
+            deletedProp.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in deletedProp.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+                {
+                    deleted.Add(item.GetString()!);
+                }
+            }
+        }
+
+        return new ProductGroupDeleteOutcome(affected, deleted);
+    }
+
+    /// <summary>
+    /// M-028 §5: soft delete. The Hub keeps the row for old invoices and stock events and only
+    /// hides it from the list and from new invoices.
+    /// </summary>
+    public async Task RetireProductAsync(
+        string productId,
+        long baseVersion,
+        string? operationId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(productId))
+        {
+            throw new ArgumentException("Product ID is required.", nameof(productId));
+        }
+
+        if (baseVersion <= 0)
+        {
+            throw new ArgumentException("A positive base_version is required.", nameof(baseVersion));
+        }
+
+        var body = new Dictionary<string, object?>
+        {
+            ["operation_id"] = string.IsNullOrWhiteSpace(operationId)
+                ? $"product-retire-{Guid.NewGuid():N}"
+                : operationId.Trim(),
+            ["base_version"] = baseVersion
+        };
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/products/{Uri.EscapeDataString(productId.Trim())}/retire");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(body);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException(
+                $"Hub product delete failed with HTTP {(int)response.StatusCode}: {errorBody}.");
+        }
+    }
+
+    /// <summary>
+    /// M-028 §7: turns a quick choice into the Hub code. Nothing picked, or text that is not one of
+    /// the offered choices, leaves the reason unset so the Hub records «ویرایش دستی».
+    /// </summary>
+    public static string? ResolveStockReason(string? selection)
+    {
+        if (string.IsNullOrWhiteSpace(selection))
+        {
+            return null;
+        }
+
+        var trimmed = selection.Trim();
+        foreach (var (code, label) in StockEditReasons.Choices)
+        {
+            if (string.Equals(code, trimmed, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(label, trimmed, StringComparison.Ordinal))
+            {
+                return code;
+            }
+        }
+
+        return null;
+    }
+
     public static IReadOnlyList<GroupOption> ParseGroupOptions(JsonElement root)
     {
-        var raw = new List<(string Id, string? ParentId, string Name, bool IsActive)>();
+        var raw = new List<(string Id, string? ParentId, string Name, bool IsActive, int ProductCount)>();
         if (root.ValueKind == JsonValueKind.Object &&
             root.TryGetProperty("groups", out var groupsArray) &&
             groupsArray.ValueKind == JsonValueKind.Array)
@@ -353,9 +524,15 @@ public sealed class HubProductEditorDataSource
                 var parentId = OptionalString(g, "parent_group_id");
                 var isActive = !g.TryGetProperty("is_active", out var activeProp) ||
                                activeProp.ValueKind != JsonValueKind.False;
+                // M-028 §8: the management screen shows how many products a delete would affect.
+                var productCount = g.TryGetProperty("product_count", out var countProp) &&
+                                   countProp.ValueKind == JsonValueKind.Number &&
+                                   countProp.TryGetInt32(out var parsedCount)
+                    ? parsedCount
+                    : 0;
                 if (isActive)
                 {
-                    raw.Add((id, parentId, name, isActive));
+                    raw.Add((id, parentId, name, isActive, productCount));
                 }
             }
         }
@@ -366,7 +543,7 @@ public sealed class HubProductEditorDataSource
             var display = item.ParentId is not null && byId.TryGetValue(item.ParentId, out var parentName)
                 ? $"{parentName} / {item.Name}"
                 : item.Name;
-            return new GroupOption(item.Id, display, item.ParentId, item.Name);
+            return new GroupOption(item.Id, display, item.ParentId, item.Name, item.ProductCount);
         }).ToArray();
     }
 
@@ -693,12 +870,8 @@ public sealed class HubProductEditorDataSource
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(reasonText))
-        {
-            persianError = "دلیل تغییر موجودی الزامی است (مثلاً شمارش انبار یا ضایعات).";
-            return false;
-        }
-
+        // M-028 §7: editing the quantity never asks for a typed reason and never interrupts.
+        // A reason is OPTIONAL (see ResolveStockReason); the Hub records who/when/old/new anyway.
         var scaledDelta = decimal.Round(deltaUnits * 1000m, 0, MidpointRounding.AwayFromZero);
         deltaMillis = (long)scaledDelta;
         var candidateNext = currentStockMillis + deltaMillis;
@@ -750,6 +923,43 @@ public sealed class HubProductEditorDataSource
         return false;
     }
 
+    /// <summary>Reads the product the Hub already has, from an «EXACT_DUPLICATE» 409.</summary>
+    public static bool TryExtractExactDuplicate(
+        HttpStatusCode statusCode,
+        string responseText,
+        out string candidateProductId)
+    {
+        candidateProductId = string.Empty;
+        if (statusCode != HttpStatusCode.Conflict || string.IsNullOrWhiteSpace(responseText))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(responseText);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            var status = OptionalString(root, "status") ?? OptionalString(root, "code");
+            var candidate = OptionalString(root, "candidate_product_id") ??
+                            OptionalString(root, "conflicting_product_id");
+            if (status == "EXACT_DUPLICATE" && !string.IsNullOrWhiteSpace(candidate))
+            {
+                candidateProductId = candidate!;
+                return true;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return false;
+    }
+
     private static string? TryFormatCreateConflict(HttpStatusCode statusCode, string responseText)
     {
         if (statusCode != HttpStatusCode.Conflict || string.IsNullOrWhiteSpace(responseText))
@@ -769,7 +979,8 @@ public sealed class HubProductEditorDataSource
             return status switch
             {
                 "DUPLICATE_PRODUCT_TAG" => "این تگ رقمی قبلاً برای کالای دیگری در فروشگاه ثبت شده است.",
-                "EXACT_DUPLICATE" => "کالایی با همین نام دقیقاً در فروشگاه وجود دارد.",
+                "DUPLICATE_BARCODE" => "این بارکد قبلاً برای کالای دیگری در فروشگاه ثبت شده است.",
+                "EXACT_DUPLICATE" => "این کالا قبلاً ثبت شده است؛ همان کالا را باز کنید و ویرایش کنید.",
                 "NEAR_DUPLICATE_WARNING" => candidate is null
                     ? "کالای مشابهی در فروشگاه وجود دارد."
                     : $"کالای مشابهی در فروشگاه وجود دارد (شناسه: {candidate}).",
@@ -808,10 +1019,29 @@ public sealed record GroupOption(
     string GroupId,
     string Name,
     string? ParentGroupId = null,
-    string? RawName = null)
+    string? RawName = null,
+    int ProductCount = 0)
 {
     public string LeafName => string.IsNullOrWhiteSpace(RawName) ? Name : RawName!;
 }
+
+/// <summary>
+/// M-028 §3: the store already has this product (same name, type, colour and custom-field values
+/// after normalisation). Carries the existing product ID so the form can open it for editing.
+/// </summary>
+public sealed class ProductExactDuplicateException : InvalidOperationException
+{
+    public ProductExactDuplicateException(string message, string candidateProductId)
+        : base(message)
+    {
+        CandidateProductId = candidateProductId;
+    }
+
+    public string CandidateProductId { get; }
+}
+
+/// <summary>M-028 §8: what a group delete did, kept for the on-screen confirmation.</summary>
+public sealed record ProductGroupDeleteOutcome(int AffectedProducts, IReadOnlyList<string> DeletedGroupIds);
 
 public sealed class ProductNearDuplicateException : InvalidOperationException
 {
@@ -871,7 +1101,10 @@ public sealed record ProductEditorUpdateRequest(
     bool IncludeSpecification = false,
     string? GroupId = null,
     bool UnassignGroup = false,
-    string? OperationId = null);
+    string? OperationId = null,
+    string? Barcode = null,
+    bool IncludeBarcode = false,
+    string? StockReason = null);
 
 public sealed record ProductEditorUpdateResult(
     string ProductId,

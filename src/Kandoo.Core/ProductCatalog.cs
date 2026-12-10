@@ -6,9 +6,20 @@ public enum ProductRegistrationStatus
 {
     Created,
     DuplicateProductId,
+
+    /// <summary>
+    /// M-028 §3: the same identity (name + type + colour + custom-field values, normalised). This is
+    /// the only "duplicate product" answer; a different colour or type is a different product.
+    /// </summary>
     ExactDuplicate,
+
+    /// <summary>Retained for wire compatibility; M-028 §3 removed the coarse name-similarity block.</summary>
     NearDuplicateWarning,
-    DuplicateProductTag
+
+    DuplicateProductTag,
+
+    /// <summary>M-028 §3: the digit tag and the barcode are each unique on their own.</summary>
+    DuplicateProductBarcode
 }
 
 public sealed record Product(
@@ -61,13 +72,20 @@ public sealed class ProductCatalog
     private readonly object _gate = new();
     private readonly Dictionary<(Guid StoreId, string ProductId), Product> _products = new();
 
+    /// <summary>
+    /// M-028 §3: the same identity rule as the Hub — name, type and colour after normalisation.
+    /// A different colour or type is a different product; the coarse name-similarity prompt is gone.
+    /// <paramref name="acknowledgedCandidateId"/> is kept so existing callers still compile.
+    /// </summary>
     public ProductRegistrationResult Register(
         Guid storeId,
         string productId,
         string name,
         long unitPriceRials,
         string? acknowledgedCandidateId = null,
-        long? purchasePriceRials = null)
+        long? purchasePriceRials = null,
+        string? type = null,
+        string? color = null)
     {
         if (storeId == Guid.Empty || string.IsNullOrWhiteSpace(productId) || unitPriceRials < 0 || purchasePriceRials < 0)
         {
@@ -85,20 +103,20 @@ public sealed class ProductCatalog
             }
 
             var storeProducts = _products.Values.Where(p => p.StoreId == storeId && p.IsActive).ToArray();
-            if (storeProducts.Any(p => p.NormalizedName == normalized))
+            var identity = ProductIdentity.Key(name, type, color);
+            var duplicate = storeProducts.FirstOrDefault(product =>
+                ProductIdentity.Key(product.Name, product.Category, product.Color) == identity);
+            if (duplicate is not null)
             {
-                return new(ProductRegistrationStatus.ExactDuplicate);
-            }
-
-            var candidate = storeProducts.FirstOrDefault(p => p.SimilarityKey == similarity && p.NormalizedName != normalized);
-            if (candidate is not null && acknowledgedCandidateId != candidate.ProductId)
-            {
-                return new(ProductRegistrationStatus.NearDuplicateWarning, CandidateProductId: candidate.ProductId);
+                // The existing product is named, so the caller can offer to open it for editing.
+                return new(ProductRegistrationStatus.ExactDuplicate, CandidateProductId: duplicate.ProductId);
             }
 
             var product = new Product(
                 storeId, productId, name, normalized, similarity, unitPriceRials, 1,
-                PurchasePriceRials: purchasePriceRials);
+                PurchasePriceRials: purchasePriceRials,
+                Category: type,
+                Color: color);
             _products.Add(key, product);
             return new(ProductRegistrationStatus.Created, product);
         }

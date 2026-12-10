@@ -35,23 +35,33 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
 
         ApplyRoundedChrome();
 
-        // M-032 §2: Settings on Android never exposes diagnostics or tokens.
 #if ANDROID
         DiagnosticsCard.IsVisible = false;
+        StatusDevDetails.IsVisible = false;
+        LogsDirectoryRow.IsVisible = false;
+        LogsDirectoryDivider.IsVisible = false;
 #else
         // M-024 §1: developer tools are visible only in a debug build or with KANDOO_DEV=1.
         DiagnosticsCard.IsVisible = DevToolsGate.Enabled;
+        // M-027 §3: the version hash, the cloud-queue detail and the log folder are developer
+        // detail now; the store user keeps status, last sync, last backup and disk space, and the
+        // same hidden values travel inside the copied report.
+        StatusDevDetails.IsVisible = DevToolsGate.Enabled;
+        LogsDirectoryRow.IsVisible = DevToolsGate.Enabled;
+        LogsDirectoryDivider.IsVisible = DevToolsGate.Enabled;
 #endif
 
         LoadLocalSettings();
+#if !ANDROID
         if (DevToolsGate.Enabled)
         {
             PrefillDiagnostics();
         }
+#endif
 
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بررسی وضعیت سرویس کندو."
-            : "اتصال به سرویس کندو آماده نیست؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
     }
 
     private bool HasUnsavedChanges => _loadedRecord is not null &&
@@ -225,12 +235,13 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         var code = BackupScheduleCode();
         try
         {
-            _loadedRecord = _localSettingsStore.Save(BuildCurrentRecord());
+            _localSettingsStore.Save(BuildCurrentRecord());
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = "ذخیرهٔ زمان‌بندی پشتیبان انجام نشد.";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            BackupValueLabel.Text = $"ذخیرهٔ زمان‌بندی پشتیبان ناموفق بود.";
             return;
         }
 
@@ -260,16 +271,6 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             : "زمان‌بندی پشتیبان: روزانه (ذخیره شد).";
     }
 
-    private string BackupDirectoryForStorage()
-    {
-#if ANDROID
-        return _androidBackupTreeUri ?? _loadedRecord?.BackupDirectory ??
-            Path.Combine(_localSettingsStore.DefaultDataRoot, "backups");
-#else
-        return BackupPathEntry.Text ?? string.Empty;
-#endif
-    }
-
     // UI-editable fields come from the page; the M-024-removed fields (SMS, capture,
     // default-print) carry over from the last loaded record so saving from Settings
     // never wipes internal configuration.
@@ -288,6 +289,51 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         SpoolDirectory: _loadedRecord?.SpoolDirectory ?? string.Empty,
         CaptureDirectory: _loadedRecord?.CaptureDirectory ?? string.Empty);
 
+    private string BackupDirectoryForStorage()
+    {
+#if ANDROID
+        return _androidBackupTreeUri ?? _loadedRecord?.BackupDirectory ??
+            Path.Combine(_localSettingsStore.DefaultDataRoot, "backups");
+#else
+        return BackupPathEntry.Text ?? string.Empty;
+#endif
+    }
+
+    /// <summary>
+    /// M-027 §3: the store user gets one «کپی گزارش» button. It copies the four store lines plus
+    /// the developer detail that is hidden from the screen (version, cloud queue, log folder), so
+    /// support still receives the full picture.
+    /// </summary>
+    private async void OnCopyStatusReportClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await Clipboard.Default.SetTextAsync(BuildStatusReport());
+            ReportCopiedLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            ReportCopiedLabel.Text = "گزارش کپی شد.";
+        }
+        catch (Exception)
+        {
+            ReportCopiedLabel.TextColor = StoreSidebarHelper.StatusReview;
+            ReportCopiedLabel.Text = "کپی گزارش ناموفق بود.";
+        }
+    }
+
+    private string BuildStatusReport() => string.Join(Environment.NewLine, new[]
+    {
+        "گزارش وضعیت کندو",
+        FormattableString.Invariant($"زمان: {DateTimeOffset.Now:yyyy-MM-dd HH:mm}"),
+        $"وضعیت سرویس: {ServiceStateValueLabel.Text}",
+        $"آخرین همگام‌سازی: {HubLastSyncValueLabel.Text}",
+        $"آخرین پشتیبان‌گیری: {HubLastBackupValueLabel.Text}",
+        $"فضای خالی دیسک: {HubFreeDiskValueLabel.Text}",
+        $"نسخه سرویس: {HubVersionValueLabel.Text}",
+        $"نسخه برنامه: {CurrentAppVersion()}",
+        $"صف همگام‌سازی ابر: {SyncChipLabel.Text} — {SyncDetailValueLabel.Text}",
+        $"پوشه گزارش‌ها: {LogsDirectoryValueLabel.Text}",
+        _lastError is null ? "آخرین خطا: ندارد" : $"آخرین خطا: {_lastError}"
+    });
+
     private async void OnRefreshStatusClicked(object? sender, EventArgs e)
     {
         await RefreshStatusFromHubAsync();
@@ -298,8 +344,10 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
+            ServiceStateValueLabel.Text = "در حال اجرا نیست";
+            ServiceStateValueLabel.TextColor = StatusReviewColor;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = HubServiceMessages.UnavailableMessage;
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             return;
         }
 
@@ -321,6 +369,8 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
                 replication = null;
             }
 
+            ServiceStateValueLabel.Text = "در حال اجرا";
+            ServiceStateValueLabel.TextColor = StatusGreenColor;
             HubVersionValueLabel.Text = status.VersionDisplay;
             HubLastSyncValueLabel.Text = status.LastSyncDisplay;
             HubLastBackupValueLabel.Text = status.LastBackupDisplay;
@@ -338,7 +388,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             {
                 SyncChipLabel.Text = "در دسترس نیست";
                 SyncChipBadge.BackgroundColor = StoreSidebarHelper.MutedInk;
-                SyncDetailValueLabel.Text = "وضعیت صف همگام‌سازی در این نسخه در دسترس نیست.";
+                SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از سرویس کندو فعال نیست.";
             }
 
             StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
@@ -349,6 +399,8 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
+            ServiceStateValueLabel.Text = "در حال اجرا نیست";
+            ServiceStateValueLabel.TextColor = StatusReviewColor;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             StatusLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
@@ -356,9 +408,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             ErrorTitleLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
                 : HubServiceMessages.UnexpectedTitle;
-            ErrorDetailLabel.Text = isOffline
-                ? HubServiceMessages.UnavailableSubtitle
-                : HubServiceMessages.UnexpectedSubtitle;
+            ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
         }
@@ -373,7 +423,6 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
-            _loadedRecord = saved;
             StoreNameEntry.Text = saved.StoreName;
             ManagerNameEntry.Text = saved.ManagerName;
             ManagerPhoneEntry.Text = saved.ManagerPhone;
@@ -383,7 +432,8 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         catch (Exception exception) when (IsExpected(exception))
         {
             StoreProfileStatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StoreProfileStatusLabel.Text = "ذخیرهٔ مشخصات فروشگاه انجام نشد.";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            StoreProfileStatusLabel.Text = $"ذخیرهٔ مشخصات فروشگاه ناموفق بود.";
         }
     }
 
@@ -398,24 +448,14 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
-            _loadedRecord = saved;
             var backupDir = saved.BackupDirectory;
-
-#if ANDROID
-            if (AndroidBackupFolderPicker.TryParseTreeUri(backupDir, out _))
-            {
-                BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
-                BackupValueLabel.Text = "پوشه انتخاب‌شده روی این گوشی ذخیره شد؛ فایل پایگاه داده روی رایانهٔ میزبان فروشگاه پشتیبان‌گیری می‌شود.";
-                return;
-            }
-#endif
 
             var dbPath = FindLocalHubDatabasePath();
             if (dbPath is null)
             {
                 BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
                 BackupValueLabel.Text =
-                    "فایل پایگاه دادهٔ فروشگاه روی این دستگاه یافت نشد؛ اگر سرویس کندو روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه انجام شود.";
+                    "فایل پایگاه دادهٔ محلی سرویس کندو (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر سرویس کندو روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه اجرا شود.";
                 return;
             }
 
@@ -432,24 +472,16 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در پشتیبان‌گیری";
-            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
+            ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = "پشتیبان‌گیری انجام نشد. دوباره تلاش کنید.";
+            BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود.";
         }
     }
 
     private async void OnRestoreBackupClicked(object? sender, EventArgs e)
     {
-#if ANDROID
-        if (_androidBackupTreeUri is not null)
-        {
-            BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
-            BackupValueLabel.Text = "بازیابی نسخهٔ پشتیبان باید روی رایانهٔ میزبان فروشگاه انجام شود.";
-            return;
-        }
-#endif
         var backupDir = ResolveBackupDirectory();
         if (!Directory.Exists(backupDir))
         {
@@ -472,7 +504,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         if (dbPath is null)
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = "پایگاه دادهٔ فروشگاه روی این دستگاه یافت نشد؛ بازیابی فقط روی رایانهٔ میزبان سرویس کندو امکان‌پذیر است.";
+            BackupValueLabel.Text = "پایگاه دادهٔ محلی سرویس کندو روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان سرویس کندو امکان‌پذیر است.";
             return;
         }
 
@@ -485,11 +517,11 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
+            ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = "بررسی فایل پشتیبان انجام نشد.";
+            BackupValueLabel.Text = $"بازیابی ناموفق بود.";
             return;
         }
 
@@ -532,11 +564,11 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
+            ErrorDetailLabel.Text = exception.Message;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
-            BackupValueLabel.Text = "بازیابی انجام نشد. پشتیبان ایمنی حفظ شد.";
+            BackupValueLabel.Text = $"بازیابی ناموفق بود.";
         }
     }
 
@@ -545,7 +577,6 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
-            _loadedRecord = saved;
             PrinterNameEntry.Text = saved.PrinterName;
             PrinterStatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             PrinterStatusLabel.Text = "تنظیمات چاپگر ذخیره شد.";
@@ -553,13 +584,14 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         catch (Exception exception) when (IsExpected(exception))
         {
             PrinterStatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            PrinterStatusLabel.Text = "ذخیرهٔ تنظیمات چاپگر انجام نشد.";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            PrinterStatusLabel.Text = $"ذخیرهٔ تنظیمات چاپگر ناموفق بود.";
         }
     }
 
     private string ResolveBackupDirectory()
     {
-        var configured = BackupDirectoryForStorage().Trim();
+        var configured = BackupPathEntry.Text?.Trim();
         return string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(_localSettingsStore.DefaultDataRoot, "backups")
             : configured;
@@ -675,7 +707,8 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            DiagnosticsStatusLabel.Text = $"ذخیره ناموفق: {exception.Message}";
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+            DiagnosticsStatusLabel.Text = $"ذخیره ناموفق.";
         }
     }
 
@@ -847,6 +880,15 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
+
+    // Measured theme pairs for the service state: Review #9A3B0A on White (6.99:1) and Green
+    // #256B43 on White (6.44:1) for light; the design system's DarkReview #F19B6C and DarkGreen
+    // #6FD096 on DarkCard #2A221C (6.4:1 / 8.29:1) for dark, so a status never drops below 4.5:1.
+    private static Color StatusReviewColor =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#F19B6C") : StoreSidebarHelper.Review;
+
+    private static Color StatusGreenColor =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#6FD096") : StoreSidebarHelper.Green;
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null &&
