@@ -26,3 +26,13 @@ not exist yet on `main` (checked 2026-12-07: `src/Kandoo.Hub/SqliteHubStore.cs` 
 
 Owner for the two Hub items: Hub lane (M-028 order: §3/5/6/7/8 on top of #123, C-WIN-B + Hub
 lane). This lane resumes the phone follow-ups when the endpoints land.
+
+**Status 2026-12-07 (second C-AND-CUST session):** re-verified against `main` — `SqliteHubStore`
+still has no soft-delete columns/endpoints and `HubOperationService` still keys duplicates on
+`NormalizedName` only (name). Both items stay PARKED on the C-PLAT Hub endpoints, unchanged.
+The M-031 §2 phone work (this session) does not touch them; the phone follow-ups here resume
+when the endpoints land.
+
+**Status 2026-12-07 (dispatch round 2):** re-verified again on main (`f5b972b`): `SqliteHubStore`
+still has no soft-delete columns/endpoints and no identity-tuple key; both items remain PARKED
+on the C-PLAT Hub endpoints (C-PLAT's current dispatch includes them as its own items).

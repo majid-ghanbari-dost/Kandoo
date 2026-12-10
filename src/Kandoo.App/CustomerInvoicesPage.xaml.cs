@@ -1,3 +1,4 @@
+using Kandoo.App.Logic;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace Kandoo.App;
@@ -16,11 +17,24 @@ public partial class CustomerInvoicesPage : ContentPage
     private CustomerSessionRecord? _session;
     private CustomerInvoicesResponse? _response;
 
+    // M-031 §2 phone half: parent state restored after returning from the detail sub-page —
+    // selected row (the invoice just viewed) and the list scroll offset. Search text and
+    // filters live in the controls themselves and survive navigation untouched.
+    private string? _selectedInvoiceId;
+    private double _pendingScrollY;
+    private bool _loginAutoShown;
+
     public CustomerInvoicesPage()
     {
         InitializeComponent();
         KandooTopBar.Attach(this);
         CustomerScreenTheme.ApplyCurrent(this);
+        var gateTap = new TapGestureRecognizer();
+        gateTap.Tapped += OnGateStatusTapped;
+        StatusLabel.GestureRecognizers.Add(gateTap);
+        // M-025 §4 parity: the actions come from the shared error component verbatim.
+        RetryButton.Text = HubServiceMessages.RetryLabel;
+        CopyReportButton.Text = HubServiceMessages.CopyReportLabel;
     }
 
     protected override async void OnAppearing()
@@ -34,18 +48,46 @@ public partial class CustomerInvoicesPage : ContentPage
             // Capture mode (Decision 30 pattern): explicit synthetic rows for the real
             // screenshot pipeline — no session, no network. The UIA capture script places
             // and screenshots this page; the card tap navigates with the real handler.
-            Render(CustomerScreenCaptureContext.SyntheticInvoicesState());
+            Render(CustomerScreenCaptureContext.Placement switch
+            {
+                CustomerCaptureScreen.InvoicesEmpty => CustomerScreenCaptureContext.SyntheticEmptyState(),
+                CustomerCaptureScreen.InvoicesBanner => CustomerScreenCaptureContext.SyntheticBannerState(),
+                _ => CustomerScreenCaptureContext.SyntheticInvoicesState()
+            });
             return;
         }
         _session = _sessions.Load();
         if (_session is not { IsLoggedIn: true })
         {
             StatusLabel.Text = "ورود مشتری لازم است.";
-            await ShowLoginAsync();
+            // M-031 §2: leaving the login form returns to THIS gate; auto-open login only
+            // once so the parent-based leave has a parent to land on. Tapping the gate
+            // line re-opens login (below).
+            if (!_loginAutoShown)
+            {
+                _loginAutoShown = true;
+                await ShowLoginAsync();
+            }
             return;
         }
 
         await LoadAsync();
+        await RestoreListStateAsync();
+    }
+
+    /// <summary>M-031 §2: restore the list scroll offset saved when a row was opened.</summary>
+    private async Task RestoreListStateAsync()
+    {
+        if (_pendingScrollY <= 0)
+        {
+            return;
+        }
+
+        var y = _pendingScrollY;
+        _pendingScrollY = 0;
+        // Let the re-rendered list lay out before scrolling back to the saved offset.
+        await Task.Delay(50);
+        await InvoicesScroll.ScrollToAsync(0, y, false);
     }
 
     private async Task LoadAsync()
@@ -75,16 +117,55 @@ public partial class CustomerInvoicesPage : ContentPage
             if (!result.IsSuccess || result.Value is null)
             {
                 StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+                ShowConnectionActions(null, LoadAsync);
                 return;
             }
 
             _response = result.Value;
+            HideConnectionActions();
             StatusLabel.Text = string.Empty;
             Render();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+            ShowConnectionActions(ex, LoadAsync);
+        }
+    }
+
+    // M-025 §4 parity: connection failure shows only the ruled sentence plus retry; the
+    // technical detail (exception, endpoint) is captured here and surfaces only through the
+    // «کپی گزارش خطا» action — never on screen, no raw errors, ports, or tokens.
+    private Exception? _lastConnectionError;
+    private Func<Task>? _retryAction;
+
+    private void ShowConnectionActions(Exception? error, Func<Task> retry)
+    {
+        _lastConnectionError = error;
+        _retryAction = retry;
+        ConnectionActionsRow.IsVisible = true;
+    }
+
+    private void HideConnectionActions() => ConnectionActionsRow.IsVisible = false;
+
+    private async void OnRetryConnectionClicked(object? sender, EventArgs e)
+    {
+        HideConnectionActions();
+        if (_retryAction is { } retry)
+            await retry();
+    }
+
+    private async void OnCopyErrorReportClicked(object? sender, EventArgs e)
+    {
+        var report = CustomerErrorReport.Build("customer-invoices", _config.ApiBaseUrl, _lastConnectionError);
+        try
+        {
+            await Clipboard.Default.SetTextAsync(report);
+            StatusLabel.Text = HubServiceMessages.CopyReportSucceeded;
+        }
+        catch (Exception)
+        {
+            StatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
@@ -129,6 +210,13 @@ public partial class CustomerInvoicesPage : ContentPage
             Padding = new Thickness(16),
             Stroke = Colors.Transparent,
         };
+        // M-031 §2: the row that was open stays selected after returning to the parent.
+        // Honey is the same token in both themes (CustomerScreenPalette pins the pair).
+        if (_selectedInvoiceId is not null && invoice.InvoiceId == _selectedInvoiceId)
+        {
+            card.Stroke = Color.FromArgb(CustomerScreenPalette.Light.HoneyHex);
+            card.StrokeThickness = 2;
+        }
         card.SetDynamicResource(VisualElement.BackgroundColorProperty, CustomerScreenTheme.KeyCard);
         card.StrokeShape = new RoundRectangle { CornerRadius = 16 };
         var tap = new TapGestureRecognizer();
@@ -204,6 +292,10 @@ public partial class CustomerInvoicesPage : ContentPage
     private async Task OpenInvoiceAsync(CustomerInvoiceCard invoice)
     {
         _seen.MarkSeen(invoice.InvoiceId);
+        // M-031 §2: remember what was open and where the list was, so back from the
+        // sub-page restores the parent exactly as it was (selected row + scroll).
+        _selectedInvoiceId = invoice.InvoiceId;
+        _pendingScrollY = InvoicesScroll.ScrollY;
         await Navigation.PushAsync(new CustomerInvoiceDetailPage(
             invoice.StoreId,
             invoice.StoreName,
@@ -222,6 +314,24 @@ public partial class CustomerInvoicesPage : ContentPage
 
     private void OnSearchChanged(object? sender, TextChangedEventArgs e) => Render();
 
+    /// <summary>
+    /// M-031 §2 phone half: back on Home. Over a modal (the store workspace opened this
+    /// panel) it closes to its parent; as the app root it leaves the app — same rule for
+    /// the system back gesture and the in-page control (the chrome back is hidden here).
+    /// </summary>
+    protected override bool OnBackButtonPressed()
+    {
+        switch (CustomerBackNavigation.BackOnHome(homeIsModal: Navigation.ModalStack.Count > 0))
+        {
+            case CustomerBackNavigation.HomeBackAction.CloseToParent:
+                _ = Navigation.PopModalAsync();
+                return true;
+            case CustomerBackNavigation.HomeBackAction.LeaveApp:
+            default:
+                return false; // platform default: leave the app (phone ruling)
+        }
+    }
+
     private async void OnRolesTabTapped(object? sender, TappedEventArgs e)
     {
         // Role switch (C-92): the «نقش‌ها» tab opens role selection; the app then
@@ -229,6 +339,16 @@ public partial class CustomerInvoicesPage : ContentPage
         var profiles = new PreferencesUserProfileStore();
         var current = profiles.Load();
         await Navigation.PushModalAsync(new RoleSelectionPage(profiles, current));
+    }
+
+    /// <summary>Gate line tap: re-open login from the logged-out Home (M-031 §2).</summary>
+    private async void OnGateStatusTapped(object? sender, TappedEventArgs e)
+    {
+        if (_session is not { IsLoggedIn: true })
+        {
+            _loginAutoShown = true;
+            await ShowLoginAsync();
+        }
     }
 
     /// <summary>Open the login board once (Customer-Login-v2 OTP page) as a modal.</summary>

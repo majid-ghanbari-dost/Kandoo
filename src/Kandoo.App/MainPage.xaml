@@ -25,6 +25,9 @@
                        IsVisible="False"
                        SemanticProperties.Description="هشدار داده نمایشی" />
 
+                <!-- M-030 §4: «فاکتورهای منتظر تأیید» is a card inside the centred container. -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <VerticalStackLayout Spacing="12">
                 <!-- Page header (board Review.dc.html) -->
                 <Label Style="{StaticResource TitleStyle}"
                        Text="فاکتورهای منتظر تأیید" />
@@ -48,6 +51,14 @@
                                      VerticalOptions="Center"
                                      Spacing="12"
                                      Padding="24">
+                    <!-- M-030 §4: no pending invoices = the logo with one short line, not a large
+                         empty area. -->
+                    <Image Source="kandoo_logo.png"
+                           HeightRequest="56"
+                           WidthRequest="56"
+                           Aspect="AspectFit"
+                           HorizontalOptions="Center"
+                           SemanticProperties.Description="لوگوی کندو" />
                     <Label x:Name="EmptyTitleLabel"
                            Style="{StaticResource SectionTitleStyle}"
                            Text="هیچ فاکتور منتظری نیست"
@@ -76,10 +87,14 @@
                 <Label x:Name="StatusLabel"
                        Style="{StaticResource CaptionStyle}"
                        IsVisible="False" />
+                    </VerticalStackLayout>
+                </Border>
 
                 <!-- Compact quick actions — deliberately small, start-aligned, wrapping
                      (DEF-06: no page-filling giant buttons). Everything here stays reachable
-                     via the rail too. -->
+                     via the rail too. M-030 §4: «عملیات سریع» is the second home card. -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <VerticalStackLayout Spacing="12">
                 <Label Style="{StaticResource SectionTitleStyle}"
                        Text="عملیات سریع" />
                 <FlexLayout Wrap="Wrap"
@@ -133,6 +148,8 @@
                             IsEnabled="False"
                             SemanticProperties.Description="صف برگشت کالاها" />
                 </FlexLayout>
+                    </VerticalStackLayout>
+                </Border>
 
                 <!-- Customer entry (customer / both roles) -->
                 <Border x:Name="CustomerPanel"

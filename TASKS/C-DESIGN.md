@@ -12,9 +12,81 @@
 - [x] Created TASKS/C-DESIGN.md
 
 ## Current Status
-- **Branch:** arena/17c1114d-kandoo (round 8 — DEF-01/02/03)
-- **Base Commit:** c3568e9c17c1cea19c180f7216769b8b948fc0b0 (then merged origin/main @ eb90ccf)
+- **Branch:** arena/ae34a30a-kandoo (round 10 — M-030 §2/§4 + M-031 §1) — PR #128
+- **Base Commit:** 872a4fde1e1be75d2c3d37114b7c5174b8f12b64 (main)
 - **Status:** active
+
+### Round 9 — M-026 §2 contrast + M-028 §1 logo (PR #128)
+- [x] M-026 §2 dark/light contrast: every text token pair ≥ 4.5:1 in both themes (min measured
+      5.58:1 = DarkMuted on dark surfaces); token-pair unit tests gate the build
+      (`DesignTokenContrastTests`, `M026ThemeTextContrastTests`); custom-field value box moved to
+      the theme field style. Evidence: installed-build captures `docs/evidence/474d669/`
+      (full screen set, both themes) pixel-sampled by `tools/pixel_sample.py` — every dark
+      capture 99.9–100% ink nav with light tokens at antialiasing level; run 47666247449.
+- [x] Pre-existing main damage the evidence job exposed (never run since bd77b4f): HubPorts
+      `IsListening` abandoned timed-out connects (SocketException 995 unobserved-exception spam);
+      HubSupervisor killed a live still-warming Hub at budget expiry (now one grace extension);
+      wizard cached a faulted setup task (verify could never truly retry → now restarts);
+      setup path adopted a Hub whose bootstrap-proof environment it could not verify
+      (503 UNAVAILABLE, then 403 INVALID on every retry) → `EnsureStartedWithCurrentProof`
+      evicts + restarts with the current proof, and the wizard reuses the saved proof.
+- [x] M-028 §1 logo everywhere: golden-hexagon owner mark (assets/brand/, id `kandoo_logo`) in
+      the sidebar header in an LTR-pinned [logo][«کندو»] row (rail on every page = logo on every
+      page), on the Setup page (48 px, pre-existing, now pinned), and in the phone app header
+      (34×34 per Phone-Review-v2 board, left of the title). Evidence: `SidebarHeader-{theme}.png`
+      crop in the stage-2 screenshot index; pixel tool asserts honey presence in the crop.
+      Tests: `M028LogoEverywhereTests` pin all three placements + order + board measure.
+- [x] C-DESIGN reviewer duty (M-018 §2): reviewed #127 (M-021 switch — matches), #121 (customer
+      dark mode — pairs re-measured 6.60–17.18:1, matches), #118 (M-026 §1 flow + M-027 §3
+      Settings strings — matches; flagged HubPorts overlap with #128, second merger rebases).
+- [x] Stage-2 evidence run for the M-028 §1 head `0dd88cb` (run 47773740427, SUCCESS):
+      `docs/evidence/0dd88cb/SidebarHeader-{light,dark}.png` in the screenshot index
+      (manifest.json captions), honey pixel-verified at 8.61% in both themes; PR #128 body updated.
+
+### Round 10 — Mission 5: M-030 §2/§4 + M-031 §1 (PR #128, head cd7905c, CI 23✓/1 skip, CLEAN)
+- [x] M-030 §2 stepper/tab labels both themes: active = primary text; done + upcoming = secondary
+      ramp (MutedDeep #5A4630 light 8.43:1 / DarkMutedDeep #CDBC9F dark 9.50:1, both ≥ 4.5:1),
+      applied to wizard captions + StepCaptionStyle token + every nav/tab label pair (rail
+      NavLabelStyle; customer board nav — its #8C7B5E gray at 4.11:1 superseded by M-030 §2 over
+      M-016). Gate: Stepper_Caption_Pairs_Meet_M030_2_In_Both_Themes. Evidence: SetupStep2-{t}.png.
+- [x] M-030 §4 centred container: StoreSidebarHelper.ApplyContentContainer centres every rail
+      page's content — 960 px forms/Home, 1180 px lists/tables, ≥ 40 px clear of sidebar/window
+      edge, shrinks in narrow windows. Home = «فاکتورهای منتظر تأیید» + «عملیات سریع» BoardCard
+      cards; empty pending state = logo + one short line. Gates: ContentContainer_M030_…,
+      HomePage_M030_…. Evidence: Home-{t}.png, MainMin/BelowMin/Max-{t}.png.
+- [x] M-031 §1 back control (replaces M-030 §3): tab-shaped button inside the frame — cream fill,
+      ink «بازگشت ←» 15.44:1, 40 px — at the container-left corner of the title row (last column of
+      the RTL header grid; toggles one step in), hidden on Home/sections; KandooTopBar integration
+      descends into ScrollView content so every store page picks it up; shared for page owners.
+      Gate: BackTab_M031_IsCreamTabAtLeftCornerOfTitleRow. Evidence: Back-{t}.png.
+- [x] Merge origin/main e3a6ff9 (b1d2bf4): main's own convergent fixes win on overlap (dark
+      review-badge ink #2B1D0E 7.51:1, customer local-style shadowing, ProductIdentity Arabic-kaf
+      fixture). Pin repair: HubStartupWiringTests accepts the proof-carrying
+      EnsureStartedWithCurrentProof( (474d669) — same shared fixed-port policy.
+- [x] Stage-2 evidence: run 47829480162 → docs/evidence/cd7905c/ (manifest_matches_artifact=True),
+      full dark+light index incl. SidebarHeader/Home/Back/SetupStep2/3 crops.
+
+### Round 10 addendum — dispatch round 2 (14:20Z): lane reassignment + #118 review
+- [x] #128 owner-gate verification: head 1789c73 = docs/evidence-only over green code head
+      cd7905c (zero code delta — CI 23✓/1 main-gated skip carries); PR CLEAN/MERGEABLE; body
+      refreshed with the verification statement for the #128 → #129 approval order.
+- [x] Lane reassignment absorbed (decisions 108/109): M-031 §1–§2 + M-030 §4 moved to #118
+      (C-WIN-B) AFTER this branch's 10:00Z-round implementations landed. No re-implementation of
+      #118's work; overlap disclosed in the #128 body with merge guidance.
+- [x] #118 reviewed against rulings/boards (comment 7488959333): M-031 §1 back control
+      COMPLIANT (tab shape, «← بازگشت» arrow-left, container-left corner, hidden on Home,
+      «Home → section» stack discipline, Esc/Alt+Left/mouse-back, 13.52:1 light / 10.89:1 dark);
+      M-030 §4 container widths COMPLIANT (960 forms/Home, 1180 lists, 40 px clearance) with TWO
+      Home gaps — no BoardCard groups, empty pending state lacks the logo + one-short-line form.
+      #118's back→Home-on-sections navigation is the M-031 §2-correct model (this branch's
+      §1 control followed the replaced M-030 §3 visibility).
+- [x] PO question filed: docs/questions/Q-M031-BACK-TAB-DARK-FILL.md — "cream fill" in M-031 §1:
+      fixed-cream-both-themes (#128) vs theme-aware dark-wax (#118); both pass 4.5:1.
+
+### Queued (design system, after #118/#121 settle to avoid mid-flight conflicts)
+- [ ] Unify the two dark ladders: customer screens use `UiThemePalette.Dark` (#1C140B/#261B10/…)
+      while the store shell uses the Dark* DesignTokens (#1F1710/#2A221C/…). Close but not
+      identical; converge on one ladder and re-run the token-pair gate + pixel evidence.
 
 ### Round 8 — owner real-install DEF-01/02/03 (this branch)
 - [x] DEF-01 (BLOCKER, caption buttons missing): custom title-bar override path removed entirely —

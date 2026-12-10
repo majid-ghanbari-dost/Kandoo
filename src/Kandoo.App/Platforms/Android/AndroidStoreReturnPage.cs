@@ -12,8 +12,8 @@ internal sealed class AndroidStoreReturnPage : ContentPage
     private readonly Picker _productPicker = new()
     {
         Title = "کالای مرتبط (اختیاری)",
-        BackgroundColor = Colors.White,
-        TextColor = StoreSidebarHelper.Ink,
+        BackgroundColor = StoreSidebarHelper.FieldBackground,
+        TextColor = StoreSidebarHelper.FieldText,
         FontFamily = "Vazirmatn",
         MinimumHeightRequest = 48
     };
@@ -22,8 +22,8 @@ internal sealed class AndroidStoreReturnPage : ContentPage
         Title = "روش بازپرداخت",
         Items = { "نقدی", "کارت", "کسر از طلب" },
         SelectedIndex = 0,
-        BackgroundColor = Colors.White,
-        TextColor = StoreSidebarHelper.Ink,
+        BackgroundColor = StoreSidebarHelper.FieldBackground,
+        TextColor = StoreSidebarHelper.FieldText,
         FontFamily = "Vazirmatn",
         MinimumHeightRequest = 48
     };
@@ -180,7 +180,7 @@ internal sealed class AndroidStoreReturnPage : ContentPage
         };
         var border = new Border
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Stroke = StoreSidebarHelper.DividerCream,
             StrokeThickness = 1,
             Padding = new Thickness(12, 8),
@@ -193,9 +193,9 @@ internal sealed class AndroidStoreReturnPage : ContentPage
     private static Entry MakeEntry(string placeholder) => new()
     {
         Placeholder = placeholder,
-        BackgroundColor = Colors.White,
-        TextColor = StoreSidebarHelper.Ink,
-        PlaceholderColor = StoreSidebarHelper.MutedInk,
+        BackgroundColor = StoreSidebarHelper.FieldBackground,
+        TextColor = StoreSidebarHelper.FieldText,
+        PlaceholderColor = StoreSidebarHelper.FieldPlaceholder,
         FontFamily = "Vazirmatn",
         FontSize = 16,
         MinimumHeightRequest = 44

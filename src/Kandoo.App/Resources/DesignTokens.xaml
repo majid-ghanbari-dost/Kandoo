@@ -135,7 +135,7 @@
     <Style x:Key="NavLabelStyle" TargetType="Label">
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
         <Setter Property="FontSize" Value="11.5" />
-        <Setter Property="TextColor" Value="{AppThemeBinding Light=#8C7B5E, Dark={StaticResource DarkMuted}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}" />
         <Setter Property="HorizontalTextAlignment" Value="Center" />
     </Style>
     <Style x:Key="NavLabelActiveStyle" TargetType="Label" BasedOn="{StaticResource NavLabelStyle}">
@@ -310,10 +310,12 @@
         <Setter Property="HorizontalOptions" Value="Center" />
         <Setter Property="VerticalOptions" Value="Center" />
     </Style>
+    <!-- M-030 §2: stepper captions that are NOT the active step read in the SECONDARY text
+         colour (MutedDeep/DarkMutedDeep), never the tertiary Muted ramp. -->
     <Style x:Key="StepCaptionStyle" TargetType="Label">
         <Setter Property="FontSize" Value="16" />
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Muted}, Dark={StaticResource DarkMuted}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}" />
         <Setter Property="VerticalOptions" Value="Center" />
     </Style>
 

@@ -30,7 +30,7 @@ public sealed class Invoice
 {
     private readonly List<InvoiceItem> _items = new();
 
-    internal Invoice(Guid invoiceId, Guid storeId, string createdOperationId, Guid createdByDeviceId, DateTimeOffset createdAt, string? externalInvoiceNumber)
+    internal Invoice(Guid invoiceId, Guid storeId, string createdOperationId, Guid createdByDeviceId, DateTimeOffset createdAt, string? externalInvoiceNumber, bool customerPhoneDeclined = false)
     {
         if (invoiceId == Guid.Empty || storeId == Guid.Empty || createdByDeviceId == Guid.Empty || string.IsNullOrWhiteSpace(createdOperationId))
         {
@@ -43,6 +43,7 @@ public sealed class Invoice
         CreatedByDeviceId = createdByDeviceId;
         CreatedAt = createdAt;
         ExternalInvoiceNumber = externalInvoiceNumber;
+        CustomerPhoneDeclined = customerPhoneDeclined;
         Status = InvoiceStatus.Draft;
     }
 
@@ -60,6 +61,24 @@ public sealed class Invoice
     public string? IssuedPayload { get; private set; }
     public string? IssuedContentSha256 { get; private set; }
     public Guid? CustomerId { get; private set; }
+
+    /// <summary>M-021 §2.1: true when the draft was created with the explicit customer_phone_declined flag.</summary>
+    public bool CustomerPhoneDeclined { get; private set; }
+
+    /// <summary>Demo SMS outcome of the issue path: WRITTEN, NO_CUSTOMER_PHONE, or WRITE_FAILED.</summary>
+    public string? SmsStatus { get; private set; }
+
+    /// <summary>Records the demo SMS outcome exactly once, at issue time.</summary>
+    internal void SetSmsStatus(string status)
+    {
+        if (Status != InvoiceStatus.Issued)
+        {
+            throw new InvalidOperationException("The demo SMS outcome is recorded only on an issued invoice.");
+        }
+
+        SmsStatus = status;
+    }
+
     public IReadOnlyList<InvoiceItem> Items => _items.ToArray();
 
     public void AddItem(InvoiceItem item)
@@ -144,7 +163,9 @@ public sealed class Invoice
         DateTimeOffset? issuedAt,
         string? issuedPayload,
         string? issuedContentSha256,
-        Guid? customerId)
+        Guid? customerId,
+        bool customerPhoneDeclined = false,
+        string? smsStatus = null)
     {
         DisplayNumber = displayNumber;
         Status = status;
@@ -154,6 +175,8 @@ public sealed class Invoice
         IssuedPayload = issuedPayload;
         IssuedContentSha256 = issuedContentSha256;
         CustomerId = customerId;
+        CustomerPhoneDeclined = customerPhoneDeclined;
+        SmsStatus = smsStatus;
     }
 
     public void Revoke()

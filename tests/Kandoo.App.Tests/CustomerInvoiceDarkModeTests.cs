@@ -7,7 +7,7 @@ namespace Kandoo.App.Tests;
 /// <summary>
 /// Dark-mode and capture-evidence gates for the customer invoice screens
 /// (dispatch 2026-12-01, C-AND-CUST). Precedence (M-016): where a board is explicit,
-/// the BOARD value is used verbatim even below 4.5:1 (the nav gray #8C7B5E); the dark
+/// board values are used verbatim where they pass 4.5:1 (M-030 §2 lifted the one exception, the nav gray #8C7B5E, to the secondary ramp); the dark
 /// values come from the approved UiThemePalette.Dark slots (M-017) — nothing invented.
 /// </summary>
 public sealed class CustomerInvoiceDarkModeTests
@@ -52,7 +52,7 @@ public sealed class CustomerInvoiceDarkModeTests
                 $"{label} {hex} is not on the Customer-Invoices-v2 / Customer-Invoice-Detail boards");
         }
 
-        Assert.Equal("#8C7B5E", light.NavLabelHex); // board nav gray, verbatim (never #756348)
+        Assert.Equal("#5A4630", light.NavLabelHex); // M-030 §2: board nav gray #8C7B5E (4.11:1) superseded by secondary MutedDeep
         Assert.Equal("#E2D5AE", light.StrokeHex);
         Assert.Equal("#FFFFFF", light.NavSurfaceHex); // board .nv{background:#fff} (C-HOLOO review)
     }
@@ -78,8 +78,9 @@ public sealed class CustomerInvoiceDarkModeTests
         Assert.Equal(Token("DarkCard"), dark.CardHex);
         Assert.Equal(Token("DarkText"), dark.TextHex);
         Assert.Equal(Token("DarkMuted"), dark.MutedHex);
-        Assert.Equal(Token("DarkMuted"), dark.NavLabelHex);
-        Assert.Equal(Token("DarkBorder"), dark.NavIconHex);
+        // M-030 §2: the inactive nav pair rides the secondary ramp (DarkMutedDeep), not DarkMuted.
+        Assert.Equal(Token("DarkMutedDeep"), dark.NavLabelHex);
+        Assert.Equal(Token("DarkMutedDeep"), dark.NavIconHex);
         Assert.Equal(Token("DarkBorder"), dark.StrokeHex);
         Assert.Equal(Token("DarkWax"), dark.CardStrokeHex);
         Assert.Equal(Token("Honey"), dark.HoneyHex);
@@ -129,7 +130,6 @@ public sealed class CustomerInvoiceDarkModeTests
         {
             var xaml = Page(pageName);
             Assert.Contains("{DynamicResource CS.PageBackground}", xaml);
-            Assert.Contains("{DynamicResource CS.Card}", xaml);
             Assert.Contains("{DynamicResource CS.Text}", xaml);
             Assert.Contains("{DynamicResource CS.Muted}", xaml);
             Assert.Contains("{DynamicResource CS.OnHoney}", xaml); // text on honey (banner/button)
@@ -139,6 +139,12 @@ public sealed class CustomerInvoiceDarkModeTests
             foreach (var literal in new[] { "#8C7B5E", "#5A4630", "#E2D5AE", "#2B1D0E", "#F5E9C8" })
                 Assert.DoesNotContain(literal, xaml);
         }
+
+        // Card surfaces: the invoices page sets them inline (search/empty surfaces) via the
+        // CS.Card theme key; the detail page's cards consume the shared WhiteCardStyle whose
+        // background lives in the DesignTokens ladder (SharedControlStyleTests forbids local
+        // shadow copies) — so CS.Card is pinned on the invoices page only.
+        Assert.Contains("{DynamicResource CS.Card}", Page("CustomerInvoicesPage"));
     }
 
     [Fact]
@@ -167,14 +173,23 @@ public sealed class CustomerInvoiceDarkModeTests
             Assert.True(CustomerScreenCaptureTour.IsActive);
             Assert.Equal(CustomerCaptureScreen.Detail, CustomerScreenCaptureTour.Placement);
 
-            // Four real frames: two screens x light/dark. The names must match what
+            // Twelve real frames: the two M-017 screens x light/dark at the names
             // tools/ci/design-boards/board_manifest.py expects (slug = XAML name minus
-            // "Page.xaml"), so the captures count as M-017 all-screens evidence.
-            Assert.Equal(4, CustomerScreenCaptureTour.Plan.Length);
+            // "Page.xaml"), plus the four customer-phone screen states x theme (M-029 §2
+            // checklist evidence; state files travel only in the customer artifact).
+            Assert.Equal(12, CustomerScreenCaptureTour.Plan.Length);
             Assert.Equal("CustomerInvoices-light.png",
                 CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Invoices, CustomerCaptureTheme.Light));
             Assert.Equal("CustomerInvoiceDetail-dark.png",
                 CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Detail, CustomerCaptureTheme.Dark));
+            Assert.Equal("CustomerInvoices-banner-light.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.InvoicesBanner, CustomerCaptureTheme.Light));
+            Assert.Equal("CustomerInvoices-empty-dark.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.InvoicesEmpty, CustomerCaptureTheme.Dark));
+            Assert.Equal("CustomerOtp-light.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Login, CustomerCaptureTheme.Light));
+            Assert.Equal("CustomerOtp-locked-dark.png",
+                CustomerScreenCaptureTour.EvidenceFileName(CustomerCaptureScreen.Locked, CustomerCaptureTheme.Dark));
         }
         finally
         {
@@ -197,6 +212,21 @@ public sealed class CustomerInvoiceDarkModeTests
         Assert.Contains("Decision 30", source);
         Assert.Contains("not real data", source);
         Assert.Contains("board values verbatim", source);
+
+        // M-029 §2: the state markers the app renders and the script waits for must agree.
+        var script = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "scripts/Capture-CustomerScreens.ps1"));
+        foreach (var marker in new[]
+                 {
+                     CustomerScreenCaptureTour.BannerMarkerText,
+                     CustomerScreenCaptureTour.EmptyMarkerText,
+                     CustomerScreenCaptureTour.LoginMarkerText,
+                     CustomerScreenCaptureTour.LockedMarkerText,
+                 })
+        {
+            Assert.Contains(marker, source);
+            Assert.Contains(marker, script);
+        }
     }
 
     [Fact]

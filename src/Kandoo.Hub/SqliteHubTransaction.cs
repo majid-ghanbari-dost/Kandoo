@@ -15,6 +15,47 @@ internal sealed class SqliteHubTransaction : IHubTransaction
     {
         _connection = connection;
         _transaction = connection.BeginTransaction();
+        EnsureInvoiceAuditColumns();
+    }
+
+    // M-021 §2.1 / C-99: the customer_phone_declined and sms_status columns ride the
+    // invoices table. They are ensured here, inside the ambient transaction, so every
+    // store instance and every test factory is correct without a store-constructor
+    // change; SQLite DDL is transactional, so a rolled-back operation re-ensures next time.
+    private void EnsureInvoiceAuditColumns()
+    {
+        var hasDeclined = false;
+        var hasSms = false;
+        using (var pragma = Command("PRAGMA table_info(invoices);"))
+        using (var reader = pragma.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                var name = reader.GetString(1);
+                if (name == "customer_phone_declined")
+                {
+                    hasDeclined = true;
+                }
+
+                if (name == "sms_status")
+                {
+                    hasSms = true;
+                }
+            }
+        }
+
+        if (!hasDeclined)
+        {
+            using var alter = Command(
+                "ALTER TABLE invoices ADD COLUMN customer_phone_declined INTEGER NOT NULL DEFAULT 0;");
+            alter.ExecuteNonQuery();
+        }
+
+        if (!hasSms)
+        {
+            using var alter = Command("ALTER TABLE invoices ADD COLUMN sms_status TEXT NULL;");
+            alter.ExecuteNonQuery();
+        }
     }
 
     public Product? GetProduct(Guid storeId, string productId)
@@ -283,7 +324,7 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             SELECT store_id, invoice_id, created_operation_id, created_by_device_id,
                    created_at, external_invoice_number, display_number, status,
                    retired_at, retirement_reason, issued_at, issued_payload,
-                   issued_content_sha256, customer_id
+                   issued_content_sha256, customer_id, customer_phone_declined, sms_status
             FROM invoices WHERE store_id = $store AND invoice_id = $invoice;
             """))
         {
@@ -348,9 +389,9 @@ internal sealed class SqliteHubTransaction : IHubTransaction
                 (store_id, invoice_id, created_operation_id, created_by_device_id,
                  created_at, external_invoice_number, display_number, status,
                  retired_at, retirement_reason, issued_at, issued_payload,
-                 issued_content_sha256, customer_id)
+                 issued_content_sha256, customer_id, customer_phone_declined, sms_status)
             VALUES ($store, $invoice, $operation, $device, $created, $external,
-                    $display, $status, $retired, $retirement, $issued, $payload, $digest, $customer)
+                    $display, $status, $retired, $retirement, $issued, $payload, $digest, $customer, $declined, $sms)
             ON CONFLICT(store_id, invoice_id) DO UPDATE SET
                 created_operation_id = excluded.created_operation_id,
                 created_by_device_id = excluded.created_by_device_id,
@@ -358,7 +399,8 @@ internal sealed class SqliteHubTransaction : IHubTransaction
                 display_number = excluded.display_number, status = excluded.status,
                 retired_at = excluded.retired_at, retirement_reason = excluded.retirement_reason,
                 issued_at = excluded.issued_at, issued_payload = excluded.issued_payload,
-                issued_content_sha256 = excluded.issued_content_sha256, customer_id = excluded.customer_id;
+                issued_content_sha256 = excluded.issued_content_sha256, customer_id = excluded.customer_id,
+                customer_phone_declined = excluded.customer_phone_declined, sms_status = excluded.sms_status;
             """))
         {
             Add(command, "$store", Uuid(invoice.StoreId));
@@ -375,6 +417,8 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             Add(command, "$payload", invoice.IssuedPayload);
             Add(command, "$digest", invoice.IssuedContentSha256);
             Add(command, "$customer", invoice.CustomerId is Guid customer ? Uuid(customer) : null);
+            Add(command, "$declined", invoice.CustomerPhoneDeclined);
+            Add(command, "$sms", invoice.SmsStatus);
             command.ExecuteNonQuery();
         }
 
@@ -881,7 +925,9 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             row.IssuedAt is null ? null : ParseDate(row.IssuedAt),
             row.IssuedPayload,
             row.IssuedContentSha256,
-            row.CustomerId);
+            row.CustomerId,
+            row.CustomerPhoneDeclined,
+            row.SmsStatus);
         return invoice;
     }
 
@@ -954,7 +1000,9 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         reader.IsDBNull(10) ? null : reader.GetString(10),
         reader.IsDBNull(11) ? null : reader.GetString(11),
         reader.IsDBNull(12) ? null : reader.GetString(12),
-        reader.IsDBNull(13) ? null : Guid.Parse(reader.GetString(13)));
+        reader.IsDBNull(13) ? null : Guid.Parse(reader.GetString(13)),
+        reader.GetInt32(14) != 0,
+        reader.IsDBNull(15) ? null : reader.GetString(15));
 
     private static string Uuid(Guid value) => value.ToString("D");
     private static string Date(DateTimeOffset value) => value.ToString("O", CultureInfo.InvariantCulture);
@@ -975,7 +1023,9 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         string? IssuedAt,
         string? IssuedPayload,
         string? IssuedContentSha256,
-        Guid? CustomerId);
+        Guid? CustomerId,
+        bool CustomerPhoneDeclined,
+        string? SmsStatus);
 }
 
 public sealed record ProductGroup(

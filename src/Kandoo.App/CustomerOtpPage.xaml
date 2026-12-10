@@ -6,7 +6,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.CustomerOtpPage"
              Title="ورود به کندو"
-             BackgroundColor="{StaticResource Wax}">
+             BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}">
     <ContentPage.Resources>
         <Style x:Key="LoginCardStyle" TargetType="Border">
             <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
@@ -65,8 +65,10 @@
                            FontSize="13"
                            TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
                 </VerticalStackLayout>
-                <!-- Board measures the mark at 34 x 34 (Customer-Login-v2 header). -->
+                <!-- Board measures the mark at 34 x 34 (Customer-Login-v2 header).
+                     M-028 §1 / M-032 §2 parity: named so the pixel-evidence contract can pin it. -->
                 <Image Grid.Column="1"
+                       x:Name="HeaderBrandMark"
                        Source="kandoo_logo.png"
                        HeightRequest="34"
                        WidthRequest="34"
@@ -143,6 +145,22 @@
             </Border>
 
             <Label x:Name="StatusLabel" Style="{StaticResource FooterNoteStyle}" />
+
+            <!-- M-025 §4 parity: retry here IS the primary button above (send/enter); the
+                 technical detail lives only behind the copy-error-report action. -->
+            <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                <Button x:Name="CopyReportButton"
+                        Clicked="OnCopyErrorReportClicked"
+                        BackgroundColor="Transparent"
+                        TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                        BorderColor="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkMuted}}"
+                        BorderWidth="1"
+                        CornerRadius="10"
+                        FontFamily="{StaticResource FontFamilyRegular}"
+                        FontSize="13"
+                        Padding="14,8"
+                        SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+            </HorizontalStackLayout>
             <Label Text="کد به همین شماره پیامک می‌شود. اگر فاکتوری برای این شماره ثبت نشده باشد، پیامکی نمی‌رود."
                    Style="{StaticResource FooterNoteStyle}" />
         </VerticalStackLayout>
