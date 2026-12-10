@@ -16,7 +16,12 @@ public sealed class M031StoreBackNavigationTests
         var returnForm = Read("src/Kandoo.App/Platforms/Android/AndroidStoreReturnPage.cs");
 
         Assert.Contains("Func<Task<bool>>? confirmLeave", topBar, StringComparison.Ordinal);
-        Assert.Contains("if (confirmLeave is not null && !await confirmLeave())", topBar, StringComparison.Ordinal);
+        // Current main stores the optional callback in the shared attached-property seam;
+        // NavigateBackAsync then evaluates that guard before the parent pop.
+        Assert.Contains("page.SetValue(LeaveGuardProperty, confirmLeave);", topBar, StringComparison.Ordinal);
+        Assert.Contains("if (page.GetValue(LeaveGuardProperty) is Func<Task<bool>> guard)", topBar, StringComparison.Ordinal);
+        Assert.Contains("bool canLeave = await guard();", topBar, StringComparison.Ordinal);
+        Assert.Contains("if (!canLeave)", topBar, StringComparison.Ordinal);
         Assert.Contains("await page.Navigation.PopAsync()", androidBack, StringComparison.Ordinal);
         Assert.Contains("await page.Navigation.PopModalAsync()", androidBack, StringComparison.Ordinal);
         Assert.Contains("تغییرات ذخیره‌نشده دارید", prompt, StringComparison.Ordinal);
