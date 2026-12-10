@@ -140,3 +140,7 @@ screen shows.
   Persian sentence + retry («تلاش دوباره») + «کپی گزارش خطا» (technical detail only in the copied
   report). Evidence names: `CustomerConnectionWordingTests` (sentence guards + shared-component
   pins + `CustomerErrorReport` report contract).
+- **Product row parity 2026-12-09 (M-028 §3/§5, R-028 row 3 customer side):** invoice line rows
+  show identity parts (type/colour) + digit tag + barcode when recorded — store-catalog wording
+  (`تگ` Persian digits, `بارکد` as recorded). Evidence names: `M028CustomerProductRowTests`
+  (5 facts) + `CustomerInvoiceDetail-<theme>.png` in `kandoo-customer-screens-c-and-cust`.

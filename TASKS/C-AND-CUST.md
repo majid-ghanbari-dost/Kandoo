@@ -59,3 +59,9 @@ state below IS the current main state):
 
 ## Rules in force
 `docs/OPERATING-RULES-v2.md`, `docs/messages/M-013.md`, `docs/messages/M-014.md` on `main` of `Kandoo`. Key standing rules: **PM-30** (decide technical/process yourself; one line per decision in `docs/decisions-made.md`; consult the PM only for board/spec/vision conflicts or anything costing money) · **PM-31** (merge your OWN green PRs into `main`; merge `origin/main` into your branch first; never force-push; fix a red `main` first) · **PM-32** (ONE owner per path; touching another owner's path = PR against that owner's branch) · **PM-33** (status in the PR description: task, head SHA, run URL, one-line result — no per-task Persian report files) · **PM-36** (never idle; blocked = switch, not stop) · honesty labeling (every synthetic fixture/sample clearly marked, never presented as a real scan).
+
+## T-001 (order-15, M-037 §2.2 via M-038, 2026-12-09)
+- Customer-app items of the R-028 §2 parity table listed in `docs/evidence/73de894e/README.md`
+  + the PR comment. Row 3 (product identity + digit-tag/barcode lists on invoice line rows)
+  implemented in this PR (`M028CustomerProductRowTests`); rows 5/6/8 already landed on main
+  via #136/#137/#138 (2026-12-08) with their own evidence names. Agents never merge (M-038 §3).
