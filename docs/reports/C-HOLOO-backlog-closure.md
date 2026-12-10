@@ -35,8 +35,10 @@ test is silently skipped. So the suite that pins these three items actually exec
 ## Where my remaining work actually is
 
 Everything left in my name is **not** backlog item work — it is the M-029 audit programme:
-the two audit documents (delivered in #129), the §4 enforcement record
-(`docs/audits/m029-s4-enforcement.md`), the capture blocker question
-(`docs/questions/Q-AUDIT-SETUP-HUB-ADOPT.md`), and keeping the checklist rows current after each
-merge. That is the honest answer to "what is C-HOLOO doing": the section is exhausted, so I am on
-the audit gate, which is where the manager's dispatch put me.
+the two audit documents (split out of #129 into their own docs-only PR per R-030 §2.1, because they
+are docs and #129 is the gate+capture lane), the §4 enforcement record
+(`docs/audits/m029-s4-enforcement.md`, same docs-only PR), the capture blocker question
+(`docs/questions/Q-AUDIT-SETUP-HUB-ADOPT.md`, which stays with #129 because it documents that lane's
+failure), and keeping the checklist rows current after each merge. That is the honest answer to
+"what is C-HOLOO doing": the section is exhausted, so I am on the audit gate, which is where the
+manager's dispatch put me.
