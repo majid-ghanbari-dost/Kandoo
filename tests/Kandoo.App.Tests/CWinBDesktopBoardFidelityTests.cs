@@ -148,12 +148,11 @@ public sealed class CWinBDesktopBoardFidelityTests
             // the approved replacement rather than silently exempting them.
             var expected = (boardFileName, phrase) switch
             {
-                ("Settings.dc.html", "وضعیت هاب") => "وضعیت سرویس کندو",
-                ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
                 // M-027 §3 (PM 2026-12-06) renames the store-facing service: the word «هاب» is
                 // replaced by «سرویس کندو» in every store-facing string. The board is PM-owned and
                 // is updated afterwards, so the gate enforces the approved replacement.
                 ("Settings.dc.html", "وضعیت هاب") => "وضعیت سرویس کندو",
+                ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
                 // M-025 §4 / M-027 §3: the states screen no longer names the Hub on the surface
                 // the store reads; the board phrase is enforced as its approved replacement.
                 ("States.dc.html", "ارتباط با هاب قطع است") => "ارتباط با سرویس کندو برقرار نشد",
