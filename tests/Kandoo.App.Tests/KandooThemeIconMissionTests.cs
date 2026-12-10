@@ -187,10 +187,8 @@ public sealed class KandooThemeIconMissionTests
         Assert.Contains("Grid.SetColumn(back, 3);", topBar, StringComparison.Ordinal);
         Assert.Contains("scrollView.Content is View scrolled", topBar, StringComparison.Ordinal);
 
-        // Hidden only on Home (M-031 §2 semantics, re-pinned per C-DESIGN's prescription on
-        // this PR — comment 2026-12-10T10:39:25Z; the visible-on-every-pushed-page behavior
-        // supersedes the interim §1 section-page guard; design asserts unchanged).
-        Assert.Contains("BackButton.IsVisible = pushed;", topBar, StringComparison.Ordinal);
+        // Hidden on Home and every top-level rail section.
+        Assert.Contains("BackButton.IsVisible = pushed && !parts.IsSectionPage;", topBar, StringComparison.Ordinal);
     }
 
     /// <summary>
