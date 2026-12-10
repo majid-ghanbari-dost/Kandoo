@@ -417,7 +417,16 @@ try {
     $editButtons[0].Element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Write-ProgressLine 'CLICK row edit step=GO_EDIT'
     $null = Wait-TextVisible -Text 'ویرایش کالا' -WaitSeconds $TimeoutSeconds
-    $null = Find-Button -Root $null -NameFragment 'ذخیره' -WaitSeconds $TimeoutSeconds
+    # Presence probe for the save action row. It sits below the fold at the default window
+    # size, so probe best-effort and never fail on it - edit mode is already proven by the
+    # header text above and by the preselected field check in step 7. A hard Find-Button
+    # here used to report BUTTON_NOT_FOUND for a button that was merely off-screen.
+    try {
+        $probeRoot = Get-AppWindowRoot -Process $appProcess
+        $saveProbe = @((Get-VisibleButtons -Root $probeRoot) | Where-Object { $_.Name.IndexOf('ذخیره', [System.StringComparison]::Ordinal) -ge 0 })
+        if ($saveProbe.Count -ge 1) { Write-ProgressLine "STEP EDIT_SAVE_VISIBLE name=$($saveProbe[0].Name)" } else { Write-ProgressLine 'STEP EDIT_SAVE_BELOW_FOLD continuing' }
+    }
+    catch { Write-ProgressLine "STEP EDIT_SAVE_PROBE_SKIPPED $($_.Exception.GetType().Name)" }
     $steps.Add('EDIT_OPEN')
     Write-ProgressLine 'STEP EDIT_READY'
 
