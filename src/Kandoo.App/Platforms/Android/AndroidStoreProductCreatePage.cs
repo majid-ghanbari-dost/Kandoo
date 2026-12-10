@@ -571,7 +571,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage, IStoreLeaveGu
                     Text = title,
                     FontFamily = "Vazirmatn-Bold",
                     FontSize = 14,
-                    TextColor = StoreSidebarHelper.MutedInk
+                    TextColor = StoreSidebarHelper.SecondaryText
                 },
                 pickerRow,
                 popoverRow,
@@ -596,7 +596,7 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage, IStoreLeaveGu
     {
         FontFamily = "Vazirmatn",
         FontSize = 12,
-        TextColor = StoreSidebarHelper.MutedInk,
+        TextColor = StoreSidebarHelper.SecondaryText,
         IsVisible = false
     };
 

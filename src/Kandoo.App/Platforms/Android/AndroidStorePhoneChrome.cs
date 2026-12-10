@@ -174,7 +174,7 @@ internal static class AndroidStorePhoneChrome
             Padding = new Thickness(12, 0),
             CornerRadius = 10,
             BackgroundColor = StoreSidebarHelper.Cream,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.CreamSurfaceText,
             HorizontalOptions = LayoutOptions.Start,
             IsVisible = false
         };

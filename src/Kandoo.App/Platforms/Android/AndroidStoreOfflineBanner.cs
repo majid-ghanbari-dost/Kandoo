@@ -27,7 +27,7 @@ internal static class AndroidStoreOfflineBanner
         var retryButton = new Button
         {
             Text = HubServiceMessages.RetryLabel,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.CreamSurfaceText,
             BackgroundColor = StoreSidebarHelper.Cream,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,

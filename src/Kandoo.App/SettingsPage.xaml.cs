@@ -187,12 +187,12 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             _loadedRecord = saved;
             _androidBackupTreeUri = saved.BackupDirectory;
             BackupPathEntry.Text = AndroidBackupFolderPicker.GetFriendlyDisplayPath(treeUri);
-            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusGreen;
             BackupValueLabel.Text = "پوشهٔ پشتیبان در این دستگاه ذخیره شد.";
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException or Java.Lang.SecurityException or Android.Content.ActivityNotFoundException)
         {
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "انتخاب پوشهٔ پشتیبان انجام نشد. دوباره تلاش کنید.";
         }
 #else
@@ -229,7 +229,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "ذخیرهٔ زمان‌بندی پشتیبان انجام نشد.";
             return;
         }
@@ -298,7 +298,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             StatusLabel.Text = HubServiceMessages.UnavailableMessage;
             return;
         }
@@ -382,7 +382,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Review;
+            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             StoreProfileStatusLabel.Text = "ذخیرهٔ مشخصات فروشگاه انجام نشد.";
         }
     }
@@ -404,7 +404,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
 #if ANDROID
             if (AndroidBackupFolderPicker.TryParseTreeUri(backupDir, out _))
             {
-                BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+                BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
                 BackupValueLabel.Text = "پوشه انتخاب‌شده روی این گوشی ذخیره شد؛ فایل پایگاه داده روی رایانهٔ میزبان فروشگاه پشتیبان‌گیری می‌شود.";
                 return;
             }
@@ -435,7 +435,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "پشتیبان‌گیری انجام نشد. دوباره تلاش کنید.";
         }
     }
@@ -445,7 +445,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
 #if ANDROID
         if (_androidBackupTreeUri is not null)
         {
-            BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+            BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
             BackupValueLabel.Text = "بازیابی نسخهٔ پشتیبان باید روی رایانهٔ میزبان فروشگاه انجام شود.";
             return;
         }
@@ -471,7 +471,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         var dbPath = FindLocalHubDatabasePath();
         if (dbPath is null)
         {
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "پایگاه دادهٔ فروشگاه روی این دستگاه یافت نشد؛ بازیابی فقط روی رایانهٔ میزبان سرویس کندو امکان‌پذیر است.";
             return;
         }
@@ -488,7 +488,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "بررسی فایل پشتیبان انجام نشد.";
             return;
         }
@@ -535,7 +535,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "بازیابی انجام نشد. پشتیبان ایمنی حفظ شد.";
         }
     }
@@ -552,7 +552,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            PrinterStatusLabel.TextColor = StoreSidebarHelper.Review;
+            PrinterStatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             PrinterStatusLabel.Text = "ذخیرهٔ تنظیمات چاپگر انجام نشد.";
         }
     }
