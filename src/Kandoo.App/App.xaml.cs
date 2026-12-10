@@ -33,6 +33,14 @@ public partial class App : Application
         {
             startPage = new SetupWizardPage(profiles);
         }
+        else if (string.Equals(Environment.GetEnvironmentVariable("KANDOO_START_PAGE"), "dashboard", StringComparison.OrdinalIgnoreCase))
+        {
+            // CI screenshot harness: boots straight into the store dashboard so its real
+            // light+dark frames can be captured on a machine that has never completed setup
+            // (wired into the Windows capture job). Harness-only, exactly like KANDOO_FORCE_SETUP;
+            // unset = normal role-based start.
+            startPage = RoleStartPages.HomeFor(profile ?? new LocalUserProfile(AppUserRole.Store), profiles);
+        }
         else
         {
             // C-92 role switch: the remembered role decides the home screen

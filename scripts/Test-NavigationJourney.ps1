@@ -379,12 +379,12 @@ try {
     # Step 3: open the new-product sub-page; the top bar back control must be visible there.
     Invoke-ButtonByFragment -NameFragment 'کالای جدید' -Step 'GO_NEW_PRODUCT' -WaitSeconds 15
     $null = Wait-TextVisible -Text 'ثبت کالای جدید' -WaitSeconds $TimeoutSeconds
-    $null = Find-Button -Root $null -NameFragment 'بازگشت ←' -WaitSeconds 15
+    $null = Find-Button -Root $null -NameFragment 'بازگشت به صفحهٔ قبلی' -WaitSeconds 15
     $steps.Add('NEW_PRODUCT_OPEN')
     Write-ProgressLine 'STEP NEW_PRODUCT_READY'
 
     # Step 4: back on the sub-page returns to its PARENT (Products), filter intact — not Home.
-    Invoke-ButtonByFragment -NameFragment 'بازگشت ←' -Step 'BACK_TO_PRODUCTS' -WaitSeconds 15
+    Invoke-ButtonByFragment -NameFragment 'بازگشت به صفحهٔ قبلی' -Step 'BACK_TO_PRODUCTS' -WaitSeconds 15
     $root = Get-AppWindowRoot -Process $appProcess
     $null = Find-Button -Root $root -NameFragment 'کالای جدید' -WaitSeconds $TimeoutSeconds
     $searchAfter = $null
@@ -400,7 +400,7 @@ try {
     Write-ProgressLine "STEP BACK_PRODUCTS_FILTER_INTACT value=$filter"
 
     # Step 5: back on the top-level page returns to Home.
-    Invoke-ButtonByFragment -NameFragment 'بازگشت ←' -Step 'BACK_TO_HOME' -WaitSeconds 15
+    Invoke-ButtonByFragment -NameFragment 'بازگشت به صفحهٔ قبلی' -Step 'BACK_TO_HOME' -WaitSeconds 15
     $null = Wait-TextVisible -Text 'عملیات سریع' -WaitSeconds $TimeoutSeconds
     $steps.Add('BACK_HOME')
     Write-ProgressLine 'STEP BACK_HOME'
@@ -435,7 +435,7 @@ try {
     $before = Get-EditValue -Element $nameEdit
     Set-EditValue -Element $nameEdit -Value ($before + ' — تغییر')
     Start-Sleep -Milliseconds 400
-    Invoke-ButtonByFragment -NameFragment 'بازگشت ←' -Step 'EDIT_BACK' -WaitSeconds 15
+    Invoke-ButtonByFragment -NameFragment 'بازگشت به صفحهٔ قبلی' -Step 'EDIT_BACK' -WaitSeconds 15
     $null = Wait-TextVisible -Text 'تغییرات ذخیره‌نشده دارید' -WaitSeconds $TimeoutSeconds
     $null = Find-Button -Root $null -NameFragment 'ماندن' -WaitSeconds 15
     $null = Find-Button -Root $null -NameFragment 'خروج بدون ذخیره' -WaitSeconds 15
