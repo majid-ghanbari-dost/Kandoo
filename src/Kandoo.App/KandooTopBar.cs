@@ -27,16 +27,17 @@ internal static class KandooTopBar
     private static readonly List<WeakReference<ContentPage>> AttachedPages = new();
 
     private static readonly Color Ink = Color.FromArgb("#2B1D0E");
-    private static readonly Color DarkText = Color.FromArgb("#F4EBDD");
     private static readonly Color PageLight = Color.FromArgb("#FFF8E7");
     private static readonly Color PageDark = Color.FromArgb("#2A221C");
     private static readonly Color DividerLight = Color.FromArgb("#F0E4C2");
     private static readonly Color DividerDark = Color.FromArgb("#3D3225");
 
-    public static void Attach(
-        ContentPage page,
-        bool isSectionPage = false,
-        Func<Task<bool>>? confirmLeave = null)
+    /// <param name="confirmLeave">
+    /// Optional leave guard (M-031 §2 unsaved-changes rule): when set, the back control
+    /// asks it first and pops only on <c>true</c>. Default <c>null</c> keeps the plain
+    /// history behavior for every page that does not opt in.
+    /// </param>
+    public static void Attach(ContentPage page, bool isSectionPage = false, Func<Task<bool>>? confirmLeave = null)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (page.Content is null)
@@ -119,7 +120,6 @@ internal static class KandooTopBar
         }
 
         bool dark = KandooTheme.Current() == AppTheme.Dark;
-        Color accent = dark ? DarkText : Ink;
         bool pushed = false;
         try
         {
@@ -134,11 +134,9 @@ internal static class KandooTopBar
         // Sidebar pages are top-level sections, not nested detail screens. Their persistent
         // active rail is the navigation affordance; showing Back here incorrectly popped to
         // the Review workspace and made the selected section appear lost.
+        // Hidden on Home and on top-level sidebar sections (M-031 §1/§2); the cream tab keeps
+        // its fixed PO-chosen scheme in both themes (ink on cream = 15.44:1).
         parts.BackButton.IsVisible = pushed && !parts.IsSectionPage;
-        parts.BackButton.TextColor = accent;
-        parts.BackButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
-        parts.BackButton.BorderColor = dark ? Color.FromArgb("#6C5A45") : Color.FromArgb("#C9B88E");
-        parts.BackButton.BorderWidth = 1;
         parts.MoonButton.IsVisible = !dark;
         parts.SunButton.IsVisible = dark;
         parts.MoonButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
@@ -150,23 +148,23 @@ internal static class KandooTopBar
         parts.Divider.Color = dark ? DividerDark : DividerLight;
     }
 
-    private static View BuildTopBar(
-        ContentPage page,
-        View original,
-        bool isSectionPage,
-        Func<Task<bool>>? confirmLeave,
-        out BarParts parts,
-        out bool integrated)
+    private static View BuildTopBar(ContentPage page, View original, bool isSectionPage, Func<Task<bool>>? confirmLeave, out BarParts parts, out bool integrated)
     {
+        // M-031 §1 (PO ruling, replaces M-030 §3): the back control is a tab-shaped button INSIDE
+        // the page frame — cream fill (theme-invariant, the PO's chosen look), ink label at
+        // 15.44:1, 40 px high, rounded tab shape. The arrow points LEFT beside the text (the PO
+        // chose the left direction); in the RTL string the ← renders left of «بازگشت».
         var back = new Button
         {
-            Text = "بازگشت",
+            Text = "بازگشت ←",
             FontFamily = "Vazirmatn",
             FontSize = 15,
             FontAttributes = FontAttributes.Bold,
-            BackgroundColor = Colors.Transparent,
+            TextColor = Ink,
+            BackgroundColor = PageLight,
+            BorderColor = Color.FromArgb("#C9B88E"),
             Padding = new Thickness(16, 6),
-            MinimumHeightRequest = 40,
+            HeightRequest = 40,
             MinimumWidthRequest = 104,
             CornerRadius = 10,
             BorderWidth = 1,
@@ -178,7 +176,9 @@ internal static class KandooTopBar
             try
             {
                 if (confirmLeave is not null && !await confirmLeave())
-                    return;
+                {
+                    return; // M-031 §2: the guard declined the leave (e.g. unsaved changes)
+                }
 
                 int modalCount = page.Navigation?.ModalStack?.Count ?? 0;
                 int stackCount = page.Navigation?.NavigationStack?.Count ?? 0;
@@ -281,11 +281,15 @@ internal static class KandooTopBar
             {
                 if (layout.Children[i] is Label title && title.FontSize >= 26)
                 {
+                    // M-031 §1: columns are RTL — col 0 is the RIGHT edge. The back tab lives at
+                    // the LEFT corner of the content container on the title row, so it takes the
+                    // LAST (leftmost) column; the theme toggle pair sits one step inside it.
                     var header = new Grid
                     {
                         ColumnDefinitions =
                         {
                             new ColumnDefinition(GridLength.Star),
+                            new ColumnDefinition(GridLength.Auto),
                             new ColumnDefinition(GridLength.Auto),
                             new ColumnDefinition(GridLength.Auto)
                         },
@@ -303,9 +307,9 @@ internal static class KandooTopBar
                     title.HorizontalOptions = LayoutOptions.End;
                     title.VerticalOptions = LayoutOptions.Center;
                     Grid.SetColumn(title, 0);
-                    Grid.SetColumn(back, 1);
-                    Grid.SetColumn(moon, 2);
+                    Grid.SetColumn(moon, 1);
                     Grid.SetColumn(sun, 2);
+                    Grid.SetColumn(back, 3);
                     header.Children.Add(title);
                     header.Children.Add(back);
                     header.Children.Add(moon);
@@ -334,6 +338,13 @@ internal static class KandooTopBar
         if (root is ContentView contentView && contentView.Content is View content)
         {
             return TryPlaceControlsBesidePageTitle(content, back, moon, sun);
+        }
+
+        // Store pages keep their content (and the page title) inside a ScrollView; the title row
+        // is in there, so the integration must descend one more level.
+        if (root is ScrollView scrollView && scrollView.Content is View scrolled)
+        {
+            return TryPlaceControlsBesidePageTitle(scrolled, back, moon, sun);
         }
 
         return false;

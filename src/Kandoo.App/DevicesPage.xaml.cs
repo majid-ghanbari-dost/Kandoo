@@ -162,7 +162,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
             CopyPairingJsonButton.IsVisible = true;
             CopyPairingJsonButton.Text = "کپی بسته جفت‌سازی";
 
-            StatusLabel.TextColor = StoreSidebarHelper.Green;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StatusLabel.Text = $"کد جفت‌سازی یک‌بارمصرف با سطح «{DeviceLevels.ToPersianOptionLabel(grant.OperatorLevel)}» صادر شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -294,7 +294,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
             Text = $"سطح: {device.PersianLevelDisplay} · پلتفرم: {device.Platform}",
             FontFamily = "Vazirmatn",
             FontSize = 14,
-            TextColor = StoreSidebarHelper.MutedInk
+            TextColor = StoreSidebarHelper.SecondaryText
         });
         rowGrid.Add(infoStack, 0, 0);
 
@@ -305,8 +305,8 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
                 Text = "تغییر سطح",
                 FontFamily = "Vazirmatn-Bold",
                 FontSize = 14,
-                BackgroundColor = StoreSidebarHelper.Wax,
-                TextColor = StoreSidebarHelper.Ink,
+                BackgroundColor = StoreSidebarHelper.WaxSurface,
+                TextColor = StoreSidebarHelper.FieldText,
                 CornerRadius = 8,
                 MinimumHeightRequest = 44,
                 Padding = new Thickness(16, 0)
@@ -365,7 +365,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
             var source = new HubDeviceAdministrationDataSource(_httpClient, _settings);
             await source.ChangeLevelAsync(device.DeviceId, nextLevel);
             await LoadDevicesFromHubAsync();
-            StatusLabel.TextColor = StoreSidebarHelper.Green;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StatusLabel.Text = $"سطح دسترسی «{device.Label}» به «{DeviceLevels.ToPersianOptionLabel(nextLevel)}» تغییر یافت.";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -394,7 +394,7 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
             var source = new HubDeviceAdministrationDataSource(_httpClient, _settings);
             await source.RevokeAsync(device.DeviceId);
             await LoadDevicesFromHubAsync();
-            StatusLabel.TextColor = StoreSidebarHelper.Green;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StatusLabel.Text = $"دسترسی دستگاه «{device.Label}» قطع شد.";
         }
         catch (Exception exception) when (IsExpected(exception))

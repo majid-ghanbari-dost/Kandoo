@@ -59,8 +59,12 @@ public static class HubPorts
             return false;
         }
 
-        // Uri.Port returns the scheme default when no explicit port is present; the local Hub
-        // always uses its fixed non-default port range, so reject a portless saved URL.
+        // Uri.Port returns the SCHEME DEFAULT (80/443), not -1, when the URL carries no explicit
+        // port, so Port alone cannot see a portless URL ("http://localhost" would read as port 80
+        // and could adopt an unrelated local service as the Hub). IsDefaultPort is true for a
+        // missing port (and for an explicit default one, which a saved Kandoo URL never uses —
+        // the fixed ports are 54573+), so both are rejected and the caller falls back to the
+        // fixed port. (App lane #897 follow-up: caught by the M-025 tests on their first real run.)
         if (uri.IsDefaultPort || uri.Port is <= 0 or > 65535)
         {
             return false;

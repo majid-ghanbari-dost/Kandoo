@@ -249,12 +249,12 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             // Best effort only; the local store already holds the choice.
-            BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+            BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
             BackupValueLabel.Text = "زمان‌بندی در تنظیمات این دستگاه ذخیره شد؛ همگام‌سازی با راه‌اندازی اولیه ناموفق بود.";
             return;
         }
 
-        BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+        BackupValueLabel.TextColor = StoreSidebarHelper.StatusGreen;
         BackupValueLabel.Text = code == "weekly"
             ? "زمان‌بندی پشتیبان: هفتگی (ذخیره شد)."
             : "زمان‌بندی پشتیبان: روزانه (ذخیره شد).";
@@ -341,7 +341,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
                 SyncDetailValueLabel.Text = "وضعیت صف همگام‌سازی در این نسخه در دسترس نیست.";
             }
 
-            StatusLabel.TextColor = StoreSidebarHelper.Green;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StatusLabel.Text = FormattableString.Invariant(
                 $"وضعیت سرویس کندو بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
         }
@@ -349,7 +349,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
-            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             StatusLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
                 : "خطا در بررسی وضعیت سرویس.";
@@ -377,7 +377,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             StoreNameEntry.Text = saved.StoreName;
             ManagerNameEntry.Text = saved.ManagerName;
             ManagerPhoneEntry.Text = saved.ManagerPhone;
-            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Green;
+            StoreProfileStatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StoreProfileStatusLabel.Text = "مشخصات فروشگاه و مدیر در تنظیمات محلی ذخیره شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -413,7 +413,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             var dbPath = FindLocalHubDatabasePath();
             if (dbPath is null)
             {
-                BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+                BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
                 BackupValueLabel.Text =
                     "فایل پایگاه دادهٔ فروشگاه روی این دستگاه یافت نشد؛ اگر سرویس کندو روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه انجام شود.";
                 return;
@@ -425,7 +425,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
                 HubStatusDataSource.BuildBackupFileName(DateTimeOffset.UtcNow));
             HubLocalBackupOperations.CreateSharedSnapshotCopy(dbPath, targetPath);
 
-            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusGreen;
             BackupValueLabel.Text = $"پشتیبان تازه ساخته شد: {targetPath}";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -453,7 +453,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         var backupDir = ResolveBackupDirectory();
         if (!Directory.Exists(backupDir))
         {
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = $"پوشهٔ پشتیبان یافت نشد: {backupDir}";
             return;
         }
@@ -463,7 +463,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             .FirstOrDefault();
         if (latestBackup is null)
         {
-            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "هیچ فایل پشتیبانی (*.db) در مسیر انتخاب‌شده یافت نشد.";
             return;
         }
@@ -519,13 +519,13 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
                 "لغو");
             if (!secondConfirm)
             {
-                BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+                BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
                 BackupValueLabel.Text = $"بازیابی لغو شد. پشتیبان ایمنی حفظ شد: {safetyBackupPath}";
                 return;
             }
 
             HubLocalBackupOperations.RestoreValidatedBackupToDatabase(latestBackup, dbPath);
-            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusGreen;
             BackupValueLabel.Text = $"بازیابی از «{Path.GetFileName(latestBackup)}» انجام شد (پشتیبان قبلی: {Path.GetFileName(safetyBackupPath)}).";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -547,7 +547,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
             _loadedRecord = saved;
             PrinterNameEntry.Text = saved.PrinterName;
-            PrinterStatusLabel.TextColor = StoreSidebarHelper.Green;
+            PrinterStatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             PrinterStatusLabel.Text = "تنظیمات چاپگر ذخیره شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -816,12 +816,12 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             try
             {
                 await Clipboard.Default.SetTextAsync(HubStatusDataSource.ManualDownloadReleaseUrl);
-                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.Green;
+                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
                 UpdateDownloadStatusLabel.Text = $"نشانی دانلود در حافظه موقت کپی شد: {HubStatusDataSource.ManualDownloadReleaseUrl}";
             }
             catch
             {
-                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.MutedInk;
+                UpdateDownloadStatusLabel.TextColor = StoreSidebarHelper.SecondaryText;
                 UpdateDownloadStatusLabel.Text = HubStatusDataSource.ManualDownloadReleaseUrl;
             }
         }

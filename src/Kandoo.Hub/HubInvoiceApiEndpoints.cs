@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Kandoo.Core;
 
@@ -7,7 +8,8 @@ public sealed record HubInvoiceDraftRequest(
     string? OperationId,
     string? ServiceType,
     string? CustomerPhone,
-    string? ExternalInvoiceNumber);
+    string? ExternalInvoiceNumber,
+    bool? CustomerPhoneDeclined = null);
 
 public sealed record HubInvoiceItemRequest(
     string? OperationId,
@@ -69,6 +71,89 @@ public static partial class HubApiFirstEndpoints
             }, HubJson.Options);
         });
 
+        app.MapGet("/v1/stores/{store_id}/invoices", (
+            Guid store_id,
+            bool? customer_phone_declined,
+            string? sms_status,
+            int? limit,
+            string? cursor,
+            HttpContext context,
+            IHubAccessStore access,
+            IClock clock,
+            IHubStore hubStore,
+            SqliteHubStore sqliteStore) =>
+        {
+            var auth = Authenticate(context, store_id, access, clock);
+            if (!auth.IsAuthenticated)
+            {
+                return AuthError(auth.Code);
+            }
+
+            if (sms_status is not null &&
+                !InvoiceListCursor.SmsStatuses.Contains(sms_status, StringComparer.Ordinal))
+            {
+                return HubHttp.Error(400, "VALIDATION_ERROR", "sms_status must be WRITTEN, NO_CUSTOMER_PHONE, or WRITE_FAILED.", "FIX_REQUEST");
+            }
+
+            if (limit is < 1 or > 100)
+            {
+                return HubHttp.Error(400, "VALIDATION_ERROR", "limit must be between 1 and 100.", "FIX_REQUEST");
+            }
+
+            // C-99 device scoping (M-020 item 1): a SELLER lists the invoices of his own
+            // device only; OPERATOR and MANAGER list the whole store.
+            var level = HubLevelGuard.EffectiveLevel(auth.Device);
+            var deviceScoped = !HubLevelGuard.AtLeast(level, HubOperatorLevel.Operator);
+
+            int offset;
+            try
+            {
+                offset = InvoiceListCursor.Decode(store_id, customer_phone_declined, sms_status, deviceScoped, cursor);
+            }
+            catch (ArgumentException exception)
+            {
+                return QueryError(exception);
+            }
+
+            IEnumerable<Invoice> query = sqliteStore.ListInvoices(store_id);
+            if (deviceScoped)
+            {
+                query = query.Where(invoice => invoice.CreatedByDeviceId == auth.Session!.DeviceId);
+            }
+
+            if (customer_phone_declined is bool declinedFilter)
+            {
+                query = query.Where(invoice => invoice.CustomerPhoneDeclined == declinedFilter);
+            }
+
+            if (sms_status is string smsFilter)
+            {
+                query = query.Where(invoice => string.Equals(invoice.SmsStatus, smsFilter, StringComparison.Ordinal));
+            }
+
+            var ordered = query.OrderBy(invoice => invoice.CreatedAt).ThenBy(invoice => invoice.InvoiceId).ToArray();
+            var pageLimit = limit ?? 50;
+            var items = ordered.Skip(offset).Take(pageLimit).ToArray();
+            var nextOffset = offset + items.Length;
+            var nextCursor = nextOffset < ordered.Length
+                ? InvoiceListCursor.Encode(store_id, customer_phone_declined, sms_status, deviceScoped, nextOffset)
+                : null;
+
+            var phoneByInvoice = hubStore.GetDraftLocks()
+                .Where(@lock => @lock.StoreId == store_id)
+                .GroupBy(@lock => @lock.InvoiceId)
+                .ToDictionary(group => group.Key, group => group.First().CustomerPhone);
+            return Results.Json(new
+            {
+                status = "OK",
+                items = items.Select(invoice => InvoiceListItem(invoice, phoneByInvoice)).ToArray(),
+                total_count = ordered.Length,
+                next_cursor = nextCursor,
+                device_scoped = deviceScoped,
+                currency = HubInvoiceCurrency.Body
+            }, HubJson.Options);
+        });
+
         app.MapPost("/v1/stores/{store_id}/invoices/drafts", (
             Guid store_id,
             HubInvoiceDraftRequest? request,
@@ -83,7 +168,21 @@ public static partial class HubApiFirstEndpoints
                 return AuthError(auth.Code);
             }
 
-            if (request is null || string.IsNullOrWhiteSpace(request.OperationId) || string.IsNullOrWhiteSpace(request.CustomerPhone))
+            if (request is null || string.IsNullOrWhiteSpace(request.OperationId))
+            {
+                return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id, service_type, and a customer number or the customer_phone_declined flag are required.");
+            }
+
+            // M-021 §2.1: customer_phone_declined=true means NO customer number. The number
+            // and the flag are mutually exclusive; without the flag the number stays required.
+            if (request.CustomerPhoneDeclined == true)
+            {
+                if (!string.IsNullOrWhiteSpace(request.CustomerPhone))
+                {
+                    return HubHttp.Error(400, "VALIDATION_ERROR", "customer_phone must be omitted when customer_phone_declined is true.");
+                }
+            }
+            else if (string.IsNullOrWhiteSpace(request.CustomerPhone))
             {
                 return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id, service_type, and customer_phone are required.");
             }
@@ -95,9 +194,17 @@ public static partial class HubApiFirstEndpoints
 
             var values = new Dictionary<string, object?>
             {
-                ["customer_phone"] = request.CustomerPhone,
                 ["service_type"] = "SALE"
             };
+            if (request.CustomerPhoneDeclined == true)
+            {
+                values["customer_phone_declined"] = true;
+            }
+            else
+            {
+                values["customer_phone"] = request.CustomerPhone;
+            }
+
             if (request.ExternalInvoiceNumber is not null)
             {
                 values["external_invoice_number"] = request.ExternalInvoiceNumber;
@@ -275,4 +382,80 @@ public static partial class HubApiFirstEndpoints
         print = new { requested, status = printStatus },
         currency = HubInvoiceCurrency.Body
     }, HubJson.Options, statusCode: result.HttpStatus);
+
+    /// <summary>
+    /// C-99 list body. The customer number comes from the invoice's draft lock and is
+    /// reported only for a draft that HAD one; a phone-declined invoice reports null
+    /// and never exposes its internal per-draft lock key (M-021 §2.1).
+    /// </summary>
+    private static object InvoiceListItem(Invoice invoice, IReadOnlyDictionary<Guid, string> phoneByInvoice) => new
+    {
+        invoice_id = invoice.InvoiceId,
+        status = invoice.Status.ToString().ToUpperInvariant(),
+        display_number = invoice.DisplayNumber,
+        created_at = invoice.CreatedAt,
+        created_by_device_id = invoice.CreatedByDeviceId,
+        external_invoice_number = invoice.ExternalInvoiceNumber,
+        customer_phone_declined = invoice.CustomerPhoneDeclined,
+        customer_phone = invoice.CustomerPhoneDeclined
+            ? null
+            : phoneByInvoice.TryGetValue(invoice.InvoiceId, out var phone) ? phone : null,
+        sms_status = invoice.SmsStatus
+    };
+
+    /// <summary>Offset cursor for the C-99 invoice list, signed like the product-list cursor.</summary>
+    internal static class InvoiceListCursor
+    {
+        public static readonly string[] SmsStatuses = { "WRITTEN", "NO_CUSTOMER_PHONE", "WRITE_FAILED" };
+
+        private sealed record State(
+            Guid StoreId, bool? Declined, string? SmsStatus, bool DeviceScoped, int Offset, string Signature);
+
+        public static string Encode(Guid storeId, bool? declined, string? smsStatus, bool deviceScoped, int offset)
+        {
+            var state = new State(storeId, declined, smsStatus, deviceScoped, offset, Signature(storeId, declined, smsStatus, deviceScoped, offset));
+            var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(state, HubJson.Options));
+            return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        }
+
+        public static int Decode(Guid storeId, bool? declined, string? smsStatus, bool deviceScoped, string? cursor)
+        {
+            if (string.IsNullOrWhiteSpace(cursor))
+            {
+                return 0;
+            }
+
+            try
+            {
+                var base64 = cursor.Replace('-', '+').Replace('_', '/');
+                base64 = base64.PadRight(base64.Length + ((4 - (base64.Length % 4)) % 4), '=');
+                var state = JsonSerializer.Deserialize<State>(Encoding.UTF8.GetString(Convert.FromBase64String(base64)), HubJson.Options)
+                    ?? throw new ArgumentException("CURSOR_INVALID");
+                if (state.StoreId != storeId || state.Declined != declined ||
+                    !string.Equals(state.SmsStatus, smsStatus, StringComparison.Ordinal) ||
+                    state.DeviceScoped != deviceScoped || state.Offset < 0 ||
+                    state.Signature != Signature(storeId, declined, smsStatus, deviceScoped, state.Offset))
+                {
+                    throw new ArgumentException("CURSOR_INVALID");
+                }
+
+                return state.Offset;
+            }
+            catch (Exception exception) when (exception is FormatException or JsonException or ArgumentException)
+            {
+                throw new ArgumentException("CURSOR_INVALID", nameof(cursor));
+            }
+        }
+
+        private static string Signature(Guid storeId, bool? declined, string? smsStatus, bool deviceScoped, int offset) =>
+            CanonicalJson.Sha256Hex(HubJson.Element(new
+            {
+                store_id = storeId,
+                customer_phone_declined = declined,
+                sms_status = smsStatus,
+                device_scoped = deviceScoped,
+                offset,
+                kind = "INVOICES"
+            }));
+    }
 }

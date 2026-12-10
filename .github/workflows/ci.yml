@@ -9,6 +9,9 @@ on:
       - 'TASKS/**'
       - '**/*.md'
   pull_request:
+  # Manual trigger so the installed-build evidence can be regenerated without a dummy push
+  # (push events have been dropped by the platform mid-review more than once).
+  workflow_dispatch:
 
 # M-013 §4: a superseded run of the same ref is cancelled, so a second push does not leave a
 # Windows run burning minutes on a commit nobody will merge. Only for pushes; a pull_request
@@ -666,6 +669,39 @@ jobs:
         shell: pwsh
         run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
 
+      # C-AND-CUST (dispatch 2026-12-01, issue #120): the customer invoice screens in LIGHT and
+      # DARK via the same UIA convention as Capture-SetupScreens.ps1 (PR #100). The app carries
+      # a CI-only placement hook (KANDOO_CAPTURE_SCREENS), so these screens can be reached
+      # deterministically - the first screens the M-017 evidence set can capture beyond the
+      # launch frame. PNGs are written at the file names board_manifest.py expects, so the
+      # upload below carries them into the all-screens evidence set as well.
+      - name: Capture customer invoice screens light+dark (C-AND-CUST)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Host '::notice::CUST_STEP_ENTERED wrapper running'
+          $errs = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $env:GITHUB_WORKSPACE 'scripts/Capture-CustomerScreens.ps1'),
+              [ref]$null, [ref]$errs)
+          if ($errs -and $errs.Count -gt 0) {
+              $errs | ForEach-Object { Write-Host "::error::PS_PARSE line $($_.Extent.StartLineNumber): $($_.Message)" }
+          } else {
+              Write-Host '::notice::PS_PARSE_OK no parse errors'
+          }
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts/Capture-CustomerScreens.ps1') -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload customer invoice screens (C-AND-CUST)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-customer-screens-c-and-cust
+          path: |
+            artifacts/customer-screens/*.png
+            artifacts/customer-screens/*-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Upload app design-evidence captures (M-017)
         if: always()
         uses: actions/upload-artifact@v4
@@ -688,6 +724,7 @@ jobs:
             artifacts/screens-manifest.json
           if-no-files-found: warn
           retention-days: 7
+
 
 
       # The installer stages this publish. It travels as an artifact instead of the installer
@@ -752,7 +789,7 @@ jobs:
       actions: read
     # M-013 §4: the installer lane runs when the app, the packaging or the scripts moved, and
     # always on main, so the release kit keeps continuous evidence without taxing every PR.
-    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/17c1114d-kandoo'
+    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/ae34a30a-kandoo'
     runs-on: windows-latest
     steps:
 
@@ -929,8 +966,8 @@ jobs:
       # Merging to main before PO approval is forbidden, so the candidate build goes to its own
       # clearly-labeled prerelease tag; main-latest stays the main build. PR #123 unchanged
       # otherwise. Publish-MainArtifact.ps1 defaults keep main-latest behavior byte-identical.
-      - name: Publish the Stage-2 candidate installer (arena/17c1114d-kandoo only)
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+      - name: Publish the Stage-2 candidate installer (arena/ae34a30a-kandoo only)
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -966,7 +1003,7 @@ jobs:
       # SHA256 is compared against the manifest asset — real verification from the published bytes,
       # not just what was uploaded. Fails the step (and the job) on any mismatch.
       - name: Verify the published candidate (download + SHA256 vs manifest)
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1008,7 +1045,7 @@ jobs:
       # PO passes around for evaluation; the exe inside it is byte-identical to the verified asset.
       # Split into build/publish steps with explicit error annotations so a failure localizes.
       - name: Build the delivery archive
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -1052,7 +1089,7 @@ jobs:
           }
 
       - name: Publish the delivery archive
-        if: github.ref == 'refs/heads/arena/17c1114d-kandoo'
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1146,7 +1183,7 @@ jobs:
   stage2-evidence:
     name: Stage-2 evidence captures (windows-latest)
     needs: [windows-installer]
-    if: github.ref == 'refs/heads/arena/17c1114d-kandoo' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/arena/ae34a30a-kandoo' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
       actions: read

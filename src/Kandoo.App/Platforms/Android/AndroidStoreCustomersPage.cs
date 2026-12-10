@@ -22,9 +22,9 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
         {
             Placeholder = "جست‌وجو: نام یا شماره",
             ClearButtonVisibility = ClearButtonVisibility.WhileEditing,
-            BackgroundColor = Colors.White,
-            TextColor = StoreSidebarHelper.Ink,
-            PlaceholderColor = StoreSidebarHelper.MutedInk,
+            BackgroundColor = StoreSidebarHelper.FieldBackground,
+            TextColor = StoreSidebarHelper.FieldText,
+            PlaceholderColor = StoreSidebarHelper.FieldPlaceholder,
             FontFamily = "Vazirmatn",
             FontSize = 16,
             MinimumHeightRequest = 48
@@ -39,7 +39,7 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
         {
             Text = "بروزرسانی",
             BackgroundColor = StoreSidebarHelper.Honey,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 44,
             FontFamily = "Vazirmatn-Bold"
@@ -154,8 +154,8 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
             FontSize = 12,
             Padding = new Thickness(10, 4),
             MinimumHeightRequest = 36,
-            BackgroundColor = StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.Ink,
+            BackgroundColor = StoreSidebarHelper.WaxSurface,
+            TextColor = StoreSidebarHelper.FieldText,
             CornerRadius = 8
         };
         detailButton.Clicked += async (sender, _) =>
@@ -179,7 +179,7 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
         };
         var border = new Border
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Stroke = StoreSidebarHelper.DividerCream,
             StrokeThickness = 1,
             Padding = new Thickness(14, 12),
