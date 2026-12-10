@@ -21,7 +21,6 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
         InitializeComponent();
 #if ANDROID
         SidebarHost.IsVisible = false;
-        SmsStatusRow.IsVisible = false;
         BackupPathEntry.IsReadOnly = true;
         ChangeBackupFolderButton.IsVisible = true;
         KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
