@@ -77,7 +77,7 @@ public sealed partial class ReturnsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("تنظیمات هاب یافت نشد؛ می‌توانید شماره فاکتور و کالای مرتبط را دستی انتخاب کنید.", isError: true);
+            ShowStatus("تنظیمات سرویس کندو یافت نشد؛ می‌توانید شماره فاکتور و کالای مرتبط را دستی انتخاب کنید.", isError: true);
             return;
         }
 
@@ -93,13 +93,13 @@ public sealed partial class ReturnsPage : ContentPage
             }
             else
             {
-                ShowStatus("مسیر خواندن اقلام فاکتور در هاب در دسترس نبود (HTTP 404)؛ ردیف برگشتی را با تعداد و دلیل ثبت کنید.", isError: false);
+                ShowStatus("مسیر خواندن اقلام فاکتور در سرویس کندو در دسترس نبود؛ ردیف برگشتی را با تعداد و دلیل ثبت کنید.", isError: false);
             }
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ReturnsPage), exception, _settings);
-            ShowStatus($"خطا در بررسی فاکتور: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"خطا در بررسی فاکتور.", isError: true, allowCopyError: true);
         }
         finally
         {
@@ -202,7 +202,7 @@ public sealed partial class ReturnsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            ShowStatus("برای ثبت برگشت و اصلاح موجودی، ابتدا اتصال به هاب را پیکربندی کنید.", isError: true);
+            ShowStatus("برای ثبت برگشت و اصلاح موجودی، ابتدا اتصال به سرویس کندو را پیکربندی کنید.", isError: true);
             return;
         }
 
@@ -247,7 +247,7 @@ public sealed partial class ReturnsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(ReturnsPage), exception, _settings);
-            ShowStatus($"ثبت برگشت ناموفق بود: {exception.Message}", isError: true, allowCopyError: true);
+            ShowStatus($"ثبت برگشت ناموفق بود.", isError: true, allowCopyError: true);
         }
         finally
         {

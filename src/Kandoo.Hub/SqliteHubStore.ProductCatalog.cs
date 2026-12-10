@@ -22,16 +22,31 @@ public sealed partial class SqliteHubStore
             var storeProducts = concrete.GetProducts()
                 .Where(product => product.StoreId == request.StoreId && product.IsActive)
                 .ToArray();
-            if (storeProducts.Any(product => product.NormalizedName == normalized))
+
+            // M-028 §3: identity = name + type + colour + every custom-field value, normalised.
+            // A different colour (or type, or custom-field value) is a DIFFERENT product, so the old
+            // name-only check that blocked «بادکنک آبی کرومی» after «بادکنک سبز کرومی» is gone.
+            var identity = ProductIdentity.Key(input.Name, input.Category, input.Color, input.OperatorFields);
+            var duplicate = storeProducts.FirstOrDefault(product =>
+                ProductIdentity.Key(
+                    product.Name,
+                    product.Category,
+                    product.Color,
+                    concrete.GetProductOperatorFields(request.StoreId, product.ProductId)) == identity);
+            if (duplicate is not null)
             {
-                return Registration(ProductRegistrationStatus.ExactDuplicate);
+                // The existing product is named in the answer so the operator can open it and edit.
+                return Registration(ProductRegistrationStatus.ExactDuplicate, CandidateProductId: duplicate.ProductId);
             }
 
-            var candidate = storeProducts.FirstOrDefault(product =>
-                product.SimilarityKey == similarity && product.NormalizedName != normalized);
-            if (candidate is not null && input.AcknowledgedCandidateId != candidate.ProductId)
+            // The barcode is unique on its own (M-028 §3), like the digit tag.
+            if (!string.IsNullOrWhiteSpace(input.Barcode) &&
+                storeProducts.Any(product => string.Equals(
+                    (product.Barcode ?? string.Empty).Trim(),
+                    input.Barcode.Trim(),
+                    StringComparison.OrdinalIgnoreCase)))
             {
-                return Registration(ProductRegistrationStatus.NearDuplicateWarning, CandidateProductId: candidate.ProductId);
+                return Registration(ProductRegistrationStatus.DuplicateProductBarcode);
             }
 
             if (input.ProductTagNumber is long requestedTag &&
@@ -154,6 +169,22 @@ public sealed partial class SqliteHubStore
             ThrowIfDisposed();
             using var transaction = new SqliteHubTransaction(_connection);
             return transaction.GetProductGroups(storeId);
+        }
+    }
+
+    /// <summary>Active products sitting directly in one group (M-028 §8 delete confirmation).</summary>
+    public int CountProductsInGroup(Guid storeId, string groupId)
+    {
+        if (storeId == Guid.Empty || string.IsNullOrWhiteSpace(groupId))
+        {
+            return 0;
+        }
+
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var transaction = new SqliteHubTransaction(_connection);
+            return transaction.CountProductsInGroup(storeId, groupId);
         }
     }
 

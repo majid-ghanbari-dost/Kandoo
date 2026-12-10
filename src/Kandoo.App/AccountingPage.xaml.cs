@@ -41,8 +41,8 @@ public sealed partial class AccountingPage : ContentPage
         UpdateTabVisibility();
         UpdatePeriodChips();
         StatusLabel.Text = HasValidSettings(_settings)
-            ? "آماده بارگذاری حسابداری مدیریتی از هاب."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            ? "آماده بارگذاری حسابداری مدیریتی از سرویس کندو."
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
     }
 
     protected override async void OnAppearing()
@@ -122,7 +122,7 @@ public sealed partial class AccountingPage : ContentPage
         await KandooDialog.ShowAsync(
             this,
             "سند دستی",
-            "ثبت سند دستی در هاب (C-94 v0) هنوز مسیر نوشتن ندارد؛ در نسخهٔ فعلی دفتر روزنامه فقط‌خواندنی است و از فاکتورهای صادرشده استخراج می‌شود.",
+            "ثبت سند دستی در سرویس کندو هنوز پشتیبانی نمی‌شود؛ دفتر روزنامه فعلاً فقط‌خواندنی است و از فاکتورهای صادرشده ساخته می‌شود.",
             "متوجه شدم");
     }
 
@@ -222,7 +222,7 @@ public sealed partial class AccountingPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.Text = "تنظیمات اتصال به هاب و توکن نشست لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.";
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             return;
         }
@@ -287,7 +287,7 @@ public sealed partial class AccountingPage : ContentPage
             }
 
             StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
-            StatusLabel.Text = "گزارش حسابداری مدیریتی از رویدادهای قطعی هاب بارگذاری شد.";
+            StatusLabel.Text = "گزارش حسابداری مدیریتی از رویدادهای قطعی سرویس کندو بارگذاری شد.";
             RenderData();
         }
         catch (Exception exception) when (IsExpected(exception))
@@ -295,7 +295,7 @@ public sealed partial class AccountingPage : ContentPage
             _lastError = StorePageDiagnostics.RecordPageError(nameof(AccountingPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            // M-025 item 4: shared sentence only; no "هاب", no exception text, no port number.
+            // M-025 item 4: shared sentence only; no "سرویس کندو", no exception text, no port number.
             // The detail stays in _lastError, behind "کپی گزارش خطا".
             StatusLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
@@ -343,7 +343,7 @@ public sealed partial class AccountingPage : ContentPage
 
         SalesKpiTitleLabel.Text = $"فروش {periodName}";
         SalesKpiSubLabel.Text = _activePeriod == AccountingPeriodKind.Custom
-            ? "جمع کل رویدادهای قطعی صدور در هاب (فیلتر بازهٔ دلخواه در C-94 v0 پشتیبانی نمی‌شود)"
+            ? "جمع کل رویدادهای قطعی صدور در سرویس کندو (فیلتر بازهٔ دلخواه فعلاً پشتیبانی نمی‌شود)"
             : $"جمع همه‌ی فاکتورهای {periodName}";
         SalesKpiValueLabel.Text = periodStats?.SalesDisplay
             ?? FormattableString.Invariant($"{Math.Max(_summary.ProfitSalesRials, cumulativeSalesRials):N0} ریال");
@@ -496,7 +496,7 @@ public sealed partial class AccountingPage : ContentPage
         if (_topProducts.Count == 0)
         {
             SrTopProductsRowsStack.Add(BuildEmptyTableMessage(
-                "گزارش خلاصهٔ هاب (C-94 v0) فقط جمع کل و روش‌های پرداخت را برمی‌گرداند؛ با فعال شدن فهرست اقلام فاکتورها، پرفروش‌ترین کالاها نمایش داده می‌شود."));
+                "گزارش خلاصهٔ سرویس کندو فقط جمع کل و روش‌های پرداخت را برمی‌گرداند؛ وقتی فهرست اقلام فاکتور در دسترس باشد، پرفروش‌ترین کالاها نمایش داده می‌شود."));
             return;
         }
 
@@ -532,7 +532,7 @@ public sealed partial class AccountingPage : ContentPage
         {
             RecRowsStack.Add(BuildEmptyTableMessage(
                 summary.ReceivableOutstandingRials > 0
-                    ? "جمع طلب در هاب ثبت شده است؛ مسیر فهرست تفکیکی بدهکاران هنوز در هاب فعال نیست."
+                    ? "جمع طلب در سرویس کندو ثبت شده است؛ فهرست تفکیکی بدهکاران هنوز در سرویس کندو فعال نیست."
                     : "طلب باز از مشتری‌ها وجود ندارد."));
             return;
         }
@@ -571,7 +571,7 @@ public sealed partial class AccountingPage : ContentPage
             };
             settleBtn.Clicked += async (_, _) =>
             {
-                await KandooDialog.ShowAsync(this, "ثبت پرداخت", "ثبت تسویهٔ نسیه روی فاکتور در هاب هنوز مسیر اختصاصی ندارد.", "متوجه شدم");
+                await KandooDialog.ShowAsync(this, "ثبت پرداخت", "ثبت تسویهٔ نسیه روی فاکتور هنوز مسیر اختصاصی در سرویس کندو ندارد.", "متوجه شدم");
             };
             grid.Add(settleBtn, 4, 0);
             RecRowsStack.Add(grid);
