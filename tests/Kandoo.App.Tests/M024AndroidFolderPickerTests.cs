@@ -26,7 +26,9 @@ public sealed class M024AndroidFolderPickerTests
         Assert.Contains("current with { BackupDirectory = treeUri.ToString() }", settings, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"ChangeBackupFolderButton\"", xaml, StringComparison.Ordinal);
         Assert.Contains("DiagnosticsCard.IsVisible = false", settings, StringComparison.Ordinal);
-        Assert.Contains("SmsStatusRow.IsVisible = false", settings, StringComparison.Ordinal);
+        // Main's M-027 status details container now owns the SMS/version/queue rows;
+        // hiding the whole group on Android keeps those Windows-only details private.
+        Assert.Contains("StatusDevDetails.IsVisible = false", settings, StringComparison.Ordinal);
         Assert.Contains("تنظیمات فروشگاه و سرویس کندو", more, StringComparison.Ordinal);
     }
 }
