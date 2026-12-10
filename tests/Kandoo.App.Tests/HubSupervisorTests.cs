@@ -21,7 +21,9 @@ public sealed class HubSupervisorTests
         List<string>? persisted = null,
         string? hubExe = null)
     {
-        var exe = hubExe ?? Path.Combine(Path.GetTempPath(), "kandoo-hub-" + Guid.NewGuid().ToString("N"), "Kandoo.Hub.exe");
+        // Keep the fake Hub below an isolated install directory. SetupHubDataPath resolves the
+        // install root as the parent of the Hub folder and correctly rejects a data root inside it.
+        var exe = hubExe ?? Path.Combine(Path.GetTempPath(), "kandoo-install-" + Guid.NewGuid().ToString("N"), "hub", "Kandoo.Hub.exe");
         // A clock that advances on every read: the health loop must terminate even when the probe
         // never succeeds, and a frozen clock would spin forever here (a CI hang, not a red test).
         var reads = 0;
