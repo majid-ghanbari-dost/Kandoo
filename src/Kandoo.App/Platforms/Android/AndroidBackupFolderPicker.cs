@@ -1,6 +1,6 @@
 using Android.App;
 using Android.Content;
-using Android.Net;
+using AndroidUri = Android.Net.Uri;
 using Android.Provider;
 using Microsoft.Maui.ApplicationModel;
 
@@ -10,13 +10,13 @@ namespace Kandoo.App;
 internal static class AndroidBackupFolderPicker
 {
     private const int RequestCode = 0x4B31;
-    private static TaskCompletionSource<Uri?>? _pending;
+    private static TaskCompletionSource<AndroidUri?>? _pending;
 
-    public static Task<Uri?> PickAsync()
+    public static Task<AndroidUri?> PickAsync()
     {
         var activity = Platform.CurrentActivity
             ?? throw new InvalidOperationException("Android activity is not available.");
-        var completion = new TaskCompletionSource<Uri?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<AndroidUri?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (Interlocked.CompareExchange(ref _pending, completion, null) is not null)
             throw new InvalidOperationException("A folder selection is already in progress.");
 
@@ -75,14 +75,14 @@ internal static class AndroidBackupFolderPicker
         }
     }
 
-    public static bool TryParseTreeUri(string? value, out Uri? uri)
+    public static bool TryParseTreeUri(string? value, out AndroidUri? uri)
     {
         uri = null;
         if (string.IsNullOrWhiteSpace(value))
             return false;
         try
         {
-            var parsed = Uri.Parse(value);
+            var parsed = AndroidUri.Parse(value);
             if (parsed is null || !string.Equals(parsed.Scheme, "content", StringComparison.OrdinalIgnoreCase))
                 return false;
             uri = parsed;
@@ -94,14 +94,14 @@ internal static class AndroidBackupFolderPicker
         }
     }
 
-    public static string GetFriendlyDisplayPath(Uri treeUri)
+    public static string GetFriendlyDisplayPath(AndroidUri treeUri)
     {
         try
         {
             var documentId = DocumentsContract.GetTreeDocumentId(treeUri) ?? string.Empty;
             var separator = documentId.IndexOf(':');
             var relativePath = separator >= 0 ? documentId[(separator + 1)..] : documentId;
-            relativePath = Uri.Decode(relativePath) ?? relativePath;
+            relativePath = AndroidUri.Decode(relativePath) ?? relativePath;
             return string.IsNullOrWhiteSpace(relativePath)
                 ? "پوشهٔ اصلی انتخاب‌شده"
                 : relativePath.Replace("/", " › ", StringComparison.Ordinal);
