@@ -20,7 +20,7 @@ public sealed class HubInvoicesListDataSourceTests
         Assert.Equal("شماره نداده", page.Items[0].CustomerMarker);
         Assert.Null(page.Items[0].SmsLabel);
         Assert.Equal("", page.Items[1].CustomerMarker);
-        Assert.Equal("پیامک ارسال شد", page.Items[1].SmsLabel);
+        Assert.Equal("پیامک در صندوق خروجی ثبت شد", page.Items[1].SmsLabel);
         Assert.Equal("next+/=", page.NextCursor);
         Assert.Contains("/invoices?limit=50", handler.LastUri!, StringComparison.Ordinal);
         Assert.Equal("synthetic-token", handler.LastToken);

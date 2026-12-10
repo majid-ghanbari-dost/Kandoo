@@ -9,7 +9,7 @@ public sealed record InvoiceListRow(string Number, string Status, bool CustomerP
     // Never show an SMS status for a numberless invoice, even if a server sends one.
     public string? SmsLabel => CustomerPhoneDeclined ? null : SmsStatus switch
     {
-        "WRITTEN" => "پیامک ارسال شد",
+        "WRITTEN" => "پیامک در صندوق خروجی ثبت شد",
         "WRITE_FAILED" => "ارسال پیامک ناموفق بود",
         "NO_CUSTOMER_PHONE" => null,
         _ => null
