@@ -112,8 +112,11 @@ public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
             DeviceItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : $"خطا در دریافت دستگاه‌ها.";
-            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
+            StatusLabel.Text = HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage);
+            UpdateEmptyState(
+                isEmpty: true,
+                errorMessage: HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage),
+                isHubOffline: isOffline);
         }
         finally
         {
