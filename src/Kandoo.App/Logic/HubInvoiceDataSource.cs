@@ -22,15 +22,21 @@ public sealed class HubInvoiceDataSource
         string operationId,
         string serviceType,
         string? customerPhone = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool customerPhoneDeclined = false)
     {
         var body = new Dictionary<string, object?>
         {
             ["operation_id"] = operationId,
             ["service_type"] = serviceType,
         };
-        if (customerPhone is not null)
-            body["customer_phone"] = customerPhone;
+        if (!InvoiceCustomerNumber.TryCreate(!customerPhoneDeclined, customerPhone,
+                out var normalizedPhone, out var declined))
+            throw new ArgumentException("Customer phone is required unless explicitly declined.", nameof(customerPhone));
+        if (declined)
+            body["customer_phone_declined"] = true;
+        else
+            body["customer_phone"] = normalizedPhone;
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post, $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices/drafts");
