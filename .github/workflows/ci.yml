@@ -724,6 +724,48 @@ jobs:
           Write-Host "::error::AUDIT_CAPTURE_FAILED after 2 attempts"
           exit 1
 
+      # C-PLAT (T-001, M-036): collect the Hub's operational log and the app's crash detail
+      # into the audit-raw pack so a red capture run is diagnosable from the artifact.
+      # if: always() — the whole point is to capture when the capture FAILED. This step
+      # never fails the job: a missing file is a ::warning::, not a red build.
+      - name: Collect Hub log and crash detail into audit-raw (C-PLAT)
+        if: always()
+        shell: pwsh
+        run: |
+          $rawDir = 'artifacts/audit-raw'
+          New-Item -ItemType Directory -Force -Path $rawDir | Out-Null
+          # Kandoo logs directory = {InstalledDataRoot}/logs (StorePageDiagnostics.cs:69);
+          # the default data root on the windows-latest runner is %LOCALAPPDATA%\Kandoo
+          # (KandooDataPaths.DefaultRoot). The Hub operational log is hub-YYYYMMDD.log
+          # (HubPilotOperations.cs:71); the app's crash detail is last-crash-detail.txt
+          # (AppCrashReports.cs:107, written on every unhandled crash).
+          $candidates = @(
+            (Join-Path $env:LOCALAPPDATA 'Kandoo/logs'),
+            (Join-Path $env:LOCALAPPDATA 'Kandoo/hub/logs'),
+            'artifacts/Kandoo.App-win-x64/hub/logs'
+          )
+          $copied = 0
+          foreach ($dir in $candidates) {
+            if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
+            foreach ($pattern in @('hub-*.log', 'last-crash-detail.txt')) {
+              foreach ($file in Get-ChildItem -LiteralPath $dir -Filter $pattern -File -ErrorAction SilentlyContinue) {
+                Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $rawDir $file.Name) -Force
+                Write-Host "AUDIT_RAW_COLLECT copied $($file.FullName)"
+                $copied++
+              }
+            }
+          }
+          # C-HOLOO note (T-001 item 2): main's proven collector reads the same two files for the
+          # installed-app lane (Capture-InstalledAppScreens.ps1 `Save-AppDiagnostics` ->
+          # %LOCALAPPDATA%\Kandoo\logs), and the supervisor points the Hub child at that same
+          # folder (HubSupervisor.cs:312), so the first candidate above is the live one. A quiet
+          # run therefore prints this warning instead of a silent empty artifact.
+          if ($copied -eq 0) {
+            Write-Host '::warning::AUDIT_RAW_COLLECT no hub-*.log or last-crash-detail.txt found (fresh runner, or the app crashed before its first write)'
+          } else {
+            Write-Host "AUDIT_RAW_COLLECT done copied=$copied"
+          }
+
       - name: Upload the screen audit raw pack (M-027)
         if: always()
         uses: actions/upload-artifact@v4
@@ -732,6 +774,8 @@ jobs:
           path: |
             artifacts/audit-raw/*.png
             artifacts/audit-raw/manifest.json
+            artifacts/audit-raw/*.log
+            artifacts/audit-raw/last-crash-detail.txt
           if-no-files-found: warn
           retention-days: 7
 
