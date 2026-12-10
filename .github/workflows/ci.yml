@@ -672,6 +672,9 @@ jobs:
       # staged next to the app. Advisory like the other capture steps: a missing frame must show
       # up as a missing evidence item, not as a red build; the hard gate is the M-017 all-screens job.
       - name: Capture C-WIN-B screens light+dark (M-030/M-031)
+        # if: always() — the evidence matters most on a red run; the step is advisory
+        # (continue-on-error) and runs before the staged Hub is removed.
+        if: always()
         continue-on-error: true
         shell: pwsh
         run: tools/screenshots/Capture-CWinBScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence

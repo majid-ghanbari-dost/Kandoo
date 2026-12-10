@@ -412,7 +412,7 @@ try {
     $root = Get-AppWindowRoot -Process $appProcess
     foreach ($edit in (Get-VisibleEdits -Root $root)) { try { Set-EditValue -Element $edit -Value '' } catch { } }
     Start-Sleep -Milliseconds 800
-    $editButtons = @((Get-VisibleButtons -Root (Get-AppWindowRoot -Process $appProcess)) | Where-Object { $_.Name -eq 'ویرایش' })
+    $editButtons = @((Get-VisibleButtons -Root (Get-AppWindowRoot -Process $appProcess)) | Where-Object { $_.Name.IndexOf('ویرایش کالای', [System.StringComparison]::Ordinal) -ge 0 })
     if ($editButtons.Count -lt 1) { throw 'NO_EDIT_BUTTON no seeded catalog row is editable from Products.' }
     $editButtons[0].Element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Write-ProgressLine 'CLICK row edit step=GO_EDIT'
