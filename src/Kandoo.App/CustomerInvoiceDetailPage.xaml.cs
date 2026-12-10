@@ -158,9 +158,22 @@ public partial class CustomerInvoiceDetailPage : ContentPage
             // Board item rows: the name is ink (not muted) at the inherited 16px.
             var title = new Label { Style = (Style)Resources["ItemTextStyle"] };
             title.Text = item.Title;
+            var left = new VerticalStackLayout { Spacing = 2 };
+            left.Children.Add(title);
+            // M-028 §3/§5 parity: identity parts + digit tag + barcode lines under the name —
+            // only when recorded on the item (recorded-values honesty).
+            if (item.MetaLines is { Count: > 0 })
+            {
+                foreach (var meta in item.MetaLines)
+                {
+                    var metaLabel = new Label { Style = (Style)Resources["RowLabelStyle"] };
+                    metaLabel.Text = meta;
+                    left.Children.Add(metaLabel);
+                }
+            }
             var amount = new Label { Style = (Style)Resources["RowValueStyle"] };
             amount.Text = item.AmountText;
-            row.Add(title, 0, 0);
+            row.Add(left, 0, 0);
             row.Add(amount, 1, 0);
             ItemsList.Add(row);
         }
