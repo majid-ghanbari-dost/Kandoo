@@ -11,17 +11,34 @@ internal enum AndroidStoreTab
 /// <summary>Phone-sized Persian RTL shell and bottom navigation for Android store screens.</summary>
 internal static class AndroidStorePhoneChrome
 {
+    /// <summary>
+    /// M-028 §1: the owner's golden-hexagon brand logo (assets/brand, do-not-modify,
+    /// D-N) in the phone app header. Same stable MauiImage id the desktop pages use
+    /// ("kandoo_logo.png"), aspect ratio preserved in a shared visual box.
+    /// </summary>
+    public static Image CreateBrandLogo(double height = 40) => new()
+    {
+        Source = ImageSource.FromFile("kandoo_logo.png"),
+        HeightRequest = height,
+        Aspect = Aspect.AspectFit,
+        VerticalOptions = LayoutOptions.Center,
+        HorizontalOptions = LayoutOptions.Start
+    };
+
     public static void AttachBottomNavigation(
         ContentPage host,
         Func<HubConnectionSettings?> settingsAccessor,
-        AndroidStoreTab activeTab)
+        AndroidStoreTab activeTab,
+        bool isHome = false,
+        bool isTopLevel = true)
     {
+        var pageIsTopLevel = !isHome && isTopLevel;
         if (host.Content is Grid root)
         {
             if (root.RowDefinitions.Count == 0)
                 root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
             root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var navigation = CreateBottomNavigation(host, settingsAccessor, activeTab);
+            var navigation = CreateBottomNavigation(host, settingsAccessor, activeTab, isTopLevel: pageIsTopLevel);
             Grid.SetColumnSpan(navigation, Math.Max(1, root.ColumnDefinitions.Count));
             root.Add(navigation, 0, root.RowDefinitions.Count - 1);
             return;
@@ -41,14 +58,15 @@ internal static class AndroidStorePhoneChrome
             }
         };
         wrapper.Add(content, 0, 0);
-        wrapper.Add(CreateBottomNavigation(host, settingsAccessor, activeTab), 0, 1);
+        wrapper.Add(CreateBottomNavigation(host, settingsAccessor, activeTab, isTopLevel: pageIsTopLevel), 0, 1);
         host.Content = wrapper;
     }
 
     public static View CreateBottomNavigation(
         ContentPage host,
         Func<HubConnectionSettings?> settingsAccessor,
-        AndroidStoreTab activeTab)
+        AndroidStoreTab activeTab,
+        bool isTopLevel = false)
     {
         var bar = new Grid
         {
@@ -89,9 +107,16 @@ internal static class AndroidStorePhoneChrome
             SemanticProperties.SetDescription(button, $"رفتن به بخش {text}");
             button.Clicked += async (_, _) =>
             {
-                if (tab == activeTab)
+                if (isTopLevel && tab == activeTab)
                     return;
 
+                if (host is IStoreLeaveGuard leaveGuard && !await leaveGuard.ConfirmLeaveAsync())
+                    return;
+
+                // Sidebar tabs are siblings of Home, never children of the previously selected tab.
+                // Keeping Home as the root makes system and in-page back parent-based and preserves
+                // the parent page instance when a nested form is popped.
+                await host.Navigation.PopToRootAsync();
                 var rawSettings = settingsAccessor();
                 var settings = HubConnectionResolver.Resolve(rawSettings) ?? rawSettings;
                 Page destination = tab switch
@@ -102,7 +127,7 @@ internal static class AndroidStorePhoneChrome
                     _ => new AndroidStoreMorePage(settings)
                 };
                 if (destination is CreateInvoicePage or ReviewQueuePage)
-                    AttachBottomNavigation((ContentPage)destination, () => settings, tab);
+                    AttachBottomNavigation((ContentPage)destination, () => settings, tab, isTopLevel: true);
                 AndroidStoreOfflineBanner.Attach(destination as ContentPage ?? host);
                 await host.Navigation.PushAsync(destination);
             };
@@ -117,7 +142,9 @@ internal static class AndroidStorePhoneChrome
         string title,
         View body,
         Func<HubConnectionSettings?> settingsAccessor,
-        AndroidStoreTab activeTab)
+        AndroidStoreTab activeTab,
+        bool isTopLevel = false,
+        Func<Task<bool>>? confirmLeave = null)
     {
         host.Title = title;
         host.FlowDirection = FlowDirection.RightToLeft;
@@ -127,6 +154,7 @@ internal static class AndroidStorePhoneChrome
         {
             BackgroundColor = StoreSidebarHelper.Ink,
             Padding = new Thickness(16, 10),
+            FlowDirection = FlowDirection.LeftToRight,
             ColumnDefinitions =
             {
                 new ColumnDefinition(GridLength.Auto),
@@ -137,27 +165,34 @@ internal static class AndroidStorePhoneChrome
         };
         var backButton = new Button
         {
-            Text = "‹",
-            FontSize = 26,
-            FontFamily = "Vazirmatn",
-            WidthRequest = 44,
-            HeightRequest = 44,
-            Padding = 0,
-            BackgroundColor = Colors.Transparent,
-            TextColor = StoreSidebarHelper.Cream
+            Text = "بازگشت ←",
+            FlowDirection = FlowDirection.RightToLeft,
+            FontSize = 14,
+            FontFamily = "Vazirmatn-Bold",
+            MinimumWidthRequest = 104,
+            HeightRequest = 40,
+            Padding = new Thickness(12, 0),
+            CornerRadius = 10,
+            BackgroundColor = StoreSidebarHelper.Cream,
+            TextColor = StoreSidebarHelper.Ink,
+            HorizontalOptions = LayoutOptions.Start,
+            IsVisible = false
         };
+        // Home is the root and intentionally has no in-page Back control. Once this page
+        // is pushed, the same PopAsync target is used by the Android system-back gesture.
+        host.Appearing += (_, _) =>
+            backButton.IsVisible = (host.Navigation?.NavigationStack?.Count ?? 0) > 1;
         backButton.Clicked += async (_, _) =>
-        {
-            if (host.Navigation.NavigationStack.Count > 1)
-                await host.Navigation.PopAsync();
-        };
-        SemanticProperties.SetDescription(backButton, "بازگشت");
+            await AndroidStoreBackNavigation.NavigateBackAsync(host, confirmLeave);
+        SemanticProperties.SetDescription(backButton, "بازگشت به صفحهٔ والد");
         var titleLabel = new Label
         {
             Text = title,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 20,
             TextColor = StoreSidebarHelper.Cream,
+            FlowDirection = FlowDirection.RightToLeft,
+            HorizontalTextAlignment = TextAlignment.Center,
             VerticalTextAlignment = TextAlignment.Center
         };
         header.Add(backButton, 0, 0);
@@ -176,7 +211,7 @@ internal static class AndroidStorePhoneChrome
         };
         root.Add(header, 0, 0);
         root.Add(body, 0, 1);
-        root.Add(CreateBottomNavigation(host, settingsAccessor, activeTab), 0, 2);
+        root.Add(CreateBottomNavigation(host, settingsAccessor, activeTab, isTopLevel: isTopLevel), 0, 2);
         return root;
     }
 

@@ -4,7 +4,7 @@ using Kandoo.App.Logic;
 
 namespace Kandoo.App;
 
-public partial class CreateInvoicePage : ContentPage
+public partial class CreateInvoicePage : ContentPage, IStoreLeaveGuard
 {
     private readonly HttpClient _httpClient = new();
     private readonly HubConnectionSettings? _settings;
@@ -15,18 +15,41 @@ public partial class CreateInvoicePage : ContentPage
     {
         _settings = settings;
         InitializeComponent();
-        KandooTopBar.Attach(this);
+        KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
         CreateButton.IsEnabled = _settings is not null;
         StatusLabel.Text = _settings is null
-            ? "تنظیمات هاب لازم است."
+            ? HubServiceMessages.UnavailableMessage
             : "آماده ساخت فاکتور.";
     }
+
+    private bool HasUnsavedChanges =>
+        _items.Count > 0 ||
+        !string.IsNullOrWhiteSpace(OperationIdEntry.Text) ||
+        !string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text) ||
+        !string.IsNullOrWhiteSpace(ProductIdEntry.Text) ||
+        !string.IsNullOrWhiteSpace(QuantityEntry.Text) ||
+        !string.IsNullOrWhiteSpace(UnitPriceEntry.Text) ||
+        PrintCheckbox.IsChecked;
+
+    public Task<bool> ConfirmLeaveAsync() =>
+        StoreLeaveGuardPrompt.ConfirmAsync(this, HasUnsavedChanges);
+
+#if ANDROID
+    protected override bool OnBackButtonPressed()
+    {
+        if (!AndroidStoreBackNavigation.CanNavigateBack(this))
+            return false;
+
+        _ = AndroidStoreBackNavigation.NavigateBackAsync(this, ConfirmLeaveAsync);
+        return true;
+    }
+#endif
 
     private async void OnAddItemClicked(object? sender, EventArgs e)
     {
         if (_settings is null)
         {
-            StatusLabel.Text = "تنظیمات هاب فراهم نشده است.";
+            StatusLabel.Text = HubServiceMessages.UnavailableMessage;
             return;
         }
 
@@ -74,7 +97,7 @@ public partial class CreateInvoicePage : ContentPage
     {
         if (_settings is null)
         {
-            StatusLabel.Text = "تنظیمات هاب لازم است.";
+            StatusLabel.Text = HubServiceMessages.UnavailableMessage;
             return;
         }
 
@@ -126,8 +149,8 @@ public partial class CreateInvoicePage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _lastError = exception.Message;
-            StatusLabel.Text = exception.Message;
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(CreateInvoicePage), exception, _settings);
+            StatusLabel.Text = HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage);
             CopyReportButton.IsVisible = true;
         }
     }

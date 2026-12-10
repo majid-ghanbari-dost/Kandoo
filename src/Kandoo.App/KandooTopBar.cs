@@ -33,7 +33,10 @@ internal static class KandooTopBar
     private static readonly Color DividerLight = Color.FromArgb("#F0E4C2");
     private static readonly Color DividerDark = Color.FromArgb("#3D3225");
 
-    public static void Attach(ContentPage page, bool isSectionPage = false)
+    public static void Attach(
+        ContentPage page,
+        bool isSectionPage = false,
+        Func<Task<bool>>? confirmLeave = null)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (page.Content is null)
@@ -51,7 +54,7 @@ internal static class KandooTopBar
         page.Content = null; // detach before re-parenting
         page.SetValue(AttachedProperty, true);
 
-        var bar = BuildTopBar(page, original, isSectionPage, out BarParts parts, out bool integrated);
+        var bar = BuildTopBar(page, original, isSectionPage, confirmLeave, out BarParts parts, out bool integrated);
         page.SetValue(PartsProperty, parts);
 
         if (integrated)
@@ -147,7 +150,13 @@ internal static class KandooTopBar
         parts.Divider.Color = dark ? DividerDark : DividerLight;
     }
 
-    private static View BuildTopBar(ContentPage page, View original, bool isSectionPage, out BarParts parts, out bool integrated)
+    private static View BuildTopBar(
+        ContentPage page,
+        View original,
+        bool isSectionPage,
+        Func<Task<bool>>? confirmLeave,
+        out BarParts parts,
+        out bool integrated)
     {
         var back = new Button
         {
@@ -168,6 +177,9 @@ internal static class KandooTopBar
         {
             try
             {
+                if (confirmLeave is not null && !await confirmLeave())
+                    return;
+
                 int modalCount = page.Navigation?.ModalStack?.Count ?? 0;
                 int stackCount = page.Navigation?.NavigationStack?.Count ?? 0;
                 if (modalCount > 0)

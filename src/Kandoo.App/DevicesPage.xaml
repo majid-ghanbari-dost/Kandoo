@@ -85,7 +85,7 @@
                         </Grid>
 
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="نشانی شبکه محلی هاب برای گوشی (HTTPS غیر از localhost)"
+                            <Label Text="نشانی اتصال شبکه برای گوشی"
                                    FontFamily="{StaticResource FontFamilyRegular}"
                                    FontSize="13"
                                    TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />

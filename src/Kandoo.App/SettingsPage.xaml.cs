@@ -6,7 +6,7 @@ using Kandoo.App.Logic;
 
 namespace Kandoo.App;
 
-public partial class SettingsPage : ContentPage
+public partial class SettingsPage : ContentPage, IStoreLeaveGuard
 {
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private readonly SharedTokenFile _tokenFile = new();
@@ -19,16 +19,29 @@ public partial class SettingsPage : ContentPage
     {
         _settings = HubConnectionResolver.Resolve(settings) ?? settings;
         InitializeComponent();
+#if ANDROID
+        SidebarHost.IsVisible = false;
+        SmsStatusRow.IsVisible = false;
+        BackupPathEntry.IsReadOnly = true;
+        ChangeBackupFolderButton.IsVisible = true;
+        KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
+#else
         StoreSidebarHelper.AttachSidebar(
             this,
             SidebarHost,
             StoreSidebarSection.Settings,
             () => _settings);
+#endif
 
         ApplyRoundedChrome();
 
+        // M-032 §2: Settings on Android never exposes diagnostics or tokens.
+#if ANDROID
+        DiagnosticsCard.IsVisible = false;
+#else
         // M-024 §1: developer tools are visible only in a debug build or with KANDOO_DEV=1.
         DiagnosticsCard.IsVisible = DevToolsGate.Enabled;
+#endif
 
         LoadLocalSettings();
         if (DevToolsGate.Enabled)
@@ -37,9 +50,29 @@ public partial class SettingsPage : ContentPage
         }
 
         StatusLabel.Text = HasValidSettings(_settings)
-            ? "آماده بررسی وضعیت هاب."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            ? "آماده بررسی وضعیت سرویس کندو."
+            : "اتصال به سرویس کندو آماده نیست؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
     }
+
+    private bool HasUnsavedChanges => _loadedRecord is not null &&
+        (!string.Equals(StoreNameEntry.Text, _loadedRecord.StoreName, StringComparison.Ordinal) ||
+         !string.Equals(ManagerNameEntry.Text, _loadedRecord.ManagerName, StringComparison.Ordinal) ||
+         !string.Equals(ManagerPhoneEntry.Text, _loadedRecord.ManagerPhone, StringComparison.Ordinal) ||
+         !string.Equals(PrinterNameEntry.Text, _loadedRecord.PrinterName, StringComparison.Ordinal));
+
+    public Task<bool> ConfirmLeaveAsync() =>
+        StoreLeaveGuardPrompt.ConfirmAsync(this, HasUnsavedChanges);
+
+#if ANDROID
+    protected override bool OnBackButtonPressed()
+    {
+        if (!AndroidStoreBackNavigation.CanNavigateBack(this))
+            return false;
+
+        _ = AndroidStoreBackNavigation.NavigateBackAsync(this, ConfirmLeaveAsync);
+        return true;
+    }
+#endif
 
     protected override async void OnAppearing()
     {
@@ -94,6 +127,9 @@ public partial class SettingsPage : ContentPage
     // Their stored values are preserved verbatim across saves so internal services
     // (demo outbox, capture plumbing, per-invoice print default) keep working.
     private StoreLocalSettingsRecord? _loadedRecord;
+#if ANDROID
+    private string? _androidBackupTreeUri;
+#endif
 
     private void LoadLocalSettings()
     {
@@ -107,7 +143,24 @@ public partial class SettingsPage : ContentPage
             : "ثبت نشده";
         LogsDirectoryValueLabel.Text = Path.Combine(_localSettingsStore.DefaultDataRoot, "logs");
 
+#if ANDROID
+        if (AndroidBackupFolderPicker.TryParseTreeUri(record.BackupDirectory, out var treeUri) && treeUri is not null)
+        {
+            _androidBackupTreeUri = record.BackupDirectory;
+            BackupPathEntry.Text = AndroidBackupFolderPicker.GetFriendlyDisplayPath(treeUri);
+        }
+        else
+        {
+            _androidBackupTreeUri = null;
+            BackupPathEntry.Text = string.IsNullOrWhiteSpace(record.BackupDirectory)
+                ? "پوشهٔ پیش‌فرض پشتیبان‌گیری"
+                : Path.GetFileName(record.BackupDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrWhiteSpace(BackupPathEntry.Text))
+                BackupPathEntry.Text = "پوشهٔ پیش‌فرض پشتیبان‌گیری";
+        }
+#else
         BackupPathEntry.Text = record.BackupDirectory;
+#endif
         _backupScheduleLoaded = false;
         _backupSchedule = record.BackupSchedule.Contains("هفتگی", StringComparison.Ordinal)
             || record.BackupSchedule.Contains("weekly", StringComparison.OrdinalIgnoreCase)
@@ -118,6 +171,33 @@ public partial class SettingsPage : ContentPage
         _backupScheduleLoaded = true;
 
         PrinterNameEntry.Text = record.PrinterName;
+    }
+
+    private async void OnChangeBackupFolderClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        try
+        {
+            var treeUri = await AndroidBackupFolderPicker.PickAsync();
+            if (treeUri is null)
+                return;
+
+            var current = _loadedRecord ?? _localSettingsStore.Load();
+            var saved = _localSettingsStore.Save(current with { BackupDirectory = treeUri.ToString() });
+            _loadedRecord = saved;
+            _androidBackupTreeUri = saved.BackupDirectory;
+            BackupPathEntry.Text = AndroidBackupFolderPicker.GetFriendlyDisplayPath(treeUri);
+            BackupValueLabel.TextColor = StoreSidebarHelper.Green;
+            BackupValueLabel.Text = "پوشهٔ پشتیبان در این دستگاه ذخیره شد.";
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException or Java.Lang.SecurityException or Java.Lang.ActivityNotFoundException)
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.Review;
+            BackupValueLabel.Text = "انتخاب پوشهٔ پشتیبان انجام نشد. دوباره تلاش کنید.";
+        }
+#else
+        await Task.CompletedTask;
+#endif
     }
 
     private string BackupScheduleCode() => _backupSchedule;
@@ -145,12 +225,12 @@ public partial class SettingsPage : ContentPage
         var code = BackupScheduleCode();
         try
         {
-            _localSettingsStore.Save(BuildCurrentRecord());
+            _loadedRecord = _localSettingsStore.Save(BuildCurrentRecord());
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
-            BackupValueLabel.Text = $"ذخیرهٔ زمان‌بندی پشتیبان ناموفق بود: {exception.Message}";
+            BackupValueLabel.Text = "ذخیرهٔ زمان‌بندی پشتیبان انجام نشد.";
             return;
         }
 
@@ -180,6 +260,16 @@ public partial class SettingsPage : ContentPage
             : "زمان‌بندی پشتیبان: روزانه (ذخیره شد).";
     }
 
+    private string BackupDirectoryForStorage()
+    {
+#if ANDROID
+        return _androidBackupTreeUri ?? _loadedRecord?.BackupDirectory ??
+            Path.Combine(_localSettingsStore.DefaultDataRoot, "backups");
+#else
+        return BackupPathEntry.Text ?? string.Empty;
+#endif
+    }
+
     // UI-editable fields come from the page; the M-024-removed fields (SMS, capture,
     // default-print) carry over from the last loaded record so saving from Settings
     // never wipes internal configuration.
@@ -190,7 +280,7 @@ public partial class SettingsPage : ContentPage
         SmsEnabled: _loadedRecord?.SmsEnabled ?? false,
         SmsSenderLine: _loadedRecord?.SmsSenderLine ?? string.Empty,
         SmsTestPhone: _loadedRecord?.SmsTestPhone ?? string.Empty,
-        BackupDirectory: BackupPathEntry.Text ?? string.Empty,
+        BackupDirectory: BackupDirectoryForStorage(),
         BackupSchedule: StoreLocalSettingsStore.FormatSetupScheduleLabel(BackupScheduleCode()),
         DefaultPrintCustomerInvoice: _loadedRecord?.DefaultPrintCustomerInvoice ?? false,
         PrinterName: PrinterNameEntry.Text ?? string.Empty,
@@ -209,7 +299,7 @@ public partial class SettingsPage : ContentPage
         if (!HasValidSettings(_settings))
         {
             StatusLabel.TextColor = StoreSidebarHelper.Review;
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = HubServiceMessages.UnavailableMessage;
             return;
         }
 
@@ -248,12 +338,12 @@ public partial class SettingsPage : ContentPage
             {
                 SyncChipLabel.Text = "در دسترس نیست";
                 SyncChipBadge.BackgroundColor = StoreSidebarHelper.MutedInk;
-                SyncDetailValueLabel.Text = "نقطهٔ وضعیت صف همگام‌سازی در این نسخه از هاب فعال نیست.";
+                SyncDetailValueLabel.Text = "وضعیت صف همگام‌سازی در این نسخه در دسترس نیست.";
             }
 
             StatusLabel.TextColor = StoreSidebarHelper.Green;
             StatusLabel.Text = FormattableString.Invariant(
-                $"وضعیت هاب بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
+                $"وضعیت سرویس کندو بارگذاری شد · امروز: {stats.InvoiceCount:N0} فاکتور ({stats.SalesDisplay}).");
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -266,7 +356,9 @@ public partial class SettingsPage : ContentPage
             ErrorTitleLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
                 : HubServiceMessages.UnexpectedTitle;
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
         }
@@ -281,6 +373,7 @@ public partial class SettingsPage : ContentPage
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
+            _loadedRecord = saved;
             StoreNameEntry.Text = saved.StoreName;
             ManagerNameEntry.Text = saved.ManagerName;
             ManagerPhoneEntry.Text = saved.ManagerPhone;
@@ -290,7 +383,7 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             StoreProfileStatusLabel.TextColor = StoreSidebarHelper.Review;
-            StoreProfileStatusLabel.Text = $"ذخیرهٔ مشخصات فروشگاه ناموفق بود: {exception.Message}";
+            StoreProfileStatusLabel.Text = "ذخیرهٔ مشخصات فروشگاه انجام نشد.";
         }
     }
 
@@ -305,14 +398,24 @@ public partial class SettingsPage : ContentPage
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
+            _loadedRecord = saved;
             var backupDir = saved.BackupDirectory;
+
+#if ANDROID
+            if (AndroidBackupFolderPicker.TryParseTreeUri(backupDir, out _))
+            {
+                BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+                BackupValueLabel.Text = "پوشه انتخاب‌شده روی این گوشی ذخیره شد؛ فایل پایگاه داده روی رایانهٔ میزبان فروشگاه پشتیبان‌گیری می‌شود.";
+                return;
+            }
+#endif
 
             var dbPath = FindLocalHubDatabasePath();
             if (dbPath is null)
             {
                 BackupValueLabel.TextColor = StoreSidebarHelper.Review;
                 BackupValueLabel.Text =
-                    "فایل پایگاه دادهٔ محلی هاب (hub.db / kandoo-hub.db) روی این دستگاه یافت نشد؛ اگر هاب روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه هاب اجرا شود.";
+                    "فایل پایگاه دادهٔ فروشگاه روی این دستگاه یافت نشد؛ اگر سرویس کندو روی رایانهٔ دیگری است، پشتیبان‌گیری باید روی همان دستگاه انجام شود.";
                 return;
             }
 
@@ -329,16 +432,24 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در پشتیبان‌گیری";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
-            BackupValueLabel.Text = $"پشتیبان‌گیری ناموفق بود: {exception.Message}";
+            BackupValueLabel.Text = "پشتیبان‌گیری انجام نشد. دوباره تلاش کنید.";
         }
     }
 
     private async void OnRestoreBackupClicked(object? sender, EventArgs e)
     {
+#if ANDROID
+        if (_androidBackupTreeUri is not null)
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.MutedInk;
+            BackupValueLabel.Text = "بازیابی نسخهٔ پشتیبان باید روی رایانهٔ میزبان فروشگاه انجام شود.";
+            return;
+        }
+#endif
         var backupDir = ResolveBackupDirectory();
         if (!Directory.Exists(backupDir))
         {
@@ -361,7 +472,7 @@ public partial class SettingsPage : ContentPage
         if (dbPath is null)
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
-            BackupValueLabel.Text = "پایگاه دادهٔ محلی هاب روی این دستگاه یافت نشد؛ بازیابی فقط روی دستگاه میزبان هاب امکان‌پذیر است.";
+            BackupValueLabel.Text = "پایگاه دادهٔ فروشگاه روی این دستگاه یافت نشد؛ بازیابی فقط روی رایانهٔ میزبان سرویس کندو امکان‌پذیر است.";
             return;
         }
 
@@ -374,11 +485,11 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
-            BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
+            BackupValueLabel.Text = "بررسی فایل پشتیبان انجام نشد.";
             return;
         }
 
@@ -421,11 +532,11 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
-            BackupValueLabel.Text = $"بازیابی ناموفق بود: {exception.Message}";
+            BackupValueLabel.Text = "بازیابی انجام نشد. پشتیبان ایمنی حفظ شد.";
         }
     }
 
@@ -434,6 +545,7 @@ public partial class SettingsPage : ContentPage
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
+            _loadedRecord = saved;
             PrinterNameEntry.Text = saved.PrinterName;
             PrinterStatusLabel.TextColor = StoreSidebarHelper.Green;
             PrinterStatusLabel.Text = "تنظیمات چاپگر ذخیره شد.";
@@ -441,13 +553,13 @@ public partial class SettingsPage : ContentPage
         catch (Exception exception) when (IsExpected(exception))
         {
             PrinterStatusLabel.TextColor = StoreSidebarHelper.Review;
-            PrinterStatusLabel.Text = $"ذخیرهٔ تنظیمات چاپگر ناموفق بود: {exception.Message}";
+            PrinterStatusLabel.Text = "ذخیرهٔ تنظیمات چاپگر انجام نشد.";
         }
     }
 
     private string ResolveBackupDirectory()
     {
-        var configured = BackupPathEntry.Text?.Trim();
+        var configured = BackupDirectoryForStorage().Trim();
         return string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(_localSettingsStore.DefaultDataRoot, "backups")
             : configured;

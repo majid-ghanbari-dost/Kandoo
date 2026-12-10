@@ -25,6 +25,24 @@ public static class HubServiceMessages
     public const string UnavailableSubtitle =
         "ارتباط با سرویس کندو برقرار نشد. چند لحظه صبر کنید و دوباره تلاش کنید.";
 
+    public const string UnavailableMessage = UnavailableTitle + "\n" + UnavailableSubtitle;
+
+    /// <summary>True when the failure indicates that the service cannot currently be reached.</summary>
+    public static bool IsUnavailable(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is HttpRequestException or TaskCanceledException or TimeoutException or System.Net.Sockets.SocketException)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Friendly Persian-only UI message; exception text belongs in the diagnostic report.</summary>
+    public static string ForFailure(Exception exception, string fallback) =>
+        IsUnavailable(exception) ? UnavailableMessage : fallback;
+
     /// <summary>Primary action on the error card.</summary>
     public const string RetryLabel = "تلاش دوباره";
 
@@ -52,6 +70,8 @@ public static class HubServiceMessages
     /// <summary>Subtitle for <see cref="UnexpectedTitle"/>: no exception text on screen.</summary>
     public const string UnexpectedSubtitle =
         "انجام این کار با خطا مواجه شد. گزارش خطا را کپی کنید یا دوباره تلاش کنید.";
+
+    public const string UnexpectedMessage = UnexpectedTitle + "\n" + UnexpectedSubtitle;
 
     /// <summary>
     /// Label for the log folder inside the copied report. Technical by design: the report is the

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Kandoo.App.Logic;
 using Microsoft.Maui.Networking;
 using Microsoft.Maui.Storage;
 
@@ -32,6 +33,10 @@ internal sealed class AndroidStoreProductsPage : ContentPage
     private ProductListFilter _activeFilter;
     private bool _isLoading;
     private bool _connectivitySubscribed;
+    private bool _initialLoadCompleted;
+    private bool _refreshProductsOnReturn;
+    private string? _highlightedProductId;
+    private string? _restoreVisibleProductId;
     private bool _outboxUnavailable;
     private string? _outboxSyncMessage;
     private int _pendingProductCount;
@@ -63,15 +68,18 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             ColumnDefinitions =
             {
+                new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Auto)
             },
             ColumnSpacing = 8
         };
-        headingGrid.Add(heading, 0, 0);
-        headingGrid.Add(createButton, 1, 0);
-        headingGrid.Add(refreshButton, 2, 0);
+        // M-028 §1: brand logo at the head of the phone app header (D-N, never redrawn).
+        headingGrid.Add(AndroidStorePhoneChrome.CreateBrandLogo(), 0, 0);
+        headingGrid.Add(heading, 1, 0);
+        headingGrid.Add(createButton, 2, 0);
+        headingGrid.Add(refreshButton, 3, 0);
 
         _searchEntry = new Entry
         {
@@ -130,6 +138,11 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             },
             VerticalOptions = LayoutOptions.FillAndExpand
         };
+        _productsView.Scrolled += (_, args) =>
+        {
+            if (args.FirstVisibleItemIndex >= 0 && args.FirstVisibleItemIndex < _visibleRows.Count)
+                _restoreVisibleProductId = _visibleRows[args.FirstVisibleItemIndex].ProductId;
+        };
 
         var body = new VerticalStackLayout
         {
@@ -151,11 +164,11 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         listHost.Add(_productsView);
         listHost.Add(_emptyLabel);
         root.Add(listHost, 0, 1);
-        root.Add(AndroidStorePhoneChrome.CreateBottomNavigation(this, () => _settings, AndroidStoreTab.Products), 0, 2);
+        root.Add(AndroidStorePhoneChrome.CreateBottomNavigation(this, () => _settings, AndroidStoreTab.Products, isTopLevel: true), 0, 2);
         Content = root;
         KandooTopBar.Attach(this);
         UpdateFilterButtons();
-        AndroidStoreOfflineBanner.Attach(this);
+        AndroidStoreOfflineBanner.Attach(this, LoadProductsAsync);
     }
 
     protected override async void OnAppearing()
@@ -174,7 +187,22 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             Connectivity.Current.ConnectivityChanged += _connectivityHandler;
             _connectivitySubscribed = true;
         }
-        await LoadProductsAsync();
+
+        if (!_initialLoadCompleted)
+        {
+            _initialLoadCompleted = true;
+            await LoadProductsAsync();
+            return;
+        }
+
+        // The parent remains mounted beneath the create form, so canceled/back navigation
+        // keeps the exact search/filter/scroll state. Only an actual create refreshes data.
+        if (_refreshProductsOnReturn)
+        {
+            _refreshProductsOnReturn = false;
+            await LoadProductsAsync();
+            await RestoreProductListStateAsync();
+        }
     }
 
     protected override void OnDisappearing()
@@ -201,7 +229,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         {
             if (AndroidStoreOfflineBanner.IsOffline() || !HasValidSettings(_settings))
             {
-                AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
+                AndroidStoreOfflineBanner.SetHubUnavailable(this, true, LoadProductsAsync);
                 if (await LoadCachedProductsAsync())
                 {
                     _statusLabel.Text = WithOutboxStatus(CachedStatus("نسخهٔ ذخیره‌شدهٔ فهرست کالا نمایش داده می‌شود."));
@@ -212,7 +240,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
                 RenderRows();
                 _statusLabel.Text = WithOutboxStatus(AndroidStoreOfflineBanner.IsOffline()
                     ? "آفلاین هستید و هنوز فهرستی برای استفادهٔ آفلاین ذخیره نشده است."
-                    : "اتصال Hub یافت نشد و فهرست ذخیره‌شده‌ای در دسترس نیست.");
+                    : HubServiceMessages.UnavailableMessage);
                 return;
             }
 
@@ -222,15 +250,16 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             _cachedAt = DateTimeOffset.UtcNow;
             await SaveCachedProductsAsync(_allRows);
             RenderRows();
-            _statusLabel.Text = WithOutboxStatus(FormattableString.Invariant($"{_allRows.Count} کالا از Hub دریافت شد."));
+            _statusLabel.Text = WithOutboxStatus(FormattableString.Invariant($"{_allRows.Count} کالا از سرویس کندو دریافت شد."));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreProductsPage), exception, _settings);
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, true, LoadProductsAsync);
             if (await LoadCachedProductsAsync())
             {
                 RenderRows();
-                _statusLabel.Text = WithOutboxStatus(CachedStatus("Hub در دسترس نیست؛ نسخهٔ ذخیره‌شدهٔ فهرست نمایش داده می‌شود."));
+                _statusLabel.Text = WithOutboxStatus(CachedStatus("سرویس کندو در دسترس نیست؛ نسخهٔ ذخیره‌شدهٔ فهرست نمایش داده می‌شود."));
             }
             else
             {
@@ -271,6 +300,32 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         StyleFilter(_incompleteFilterButton, _activeFilter == ProductListFilter.IncompletePrice);
     }
 
+    private void OnProductCreated(ProductEditorCreateResult created)
+    {
+        _highlightedProductId = created.ProductId;
+        _refreshProductsOnReturn = true;
+    }
+
+    private async Task RestoreProductListStateAsync()
+    {
+        await Task.Delay(50); // allow the refreshed virtualized collection to lay out
+        var target = _highlightedProductId is not null
+            ? _visibleRows.FirstOrDefault(row => row.ProductId == _highlightedProductId)
+            : null;
+        target ??= _restoreVisibleProductId is null
+            ? null
+            : _visibleRows.FirstOrDefault(row => row.ProductId == _restoreVisibleProductId);
+        if (target is not null)
+        {
+            _productsView.ScrollTo(
+                target,
+                position: target.ProductId == _highlightedProductId
+                    ? ScrollToPosition.Center
+                    : ScrollToPosition.Start,
+                animate: false);
+        }
+    }
+
     private async void OnCreateProductClicked(object? sender, EventArgs e)
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
@@ -280,7 +335,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             return;
         }
 
-        var editor = new AndroidStoreProductCreatePage(_settings, _outbox);
+        var editor = new AndroidStoreProductCreatePage(_settings, _outbox, OnProductCreated);
         AndroidStoreOfflineBanner.Attach(editor);
         await Navigation.PushAsync(editor);
     }
@@ -367,8 +422,9 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException or HttpRequestException or TaskCanceledException)
         {
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreProductsPage), exception, _settings);
             _outboxUnavailable = true;
-            _outboxSyncMessage = $"صف همگام‌سازی قابل‌خواندن یا ارسال نبود؛ اطلاعات محلی حفظ شده است. {exception.Message}";
+            _outboxSyncMessage = "صف همگام‌سازی بررسی نشد؛ اطلاعات محلی حفظ شده است. دوباره تلاش کنید.";
         }
     }
 
@@ -395,7 +451,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             : Path.Combine(FileSystem.AppDataDirectory, $"store-products-{storeId:D}.json");
     }
 
-    private static DataTemplate CreateProductTemplate() => new(() =>
+    private DataTemplate CreateProductTemplate() => new(() =>
     {
         var title = new Label
         {
@@ -448,10 +504,26 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         };
         price.SetBinding(Label.TextProperty, nameof(ProductRow.TablePriceDisplay));
 
+        var tag = new Label
+        {
+            FontFamily = "Vazirmatn",
+            FontSize = 13,
+            TextColor = StoreSidebarHelper.MutedInk
+        };
+        tag.SetBinding(Label.TextProperty, nameof(ProductRow.TagDisplay));
+        var barcode = new Label
+        {
+            FontFamily = "Vazirmatn",
+            FontSize = 13,
+            TextColor = StoreSidebarHelper.MutedInk,
+            LineBreakMode = LineBreakMode.TailTruncation
+        };
+        barcode.SetBinding(Label.TextProperty, nameof(ProductRow.BarcodeDisplay));
+
         var content = new VerticalStackLayout
         {
             Spacing = 7,
-            Children = { heading, detail, stock, price }
+            Children = { heading, detail, tag, barcode, stock, price }
         };
         var card = new Border
         {
@@ -463,6 +535,13 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             Content = content
         };
         StoreSidebarHelper.ApplyRoundedCorners(card, 14);
+        card.BindingContextChanged += (_, _) =>
+        {
+            var highlighted = card.BindingContext is ProductRow row &&
+                row.ProductId == _highlightedProductId;
+            card.Stroke = highlighted ? StoreSidebarHelper.Honey : StoreSidebarHelper.DividerCream;
+            card.StrokeThickness = highlighted ? 2 : 1;
+        };
         return card;
     });
 

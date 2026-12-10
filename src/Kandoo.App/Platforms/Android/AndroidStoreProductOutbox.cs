@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Kandoo.App.Logic;
 using Microsoft.Maui.Storage;
 
 namespace Kandoo.App;
@@ -89,7 +90,7 @@ internal sealed class AndroidStoreProductOutbox
         if (settings is null || string.IsNullOrWhiteSpace(settings.BaseUrl) ||
             settings.StoreId == Guid.Empty || string.IsNullOrWhiteSpace(settings.SessionToken))
         {
-            return new ProductOutboxSyncResult(0, 0, "تنظیمات Hub ناقص است.");
+            return new ProductOutboxSyncResult(0, 0, "اتصال به سرویس کندو آماده نیست.");
         }
 
         if (settings.StoreId != StoreId)
@@ -136,8 +137,8 @@ internal sealed class AndroidStoreProductOutbox
                 {
                     var remaining = await CountAsync();
                     var message = rejected == 0
-                        ? exception.Message
-                        : $"{rejected} کالا به‌دلیل رد دائمی Hub جدا و برای بررسی نگه‌داری شد. {exception.Message}";
+                        ? HubServiceMessages.UnavailableMessage
+                        : $"{rejected} کالا برای بررسی نگه‌داری شد؛ سرویس کندو در دسترس نیست و همگام‌سازی دوباره تلاش می‌شود.";
                     return new ProductOutboxSyncResult(remaining, synced, message, rejected);
                 }
                 catch (Exception exception) when (IsPermanentItemFailure(exception))
@@ -150,7 +151,7 @@ internal sealed class AndroidStoreProductOutbox
             var finalCount = await CountAsync();
             var error = rejected == 0
                 ? null
-                : $"{rejected} کالا به‌دلیل رد دائمی Hub جدا و برای بررسی نگه‌داری شد؛ کالاهای بعدی همگام‌سازی شدند.";
+                : $"{rejected} کالا برای بررسی نگه‌داری شد؛ کالاهای بعدی همگام‌سازی شدند.";
             return new ProductOutboxSyncResult(finalCount, synced, error, rejected);
         }
         finally
