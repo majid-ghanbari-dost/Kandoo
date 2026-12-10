@@ -148,6 +148,7 @@ public sealed class CWinBDesktopBoardFidelityTests
             // the approved replacement rather than silently exempting them.
             var expected = (boardFileName, phrase) switch
             {
+                ("Settings.dc.html", "وضعیت هاب") => "وضعیت سرویس کندو",
                 ("Products.dc.html", "ورود از هلو") => "دریافت اطلاعات از نرم‌افزار دیگر",
                 ("Inventory-Value.dc.html", "موجودی «تأییدنشده» (مثلاً واردشده از هلو) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.") =>
                     "موجودی «تأییدنشده» (واردشده از نرم‌افزار دیگر) با علامت جدا نشان داده می‌شود و تا شمارش انبار در ارزش قطعی نمی‌آید.",

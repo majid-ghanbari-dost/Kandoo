@@ -459,8 +459,10 @@ public sealed class HubStartupWiringTests
     {
         var wizard = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/SetupWizardPage.xaml.cs"), Encoding.UTF8);
 
-        Assert.Contains("HubPorts.SelectFreePort()", wizard, StringComparison.Ordinal);
-        Assert.Contains("HubPorts.BaseUrl(", wizard, StringComparison.Ordinal);
+        // Setup delegates port ownership to the shared supervisor; the supervisor owns the fixed
+        // HubPorts policy and adoption path, so SetupWizard must not allocate ports itself.
+        Assert.Contains("new HubSupervisor(", wizard, StringComparison.Ordinal);
+        Assert.Contains("EnsureStarted", wizard, StringComparison.Ordinal);
         // The defect's signature: an ephemeral (port 0) listener picking a new port per run.
         Assert.DoesNotContain("private static int GetFreePort()", wizard, StringComparison.Ordinal);
         Assert.DoesNotContain("new TcpListener(IPAddress.Loopback, 0)", wizard, StringComparison.Ordinal);
