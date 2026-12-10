@@ -455,39 +455,54 @@ function Add-AuditHubDemoEnvironment {
     }
     $settingsPath = Join-Path $hubRoot 'appsettings.json'
     $baseUrl = 'http://localhost:54573'
-    $settings = [ordered]@{
-        ConnectionStrings = [ordered]@{ HubSqlite = 'Data Source=kandoo-hub.db;Pooling=False' }
-        Hub = [ordered]@{
-            # Left empty on purpose: First-Run Setup generates a random proof, saves it, and the
-            # supervisor passes it to the Hub as an environment variable (higher precedence than this
-            # file). A fixed proof here would let a stale fixture stand in for the real one.
-            OwnerBootstrapProof = ''
-            LogDirectory        = ''
-            Demo = [ordered]@{
-                Mode             = $true
-                BaseUrl          = $baseUrl
-                OutboxDirectory  = $outboxDir
-            }
-            Backup = [ordered]@{
-                Enabled = $false; IntervalSeconds = 300; RetentionFiles = 12; DirectoryPath = 'backups'
-                }
-            Capture = [ordered]@{
-                Enabled = $false
-                SpoolDirectory = 'C:\Windows\System32\spool\PRINTERS'
-                CaptureDirectory = 'captures'
-                PollIntervalMilliseconds = 250
-                StableScans = 2
-                MaxCaptureBytes = 16777216
-                }
+
+    # NEVER rebuild this file from a literal. `Hub:*` is a typed options section read with the
+    # fail-closed binder, so a key that is ABSENT from the file is a startup failure, not a default:
+    #   * Hub:LocalShutdownEnabled has no default (the binder throws) and Program.cs reads it in
+    #     section 1.4 - before the Hub ever listens. Dropping it is exactly "the Hub died/would not
+    #     start" and the wizard then shows its generic "سرویس کندو ... در دسترس نشد" card.
+    #   * Hub:CloudUrl is read at Program.cs:69/78 and 176; absent, the replication options resolve
+    #     differently from the shipped Hub.
+    # This script used to write a hand-built object, which silently deleted both keys (plus
+    # Hub:PythonExtractorPath) from the installed Hub's own configuration. Merge onto what the Hub
+    # ships so every key we do not deliberately change keeps its published value.
+    $shippedPath = Join-Path $hubRoot 'appsettings.shipped.json'
+    if (Test-Path -LiteralPath $settingsPath) {
+        Copy-Item -LiteralPath $settingsPath -Destination $shippedPath -Force
+    }
+    $settings = [ordered]@{}
+    if (Test-Path -LiteralPath $shippedPath) {
+        $fromJson = Get-Content -LiteralPath $shippedPath -Raw | ConvertFrom-Json -AsHashtable
+        if ($null -ne $fromJson) { $settings = $fromJson }
+    }
+    if (-not $settings.Contains('Hub')) { $settings['Hub'] = [ordered]@{} }
+    # The three keys this driver actually has to change, and nothing else.
+    $settings['Hub']['Demo'] = [ordered]@{
+        Mode            = $true
+        BaseUrl         = $baseUrl
+        OutboxDirectory = $outboxDir
+    }
+    # Empty on purpose: First-Run Setup generates a random proof, saves it, and the supervisor passes
+    # it to the Hub as an environment variable (higher precedence than this file). A fixed proof
+    # here would let a stale fixture stand in for the real one.
+    $settings['Hub']['OwnerBootstrapProof'] = ''
+    $dropped = @()
+    foreach ($required in @('LocalShutdownEnabled', 'CloudUrl', 'PythonExtractorPath')) {
+        if (-not $settings['Hub'].Contains($required)) {
+            $dropped += "Hub:$required"
         }
-        Logging = [ordered]@{ LogLevel = [ordered]@{ Default = 'Information'; 'Microsoft.AspNetCore' = 'Warning' } }
+    }
+    if ($dropped.Count -gt 0) {
+        # Fail loudly instead of shipping a Hub whose config is missing keys it needs to boot.
+        throw ("AUDIT_HUB_DEMO_INCOMPLETE missing from the installed Hub's appsettings: " +
+            ($dropped -join ', ') + " - the shipped file at $settingsPath cannot be trusted")
     }
     $backup = "$settingsPath.audit-backup"
     if ((Test-Path -LiteralPath $settingsPath) -and -not (Test-Path -LiteralPath $backup)) {
         Copy-Item -LiteralPath $settingsPath -Destination $backup -Force
     }
     $settings | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $settingsPath -Encoding utf8
-    Write-Host "AUDIT_HUB_DEMO settings=$settingsPath base_url=$baseUrl outbox=$outboxDir"
+    Write-Host "AUDIT_HUB_DEMO settings=$settingsPath base_url=$baseUrl outbox=$outboxDir merged=true"
 }
 
 function Remove-AuditHubDemoEnvironment {
