@@ -510,7 +510,11 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             FontSize = 13,
             TextColor = StoreSidebarHelper.MutedInk
         };
-        tag.SetBinding(Label.TextProperty, nameof(ProductRow.TagDisplay));
+        tag.SetBinding(Label.TextProperty, new Binding(nameof(ProductRow.ProductTagNumber))
+        {
+            StringFormat = "تگ {0}",
+            TargetNullValue = "تگ —"
+        });
         var barcode = new Label
         {
             FontFamily = "Vazirmatn",
@@ -518,7 +522,11 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             TextColor = StoreSidebarHelper.MutedInk,
             LineBreakMode = LineBreakMode.TailTruncation
         };
-        barcode.SetBinding(Label.TextProperty, nameof(ProductRow.BarcodeDisplay));
+        barcode.SetBinding(Label.TextProperty, new Binding(nameof(ProductRow.Barcode))
+        {
+            StringFormat = "بارکد {0}",
+            TargetNullValue = "بارکد —"
+        });
 
         var content = new VerticalStackLayout
         {

@@ -190,7 +190,7 @@ public partial class SettingsPage : ContentPage, IStoreLeaveGuard
             BackupValueLabel.TextColor = StoreSidebarHelper.Green;
             BackupValueLabel.Text = "پوشهٔ پشتیبان در این دستگاه ذخیره شد.";
         }
-        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException or Java.Lang.SecurityException or Java.Lang.ActivityNotFoundException)
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException or Java.Lang.SecurityException or Android.Content.ActivityNotFoundException)
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.Review;
             BackupValueLabel.Text = "انتخاب پوشهٔ پشتیبان انجام نشد. دوباره تلاش کنید.";

@@ -57,9 +57,9 @@ internal static class AndroidBackupFolderPicker
         {
             var activity = Platform.CurrentActivity
                 ?? throw new InvalidOperationException("Android activity is not available to persist folder access.");
-            var permissionFlags = (data?.Flags ?? ActivityFlags.None) &
+            var permissionFlags = (data?.Flags ?? (ActivityFlags)0) &
                 (ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
-            if (permissionFlags == ActivityFlags.None)
+            if (permissionFlags == (ActivityFlags)0)
                 permissionFlags = ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission;
 
             var resolver = activity.ContentResolver
