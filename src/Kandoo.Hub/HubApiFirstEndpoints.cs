@@ -109,6 +109,12 @@ public static partial class HubApiFirstEndpoints
                 return AuthError(auth.Code);
             }
 
+            // M-020 item 1: product editing is OPERATOR and above.
+            if (HubLevelGuard.Reject(auth.Device, HubOperatorLevel.Operator) is { } productUpdateDenied)
+            {
+                return productUpdateDenied;
+            }
+
             if (request is null || string.IsNullOrWhiteSpace(request.OperationId) || request.BaseVersion is null ||
                 string.IsNullOrWhiteSpace(product_id) || request.Payload.ValueKind != JsonValueKind.Object)
             {

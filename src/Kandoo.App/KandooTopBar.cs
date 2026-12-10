@@ -39,6 +39,16 @@ internal static class KandooTopBar
     private static readonly Color DividerLight = Color.FromArgb("#F0E4C2");
     private static readonly Color DividerDark = Color.FromArgb("#3D3225");
 
+    // D-4 (PM ruling 2026-12-08, answers Q-M031-BACK-TAB-DARK-FILL): the back tab follows the
+    // theme instead of #128's fixed cream. Light = design-system Wax (#F5E9C8); dark = #3A3027
+    // (D-4's deep-wax fill, deliberately its own value and not the DarkWax token #3D3225).
+    // Measured contrast of the label on the fill: Ink #2B1D0E on #F5E9C8 = 13.52:1,
+    // DarkText #F4EBDD on #3A3027 = 10.89:1 — both far above the 4.5:1 floor.
+    private static readonly Color BackTabLightFill = Color.FromArgb("#F5E9C8");
+    private static readonly Color BackTabDarkFill = Color.FromArgb("#3A3027");
+    private static readonly Color BackTabLightStroke = Color.FromArgb("#C9B88E");
+    private static readonly Color BackTabDarkStroke = Color.FromArgb("#6C5A45");
+
     /// <param name="confirmLeave">
     /// Optional leave guard (the M-031 §2 unsaved-changes rule, also reachable through
     /// <see cref="SetLeaveGuard"/>): the back control asks it first and pops only on
@@ -311,15 +321,18 @@ internal static class KandooTopBar
 
         parts.BackButton.IsVisible = !parts.IsHomePage && (pushed || stackCount > 1);
         parts.BackButton.TextColor = accent;
-        parts.BackButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
-        parts.BackButton.BorderColor = dark ? Color.FromArgb("#6C5A45") : Color.FromArgb("#C9B88E");
+        // D-4 (PM ruling 2026-12-08, Q-M031-BACK-TAB-DARK-FILL): the tab is theme-aware, not
+        // fixed cream — Wax in light, D-4's dark wax #3A3027 in dark. Contrast: ink on Wax
+        // 13.52:1, DarkText on #3A3027 10.89:1 (both >= 4.5:1).
+        parts.BackButton.BackgroundColor = dark ? BackTabDarkFill : BackTabLightFill;
+        parts.BackButton.BorderColor = dark ? BackTabDarkStroke : BackTabLightStroke;
         parts.BackButton.BorderWidth = 1;
         parts.MoonButton.IsVisible = !dark;
         parts.SunButton.IsVisible = dark;
-        parts.MoonButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
-        parts.SunButton.BackgroundColor = dark ? Color.FromArgb("#3A3027") : Color.FromArgb("#F5E9C8");
-        parts.MoonButton.Stroke = dark ? Color.FromArgb("#6C5A45") : Color.FromArgb("#C9B88E");
-        parts.SunButton.Stroke = dark ? Color.FromArgb("#6C5A45") : Color.FromArgb("#C9B88E");
+        parts.MoonButton.BackgroundColor = dark ? BackTabDarkFill : BackTabLightFill;
+        parts.SunButton.BackgroundColor = dark ? BackTabDarkFill : BackTabLightFill;
+        parts.MoonButton.Stroke = dark ? BackTabDarkStroke : BackTabLightStroke;
+        parts.SunButton.Stroke = dark ? BackTabDarkStroke : BackTabLightStroke;
 
         parts.BarGrid.BackgroundColor = dark ? PageDark : PageLight;
         parts.Divider.Color = dark ? DividerDark : DividerLight;
@@ -330,6 +343,8 @@ internal static class KandooTopBar
         // M-031 §1 — tab-shaped control with the left arrow on the LEFT side of the word. The
         // button itself is laid out L2R so the bidi algorithm cannot move the arrow to the right
         // end of the label; the Persian word keeps its own right-to-left glyph order.
+        // Fill/border/label colours come from ApplyThemeColors (D-4: theme-aware, light Wax
+        // #F5E9C8 / dark #3A3027), so the builder starts transparent.
         var back = new Button
         {
             Text = "← بازگشت",
@@ -348,7 +363,8 @@ internal static class KandooTopBar
             VerticalOptions = LayoutOptions.Center
         };
         back.Clicked += async (_, _) => await NavigateBackAsync(page);
-        SemanticProperties.SetDescription(back, "بازگشت");
+        // main (#128) worded the accessible name as the parent return; M-031 §2 keeps it.
+        SemanticProperties.SetDescription(back, "بازگشت به صفحهٔ قبلی");
 
 #if WINDOWS
         // M-031 §2 — Esc and Alt+Left are the keyboard equivalents of the back control.
@@ -442,6 +458,9 @@ internal static class KandooTopBar
             {
                 if (layout.Children[i] is Label title && title.FontSize >= 26)
                 {
+                    // M-031 §1: columns are RTL — col 0 is the RIGHT edge. The back tab lives at
+                    // the LEFT corner of the content container on the title row, so it takes the
+                    // LAST (leftmost) column; the theme toggle pair sits one step inside it.
                     var header = new Grid
                     {
                         ColumnDefinitions =
@@ -497,6 +516,13 @@ internal static class KandooTopBar
         if (root is ContentView contentView && contentView.Content is View content)
         {
             return TryPlaceControlsBesidePageTitle(content, back, moon, sun);
+        }
+
+        // Store pages keep their content (and the page title) inside a ScrollView; the title row
+        // is in there, so the integration must descend one more level.
+        if (root is ScrollView scrollView && scrollView.Content is View scrolled)
+        {
+            return TryPlaceControlsBesidePageTitle(scrolled, back, moon, sun);
         }
 
         return false;

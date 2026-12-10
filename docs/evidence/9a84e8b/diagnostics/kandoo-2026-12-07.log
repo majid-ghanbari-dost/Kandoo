@@ -1,0 +1,93 @@
+2026-12-07T22:10:43Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:10:43Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:10:43Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:10:43Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:10:43Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:11:10Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T22:11:18Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T22:11:42Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:11:42Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:11:43Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:11:44Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T22:11:45Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T22:11:45Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:11:47Z NOTE Sidebar pushed InvoicesListPage
+2026-12-07T22:11:51Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:11:51Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:11:53Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:11:57Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:11:57Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:11:58Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:12:13Z NOTE Sidebar pushed CustomersPage
+2026-12-07T22:12:17Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T22:12:17Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:12:18Z NOTE Sidebar pushed AccountingPage
+2026-12-07T22:12:22Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:12:22Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:12:24Z NOTE Sidebar pushed AccountingPage
+2026-12-07T22:12:36Z NOTE Sidebar pushed DevicesPage
+2026-12-07T22:12:40Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T22:12:40Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:12:42Z NOTE Sidebar pushed SettingsPage
+2026-12-07T22:12:50Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:12:50Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:12:52Z NOTE Sidebar pushed SettingsPage
+2026-12-07T22:12:57Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:12:57Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:12:59Z NOTE Sidebar pushed SettingsPage
+2026-12-07T22:13:02Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:13:17Z INFO Sidebar home clicked, stackCount=4
+2026-12-07T22:13:17Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:13:37Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:13:37Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:13:37Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:13:37Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:13:37Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:13:37Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:14:02Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T22:15:02Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T22:15:33Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T22:16:34Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T22:16:43Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T22:17:06Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:17:06Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:17:07Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:17:09Z NOTE Sidebar pushed ReviewQueuePage
+2026-12-07T22:17:10Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T22:17:10Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:17:11Z NOTE Sidebar pushed InvoicesListPage
+2026-12-07T22:17:15Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:17:15Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:17:17Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:17:21Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:17:21Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:17:22Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:17:37Z NOTE Sidebar pushed CustomersPage
+2026-12-07T22:17:41Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T22:17:41Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:17:43Z NOTE Sidebar pushed AccountingPage
+2026-12-07T22:17:47Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:17:47Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:17:48Z NOTE Sidebar pushed AccountingPage
+2026-12-07T22:18:00Z NOTE Sidebar pushed DevicesPage
+2026-12-07T22:18:04Z INFO Sidebar home clicked, stackCount=3
+2026-12-07T22:18:04Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:18:06Z NOTE Sidebar pushed SettingsPage
+2026-12-07T22:18:13Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:18:13Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:18:15Z NOTE Sidebar pushed SettingsPage
+2026-12-07T22:18:21Z INFO Sidebar home clicked, stackCount=2
+2026-12-07T22:18:21Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:18:22Z NOTE Sidebar pushed SettingsPage
+2026-12-07T22:18:26Z NOTE Sidebar pushed ProductsPage
+2026-12-07T22:18:41Z INFO Sidebar home clicked, stackCount=4
+2026-12-07T22:18:41Z INFO Sidebar home PopToRoot done, stackCount=0
+2026-12-07T22:19:01Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:19:01Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:19:01Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:19:01Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:19:01Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:19:01Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+2026-12-07T22:19:27Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T22:20:27Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)
+2026-12-07T22:20:57Z ERROR Crash/TaskScheduler unhandled exception hr=0x80131500 :: AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..)

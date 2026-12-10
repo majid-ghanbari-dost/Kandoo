@@ -158,7 +158,7 @@ public sealed class C80bReplicationHeadersTests : IDisposable
     }
 
     [Fact]
-    public async Task C83_DeviceSecretNotSerializedInBody()
+    public Task C83_DeviceSecretNotSerializedInBody()
     {
         // C-83: DeviceSecret must not appear in the JSON body. It is sent only
         // via the Authorization: Bearer header.
@@ -193,6 +193,7 @@ public sealed class C80bReplicationHeadersTests : IDisposable
         var json = JsonSerializer.Serialize(batch, HubJson.Options);
         Assert.DoesNotContain("device_secret", json);
         Assert.DoesNotContain("dev-secret-must-not-leak", json);
+        return Task.CompletedTask;
     }
 
     [Fact]

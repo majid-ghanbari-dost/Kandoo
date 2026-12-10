@@ -11,8 +11,8 @@
         <ScrollView Grid.Column="1">
             <VerticalStackLayout Padding="40,28"
                                  Spacing="16"
-                                 MaximumWidthRequest="1180"
-                                 HorizontalOptions="Center">
+                                 MaximumWidthRequest="980"
+                                 HorizontalOptions="Fill">
                 <!-- Header matching States.dc.html -->
                 <Label Style="{StaticResource TitleStyle}"
                        Text="حالت‌های خالی و خطا" />
@@ -61,7 +61,7 @@
                         <Button x:Name="RetryButton"
                                 Style="{StaticResource SecondaryButtonStyle}"
                                 BackgroundColor="{StaticResource Honey}"
-                                TextColor="{StaticResource Ink}"
+                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                 CornerRadius="8"
                                 HorizontalOptions="Start"
                                 Text="تلاش دوباره"
@@ -87,8 +87,8 @@
                                Text="برنامه با مشکل مواجه شد. گزارش خطا را کپی و برای پشتیبانی بفرستید." />
                         <Button x:Name="CopyReportButton"
                                 Style="{StaticResource SecondaryButtonStyle}"
-                                BackgroundColor="{StaticResource Wax}"
-                                TextColor="{StaticResource Ink}"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                 CornerRadius="8"
                                 HorizontalOptions="Start"
                                 Text="کپی گزارش خطا"

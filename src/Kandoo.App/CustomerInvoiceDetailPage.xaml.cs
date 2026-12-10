@@ -1,3 +1,5 @@
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 /// <summary>
@@ -22,6 +24,9 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         CustomerScreenTheme.ApplyCurrent(this);
         HeaderTitle.Text = CustomerInvoicesViewBuilder.CardTitle(displayNumber);
         StoreNameLabel.Text = storeName;
+        // M-025 §4 parity: the actions come from the shared error component verbatim.
+        RetryButton.Text = HubServiceMessages.RetryLabel;
+        CopyReportButton.Text = HubServiceMessages.CopyReportLabel;
     }
 
     protected override async void OnAppearing()
@@ -67,19 +72,66 @@ public partial class CustomerInvoiceDetailPage : ContentPage
 
             if (!result.IsSuccess || result.Value is null)
             {
-                StatusLabel.Text = result.Status == CustomerApiStatus.NotFound
-                    ? "فاکتور یافت نشد."
-                    : "در حال حاضر ارتباط با سرور ممکن نیست.";
+                if (result.Status == CustomerApiStatus.NotFound)
+                {
+                    // No retry: a missing invoice is a settled answer, not a connection
+                    // failure (Decision 48 honesty — the rows show as data gaps).
+                    HideConnectionActions();
+                    StatusLabel.Text = "فاکتور یافت نشد.";
+                }
+                else
+                {
+                    StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+                    ShowConnectionActions(null, LoadAsync);
+                }
                 return;
             }
 
             _detail = result.Value.Invoice;
+            HideConnectionActions();
             StatusLabel.Text = string.Empty;
             Render(CustomerInvoiceDetailViewBuilder.Build(_detail));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+            ShowConnectionActions(ex, LoadAsync);
+        }
+    }
+
+    // M-025 §4 parity: connection failure shows only the ruled sentence plus retry; the
+    // technical detail (exception, endpoint) is captured here and surfaces only through the
+    // «کپی گزارش خطا» action — never on screen, no raw errors, ports, or tokens.
+    private Exception? _lastConnectionError;
+    private Func<Task>? _retryAction;
+
+    private void ShowConnectionActions(Exception? error, Func<Task> retry)
+    {
+        _lastConnectionError = error;
+        _retryAction = retry;
+        ConnectionActionsRow.IsVisible = true;
+    }
+
+    private void HideConnectionActions() => ConnectionActionsRow.IsVisible = false;
+
+    private async void OnRetryConnectionClicked(object? sender, EventArgs e)
+    {
+        HideConnectionActions();
+        if (_retryAction is { } retry)
+            await retry();
+    }
+
+    private async void OnCopyErrorReportClicked(object? sender, EventArgs e)
+    {
+        var report = CustomerErrorReport.Build("customer-invoice-detail", _config.ApiBaseUrl, _lastConnectionError);
+        try
+        {
+            await Clipboard.Default.SetTextAsync(report);
+            StatusLabel.Text = HubServiceMessages.CopyReportSucceeded;
+        }
+        catch (Exception)
+        {
+            StatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 
@@ -103,7 +155,8 @@ public partial class CustomerInvoiceDetailPage : ContentPage
         foreach (var item in state.Items)
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitionCollection { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }, ColumnSpacing = 12 };
-            var title = new Label { Style = (Style)Resources["RowLabelStyle"] };
+            // Board item rows: the name is ink (not muted) at the inherited 16px.
+            var title = new Label { Style = (Style)Resources["ItemTextStyle"] };
             title.Text = item.Title;
             var amount = new Label { Style = (Style)Resources["RowValueStyle"] };
             amount.Text = item.AmountText;

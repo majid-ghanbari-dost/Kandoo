@@ -126,7 +126,7 @@ public sealed partial class ReturnsPage : ContentPage
                 Text = "کالای فاکتور انتخابی (بر اساس شماره فاکتور بالا)",
                 FontFamily = "Vazirmatn",
                 FontSize = 14,
-                TextColor = StoreSidebarHelper.MutedInk,
+                TextColor = StoreSidebarHelper.SecondaryText,
                 VerticalOptions = LayoutOptions.Center
             });
             ReturnedItems.Add(placeholderRow);
@@ -154,7 +154,7 @@ public sealed partial class ReturnsPage : ContentPage
                 Text = line.DisplayLabel,
                 FontFamily = "Vazirmatn",
                 FontSize = 15,
-                TextColor = StoreSidebarHelper.Ink,
+                TextColor = StoreSidebarHelper.FieldText,
                 VerticalOptions = LayoutOptions.Center
             });
             _lineCheckboxes.Add((box, line));
@@ -271,7 +271,7 @@ public sealed partial class ReturnsPage : ContentPage
                 Text = $"فاکتور {rec.InvoiceNumber} · {productText} × {rec.QuantityDisplay} · بازپرداخت {rec.RefundDisplay} · دلیل: {rec.Reason}",
                 FontFamily = "Vazirmatn",
                 FontSize = 13.5,
-                TextColor = StoreSidebarHelper.Ink
+                TextColor = StoreSidebarHelper.FieldText
             });
         }
     }

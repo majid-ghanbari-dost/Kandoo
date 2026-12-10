@@ -223,7 +223,7 @@ public sealed partial class AccountingPage : ContentPage
         if (!HasValidSettings(_settings))
         {
             StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و توکن نشست لازم است.";
-            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             return;
         }
 
@@ -286,7 +286,7 @@ public sealed partial class AccountingPage : ContentPage
                 _topProducts = Array.Empty<TopSellingProductRow>();
             }
 
-            StatusLabel.TextColor = StoreSidebarHelper.Green;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StatusLabel.Text = "گزارش حسابداری مدیریتی از رویدادهای قطعی سرویس کندو بارگذاری شد.";
             RenderData();
         }
@@ -294,7 +294,7 @@ public sealed partial class AccountingPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(AccountingPage), exception, _settings);
             var isOffline = exception is HttpRequestException or TaskCanceledException;
-            StatusLabel.TextColor = StoreSidebarHelper.Review;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
             // M-025 item 4: shared sentence only; no "سرویس کندو", no exception text, no port number.
             // The detail stays in _lastError, behind "کپی گزارش خطا".
             StatusLabel.Text = isOffline
@@ -411,11 +411,11 @@ public sealed partial class AccountingPage : ContentPage
                 Padding = new Thickness(16, 12),
                 ColumnSpacing = 8
             };
-            grid.Add(new Label { Text = row.SequenceNumber.ToString(), FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 0, 0);
-            grid.Add(new Label { Text = dateDisplay, FontFamily = "Vazirmatn", FontSize = 13.5, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 1, 0);
-            grid.Add(new Label { Text = row.Account, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 2, 0);
-            grid.Add(new Label { Text = row.DebitDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 3, 0);
-            grid.Add(new Label { Text = row.CreditDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 4, 0);
+            grid.Add(new Label { Text = row.SequenceNumber.ToString(), FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.FieldText, VerticalOptions = LayoutOptions.Center }, 0, 0);
+            grid.Add(new Label { Text = dateDisplay, FontFamily = "Vazirmatn", FontSize = 13.5, TextColor = StoreSidebarHelper.SecondaryText, VerticalOptions = LayoutOptions.Center }, 1, 0);
+            grid.Add(new Label { Text = row.Account, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.FieldText, VerticalOptions = LayoutOptions.Center }, 2, 0);
+            grid.Add(new Label { Text = row.DebitDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.FieldText, VerticalOptions = LayoutOptions.Center }, 3, 0);
+            grid.Add(new Label { Text = row.CreditDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.FieldText, VerticalOptions = LayoutOptions.Center }, 4, 0);
 
             var badge = new Border
             {
@@ -487,8 +487,8 @@ public sealed partial class AccountingPage : ContentPage
                 },
                 Padding = new Thickness(16, 12)
             };
-            row.Add(new Label { Text = name, FontFamily = "Vazirmatn", FontSize = 15, TextColor = StoreSidebarHelper.Ink }, 0, 0);
-            row.Add(new Label { Text = amount, FontFamily = "Vazirmatn-Bold", FontSize = 15, TextColor = StoreSidebarHelper.Ink }, 1, 0);
+            row.Add(new Label { Text = name, FontFamily = "Vazirmatn", FontSize = 15, TextColor = StoreSidebarHelper.FieldText }, 0, 0);
+            row.Add(new Label { Text = amount, FontFamily = "Vazirmatn-Bold", FontSize = 15, TextColor = StoreSidebarHelper.FieldText }, 1, 0);
             SrMethodsRowsStack.Add(row);
         }
 
@@ -513,9 +513,9 @@ public sealed partial class AccountingPage : ContentPage
                 },
                 Padding = new Thickness(16, 12)
             };
-            prodRow.Add(new Label { Text = item.ProductName, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink }, 0, 0);
-            prodRow.Add(new Label { Text = item.QuantityDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.Ink }, 1, 0);
-            prodRow.Add(new Label { Text = item.AmountDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Green }, 2, 0);
+            prodRow.Add(new Label { Text = item.ProductName, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.FieldText }, 0, 0);
+            prodRow.Add(new Label { Text = item.QuantityDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.FieldText }, 1, 0);
+            prodRow.Add(new Label { Text = item.AmountDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.StatusGreen }, 2, 0);
             SrTopProductsRowsStack.Add(prodRow);
         }
     }
@@ -553,18 +553,18 @@ public sealed partial class AccountingPage : ContentPage
                 Padding = new Thickness(16, 12),
                 ColumnSpacing = 8
             };
-            grid.Add(new Label { Text = cust.Name, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink, VerticalOptions = LayoutOptions.Center }, 0, 0);
-            grid.Add(new Label { Text = cust.Phone, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 1, 0);
-            grid.Add(new Label { Text = cust.OutstandingDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Review, VerticalOptions = LayoutOptions.Center }, 2, 0);
-            grid.Add(new Label { Text = cust.OldestUnpaidDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.MutedInk, VerticalOptions = LayoutOptions.Center }, 3, 0);
+            grid.Add(new Label { Text = cust.Name, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.FieldText, VerticalOptions = LayoutOptions.Center }, 0, 0);
+            grid.Add(new Label { Text = cust.Phone, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.SecondaryText, VerticalOptions = LayoutOptions.Center }, 1, 0);
+            grid.Add(new Label { Text = cust.OutstandingDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.StatusReview, VerticalOptions = LayoutOptions.Center }, 2, 0);
+            grid.Add(new Label { Text = cust.OldestUnpaidDisplay, FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.SecondaryText, VerticalOptions = LayoutOptions.Center }, 3, 0);
 
             var settleBtn = new Button
             {
                 Text = "ثبت پرداخت",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
-                BackgroundColor = StoreSidebarHelper.Wax,
-                TextColor = StoreSidebarHelper.Ink,
+                BackgroundColor = StoreSidebarHelper.WaxSurface,
+                TextColor = StoreSidebarHelper.FieldText,
                 CornerRadius = 16,
                 MinimumHeightRequest = 36,
                 Padding = new Thickness(12, 4)
@@ -604,9 +604,9 @@ public sealed partial class AccountingPage : ContentPage
                 },
                 Padding = new Thickness(16, 12)
             };
-            row.Add(new Label { Text = group.GroupName, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Ink }, 0, 0);
-            row.Add(new Label { Text = FormattableString.Invariant($"{group.ProductCount:N0}"), FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.Ink }, 1, 0);
-            row.Add(new Label { Text = group.ValueDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.Green }, 2, 0);
+            row.Add(new Label { Text = group.GroupName, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.FieldText }, 0, 0);
+            row.Add(new Label { Text = FormattableString.Invariant($"{group.ProductCount:N0}"), FontFamily = "Vazirmatn", FontSize = 14, TextColor = StoreSidebarHelper.FieldText }, 1, 0);
+            row.Add(new Label { Text = group.ValueDisplay, FontFamily = "Vazirmatn-Bold", FontSize = 14, TextColor = StoreSidebarHelper.StatusGreen }, 2, 0);
             InvGroupRowsStack.Add(row);
         }
     }
@@ -616,7 +616,7 @@ public sealed partial class AccountingPage : ContentPage
         Text = message,
         FontFamily = "Vazirmatn",
         FontSize = 14,
-        TextColor = StoreSidebarHelper.MutedInk,
+        TextColor = StoreSidebarHelper.SecondaryText,
         Padding = new Thickness(16, 18),
         HorizontalTextAlignment = TextAlignment.Center
     };

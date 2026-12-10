@@ -273,7 +273,7 @@ public partial class ProductsPage : ContentPage
                 : "—",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = RowInk,
+            TextColor = StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -287,7 +287,7 @@ public partial class ProductsPage : ContentPage
             Text = row.Name,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = RowInk
+            TextColor = StoreSidebarHelper.FieldText
         });
         var subtitle = row.FormatVariantSubtitle(_groupNamesById);
         if (!string.IsNullOrWhiteSpace(subtitle))
@@ -297,7 +297,7 @@ public partial class ProductsPage : ContentPage
                 Text = subtitle,
                 FontFamily = "Vazirmatn",
                 FontSize = 12,
-                TextColor = RowMuted
+                TextColor = StoreSidebarHelper.SecondaryText
             });
         }
 
@@ -308,7 +308,7 @@ public partial class ProductsPage : ContentPage
             Text = string.IsNullOrWhiteSpace(row.Barcode) ? "—" : row.Barcode!,
             FontFamily = "Vazirmatn",
             FontSize = 14,
-            TextColor = string.IsNullOrWhiteSpace(row.Barcode) ? RowMuted : RowInk,
+            TextColor = string.IsNullOrWhiteSpace(row.Barcode) ? StoreSidebarHelper.SecondaryText : StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 2, 0);
 
@@ -317,7 +317,7 @@ public partial class ProductsPage : ContentPage
             Text = row.TablePriceDisplay,
             FontFamily = row.IsIncompletePrice ? "Vazirmatn" : "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = row.IsIncompletePrice ? RowMuted : RowGreen,
+            TextColor = row.IsIncompletePrice ? StoreSidebarHelper.SecondaryText : RowGreen,
             VerticalOptions = LayoutOptions.Center
         }, 3, 0);
 
@@ -326,7 +326,7 @@ public partial class ProductsPage : ContentPage
             Text = row.StockDisplay,
             FontFamily = "Vazirmatn",
             FontSize = 15,
-            TextColor = RowInk,
+            TextColor = StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 4, 0);
 
@@ -353,8 +353,8 @@ public partial class ProductsPage : ContentPage
             Text = "ویرایش",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
-            BackgroundColor = StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.Ink,
+            BackgroundColor = StoreSidebarHelper.WaxSurface,
+            TextColor = StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),
@@ -373,7 +373,7 @@ public partial class ProductsPage : ContentPage
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
             BackgroundColor = StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.Review,
+            TextColor = StoreSidebarHelper.StatusReview,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),
@@ -468,7 +468,7 @@ public partial class ProductsPage : ContentPage
             Text = isSubgroup ? "زیرگروه" : "گروه",
             FontFamily = "Vazirmatn",
             FontSize = 12.5,
-            TextColor = RowMuted,
+            TextColor = StoreSidebarHelper.SecondaryText,
             VerticalOptions = LayoutOptions.Center
         }, 0, 0);
 
@@ -482,7 +482,7 @@ public partial class ProductsPage : ContentPage
             Text = isSubgroup ? $"   {group.LeafName}" : group.LeafName,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = RowInk
+            TextColor = StoreSidebarHelper.FieldText
         });
         if (!isSubgroup && subgroups.Count > 0)
         {
@@ -491,7 +491,7 @@ public partial class ProductsPage : ContentPage
                 Text = FormattableString.Invariant($"{subgroups.Count} زیرگروه"),
                 FontFamily = "Vazirmatn",
                 FontSize = 12,
-                TextColor = RowMuted
+                TextColor = StoreSidebarHelper.SecondaryText
             });
         }
 
@@ -504,7 +504,7 @@ public partial class ProductsPage : ContentPage
             Text = FormattableString.Invariant($"{productCount} کالا"),
             FontFamily = "Vazirmatn",
             FontSize = 14,
-            TextColor = RowMuted,
+            TextColor = StoreSidebarHelper.SecondaryText,
             VerticalOptions = LayoutOptions.Center
         }, 2, 0);
 
@@ -533,7 +533,7 @@ public partial class ProductsPage : ContentPage
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
             BackgroundColor = StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),
@@ -800,14 +800,9 @@ public partial class ProductsPage : ContentPage
         EmptyStateErrorLabel.IsVisible = false;
     }
 
-    // M-026 §2 precedent: rows built at runtime must follow the theme. Measured: light
-    // Ink #2B1D0E on White = 16.34:1 and MutedInk #5A4630 on White = 8.92:1; dark
-    // DarkText #F4EBDD on DarkCard #2A221C = 13.22:1 and DarkMuted #B9AC93 on DarkCard = 6.98:1.
-    private static Color RowInk =>
-        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#F4EBDD") : StoreSidebarHelper.Ink;
-
-    private static Color RowMuted =>
-        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#B9AC93") : StoreSidebarHelper.MutedInk;
+    // M-026 §2 precedent: rows built at runtime must follow the theme. Main's #128 delivered the
+    // shared accessors (StoreSidebarHelper.FieldText / SecondaryText), so this lane's local
+    // RowInk/RowMuted pair is gone — one token source per surface.
 
     // Green #256B43 on White = 6.44:1; DarkGreen #6FD096 on DarkCard #2A221C is the token pair the
     // design system already measured (>= 6.6:1) for body green text.

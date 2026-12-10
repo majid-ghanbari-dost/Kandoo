@@ -11,14 +11,21 @@
     <ContentPage.Resources>
         <!-- WhiteCardStyle comes from the shared DesignTokens ladder (never re-declared
              locally); the board's per-card corner radii are set per instance. -->
+        <!-- Board .k rows inherit the 16px body scale (fidelity pass): summary labels are
+             muted (the board's muted brown), item names ink, values bold ink. -->
         <Style x:Key="RowLabelStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Muted}" />
+        </Style>
+        <Style x:Key="ItemTextStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <Style x:Key="RowValueStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
         </Style>
         <!-- Section titles use the shared SectionTitleStyle; the customer board draws card
@@ -27,20 +34,21 @@
         <Style x:Key="BoardButtonCreamStyle" TargetType="Button">
             <!-- Board «cream» button: wax fill + ink text in BOTH themes (main's shared
                  tokens — the board draws it cream; one ladder, no dark inversion). -->
+            <!-- Board .b button: radius 8px, min-height 48 (fidelity pass). -->
             <Setter Property="BackgroundColor" Value="{StaticResource Wax}" />
             <Setter Property="TextColor" Value="{StaticResource Ink}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="MinimumHeightRequest" Value="50" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
         </Style>
         <Style x:Key="BoardButtonHoneyStyle" TargetType="Button">
             <Setter Property="BackgroundColor" Value="{DynamicResource CS.Honey}" />
             <Setter Property="TextColor" Value="{DynamicResource CS.OnHoney}" />
             <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="MinimumHeightRequest" Value="50" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
         </Style>
     </ContentPage.Resources>
 
@@ -50,33 +58,46 @@
             <Button Grid.Column="0"
                     x:Name="BackButton"
                     Text="‹"
-                    FontSize="26"
+                    FontSize="22"
                     Padding="4,0"
                     Margin="0,0,8,0"
                     BackgroundColor="Transparent"
                     TextColor="{DynamicResource CS.Text}"
                     Clicked="OnBackClicked"
                     SemanticProperties.Description="بازگشت" />
-            <VerticalStackLayout Grid.Column="1" Spacing="2">
-                <Label x:Name="HeaderTitle"
-                       Text="فاکتور"
-                       FontFamily="{StaticResource FontFamilyBold}"
-                       FontSize="22"
-                       TextColor="{DynamicResource CS.Text}" />
-                <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
-                       FontFamily="{StaticResource FontFamilyRegular}"
-                       FontSize="13"
-                       TextColor="{DynamicResource CS.Muted}">
-                    <!-- Interim identity-chip actions (Q-C97-02): tap = switch account,
-                         double-tap = demo LAN URL setting. Same as the invoices page. -->
-                    <Label.GestureRecognizers>
-                        <TapGestureRecognizer NumberOfTapsRequired="1" Tapped="OnRoleChipTapped" />
-                        <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnRoleChipDoubleTapped" />
-                    </Label.GestureRecognizers>
-                </Label>
-            </VerticalStackLayout>
-            <!-- M-015 §3: the old hex placeholder is REMOVED here — Customer-Invoice-Detail's
-                 board header shows no mark (title + role chip only), so nothing replaces it. -->
+            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                    <Label x:Name="HeaderTitle"
+                           Text="فاکتور"
+                           FontFamily="{StaticResource FontFamilyBold}"
+                           FontSize="20"
+                           TextColor="{DynamicResource CS.Text}" />
+                    <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
+                           FontFamily="{StaticResource FontFamilyRegular}"
+                           FontSize="13"
+                           TextColor="{DynamicResource CS.Muted}">
+                        <!-- Interim identity-chip actions (Q-C97-02): tap = switch account,
+                             double-tap = demo LAN URL setting. Same as the invoices page. -->
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer NumberOfTapsRequired="1" Tapped="OnRoleChipTapped" />
+                            <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnRoleChipDoubleTapped" />
+                        </Label.GestureRecognizers>
+                    </Label>
+                </VerticalStackLayout>
+                <!-- M-028 §1 / M-032 §2 parity (2026-12-07 PO ruling): the header mark is on
+                     EVERY customer screen. This header carried no mark while Customer-Invoice-
+                     Detail's board header drew none (M-016 fidelity call); the later order wins
+                     (M-032 §3) and the mark returns at 34 x 34 next to the title (phone chrome).
+                     Pixel evidence: customer-screens-<theme>-manifest.json `logo_mark` fields. -->
+                <Image Grid.Column="1"
+                       x:Name="HeaderBrandMark"
+                       Source="kandoo_logo.png"
+                       HeightRequest="34"
+                       WidthRequest="34"
+                       Aspect="AspectFit"
+                       VerticalOptions="Center"
+                       SemanticProperties.Description="لوگوی کندو" />
+            </Grid>
         </Grid>
 
         <ScrollView Grid.Row="1">
@@ -85,6 +106,33 @@
                        FontFamily="{StaticResource FontFamilyRegular}"
                        FontSize="13"
                        TextColor="{DynamicResource CS.Muted}" />
+
+                <!-- M-025 §4 parity: on connection failure the screen shows only the ruled
+                     sentence plus retry; the technical detail lives behind copy-error-report. -->
+                <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                    <Button x:Name="RetryButton"
+                            Clicked="OnRetryConnectionClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Text}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyBold}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="تلاش دوباره برای ارتباط با سرور" />
+                    <Button x:Name="CopyReportButton"
+                            Clicked="OnCopyErrorReportClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Muted}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+                </HorizontalStackLayout>
 
                 <!-- Store identity -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -112,7 +160,8 @@
                 <!-- Facts card: تاریخ / خریدار -->
                 <Border x:Name="FactsCard" Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -129,7 +178,8 @@
                 <!-- Items + payable + payments + balance -->
                 <Border Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10">
                         <Label Text="اقلام" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
@@ -150,7 +200,8 @@
                 <!-- Data-gap section (recorded values only — never invented) -->
                 <Border x:Name="GapsCard" IsVisible="False" Style="{StaticResource WhiteCardStyle}">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="8">
                         <Label x:Name="GapsTitle" Text="" Style="{StaticResource SectionTitleStyle}" FontSize="16" TextColor="{DynamicResource CS.Review}" />
@@ -192,8 +243,11 @@
                 <Label Text="فاکتورها" Style="{StaticResource NavLabelActiveStyle}" />
             </VerticalStackLayout>
 
-            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
+            <!-- M-030 §2: the tab LABEL renders at the secondary colour at full opacity
+                 (≥ 4.5:1 both themes); only the icon carries the disabled dim. -->
+            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
+                      Opacity="0.6"
                       Stroke="{DynamicResource CS.NavIcon}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"

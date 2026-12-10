@@ -165,6 +165,37 @@ public sealed class KandooThemeIconMissionTests
         Assert.Contains("HeightRequest = 22", topBar, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void BackTab_M031_IsThemedTabAtLeftCornerOfTitleRow()
+    {
+        var topBar = File.ReadAllText(
+            Path.Combine(RepoRoot(), "src", "Kandoo.App", "KandooTopBar.cs"), Encoding.UTF8);
+
+        // M-031 §1 label + D-4 (PM ruling 2026-12-08, Q-M031-BACK-TAB-DARK-FILL): the tab-shaped
+        // back control stays in the page frame at 40 px, but its fill follows the theme —
+        // Wax #F5E9C8 in light, #3A3027 in dark — instead of #128's fixed cream.
+        Assert.Contains("Text = \"← بازگشت\"", topBar, StringComparison.Ordinal);
+        Assert.Contains("FlowDirection = FlowDirection.LeftToRight", topBar, StringComparison.Ordinal);
+        Assert.Contains("Color accent = dark ? DarkText : Ink;", topBar, StringComparison.Ordinal);
+        Assert.Contains("parts.BackButton.BackgroundColor = dark ? BackTabDarkFill : BackTabLightFill;", topBar, StringComparison.Ordinal);
+        Assert.Contains("HeightRequest = 40", topBar, StringComparison.Ordinal);
+        Assert.Contains("CornerRadius = 10", topBar, StringComparison.Ordinal);
+        Assert.Contains("بازگشت به صفحهٔ قبلی", topBar, StringComparison.Ordinal);
+        Assert.DoesNotContain("Text = \"بازگشت ←\"", topBar, StringComparison.Ordinal);
+
+        // Left corner of the container on the title row: the RTL grid's last column; the theme
+        // toggle pair shares the column one step inside it, and store pages are reached through
+        // their ScrollView.
+        Assert.Contains("Grid.SetColumn(moon, 1);", topBar, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(sun, 1);", topBar, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(back, 2);", topBar, StringComparison.Ordinal);
+        Assert.Contains("scrollView.Content is View scrolled", topBar, StringComparison.Ordinal);
+
+        // M-031 §2 (this PR) replaces #128's "pushed && !isSectionPage" rule: back exists exactly
+        // when the page has a parent — never on Home.
+        Assert.Contains("BackButton.IsVisible = !parts.IsHomePage && (pushed || stackCount > 1);", topBar, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// Minimal pure-BCL PNG decoder for the two 8-bit RGBA assets: inflate the IDAT stream and
     /// undo the per-scanline filters. Only what the contract pins need — no image dependency.

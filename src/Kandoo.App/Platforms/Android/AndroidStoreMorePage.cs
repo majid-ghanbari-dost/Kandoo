@@ -56,20 +56,20 @@ internal sealed class AndroidStoreMorePage : ContentPage
                     Text = title,
                     FontFamily = "Vazirmatn-Bold",
                     FontSize = 16,
-                    TextColor = StoreSidebarHelper.Ink
+                    TextColor = StoreSidebarHelper.FieldText
                 },
                 new Label
                 {
                     Text = subtitle,
                     FontFamily = "Vazirmatn",
                     FontSize = 12,
-                    TextColor = StoreSidebarHelper.MutedInk
+                    TextColor = StoreSidebarHelper.SecondaryText
                 }
             }
         };
         var card = new Border
         {
-            BackgroundColor = Colors.White,
+            BackgroundColor = StoreSidebarHelper.CardSurface,
             Stroke = StoreSidebarHelper.DividerCream,
             StrokeThickness = 1,
             Padding = new Thickness(16, 12),

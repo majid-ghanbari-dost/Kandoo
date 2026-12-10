@@ -55,8 +55,10 @@
                     </Label.GestureRecognizers>
                 </Label>
             </VerticalStackLayout>
-            <!-- Brand logo (M-015 §3/§4), board measures the mark at 34 x 34. -->
+            <!-- Brand logo (M-015 §3/§4), board measures the mark at 34 x 34.
+                 M-028 §1 / M-032 §2 parity: named so the pixel-evidence contract can pin it. -->
             <Image Grid.Column="1"
+                   x:Name="HeaderBrandMark"
                    Source="kandoo_logo.png"
                    HeightRequest="34"
                    WidthRequest="34"
@@ -108,6 +110,33 @@
                        FontSize="13"
                        TextColor="{DynamicResource CS.Muted}" />
 
+                <!-- M-025 §4 parity: on connection failure the screen shows only the ruled
+                     sentence plus retry; the technical detail lives behind copy-error-report. -->
+                <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                    <Button x:Name="RetryButton"
+                            Clicked="OnRetryConnectionClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Text}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyBold}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="تلاش دوباره برای ارتباط با سرور" />
+                    <Button x:Name="CopyReportButton"
+                            Clicked="OnCopyErrorReportClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Muted}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+                </HorizontalStackLayout>
+
                 <!-- Store-grouped invoice cards -->
                 <VerticalStackLayout x:Name="InvoicesList" Spacing="12" />
 
@@ -117,7 +146,8 @@
                         Style="{StaticResource WhiteCardStyle}"
                         Padding="16,32">
                     <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
+                        <!-- Customer-Empty board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
                     </Border.StrokeShape>
                     <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
                         <!-- Customer-Empty board: brand mark at 36 x 36. -->
@@ -159,9 +189,12 @@
                 <Label Text="فاکتورها" Style="{StaticResource NavLabelActiveStyle}" />
             </VerticalStackLayout>
 
-            <!-- Disabled until after MVP («به‌زودی») -->
-            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0" Opacity="0.6">
+            <!-- Disabled until after MVP («به‌زودی»). M-030 §2: the tab LABEL renders at the
+                 secondary colour at full opacity (≥ 4.5:1 both themes); only the icon carries
+                 the disabled dim (icon rule 3:1 — rendered ≈3.1:1 at 0.6). -->
+            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0">
                 <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
+                      Opacity="0.6"
                       Stroke="{DynamicResource CS.NavIcon}"
                       StrokeThickness="1.9"
                       StrokeLineCap="Round"

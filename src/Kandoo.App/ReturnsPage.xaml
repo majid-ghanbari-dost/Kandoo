@@ -11,8 +11,8 @@
         <ScrollView Grid.Column="1">
             <VerticalStackLayout Padding="40,28"
                                  Spacing="16"
-                                 MaximumWidthRequest="1180"
-                                 HorizontalOptions="Center">
+                                 MaximumWidthRequest="980"
+                                 HorizontalOptions="Fill">
                 <!-- Header matching Return.dc.html -->
                 <Label Style="{StaticResource TitleStyle}"
                        Text="برگشت یا لغو فاکتور" />
@@ -27,7 +27,7 @@
                             IsVisible="False"
                             Style="{StaticResource SecondaryButtonStyle}"
                             BackgroundColor="{StaticResource Honey}"
-                            TextColor="{StaticResource Ink}"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                             CornerRadius="8"
                             MinimumHeightRequest="38"
                             Padding="12,4"
@@ -36,8 +36,8 @@
                     <Button x:Name="CopyErrorButton"
                             IsVisible="False"
                             Style="{StaticResource SecondaryButtonStyle}"
-                            BackgroundColor="{StaticResource Wax}"
-                            TextColor="{StaticResource Ink}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                             CornerRadius="8"
                             MinimumHeightRequest="38"
                             Padding="12,4"
@@ -79,8 +79,8 @@
                                 <Button Grid.Column="1"
                                         x:Name="LookupInvoiceButton"
                                         Style="{StaticResource SecondaryButtonStyle}"
-                                        BackgroundColor="{StaticResource Wax}"
-                                        TextColor="{StaticResource Ink}"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
                                         CornerRadius="8"
                                         Text="بررسی فاکتور"
                                         Clicked="OnLookupInvoiceClicked" />

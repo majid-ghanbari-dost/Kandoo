@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using Kandoo.Core;
 
@@ -380,7 +382,18 @@ public sealed class HubOperationService
 
     private string CreateDraft(OperationRequest request, IHubTransaction transaction)
     {
-        var phone = PhoneNormalizer.Normalize(RequiredString(request.Payload, "customer_phone"));
+        // M-021 §2.1: an explicit customer_phone_declined=true flag creates the draft with NO
+        // customer number. A missing number WITHOUT the flag stays a validation error.
+        var declined = request.Payload.TryGetProperty("customer_phone_declined", out var declinedElement) &&
+            declinedElement.ValueKind == JsonValueKind.True;
+        if (declined &&
+            request.Payload.TryGetProperty("customer_phone", out var conflicting) &&
+            conflicting.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(conflicting.GetString()))
+        {
+            return Rejected("VALIDATION_ERROR");
+        }
+
         string? externalInvoiceNumber = null;
         if (request.Payload.TryGetProperty("external_invoice_number", out _))
         {
@@ -388,18 +401,39 @@ public sealed class HubOperationService
         }
 
         var invoiceId = Guid.NewGuid();
-        var invoice = new Invoice(invoiceId, request.StoreId, request.OperationId, request.DeviceId, _clock.UtcNow, externalInvoiceNumber);
+        var lockId = Guid.NewGuid();
         // Acquire before any write: a conflict must not leave a second draft in the rejected transaction.
+        // A declined draft locks per DRAFT (its synthetic key is unique per lock), never per customer number.
         var draftLock = _locks.Acquire(
-            request.StoreId, phone, invoiceId, request.DeviceId, Guid.NewGuid(), 300);
+            request.StoreId,
+            declined
+                ? SyntheticDraftPhone(lockId)
+                : PhoneNormalizer.Normalize(RequiredString(request.Payload, "customer_phone")),
+            invoiceId, request.DeviceId, lockId, 300);
+        var invoice = new Invoice(invoiceId, request.StoreId, request.OperationId, request.DeviceId, _clock.UtcNow,
+            externalInvoiceNumber, customerPhoneDeclined: declined);
         transaction.SaveInvoice(invoice);
         transaction.SaveDraftLock(draftLock);
         return Accepted(new
         {
             invoice = InvoiceProjection(invoice),
-            @lock = LockProjection(draftLock),
+            @lock = LockProjection(draftLock, declined),
             next_display_number = checked(transaction.GetDisplayNumberHighWatermark(request.StoreId) + 1)
         });
+    }
+
+    /// <summary>
+    /// M-021 §2.1: the per-draft lock key for a phone-declined draft. The key is
+    /// '+' plus decimal digits only, so every DraftLockManager path that re-normalizes
+    /// it (accept-change, release, persistence restore) keeps it byte-identical, and
+    /// it is unique per lock ID, so the per-store active-lock unique index is never
+    /// contended by two phone-declined drafts.
+    /// </summary>
+    private static string SyntheticDraftPhone(Guid lockId)
+    {
+        var digits = new BigInteger(lockId.ToByteArray().Concat(new byte[] { 0 }).ToArray())
+            .ToString(CultureInfo.InvariantCulture);
+        return "+" + digits.PadLeft(3, '0');
     }
 
     private string AddItem(OperationRequest request, IHubTransaction transaction)
@@ -424,6 +458,7 @@ public sealed class HubOperationService
         }
 
         string? productId = null;
+        Product? pricedProduct = null;
         if (request.Payload.TryGetProperty("product_id", out _))
         {
             productId = RequiredString(request.Payload, "product_id");
@@ -432,6 +467,16 @@ public sealed class HubOperationService
             {
                 throw new DomainException("PRODUCT_NOT_FOUND");
             }
+
+            pricedProduct = product;
+        }
+
+        // M-020 item 2: a line that names a product may deviate from the product price
+        // only at OPERATOR level or above; a SELLER's deviating line is rejected 403.
+        if (pricedProduct is not null && unitPrice != pricedProduct.UnitPriceRials &&
+            !HubLevelGuard.AtLeast(DeviceLevel(request.StoreId, request.DeviceId), HubOperatorLevel.Operator))
+        {
+            throw new DomainException("INSUFFICIENT_LEVEL");
         }
 
         invoice.AddItem(new InvoiceItem(
@@ -444,7 +489,7 @@ public sealed class HubOperationService
 
         transaction.SaveInvoice(invoice);
         transaction.SaveDraftLock(draftLock);
-        return Accepted(new { invoice = InvoiceProjection(invoice), @lock = LockProjection(draftLock) });
+        return Accepted(new { invoice = InvoiceProjection(invoice), @lock = LockProjection(draftLock, invoice.CustomerPhoneDeclined) });
     }
 
     private string Issue(OperationRequest request, IHubTransaction transaction)
@@ -482,19 +527,24 @@ public sealed class HubOperationService
             throw new DomainException("LOCK_NOT_OWNED");
         }
 
+        // C-98 / DoD-A point 3: the demo SMS line. It runs inside the same domain callback
+        // (so it can never observe a committed invoice that later rolls back) and it is
+        // wrapped because a demo-only side effect must never fail a real sale: the shop
+        // owner keeps a valid invoice even if the outbox file cannot be written.
+        // M-021 §2.1: a phone-declined invoice always reports NO_CUSTOMER_PHONE — the
+        // existing branch is now reachable because the draft really has no number.
+        var smsStatus = SendDemoSmsLine(
+            request.StoreId, invoice.CustomerPhoneDeclined ? null : draftLock.CustomerPhone, next);
+        invoice.SetSmsStatus(smsStatus);
+
         transaction.SaveInvoice(invoice);
         transaction.SaveDraftLock(draftLock);
         transaction.SetDisplayNumberHighWatermark(request.StoreId, next);
 
-        // C-98 / DoD-A point 3: the demo SMS line. Called only after the invoice is durably
-        // issued, and wrapped because a demo-only side effect must never fail a real sale:
-        // the shop owner keeps a valid invoice even if the outbox file cannot be written.
-        var smsStatus = SendDemoSmsLine(request.StoreId, draftLock.CustomerPhone, next);
-
         return Accepted(new
         {
             invoice = v11 is not null ? (object)InvoiceProjectionV11(invoice, v11) : InvoiceProjection(invoice),
-            @lock = LockProjection(draftLock),
+            @lock = LockProjection(draftLock, invoice.CustomerPhoneDeclined),
             next_display_number = checked(next + 1),
             demo_sms = smsStatus
         });
@@ -538,7 +588,7 @@ public sealed class HubOperationService
 
         transaction.SaveInvoice(invoice);
         transaction.SaveDraftLock(draftLock);
-        return Accepted(new { invoice = InvoiceProjection(invoice), @lock = LockProjection(draftLock) });
+        return Accepted(new { invoice = InvoiceProjection(invoice), @lock = LockProjection(draftLock, invoice.CustomerPhoneDeclined) });
     }
 
     private DraftLock RequireOwnedLock(OperationRequest request, Guid invoiceId)
@@ -627,8 +677,14 @@ public sealed class HubOperationService
         "PRODUCT_NOT_FOUND" or "INVOICE_NOT_FOUND" => 404,
         "VERSION_CONFLICT" or "PRODUCT_NAME_CONFLICT" or "DRAFT_LOCK_CONFLICT" or "DRAFT_ALREADY_ACTIVE" or
             "LOCK_NOT_OWNED" or "INVOICE_NOT_ISSUABLE" or "UNKNOWN_GROUP" or "DUPLICATE_BARCODE" => 409,
+        "INSUFFICIENT_LEVEL" => 403,
         _ => 400
     };
+
+    /// <summary>M-020 item 1: the effective level of the device that submitted the operation.</summary>
+    private string DeviceLevel(Guid storeId, Guid deviceId) =>
+        HubLevelGuard.EffectiveLevel(_access.GetDevices(storeId)
+            .FirstOrDefault(device => device.DeviceId == deviceId));
 
     private static object ProductProjection(Product product) => new
     {
@@ -665,6 +721,8 @@ public sealed class HubOperationService
         issued_at = invoice.IssuedAt,
         issued_payload = IssuedPayloadProjection(invoice),
         issued_content_sha256 = invoice.IssuedContentSha256,
+        customer_phone_declined = invoice.CustomerPhoneDeclined,
+        sms_status = invoice.SmsStatus,
         items = invoice.Items.Select(item => new
         {
             invoice_item_id = item.InvoiceItemId,
@@ -860,11 +918,14 @@ public sealed class HubOperationService
         return new HubReplicationPaymentV11(type.GetString()!, value);
     }
 
-    private static object LockProjection(DraftLock draftLock) => new
+    private static object LockProjection(DraftLock draftLock, bool customerPhoneDeclined) => new
     {
         lock_id = draftLock.LockId,
         store_id = draftLock.StoreId,
-        customer_phone = draftLock.CustomerPhone,
+        // M-021 §2.1: a declined draft carries no customer number; its internal per-draft
+        // lock key is never exposed as a phone.
+        customer_phone = customerPhoneDeclined ? null : draftLock.CustomerPhone,
+        customer_phone_declined = customerPhoneDeclined,
         invoice_id = draftLock.InvoiceId,
         device_id = draftLock.DeviceId,
         acquired_at = draftLock.AcquiredAt,

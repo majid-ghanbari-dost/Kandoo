@@ -140,6 +140,33 @@ public sealed class ShellTitleAndEmptyStateThemeTests
         Assert.DoesNotContain("EmptySubtitleLabel.TextColor =", codeBehind, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ContentContainer_M030_CentredMaxWidthsAndMargins()
+    {
+        // M-030 §4 (PO ruling): content sits in a CENTRED container — 960 px forms/home, 1180 px
+        // lists/tables — at least 40 px clear of the sidebar and the window edge, shrinking in
+        // narrow windows. Applied centrally by the rail helper.
+        var helper = Read("StoreSidebarHelper.cs");
+        Assert.Contains("FormContentMaxWidth = 960", helper, StringComparison.Ordinal);
+        Assert.Contains("ListContentMaxWidth = 1180", helper, StringComparison.Ordinal);
+        Assert.Contains("MaximumWidthRequest = maxContentWidth", helper, StringComparison.Ordinal);
+        Assert.Contains("HorizontalOptions = LayoutOptions.Center", helper, StringComparison.Ordinal);
+        Assert.Contains("pad.Padding.Left < 40 || pad.Padding.Right < 40", helper, StringComparison.Ordinal);
+        Assert.Contains("StoreSidebarSection.Home || formLayout ? FormContentMaxWidth : ListContentMaxWidth", helper, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HomePage_M030_PendingQueueAndQuickActionsAreCards_EmptyPendingIsLogoPlusOneLine()
+    {
+        // M-030 §4: Home = the «فاکتورهای منتظر تأیید» and «عملیات سریع» cards inside the
+        // container; the empty pending state is the logo with one short line.
+        var xaml = Read("MainPage.xaml");
+        var code = Read("MainPage.xaml.cs");
+        Assert.Contains("Style=\"{StaticResource BoardCardStyle}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Source=\"kandoo_logo.png\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("EmptySubtitleLabel.IsVisible = false;", code, StringComparison.Ordinal);
+    }
+
     [Theory]
     [MemberData(nameof(EmptyStateFiles))]
     public void EmptyState_NoErrorCardStrokeIsThemeAwareLikeTheUnifiedPattern(string xamlFile, string _)

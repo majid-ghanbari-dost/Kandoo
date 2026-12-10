@@ -158,6 +158,11 @@ public sealed class M026ProductGroupFlowTests
         // The runtime-built custom-field rows must not be a fixed white box any more.
         var codeBehind = EditorCodeBehind();
         Assert.DoesNotContain("BackgroundColor = Colors.White", codeBehind, StringComparison.Ordinal);
-        Assert.Contains("private static Color FieldSurface", codeBehind, StringComparison.Ordinal);
+
+        // Main's #128 delivered the shared token accessors; the page must use them instead of
+        // keeping a private FieldSurface/FieldText ladder (this lane dropped its copy on rebase).
+        Assert.Contains("StoreSidebarHelper.FieldBackground", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("StoreSidebarHelper.FieldBorder", codeBehind, StringComparison.Ordinal);
+        Assert.DoesNotContain("private static Color FieldSurface", codeBehind, StringComparison.Ordinal);
     }
 }
