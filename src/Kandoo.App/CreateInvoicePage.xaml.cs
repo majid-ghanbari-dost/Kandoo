@@ -7,7 +7,7 @@ namespace Kandoo.App;
 public partial class CreateInvoicePage : ContentPage
 {
     private readonly HttpClient _httpClient = new();
-    private readonly HubConnectionSettings? _settings;
+    private HubConnectionSettings? _settings;
     private readonly List<InvoiceItemRow> _items = new();
     private string? _lastError;
 
@@ -20,6 +20,15 @@ public partial class CreateInvoicePage : ContentPage
         StatusLabel.Text = _settings is null
             ? "تنظیمات هاب لازم است."
             : "آماده ساخت فاکتور.";
+    }
+
+    private void OnCustomerPhoneToggled(object? sender, ToggledEventArgs e)
+    {
+        // XAML initializes the switch before subsequent named elements exist.
+        if (CustomerPhoneEntry is null || NoDigitalInvoiceNotice is null) return;
+        CustomerPhoneEntry.IsEnabled = e.Value;
+        if (!e.Value) CustomerPhoneEntry.Text = string.Empty;
+        NoDigitalInvoiceNotice.IsVisible = !e.Value;
     }
 
     private async void OnAddItemClicked(object? sender, EventArgs e)
@@ -72,6 +81,7 @@ public partial class CreateInvoicePage : ContentPage
 
     private async void OnCreateClicked(object? sender, EventArgs e)
     {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (_settings is null)
         {
             StatusLabel.Text = "تنظیمات هاب لازم است.";
@@ -81,6 +91,13 @@ public partial class CreateInvoicePage : ContentPage
         if (_items.Count == 0)
         {
             StatusLabel.Text = "حداقل یک کالا به فاکتور اضافه کنید.";
+            return;
+        }
+
+        if (!InvoiceCustomerNumber.TryCreate(CustomerPhoneSwitch.IsToggled, CustomerPhoneEntry.Text,
+                out var phone, out var declined))
+        {
+            StatusLabel.Text = "شماره مشتری را وارد کنید یا گزینه ندادن شماره را انتخاب کنید.";
             return;
         }
 
@@ -96,7 +113,8 @@ public partial class CreateInvoicePage : ContentPage
             var invoiceId = await dataSource.CreateDraftAsync(
                 operationId,
                 "SALE",
-                string.IsNullOrWhiteSpace(CustomerPhoneEntry.Text) ? null : CustomerPhoneEntry.Text);
+                phone,
+                customerPhoneDeclined: declined);
 
             foreach (var item in _items)
             {
@@ -117,7 +135,7 @@ public partial class CreateInvoicePage : ContentPage
             }
             else
             {
-                StatusLabel.Text = "فاکتور دیجیتال ساخته و صادر شد.";
+                StatusLabel.Text = declined ? "فاکتور ساخته و صادر شد؛ فاکتور دیجیتال ارسال نمی‌شود." : "فاکتور دیجیتال ساخته و صادر شد.";
             }
 
             // Navigate back with result
