@@ -1,3 +1,4 @@
+using Kandoo.App.Logic;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace Kandoo.App;
@@ -31,6 +32,9 @@ public partial class CustomerInvoicesPage : ContentPage
         var gateTap = new TapGestureRecognizer();
         gateTap.Tapped += OnGateStatusTapped;
         StatusLabel.GestureRecognizers.Add(gateTap);
+        // M-025 §4 parity: the actions come from the shared error component verbatim.
+        RetryButton.Text = HubServiceMessages.RetryLabel;
+        CopyReportButton.Text = HubServiceMessages.CopyReportLabel;
     }
 
     protected override async void OnAppearing()
@@ -113,16 +117,55 @@ public partial class CustomerInvoicesPage : ContentPage
             if (!result.IsSuccess || result.Value is null)
             {
                 StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+                ShowConnectionActions(null, LoadAsync);
                 return;
             }
 
             _response = result.Value;
+            HideConnectionActions();
             StatusLabel.Text = string.Empty;
             Render();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             StatusLabel.Text = "در حال حاضر ارتباط با سرور ممکن نیست.";
+            ShowConnectionActions(ex, LoadAsync);
+        }
+    }
+
+    // M-025 §4 parity: connection failure shows only the ruled sentence plus retry; the
+    // technical detail (exception, endpoint) is captured here and surfaces only through the
+    // «کپی گزارش خطا» action — never on screen, no raw errors, ports, or tokens.
+    private Exception? _lastConnectionError;
+    private Func<Task>? _retryAction;
+
+    private void ShowConnectionActions(Exception? error, Func<Task> retry)
+    {
+        _lastConnectionError = error;
+        _retryAction = retry;
+        ConnectionActionsRow.IsVisible = true;
+    }
+
+    private void HideConnectionActions() => ConnectionActionsRow.IsVisible = false;
+
+    private async void OnRetryConnectionClicked(object? sender, EventArgs e)
+    {
+        HideConnectionActions();
+        if (_retryAction is { } retry)
+            await retry();
+    }
+
+    private async void OnCopyErrorReportClicked(object? sender, EventArgs e)
+    {
+        var report = CustomerErrorReport.Build("customer-invoices", _config.ApiBaseUrl, _lastConnectionError);
+        try
+        {
+            await Clipboard.Default.SetTextAsync(report);
+            StatusLabel.Text = HubServiceMessages.CopyReportSucceeded;
+        }
+        catch (Exception)
+        {
+            StatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
 

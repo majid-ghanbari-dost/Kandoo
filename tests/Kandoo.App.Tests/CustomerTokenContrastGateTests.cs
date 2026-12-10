@@ -46,7 +46,9 @@ public sealed class CustomerTokenContrastGateTests
 
         // Drift pins: the page's consumed values and the ladder keys behind them must still be
         // these exact strings (they are the pairs asserted below — no drift without re-review).
-        Assert.Equal(3, Count(xaml, "Light=#5A4630, Dark={StaticResource DarkMuted}"));
+        // Four sites share the secondary label pair (board labels, footer notes, and the
+        // copy-error-report action label).
+        Assert.Equal(4, Count(xaml, "Light=#5A4630, Dark={StaticResource DarkMuted}"));
         Assert.Equal(2, Count(xaml, "Light=#FFFFFF, Dark={StaticResource DarkCard}"));
         Assert.Contains("Light={StaticResource Wax}, Dark={StaticResource DarkWax}", xaml);
         Assert.Contains("Light={StaticResource Review}, Dark={StaticResource DarkReview}", xaml);

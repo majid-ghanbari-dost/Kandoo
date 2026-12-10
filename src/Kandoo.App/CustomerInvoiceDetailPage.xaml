@@ -107,6 +107,33 @@
                        FontSize="13"
                        TextColor="{DynamicResource CS.Muted}" />
 
+                <!-- M-025 §4 parity: on connection failure the screen shows only the ruled
+                     sentence plus retry; the technical detail lives behind copy-error-report. -->
+                <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                    <Button x:Name="RetryButton"
+                            Clicked="OnRetryConnectionClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Text}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyBold}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="تلاش دوباره برای ارتباط با سرور" />
+                    <Button x:Name="CopyReportButton"
+                            Clicked="OnCopyErrorReportClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Muted}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+                </HorizontalStackLayout>
+
                 <!-- Store identity -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                     <!-- Store identity block: the board's Kandoo mark at 36 x 36. -->
