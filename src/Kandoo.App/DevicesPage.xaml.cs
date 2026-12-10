@@ -1,0 +1,392 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+using Kandoo.App.Logic;
+
+namespace Kandoo.App;
+
+public sealed partial class DevicesPage : ContentPage
+{
+    private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
+    private HubConnectionSettings? _settings;
+    private IReadOnlyList<DeviceRow> _devices = Array.Empty<DeviceRow>();
+    private IssuedPairingGrant? _latestGrant;
+    private string? _lastError;
+
+    public DevicesPage(HubConnectionSettings? settings = null)
+    {
+        _settings = HubConnectionResolver.Resolve(settings) ?? settings;
+        InitializeComponent();
+        StoreSidebarHelper.AttachSidebar(
+            this,
+            SidebarHost,
+            StoreSidebarSection.Devices,
+            () => _settings);
+
+        StoreSidebarHelper.ApplyRoundedCorners(AddPhoneCard, 12);
+        StoreSidebarHelper.ApplyRoundedCorners(ConnectedDevicesCard, 12);
+        StoreSidebarHelper.ApplyRoundedCorners(EmptyState, 12);
+        StoreSidebarHelper.ApplyRoundedCorners(RolePickerBorder, 8);
+        StoreSidebarHelper.ApplyRoundedCorners(LanEndpointBorder, 8);
+        StoreSidebarHelper.ApplyRoundedCorners(PairingCodeBox, 8);
+
+        RolePicker.SelectedIndex = 0;
+        LanEndpointEntry.Text = HubDeviceAdministrationDataSource.SuggestCompanionHttpsEndpoint(_settings?.BaseUrl);
+
+        RenderDeviceRows();
+        StatusLabel.Text = HasValidSettings(_settings)
+            ? "آماده بارگذاری دستگاه‌های متصل."
+            : "تنظیمات نشست مالک هاب یافت نشد؛ ابتدا راه‌اندازی فروشگاه را انجام دهید.";
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (string.IsNullOrWhiteSpace(LanEndpointEntry.Text))
+        {
+            LanEndpointEntry.Text = HubDeviceAdministrationDataSource.SuggestCompanionHttpsEndpoint(_settings?.BaseUrl);
+        }
+
+        if (HasValidSettings(_settings))
+        {
+            await LoadDevicesFromHubAsync();
+        }
+    }
+
+    private async void OnRefreshDevicesClicked(object? sender, EventArgs e)
+    {
+        await LoadDevicesFromHubAsync();
+    }
+
+    private async Task LoadDevicesFromHubAsync()
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+            StatusLabel.Text = "نشست مالک هاب برای مدیریت دستگاه‌ها لازم است.";
+            UpdateEmptyState(isEmpty: true, errorMessage: "تنظیمات نشست مالک هاب یافت نشد.", isHubOffline: false);
+            return;
+        }
+
+        RefreshDevicesButton.IsEnabled = false;
+        _lastError = null;
+        try
+        {
+            var source = new HubDeviceAdministrationDataSource(_httpClient, _settings!);
+            _devices = await source.ListAsync();
+            RenderDeviceRows();
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            StatusLabel.Text = FormattableString.Invariant($"{_devices.Count} دستگاه از هاب دریافت شد.");
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
+            _devices = Array.Empty<DeviceRow>();
+            DeviceItems.Children.Clear();
+            var isOffline = exception is HttpRequestException or TaskCanceledException;
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : $"خطا در دریافت دستگاه‌ها: {exception.Message}";
+            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
+        }
+        finally
+        {
+            RefreshDevicesButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnGeneratePairingCodeClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+            StatusLabel.Text = "برای ساخت کد جفت‌سازی واقعی، نشست فعال مالک روی هاب لازم است.";
+            return;
+        }
+
+        GeneratePairingCodeButton.IsEnabled = false;
+        try
+        {
+            var source = new HubDeviceAdministrationDataSource(_httpClient, _settings!);
+            if (_devices.Count == 0)
+            {
+                _devices = await source.ListAsync();
+                RenderDeviceRows();
+            }
+
+            var activeHub = _devices.FirstOrDefault(d => d.DeviceRole == "HUB" && !d.IsRevoked);
+            if (activeHub is null)
+            {
+                StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+                StatusLabel.Text = "دستگاه هاب فعال در فهرست دستگاه‌های فروشگاه یافت نشد.";
+                return;
+            }
+
+            var requestedLevel = DeviceLevels.FromOptionIndex(RolePicker.SelectedIndex);
+            var grant = await source.IssuePairingGrantAsync(
+                activeHub.DeviceId,
+                LanEndpointEntry.Text ?? string.Empty,
+                requestedLevel);
+
+            _latestGrant = grant;
+            PairingCodeLabel.Text = grant.DisplayCode;
+            PairingExpiryNoteLabel.Text =
+                $"معتبر تا {HubStatusRow.FormatPersianTimestamp(grant.ExpiresAt)} (یک‌بارمصرف · فقط برای مدت کوتاه معتبر است)";
+            CopyPairingJsonButton.IsVisible = true;
+            CopyPairingJsonButton.Text = "کپی بسته جفت‌سازی";
+
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            StatusLabel.Text = $"کد جفت‌سازی یک‌بارمصرف با سطح «{DeviceLevels.ToPersianOptionLabel(grant.OperatorLevel)}» صادر شد.";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+            StatusLabel.Text = $"صدور کد جفت‌سازی ناموفق بود: {exception.Message}";
+        }
+        finally
+        {
+            GeneratePairingCodeButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnCopyPairingJsonClicked(object? sender, EventArgs e)
+    {
+        if (_latestGrant is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await Clipboard.Default.SetTextAsync(_latestGrant.RawQrJson);
+            CopyPairingJsonButton.Text = "کپی شد ✓";
+        }
+        catch (Exception exception)
+        {
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+            StatusLabel.Text = $"کپی بسته جفت‌سازی ناموفق بود: {exception.Message}";
+        }
+    }
+
+    private void RenderDeviceRows()
+    {
+        DeviceItems.Children.Clear();
+        if (_devices.Count == 0)
+        {
+            UpdateEmptyState(isEmpty: true, errorMessage: null);
+            return;
+        }
+
+        foreach (var device in _devices)
+        {
+            DeviceItems.Add(BuildDeviceRowView(device));
+        }
+
+        UpdateEmptyState(isEmpty: false, errorMessage: null);
+    }
+
+    private void UpdateEmptyState(bool isEmpty, string? errorMessage, bool isHubOffline = false)
+    {
+        EmptyState.IsVisible = isEmpty;
+        var hasError = !string.IsNullOrWhiteSpace(errorMessage);
+        EmptyState.Stroke = hasError
+            ? StoreSidebarHelper.Review
+            : (KandooTheme.Current() == AppTheme.Dark
+                ? Color.FromArgb("#3D3225")
+                : StoreSidebarHelper.DividerCream);
+        EmptyState.StrokeThickness = hasError ? 2 : 1;
+        RetryDevicesButton.IsVisible = hasError;
+        CopyReportButton.IsVisible = hasError;
+        CopyReportButton.Text = "کپی گزارش خطا";
+        EmptyTitleLabel.Text = hasError
+            ? (isHubOffline ? HubServiceMessages.UnavailableTitle : HubServiceMessages.UnexpectedTitle)
+            : "هنوز دستگاه متصلی دریافت نشده است";
+        // PO defect round (empty state unreadable in one theme): the title color is owned by
+        // the XAML AppThemeBinding (Light=Ink / Dark=DarkText) on EmptyTitleLabel — same fix
+        // as the Products/Customers empty states. An imperative assignment here painted a
+        // fixed color that went STALE after a runtime Moon/Sun toggle (dark ink on the dark
+        // card) and kept the binding from updating. The error accent stays with the Review
+        // stroke plus the Review/DarkReview EmptyErrorLabel.
+        EmptySubtitleLabel.Text = hasError
+            ? (isHubOffline
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle)
+            : "با صدور کد جفت‌سازی در بالا، گوشی فروشنده یا اپراتور را متصل کنید.";
+        // M-025 item 4: no exception text (and no port number) on screen.
+        EmptyErrorLabel.Text = string.Empty;
+        EmptyErrorLabel.IsVisible = false;
+    }
+
+    private async void OnCopyReportClicked(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_lastError))
+        {
+            return;
+        }
+
+        try
+        {
+            await Clipboard.Default.SetTextAsync(_lastError);
+            CopyReportButton.Text = "گزارش کپی شد";
+        }
+        catch (Exception)
+        {
+            CopyReportButton.Text = HubServiceMessages.CopyReportFailed;
+        }
+    }
+
+    private View BuildDeviceRowView(DeviceRow device)
+    {
+        var container = new VerticalStackLayout { Spacing = 8 };
+        container.Add(new BoxView { HeightRequest = 1, Color = StoreSidebarHelper.DividerCream });
+
+        var rowGrid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            ColumnSpacing = 10,
+            Padding = new Thickness(0, 6)
+        };
+
+        var infoStack = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
+        var statusTag = device.IsRevoked ? " (قطع‌شده)" : string.Empty;
+        infoStack.Add(new Label
+        {
+            Text = $"{device.Label}{statusTag}",
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 16,
+            TextColor = device.IsRevoked ? StoreSidebarHelper.MutedInk : StoreSidebarHelper.Ink
+        });
+        infoStack.Add(new Label
+        {
+            Text = $"سطح: {device.PersianLevelDisplay} · پلتفرم: {device.Platform}",
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = StoreSidebarHelper.SecondaryText
+        });
+        rowGrid.Add(infoStack, 0, 0);
+
+        if (device.CanAdminister)
+        {
+            var changeLevelBtn = new Button
+            {
+                Text = "تغییر سطح",
+                FontFamily = "Vazirmatn-Bold",
+                FontSize = 14,
+                BackgroundColor = StoreSidebarHelper.WaxSurface,
+                TextColor = StoreSidebarHelper.FieldText,
+                CornerRadius = 8,
+                MinimumHeightRequest = 44,
+                Padding = new Thickness(16, 0)
+            };
+            changeLevelBtn.Clicked += async (_, _) => await PromptChangeLevelAsync(device);
+            rowGrid.Add(changeLevelBtn, 1, 0);
+
+            var revokeBtn = new Button
+            {
+                Text = "قطع دسترسی",
+                FontFamily = "Vazirmatn-Bold",
+                FontSize = 14,
+                BackgroundColor = StoreSidebarHelper.Review,
+                TextColor = Colors.White,
+                CornerRadius = 8,
+                MinimumHeightRequest = 44,
+                Padding = new Thickness(16, 0)
+            };
+            revokeBtn.Clicked += async (_, _) => await ConfirmAndRevokeAsync(device);
+            rowGrid.Add(revokeBtn, 2, 0);
+        }
+
+        container.Add(rowGrid);
+        return container;
+    }
+
+    private async Task PromptChangeLevelAsync(DeviceRow device)
+    {
+        var sellerOpt = DeviceLevels.ToPersianOptionLabel(DeviceLevels.Seller);
+        var operatorOpt = DeviceLevels.ToPersianOptionLabel(DeviceLevels.Operator);
+        var managerOpt = DeviceLevels.ToPersianOptionLabel(DeviceLevels.Manager);
+
+        var picked = await DisplayActionSheet(
+            $"تغییر سطح دسترسی «{device.Label}»",
+            "انصراف",
+            null,
+            sellerOpt,
+            operatorOpt,
+            managerOpt);
+
+        var nextLevel = picked == sellerOpt
+            ? DeviceLevels.Seller
+            : picked == operatorOpt
+                ? DeviceLevels.Operator
+                : picked == managerOpt
+                    ? DeviceLevels.Manager
+                    : null;
+
+        if (nextLevel is null || _settings is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var source = new HubDeviceAdministrationDataSource(_httpClient, _settings);
+            await source.ChangeLevelAsync(device.DeviceId, nextLevel);
+            await LoadDevicesFromHubAsync();
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            StatusLabel.Text = $"سطح دسترسی «{device.Label}» به «{DeviceLevels.ToPersianOptionLabel(nextLevel)}» تغییر یافت.";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+            StatusLabel.Text = $"تغییر سطح دسترسی ناموفق بود: {exception.Message}";
+        }
+    }
+
+    private async Task ConfirmAndRevokeAsync(DeviceRow device)
+    {
+        var confirmed = await KandooDialog.ShowAsync(
+            this,
+            "قطع دسترسی دستگاه",
+            $"آیا مطمئن هستید که دسترسی دستگاه «{device.Label}» فوراً قطع شود؟ نشست‌های فعال این گوشی بلافاصله باطل می‌شوند.",
+            "بله، قطع دسترسی",
+            "انصراف");
+        if (!confirmed || _settings is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var source = new HubDeviceAdministrationDataSource(_httpClient, _settings);
+            await source.RevokeAsync(device.DeviceId);
+            await LoadDevicesFromHubAsync();
+            StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            StatusLabel.Text = $"دسترسی دستگاه «{device.Label}» قطع شد.";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(DevicesPage), exception, _settings);
+            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
+            StatusLabel.Text = $"قطع دسترسی ناموفق بود: {exception.Message}";
+        }
+    }
+
+    private static bool HasValidSettings(HubConnectionSettings? settings) =>
+        settings is not null &&
+        !string.IsNullOrWhiteSpace(settings.BaseUrl) &&
+        settings.StoreId != Guid.Empty &&
+        !string.IsNullOrWhiteSpace(settings.SessionToken);
+
+    private static bool IsExpected(Exception exception) => exception is ArgumentException or
+        FormatException or HttpRequestException or JsonException or InvalidOperationException or
+        TaskCanceledException or CryptographicException;
+}

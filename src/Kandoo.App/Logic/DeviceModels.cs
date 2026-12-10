@@ -1,0 +1,118 @@
+using System.Text.Json;
+
+namespace Kandoo.App;
+
+public static class DeviceLevels
+{
+    public const string Seller = "SELLER";
+    public const string Operator = "OPERATOR";
+    public const string Manager = "MANAGER";
+
+    public static bool IsSupported(string? value) => value is Seller or Operator or Manager;
+
+    public static string ToPersianOptionLabel(string? level) => level switch
+    {
+        Seller => "فروشنده: فقط فاکتور",
+        Operator => "اپراتور: فاکتور و تعریف کالا",
+        Manager => "مدیر: همه‌چیز",
+        _ => "ثبت نشده"
+    };
+
+    public static string FromOptionIndex(int selectedIndex) => selectedIndex switch
+    {
+        1 => Operator,
+        2 => Manager,
+        _ => Seller
+    };
+}
+
+public sealed record IssuedPairingGrant(
+    string PairingId,
+    string Nonce,
+    Guid StoreId,
+    Guid HubDeviceId,
+    string OperatorLevel,
+    string HubEndpoint,
+    DateTimeOffset IssuedAt,
+    DateTimeOffset ExpiresAt,
+    string RawQrJson)
+{
+    /// <summary>Short human-readable code summary shown on the <c>Devices.dc.html</c> Wax card.</summary>
+    public string DisplayCode =>
+        Nonce.Length <= 12
+            ? Nonce
+            : $"{Nonce[..6]}-{Nonce[^4..]}";
+}
+
+public sealed record DeviceRow(
+    Guid StoreId,
+    Guid DeviceId,
+    string Label,
+    string Platform,
+    string DeviceRole,
+    string PairingStatus,
+    string? OperatorLevel)
+{
+    public string DeviceIdDisplay => DeviceId.ToString("D");
+    public string LevelDisplay => OperatorLevel ?? "ثبت نشده";
+    public string PersianLevelDisplay =>
+        DeviceRole == "HUB"
+            ? "هاب اصلی فروشگاه (مالک)"
+            : DeviceLevels.ToPersianOptionLabel(OperatorLevel);
+    public string DetailsDisplay => $"{DeviceRole} · {PairingStatus} · {Platform} · {LevelDisplay}";
+    public bool CanAdminister => DeviceRole == "COMPANION" && PairingStatus == "ACTIVE";
+    public bool IsRevoked => PairingStatus == "REVOKED";
+}
+
+public static class DeviceMapper
+{
+    public static IReadOnlyList<DeviceRow> MapArray(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("Hub device list must be an array.");
+        }
+
+        return root.EnumerateArray().Select(Map).ToArray();
+    }
+
+    public static DeviceRow Map(JsonElement device)
+    {
+        if (device.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("Hub device entry must be an object.");
+        }
+
+        var role = HubApiUtilities.RequiredString(device, "device_role");
+        if (role is not ("HUB" or "COMPANION"))
+        {
+            throw new JsonException("Hub returned an unsupported device role.");
+        }
+
+        var status = HubApiUtilities.RequiredString(device, "pairing_status");
+        if (status is not ("ACTIVE" or "REVOKED"))
+        {
+            throw new JsonException("Hub returned an unsupported pairing status.");
+        }
+
+        string? level = null;
+        if (device.TryGetProperty("operator_level", out var levelProperty) &&
+            levelProperty.ValueKind != JsonValueKind.Null)
+        {
+            level = levelProperty.GetString();
+            if (!DeviceLevels.IsSupported(level))
+            {
+                throw new JsonException("Hub returned an unsupported operator level.");
+            }
+        }
+
+        return new DeviceRow(
+            HubApiUtilities.RequiredGuid(device, "store_id"),
+            HubApiUtilities.RequiredGuid(device, "device_id"),
+            HubApiUtilities.RequiredString(device, "label"),
+            HubApiUtilities.RequiredString(device, "platform"),
+            role,
+            status,
+            level);
+    }
+}

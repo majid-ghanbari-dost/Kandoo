@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- C-97 customer boards: Customer-Invoices-v2 (فاکتورهای من) + Customer-Empty +
+     Customer-New-Banner states. Bottom nav per Customer-Invoices-v2 (the v2 chrome
+     governs shared parts; v1 boards differ on the middle tab label — see the PR note).
+     Board texts/colors are verbatim from docs/design/Customer-*.dc.html. -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Kandoo.App.CustomerInvoicesPage"
+             Title="فاکتورهای من"
+             BackgroundColor="{DynamicResource CS.PageBackground}">
+    <ContentPage.Resources>
+        <!-- WhiteCardStyle/BoardInputStyle come from the shared DesignTokens ladder
+             (SharedControlStyleTests: never re-declare a shared key locally). Light is
+             board-identical; dark consumes the ladder's input/card tokens (one ladder,
+             C-HOLOO review ruling). Card corner radii stay per-instance from the board. -->
+        <Style x:Key="StoreHeaderStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
+        </Style>
+        <Style x:Key="CardTitleStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
+        </Style>
+        <Style x:Key="CardDateStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Muted}" />
+        </Style>
+        <Style x:Key="BigAmountStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="TextColor" Value="{DynamicResource CS.Text}" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="18,18,18,10">
+            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                <Label Text="فاکتورهای من"
+                       FontFamily="{StaticResource FontFamilyBold}"
+                       FontSize="22"
+                       TextColor="{DynamicResource CS.Text}" />
+                <Label x:Name="RoleChipLabel" Text="نقش: مشتری"
+                       FontFamily="{StaticResource FontFamilyRegular}"
+                       FontSize="13"
+                       TextColor="{DynamicResource CS.Muted}">
+                    <!-- Interim identity-chip actions (Q-C97-02; no board has logout copy):
+                         tap = switch account (logout), double-tap = demo LAN URL setting. -->
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer NumberOfTapsRequired="1" Tapped="OnRoleChipTapped" />
+                        <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnRoleChipDoubleTapped" />
+                    </Label.GestureRecognizers>
+                </Label>
+            </VerticalStackLayout>
+            <!-- Brand logo (M-015 §3/§4), board measures the mark at 34 x 34.
+                 M-028 §1 / M-032 §2 parity: named so the pixel-evidence contract can pin it. -->
+            <Image Grid.Column="1"
+                   x:Name="HeaderBrandMark"
+                   Source="kandoo_logo.png"
+                   HeightRequest="34"
+                   WidthRequest="34"
+                   Aspect="AspectFit"
+                   SemanticProperties.Description="لوگوی کندو" />
+        </Grid>
+
+        <!-- Body -->
+        <ScrollView x:Name="InvoicesScroll" Grid.Row="1">
+            <VerticalStackLayout Padding="16,6,16,16" Spacing="12">
+                <!-- Customer-New-Banner -->
+                <Border x:Name="NewInvoiceBanner"
+                        IsVisible="False"
+                        BackgroundColor="{DynamicResource CS.Honey}"
+                        Stroke="Transparent"
+                        Padding="14,12">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="14" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnBannerTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackLayout Grid.Column="0" Orientation="Horizontal" Spacing="0">
+                            <Label Text="فاکتور جدید" FontAttributes="Bold" FontSize="16" TextColor="{DynamicResource CS.OnHoney}" />
+                            <Label x:Name="BannerStoreName" Text="" FontSize="16" TextColor="{DynamicResource CS.OnHoney}" />
+                        </StackLayout>
+                        <Label Grid.Column="1"
+                               Text="‹"
+                               FontSize="20"
+                               TextColor="{DynamicResource CS.OnHoney}" />
+                    </Grid>
+                </Border>
+
+                <!-- Search -->
+                <Border Padding="14,0" Stroke="{DynamicResource CS.Stroke}" StrokeThickness="1.5" BackgroundColor="{DynamicResource CS.Card}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <Entry x:Name="SearchEntry"
+                           Style="{StaticResource BoardInputStyle}"
+                           Placeholder="جست‌وجو در فروشگاه‌ها و فاکتورها"
+                           TextChanged="OnSearchChanged"
+                           SemanticProperties.Description="جست‌وجو در فروشگاه‌ها و فاکتورها" />
+                </Border>
+
+                <Label x:Name="StatusLabel"
+                       FontFamily="{StaticResource FontFamilyRegular}"
+                       FontSize="13"
+                       TextColor="{DynamicResource CS.Muted}" />
+
+                <!-- M-025 §4 parity: on connection failure the screen shows only the ruled
+                     sentence plus retry; the technical detail lives behind copy-error-report. -->
+                <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                    <Button x:Name="RetryButton"
+                            Clicked="OnRetryConnectionClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Text}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyBold}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="تلاش دوباره برای ارتباط با سرور" />
+                    <Button x:Name="CopyReportButton"
+                            Clicked="OnCopyErrorReportClicked"
+                            BackgroundColor="Transparent"
+                            TextColor="{DynamicResource CS.Muted}"
+                            BorderColor="{DynamicResource CS.Stroke}"
+                            BorderWidth="1"
+                            CornerRadius="10"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="13"
+                            Padding="14,8"
+                            SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+                </HorizontalStackLayout>
+
+                <!-- Store-grouped invoice cards -->
+                <VerticalStackLayout x:Name="InvoicesList" Spacing="12" />
+
+                <!-- Customer-Empty state -->
+                <Border x:Name="EmptyState"
+                        IsVisible="False"
+                        Style="{StaticResource WhiteCardStyle}"
+                        Padding="16,32">
+                    <Border.StrokeShape>
+                        <!-- Customer-Empty board .c: border-radius 12px (fidelity pass). -->
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
+                        <!-- Customer-Empty board: brand mark at 36 x 36. -->
+                        <Image Source="kandoo_logo.png"
+                               HeightRequest="36"
+                               WidthRequest="36"
+                               Aspect="AspectFit"
+                               HorizontalOptions="Center"
+                               SemanticProperties.Description="لوگوی کندو" />
+                        <Label Text="هنوز فاکتوری ندارید"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               HorizontalTextAlignment="Center" />
+                        <Label Text="وقتی از یک فروشگاه کندو خرید کنید و شماره‌ی شما را ثبت کنند، فاکتور همین‌جا ظاهر می‌شود."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{DynamicResource CS.Muted}"
+                               LineHeight="1.9"
+                               HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Bottom nav (Customer-Invoices-v2): فاکتورها / فروشگاه‌ها (به‌زودی، غیرفعال) / نقش‌ها -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Padding="0,6,0,10" BackgroundColor="{DynamicResource CS.NavSurface}">
+            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="{DynamicResource CS.CardStroke}" HeightRequest="1" VerticalOptions="Start" />
+
+            <VerticalStackLayout Grid.Column="0" Spacing="2" Padding="0,6,0,0">
+                <Path Data="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h6"
+                      Stroke="{DynamicResource CS.Honey}"
+                      StrokeThickness="1.9"
+                      StrokeLineCap="Round"
+                      StrokeLineJoin="Round"
+                      Fill="Transparent"
+                      HeightRequest="24"
+                      WidthRequest="24"
+                      HorizontalOptions="Center" />
+                <Label Text="فاکتورها" Style="{StaticResource NavLabelActiveStyle}" />
+            </VerticalStackLayout>
+
+            <!-- Disabled until after MVP («به‌زودی»). M-030 §2: the tab LABEL renders at the
+                 secondary colour at full opacity (≥ 4.5:1 both themes); only the icon carries
+                 the disabled dim (icon rule 3:1 — rendered ≈3.1:1 at 0.6). -->
+            <VerticalStackLayout Grid.Column="1" Spacing="2" Padding="0,6,0,0">
+                <Path Data="M4 9l1-5h14l1 5 M5 9v11h14V9 M4 9a3 3 0 006 0 3 3 0 006 0 3 3 0 004 0"
+                      Opacity="0.6"
+                      Stroke="{DynamicResource CS.NavIcon}"
+                      StrokeThickness="1.9"
+                      StrokeLineCap="Round"
+                      StrokeLineJoin="Round"
+                      Fill="Transparent"
+                      HeightRequest="24"
+                      WidthRequest="24"
+                      HorizontalOptions="Center" />
+                <Label Text="فروشگاه‌ها" Style="{StaticResource NavLabelStyle}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Grid.Column="2" Spacing="2" Padding="0,6,0,0">
+                <VerticalStackLayout.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnRolesTabTapped" />
+                </VerticalStackLayout.GestureRecognizers>
+                <Path Data="M12 4a4 4 0 100 8 4 4 0 000-8z M4 21c0-4 4-6 8-6s8 2 8 6"
+                      Stroke="{DynamicResource CS.NavIcon}"
+                      StrokeThickness="1.9"
+                      StrokeLineCap="Round"
+                      StrokeLineJoin="Round"
+                      Fill="Transparent"
+                      HeightRequest="24"
+                      WidthRequest="24"
+                      HorizontalOptions="Center" />
+                <Label Text="نقش‌ها" Style="{StaticResource NavLabelStyle}" />
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

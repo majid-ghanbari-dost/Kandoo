@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Kandoo.App.CustomersPage"
+             Title="مشتری‌ها"
+             Style="{StaticResource PageStyle}">
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
+
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="32,28"
+                                 Spacing="16"
+                                 MaximumWidthRequest="1080"
+                                 HorizontalOptions="Fill">
+                <!-- Honest synthetic preview warning (Decision 30) -->
+                <Border x:Name="SyntheticBanner"
+                        IsVisible="False"
+                        BackgroundColor="{StaticResource Review}"
+                        StrokeThickness="0"
+                        Padding="14,10">
+                    <Label FontFamily="{StaticResource FontFamilyBold}"
+                           FontSize="14"
+                           TextColor="{StaticResource Cream}"
+                           Text="داده نمایشی ساختگی — این اطلاعات واقعی نیست" />
+                </Border>
+
+                <!-- Header -->
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
+                      ColumnSpacing="10">
+                    <Label Grid.Column="0"
+                           Style="{StaticResource TitleStyle}"
+                           Text="مشتری‌ها"
+                           VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            x:Name="OpenReceivablesButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                            CornerRadius="10"
+                            Text="طلب از مشتری‌ها"
+                            Clicked="OnOpenReceivablesClicked"
+                            SemanticProperties.Description="نمایش صفحه طلب از مشتری‌ها" />
+                    <Button Grid.Column="2"
+                            x:Name="OpenReturnsButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                            CornerRadius="10"
+                            Text="برگشت فاکتور"
+                            Clicked="OnOpenReturnsClicked"
+                            SemanticProperties.Description="ثبت برگشت یا لغو فاکتور" />
+                    <Button Grid.Column="3"
+                            x:Name="ToggleSyntheticButton"
+                            IsVisible="False"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                            CornerRadius="10"
+                            Text="پیش‌نمایش ساختگی"
+                            Clicked="OnToggleSyntheticClicked"
+                            SemanticProperties.Description="نمایش نمونه داده ساختگی برای بررسی چیدمان" />
+                    <Button Grid.Column="4"
+                            x:Name="LoadButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            CornerRadius="10"
+                            Text="بروزرسانی"
+                            Clicked="OnLoadClicked"
+                            SemanticProperties.Description="بارگذاری فهرست مشتری‌ها از هاب" />
+                </Grid>
+
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+
+                <!-- Two-column layout matching Customers.dc.html (master table + side detail card) -->
+                <Grid x:Name="MasterDetailGrid"
+                      ColumnDefinitions="2*,*"
+                      RowDefinitions="Auto,Auto"
+                      ColumnSpacing="20"
+                      RowSpacing="16">
+                    <!-- Master column -->
+                    <VerticalStackLayout x:Name="MasterColumn"
+                                         Grid.Column="0"
+                                         Grid.Row="0"
+                                         Spacing="14">
+                        <Border x:Name="SearchBorder"
+                                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
+                                StrokeThickness="1"
+                                Padding="8,2">
+                            <Entry x:Name="SearchEntry"
+                                   BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkInput}}"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   PlaceholderColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                                   FontFamily="{StaticResource FontFamilyRegular}"
+                                   FontSize="16"
+                                   MinimumHeightRequest="44"
+                                   Placeholder="جست‌وجو: نام یا شماره"
+                                   TextChanged="OnSearchTextChanged"
+                                   SemanticProperties.Description="جست‌وجوی نام یا شماره موبایل مشتری" />
+                        </Border>
+
+                        <Border x:Name="TableCard"
+                                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                                StrokeThickness="1"
+                                Padding="0">
+                            <VerticalStackLayout Spacing="0">
+                                <Grid ColumnDefinitions="2*,130,130,120"
+                                      Padding="16,12"
+                                      BackgroundColor="{AppThemeBinding Light=#FAF2DC, Dark={StaticResource DarkWax}}">
+                                    <Label Grid.Column="0" Text="نام" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                    <Label Grid.Column="1" Text="موبایل" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                    <Label Grid.Column="2" Text="جمع خرید" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                    <Label Grid.Column="3" Text="طلب" FontFamily="{StaticResource FontFamilyBold}" FontSize="14" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                </Grid>
+                                <VerticalStackLayout x:Name="CustomerItems" Spacing="0" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border x:Name="EmptyState"
+                                IsVisible="False"
+                                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                                Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                                StrokeThickness="1"
+                                Padding="24">
+                            <VerticalStackLayout Spacing="10"
+                                                 HorizontalOptions="Center">
+                                <Label x:Name="EmptyTitleLabel"
+                                       Style="{StaticResource SectionTitleStyle}"
+                                       FontFamily="{StaticResource FontFamilyBold}"
+                                       FontSize="18"
+                                       TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                       Text="هیچ مشتری ثبت نشده است"
+                                       HorizontalTextAlignment="Center" />
+                                <Label x:Name="EmptySubtitleLabel"
+                                       Style="{StaticResource BodyStyle}"
+                                       TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                                       Text="با صدور فاکتور با شماره موبایل، مشتری به فهرست اضافه می‌شود."
+                                       HorizontalTextAlignment="Center" />
+                                <Label x:Name="EmptyStateErrorLabel"
+                                       Style="{StaticResource CaptionStyle}"
+                                       TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
+                                       HorizontalTextAlignment="Center"
+                                       MaxLines="4" />
+                                <HorizontalStackLayout Spacing="10"
+                                                       HorizontalOptions="Center">
+                                    <Button x:Name="RetryLoadButton"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{StaticResource Honey}"
+                                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                            CornerRadius="8"
+                                            Text="تلاش دوباره"
+                                            Clicked="OnLoadClicked"
+                                            IsVisible="False" />
+                                    <Button x:Name="CopyReportButton"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                            CornerRadius="8"
+                                            Text="کپی گزارش خطا"
+                                            Clicked="OnCopyReportClicked"
+                                            IsVisible="False" />
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Detail side card matching Customers.dc.html -->
+                    <Border x:Name="DetailCard"
+                            Grid.Column="1"
+                            Grid.Row="0"
+                            BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                            Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                            StrokeThickness="1"
+                            Padding="20"
+                            VerticalOptions="Start">
+                        <VerticalStackLayout Spacing="10">
+                            <Label x:Name="DetailCustomerNameLabel"
+                                   FontFamily="{StaticResource FontFamilyBold}"
+                                   FontSize="20"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   Text="[نام مشتری]" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                                <Label Grid.Column="0" Text="موبایل" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="DetailPhoneLabel" Grid.Column="1" Text="—" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            </Grid>
+                            <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                                <Label Grid.Column="0" Text="جمع خریدها" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="DetailTotalLabel" Grid.Column="1" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Green}, Dark={StaticResource DarkGreen}}" />
+                            </Grid>
+                            <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="0,6">
+                                <Label Grid.Column="0" Text="طلب باقی‌مانده" FontFamily="{StaticResource FontFamilyRegular}" FontSize="15" TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                                <Label x:Name="DetailOutstandingLabel" Grid.Column="1" Text="۰ ریال" FontFamily="{StaticResource FontFamilyBold}" FontSize="15" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                            </Grid>
+
+                            <Label Text="آخرین فاکتورها"
+                                   FontFamily="{StaticResource FontFamilyBold}"
+                                   FontSize="16"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   Margin="0,12,0,4" />
+                            <VerticalStackLayout x:Name="RecentInvoicesStack"
+                                                 Spacing="6" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- C-97 customer board: Customer-Login-v2 (ورود مشتری) + Customer-Locked state.
+     Board texts/colors/layout are the specification; see docs/design/Customer-Login-v2.dc.html
+     and docs/design/Customer-Locked.dc.html. -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Kandoo.App.CustomerOtpPage"
+             Title="ورود به کندو"
+             BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}">
+    <ContentPage.Resources>
+        <Style x:Key="LoginCardStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Stroke" Value="Transparent" />
+        </Style>
+        <Style x:Key="LockedCardStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+            <Setter Property="StrokeThickness" Value="2" />
+        </Style>
+        <Style x:Key="BoardLabelStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+            <Setter Property="FontAttributes" Value="Bold" />
+        </Style>
+        <Style x:Key="HoneyButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{StaticResource Honey}" />
+            <Setter Property="TextColor" Value="{StaticResource Ink}" />
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="MinimumHeightRequest" Value="50" />
+        </Style>
+        <Style x:Key="InkButtonStyle" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{StaticResource Ink}" />
+            <Setter Property="TextColor" Value="{StaticResource Cream}" />
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyBold}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="MinimumHeightRequest" Value="50" />
+        </Style>
+        <Style x:Key="FooterNoteStyle" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource FontFamilyRegular}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+            <Setter Property="HorizontalTextAlignment" Value="Center" />
+            <Setter Property="LineHeight" Value="1.9" />
+        </Style>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16,18,16,10" Spacing="12">
+            <!-- Board header: title + subtitle on the right (RTL), the Kandoo brand logo on the left
+                 (M-015 §3/§4 — the owner's golden hexagon PNG; never redrawn or recolored). -->
+            <Grid ColumnDefinitions="*,Auto" Padding="2,8,2,0">
+                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                    <Label Text="ورود به کندو"
+                           FontFamily="{StaticResource FontFamilyBold}"
+                           FontSize="22"
+                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                    <Label Text="فاکتورهای خریدتان یک‌جا"
+                           FontFamily="{StaticResource FontFamilyRegular}"
+                           FontSize="13"
+                           TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                </VerticalStackLayout>
+                <!-- Board measures the mark at 34 x 34 (Customer-Login-v2 header).
+                     M-028 §1 / M-032 §2 parity: named so the pixel-evidence contract can pin it. -->
+                <Image Grid.Column="1"
+                       x:Name="HeaderBrandMark"
+                       Source="kandoo_logo.png"
+                       HeightRequest="34"
+                       WidthRequest="34"
+                       Aspect="AspectFit"
+                       SemanticProperties.Description="لوگوی کندو" />
+            </Grid>
+
+            <!-- Login card (Customer-Login-v2) -->
+            <Border x:Name="LoginCard" Style="{StaticResource LoginCardStyle}">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="16" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="شماره‌ی موبایل" Style="{StaticResource BoardLabelStyle}" />
+                    <Border Padding="14,0" Stroke="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkBorder}}" StrokeThickness="1.5">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="12" />
+                        </Border.StrokeShape>
+                        <Entry x:Name="PhoneEntry"
+                               Style="{StaticResource BoardInputStyle}"
+                               Placeholder="۰۹۱۲…"
+                               Keyboard="Telephone"
+                               SemanticProperties.Description="شماره‌ی موبایل" />
+                    </Border>
+                    <Button x:Name="SendCodeButton"
+                            Style="{StaticResource HoneyButtonStyle}"
+                            Text="ارسال کد"
+                            Clicked="OnSendCodeClicked"
+                            SemanticProperties.Description="ارسال کد تأیید به شماره‌ی موبایل" />
+                    <Label Text="کد تأیید" Style="{StaticResource BoardLabelStyle}" />
+                    <Border Padding="14,0" Stroke="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkBorder}}" StrokeThickness="1.5">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="12" />
+                        </Border.StrokeShape>
+                        <Entry x:Name="CodeEntry"
+                               Style="{StaticResource BoardInputStyle}"
+                               Placeholder="• • • • • •"
+                               Keyboard="Numeric"
+                               MaxLength="6"
+                               HorizontalTextAlignment="Center"
+                               SemanticProperties.Description="کد تأیید" />
+                    </Border>
+                    <Button x:Name="LoginButton"
+                            Style="{StaticResource InkButtonStyle}"
+                            Text="ورود"
+                            Clicked="OnLoginClicked"
+                            SemanticProperties.Description="ورود با کد تأیید" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Customer-Locked state (code exhausted / attempts locked) -->
+            <Border x:Name="LockedCard" Style="{StaticResource LockedCardStyle}" IsVisible="False">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="16" />
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="تعداد دفعات دریافت کد تمام شد"
+                           FontFamily="{StaticResource FontFamilyBold}"
+                           FontSize="18"
+                           TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}" />
+                    <Label Text="برای این شماره دو بار کد فرستاده شده است. برای ادامه، به پشتیبانی کندو در تلگرام پیام بدهید. نیازی نیست دوباره تلاش کنید."
+                           FontFamily="{StaticResource FontFamilyRegular}"
+                           FontSize="14"
+                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                           LineHeight="1.9" />
+                    <Button x:Name="SupportButton"
+                            Style="{StaticResource HoneyButtonStyle}"
+                            Text="پیام به پشتیبانی (تلگرام)"
+                            Clicked="OnSupportClicked"
+                            SemanticProperties.Description="پیام به پشتیبانی کندو در تلگرام" />
+                    <Label Text="شماره‌ی خود را در پیام بنویسید تا دسترسی‌تان بازگردانده شود."
+                           Style="{StaticResource BoardLabelStyle}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label x:Name="StatusLabel" Style="{StaticResource FooterNoteStyle}" />
+
+            <!-- M-025 §4 parity: retry here IS the primary button above (send/enter); the
+                 technical detail lives only behind the copy-error-report action. -->
+            <HorizontalStackLayout x:Name="ConnectionActionsRow" Spacing="10" IsVisible="False">
+                <Button x:Name="CopyReportButton"
+                        Clicked="OnCopyErrorReportClicked"
+                        BackgroundColor="Transparent"
+                        TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
+                        BorderColor="{AppThemeBinding Light=#E2D5AE, Dark={StaticResource DarkMuted}}"
+                        BorderWidth="1"
+                        CornerRadius="10"
+                        FontFamily="{StaticResource FontFamilyRegular}"
+                        FontSize="13"
+                        Padding="14,8"
+                        SemanticProperties.Description="کپی گزارش فنی خطا برای پشتیبانی" />
+            </HorizontalStackLayout>
+            <Label Text="کد به همین شماره پیامک می‌شود. اگر فاکتوری برای این شماره ثبت نشده باشد، پیامکی نمی‌رود."
+                   Style="{StaticResource FooterNoteStyle}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

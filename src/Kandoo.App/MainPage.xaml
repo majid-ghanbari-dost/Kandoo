@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Kandoo.App.MainPage"
+             Title="فاکتور دیجیتال کندو"
+             Style="{StaticResource PageStyle}">
+    <!-- PO executive order 2026-12-01 (§4): this page is the STORE WORKSPACE
+         (docs/design/Review.dc.html) — 220 px ink rail on the RIGHT (RTL), 32 px content
+         padding, one page title, the pending-review invoice queue with contextual actions.
+         Raw Hub settings, tokens and data-mode toggles do NOT live here anymore; they are
+         in «عیب‌یابی و ابزار توسعه‌دهنده» on the Settings page (nothing was deleted). -->
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
+
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="32"
+                                 Spacing="20"
+                                 MaximumWidthRequest="1200">
+
+                <!-- Honest demo indicator (only when demo data is actually shown) -->
+                <Label x:Name="DemoBanner"
+                       Style="{StaticResource DemoBannerStyle}"
+                       Text="داده نمایشی — این اطلاعات واقعی نیست"
+                       IsVisible="False"
+                       SemanticProperties.Description="هشدار داده نمایشی" />
+
+                <!-- M-030 §4: «فاکتورهای منتظر تأیید» is a card inside the centred container. -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <VerticalStackLayout Spacing="12">
+                <!-- Page header (board Review.dc.html) -->
+                <Label Style="{StaticResource TitleStyle}"
+                       Text="فاکتورهای منتظر تأیید" />
+                <Label Style="{StaticResource BodyStyle}"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMutedDeep}}"
+                       Text="کندو در این فاکتورها مطمئن نبود. بررسی کنید و بفرستید." />
+
+                <Label x:Name="AndroidAppVersionLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       IsVisible="False"
+                       SemanticProperties.Description="نسخهٔ برنامه" />
+
+                <!-- Pending-review queue (board): invoice cards with contextual actions -->
+                <VerticalStackLayout x:Name="QueueItems"
+                                     Spacing="16" />
+
+                <!-- Empty / unreachable state -->
+                <VerticalStackLayout x:Name="EmptyState"
+                                     IsVisible="False"
+                                     HorizontalOptions="Center"
+                                     VerticalOptions="Center"
+                                     Spacing="12"
+                                     Padding="24">
+                    <!-- M-030 §4: no pending invoices = the logo with one short line, not a large
+                         empty area. -->
+                    <Image Source="kandoo_logo.png"
+                           HeightRequest="56"
+                           WidthRequest="56"
+                           Aspect="AspectFit"
+                           HorizontalOptions="Center"
+                           SemanticProperties.Description="لوگوی کندو" />
+                    <Label x:Name="EmptyTitleLabel"
+                           Style="{StaticResource SectionTitleStyle}"
+                           Text="هیچ فاکتور منتظری نیست"
+                           SemanticProperties.Description="هیچ فاکتور منتظری نیست"
+                           HorizontalTextAlignment="Center" />
+                    <Label x:Name="EmptySubtitleLabel"
+                           Style="{StaticResource BodyStyle}"
+                           Text="همهٔ فاکتورها بررسی و ارسال شده‌اند."
+                           HorizontalTextAlignment="Center" />
+                    <Button x:Name="RetryButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Text="تلاش دوباره"
+                            Clicked="OnRetryClicked"
+                            HorizontalOptions="Center"
+                            IsVisible="False"
+                            SemanticProperties.Description="تلاش دوباره برای بارگذاری صف بازبینی" />
+                    <Button x:Name="CreateFirstInvoiceButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Text="ساخت فاکتور"
+                            Clicked="OnCreateInvoiceClicked"
+                            HorizontalOptions="Center"
+                            IsVisible="False"
+                            SemanticProperties.Description="ساخت اولین فاکتور فروشگاه" />
+                </VerticalStackLayout>
+
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       IsVisible="False" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Compact quick actions — deliberately small, start-aligned, wrapping
+                     (DEF-06: no page-filling giant buttons). Everything here stays reachable
+                     via the rail too. M-030 §4: «عملیات سریع» is the second home card. -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <VerticalStackLayout Spacing="12">
+                <Label Style="{StaticResource SectionTitleStyle}"
+                       Text="عملیات سریع" />
+                <FlexLayout Wrap="Wrap"
+                            Direction="Row"
+                            AlignItems="Center"
+                            JustifyContent="Start"
+                            AlignContent="Start">
+                    <Button x:Name="CreateInvoiceButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="ساخت فاکتور"
+                            Clicked="OnCreateInvoiceClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="ساخت فاکتور جدید" />
+                    <Button x:Name="ProductEditorButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="ویرایش محصول"
+                            Clicked="OnProductEditorClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="ساخت یا ویرایش محصول" />
+                    <Button x:Name="CustomersButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="مشتریان"
+                            Clicked="OnCustomersClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="فهرست مشتریان" />
+                    <Button x:Name="InvoicesButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="فاکتورها"
+                            Clicked="OnInvoicesClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="فهرست فاکتورها" />
+                    <Button x:Name="ReturnsButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            MinimumWidthRequest="0"
+                            HeightRequest="48"
+                            Margin="0,0,8,8"
+                            Text="برگشت‌ها"
+                            Clicked="OnReturnsClicked"
+                            IsEnabled="False"
+                            SemanticProperties.Description="صف برگشت کالاها" />
+                </FlexLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Customer entry (customer / both roles) -->
+                <Border x:Name="CustomerPanel"
+                        Style="{StaticResource CardStyle}"
+                        IsVisible="False">
+                    <VerticalStackLayout Style="{StaticResource RowStackStyle}">
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="حساب مشتری" />
+                        <Button x:Name="CustomerOtpButton"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Text="ورود به حساب مشتری"
+                                HorizontalOptions="Start"
+                                Clicked="OnCustomerOtpClicked"
+                                SemanticProperties.Description="ورود به حساب مشتری با کد تأیید پیامک" />
+                        <Button x:Name="CustomerInvoicesButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Text="فاکتورهای من"
+                                HorizontalOptions="Start"
+                                Clicked="OnCustomerInvoicesClicked"
+                                SemanticProperties.Description="مشاهده فهرست فاکتورهای مشتری" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Android-only: pair this phone with the store (board Phone-Pair.dc.html).
+                     Hidden on Windows, where pairing is a wizard/first-run concern. -->
+                <VerticalStackLayout x:Name="PairingSection"
+                                     Style="{StaticResource RowStackStyle}"
+                                     IsVisible="False">
+                    <Label Style="{StaticResource SectionTitleStyle}"
+                           Text="اتصال به فروشگاه" />
+                    <Label Style="{StaticResource BodyStyle}"
+                           Text="کد جفت‌سازی را از صفحه‌ی «دستگاه‌ها» در ویندوز مرکزی فروشگاه بخوانید و اینجا بنویسید." />
+                    <Label Style="{StaticResource BodyStyle}"
+                           Text="سطح دسترسی شما را مدیر فروشگاه هنگام صدور کد تعیین کرده است." />
+                    <Entry x:Name="PairingLabelEntry"
+                           Style="{StaticResource InputStyle}"
+                           Text="گوشی فروشگاه"
+                           Placeholder="نام این دستگاه"
+                           SemanticProperties.Description="نامی برای شناسایی این گوشی فروشگاه" />
+                    <Editor x:Name="PairingCodeEntry"
+                            Style="{StaticResource PairingInputStyle}"
+                            Placeholder="محتوای کد QR جفت‌سازی"
+                            AutoSize="TextChanges"
+                            SemanticProperties.Description="محتوای کد کیوآر یک‌بارمصرف فروشگاه" />
+                    <Button x:Name="PairButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            HorizontalOptions="Start"
+                            Text="اتصال"
+                            Clicked="OnPairClicked"
+                            SemanticProperties.Description="اتصال امن این گوشی به فروشگاه با کد یک‌بارمصرف" />
+                    <Label x:Name="PairingStatusLabel"
+                           Style="{StaticResource BodyStyle}"
+                           Text="کد جفت‌سازی را وارد کنید." />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

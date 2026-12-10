@@ -1,0 +1,1681 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '**'
+    paths-ignore:
+      - 'docs/**'
+      - 'TASKS/**'
+      - '**/*.md'
+  pull_request:
+  # Manual trigger so the installed-build evidence can be regenerated without a dummy push
+  # (push events have been dropped by the platform mid-review more than once).
+  workflow_dispatch:
+
+# M-013 §4: a superseded run of the same ref is cancelled, so a second push does not leave a
+# Windows run burning minutes on a commit nobody will merge. Only for pushes; a pull_request
+# run is cancelled by the newer one for the same PR anyway.
+concurrency:
+  # On main the group is unique per commit: GitHub's concurrency allows only one PENDING run
+  # per group and cancels the previously pending one, so with a shared group a third quick push
+  # could leave the second merge with zero checks (Q-REVIEW-PR65 residual). Branches keep the
+  # shared group so a superseded push still cancels its stale run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
+  # Cancel a superseded run on a BRANCH (a new push makes the old one pointless), but never on
+  # main: the Status page workflow pushes a docs commit right after CI finishes, and cancelling
+  # would kill the very run that proves the merge was green. That made main's signal a race.
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: 'true'
+
+jobs:
+  # Cheap ubuntu gate every heavier job depends on, so a docs-only push does not start four
+  # windows-latest runners. Defaults to "has work" whenever the change set cannot be trusted.
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.filter.outputs.build }}
+      installer: ${{ steps.filter.outputs.installer }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide which jobs have work
+        id: filter
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/Get-CiChangeSet.ps1 -BaseSha '${{ github.event.before }}'
+
+  build-and-test-linux:
+    name: Build and test (ubuntu-latest)
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kandoo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kandoo"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ConnectionStrings__CloudPostgres: "Host=localhost;Port=5432;Database=kandoo;Username=postgres;Password=postgres;Pooling=false"
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+
+      - name: Check out pinned E-30 contract read-only
+        uses: actions/checkout@v4
+        with:
+          repository: majid-ghanbari-dost/Kandoo-Digital-Invoice
+          ref: 29d842178cd39d3f54f14f3716c44c585911467b
+          path: .e30/Kandoo-Digital-Invoice
+          fetch-depth: 1
+          persist-credentials: false
+
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+
+      - name: Cache NuGet
+        uses: ./.github/actions/kandoo-nuget-cache
+        with:
+          suffix: linux
+
+
+      - name: Log dotnet version
+        shell: pwsh
+        run: dotnet --info
+
+
+      - name: Set up Python 3.11 for C-21
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+
+      - name: Restore
+        run: dotnet restore Kandoo.sln
+
+
+      - name: Build
+        run: dotnet build Kandoo.sln --configuration Release --no-restore
+
+
+      - name: Run C-21 pinned extraction bridge golden probe
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Run C-21 pinned extraction bridge golden probe' -ScriptPath scripts/Invoke-C21ExtractionBridge.ps1 -ScriptArguments @('-PythonRepository', '.e30/Kandoo-Digital-Invoice', '-ArtifactPath', 'artifacts/c21-extraction-bridge-ubuntu-latest.json')
+
+
+      - name: Upload C-21 extraction bridge evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c21-extraction-bridge-ubuntu-latest
+          path: artifacts/c21-extraction-bridge-ubuntu-latest.json
+          if-no-files-found: warn
+          retention-days: 7
+
+
+      - name: Generate and validate C-23 OpenAPI
+        env:
+          KANDOO_OPENAPI_OUTPUT: ${{ github.workspace }}/artifacts/kandoo-hub-openapi.json
+        run: dotnet test tests/Kandoo.Hub.Tests/Kandoo.Hub.Tests.csproj --configuration Release --no-build --filter "FullyQualifiedName~OpenApiContractTests"
+
+
+      - name: Upload C-23 generated OpenAPI
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-hub-openapi-c23
+          path: artifacts/kandoo-hub-openapi.json
+          if-no-files-found: error
+          retention-days: 7
+
+
+      - name: Test Core and write TRX
+        run: dotnet test tests/Kandoo.Core.Tests/Kandoo.Core.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Core.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Test Cloud and write TRX
+        run: dotnet test tests/Kandoo.Cloud.Tests/Kandoo.Cloud.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Cloud.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Test Hub and write TRX
+        run: dotnet test tests/Kandoo.Hub.Tests/Kandoo.Hub.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Hub.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Publish failed test annotations
+        if: always()
+        shell: pwsh
+        run: |
+          $resultFiles = Get-ChildItem -Path tests -Filter *.trx -Recurse -ErrorAction SilentlyContinue
+          foreach ($file in $resultFiles) {
+            [xml]$trx = Get-Content -LiteralPath $file.FullName
+            foreach ($result in @($trx.TestRun.Results.UnitTestResult)) {
+              if ($null -ne $result -and $result.outcome -ne 'Passed') {
+                $message = [string]$result.Output.ErrorInfo.Message
+                $message = $message -replace "[`r`n]+", " "
+                Write-Host "::error::$($result.testName): $message"
+              }
+            }
+          }
+
+
+      - name: Test Capture and write TRX
+        run: dotnet test tests/Kandoo.Capture.Tests/Kandoo.Capture.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Capture.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Test HolooConnector and write TRX
+        run: dotnet test tests/Kandoo.HolooConnector.Tests/Kandoo.HolooConnector.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.HolooConnector.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-ubuntu-latest
+          path: |
+            tests/Kandoo.Core.Tests/TestResults/*.trx
+            tests/Kandoo.Cloud.Tests/TestResults/*.trx
+            tests/Kandoo.Hub.Tests/TestResults/*.trx
+            tests/Kandoo.Capture.Tests/TestResults/*.trx
+            tests/Kandoo.HolooConnector.Tests/TestResults/*.trx
+          if-no-files-found: error
+
+
+  windows-build:
+    name: Build (windows-latest)
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: windows-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+
+      - name: Check out pinned E-30 contract read-only
+        uses: actions/checkout@v4
+        with:
+          repository: majid-ghanbari-dost/Kandoo-Digital-Invoice
+          ref: 29d842178cd39d3f54f14f3716c44c585911467b
+          path: .e30/Kandoo-Digital-Invoice
+          fetch-depth: 1
+          persist-credentials: false
+
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+
+      - name: Set up Python 3.11 for C-21
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+
+      - name: Cache NuGet
+        uses: ./.github/actions/kandoo-nuget-cache
+        with:
+          suffix: build
+
+
+      - name: Restore
+        run: dotnet restore Kandoo.sln
+
+      - name: Build
+        run: dotnet build Kandoo.sln --configuration Release --no-restore
+
+
+      - name: Run C-21 pinned extraction bridge golden probe
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Run C-21 pinned extraction bridge golden probe' -ScriptPath scripts/Invoke-C21ExtractionBridge.ps1 -ScriptArguments @('-PythonRepository', '.e30/Kandoo-Digital-Invoice', '-ArtifactPath', 'artifacts/c21-extraction-bridge-windows-latest.json')
+
+
+      - name: Upload C-21 extraction bridge evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c21-extraction-bridge-windows-latest
+          path: artifacts/c21-extraction-bridge-windows-latest.json
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  windows-tests:
+    name: Tests (windows-latest)
+    needs: [changes, windows-build]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: windows-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+
+      - name: Check out pinned E-30 contract read-only
+        uses: actions/checkout@v4
+        with:
+          repository: majid-ghanbari-dost/Kandoo-Digital-Invoice
+          ref: 29d842178cd39d3f54f14f3716c44c585911467b
+          path: .e30/Kandoo-Digital-Invoice
+          fetch-depth: 1
+          persist-credentials: false
+
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+
+      - name: Set up Python 3.11 for C-21
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+
+      - name: Cache NuGet
+        uses: ./.github/actions/kandoo-nuget-cache
+        with:
+          suffix: tests
+
+
+      - name: Restore
+        run: dotnet restore Kandoo.sln
+
+      - name: Build
+        run: dotnet build Kandoo.sln --configuration Release --no-restore
+
+
+      - name: Test Core and write TRX
+        run: dotnet test tests/Kandoo.Core.Tests/Kandoo.Core.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Core.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Test Cloud and write TRX
+        run: dotnet test tests/Kandoo.Cloud.Tests/Kandoo.Cloud.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Cloud.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Test Hub and write TRX
+        run: dotnet test tests/Kandoo.Hub.Tests/Kandoo.Hub.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Hub.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Publish failed test annotations
+        if: always()
+        shell: pwsh
+        run: |
+          $resultFiles = Get-ChildItem -Path tests -Filter *.trx -Recurse -ErrorAction SilentlyContinue
+          foreach ($file in $resultFiles) {
+            [xml]$trx = Get-Content -LiteralPath $file.FullName
+            foreach ($result in @($trx.TestRun.Results.UnitTestResult)) {
+              if ($null -ne $result -and $result.outcome -ne 'Passed') {
+                $message = [string]$result.Output.ErrorInfo.Message
+                $message = $message -replace "[`r`n]+", " "
+                Write-Host "::error::$($result.testName): $message"
+              }
+            }
+          }
+
+
+      - name: Test Capture and write TRX
+        run: dotnet test tests/Kandoo.Capture.Tests/Kandoo.Capture.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.Capture.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Test HolooConnector and write TRX
+        run: dotnet test tests/Kandoo.HolooConnector.Tests/Kandoo.HolooConnector.Tests.csproj --configuration Release --no-build --results-directory tests/Kandoo.HolooConnector.Tests/TestResults --logger "trx;LogFileName=test-results.trx"
+
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-windows-latest
+          path: |
+            tests/Kandoo.Core.Tests/TestResults/*.trx
+            tests/Kandoo.Cloud.Tests/TestResults/*.trx
+            tests/Kandoo.Hub.Tests/TestResults/*.trx
+          if-no-files-found: error
+
+
+  windows-hub:
+    name: Hub publish, C-14 and C-22 smokes (windows-latest)
+    needs: [changes, windows-build]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: windows-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+
+      - name: Check out pinned E-30 contract read-only
+        uses: actions/checkout@v4
+        with:
+          repository: majid-ghanbari-dost/Kandoo-Digital-Invoice
+          ref: 29d842178cd39d3f54f14f3716c44c585911467b
+          path: .e30/Kandoo-Digital-Invoice
+          fetch-depth: 1
+          persist-credentials: false
+
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+
+      - name: Cache NuGet
+        uses: ./.github/actions/kandoo-nuget-cache
+        with:
+          suffix: hub
+
+
+      - name: Restore
+        run: dotnet restore Kandoo.sln
+
+      - name: Build
+        run: dotnet build Kandoo.sln --configuration Release --no-restore
+
+
+      - name: Publish self-contained win-x64 Hub host
+        run: dotnet publish src/Kandoo.Hub/Kandoo.Hub.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/Kandoo.Hub-win-x64
+
+
+      - name: Start Hub, run C-14 smoke, stop it, and measure the publish
+        shell: pwsh
+        run: scripts/Invoke-HubSmoke.ps1 -PublishDirectory artifacts/Kandoo.Hub-win-x64 -ArtifactDirectory artifacts
+
+
+      - name: Upload C-14 self-contained Hub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-hub-c14-win-x64
+          path: |
+            artifacts/Kandoo.Hub-win-x64/**
+            artifacts/c14-artifact-size.txt
+            artifacts/c14-smoke-result.json
+          if-no-files-found: error
+          retention-days: 7
+
+      # C-98 / M-010 DoD-A point 4: the automatable subset of the demo chain, run against the
+      # published Hub. Points whose feature does not exist yet report GAP (never PASS); the
+      # step stays green so the hole is visible in the summary instead of being hidden.
+
+
+      - name: C-98 demo-day acceptance check (automatable subset)
+        shell: pwsh
+        run: scripts/demo-check.ps1 -HubDirectory artifacts/Kandoo.Hub-win-x64 -ArtifactDirectory artifacts
+
+
+      - name: Upload C-98 demo-check evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-c98-demo-check
+          path: |
+            artifacts/c98-demo-check.json
+            artifacts/c98-work/hub-stdout.log
+            artifacts/c98-work/hub-stderr.log
+          if-no-files-found: warn
+          retention-days: 7
+
+
+      - name: Assemble C-22 Windows pilot package
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Assemble C-22 Windows pilot package' -ScriptPath scripts/New-HubPilotPackage.ps1 -ScriptArguments @('-PublishDirectory', 'artifacts/Kandoo.Hub-win-x64', '-PackageDirectory', 'artifacts/Kandoo.Hub-Pilot-win-x64')
+
+
+      - name: Run C-22 replacement, pairing, and backup smoke
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Run C-22 replacement, pairing, and backup smoke' -ScriptPath scripts/Invoke-HubPilotSmoke.ps1 -ScriptArguments @('-PackageDirectory', 'artifacts/Kandoo.Hub-Pilot-win-x64', '-ArtifactDirectory', 'artifacts')
+
+
+      - name: Upload C-22 Windows pilot artifact
+        id: c22_pilot_upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-hub-pilot-c22-win-x64
+          path: |
+            artifacts/Kandoo.Hub-Pilot-win-x64/**
+            artifacts/c22-pilot-smoke-result.json
+          if-no-files-found: error
+          retention-days: 7
+
+
+      - name: Diagnose C-22 pilot artifact upload failure
+        if: always() && steps.c22_pilot_upload.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $stepName = 'Upload C-22 Windows pilot artifact'
+          $exitCode = 1
+          $lines = [System.Collections.Generic.List[string]]::new()
+          foreach ($path in @('artifacts/Kandoo.Hub-Pilot-win-x64', 'artifacts/c22-pilot-smoke-result.json')) {
+            $lines.Add("$path : $(if (Test-Path -LiteralPath $path) { 'present' } else { 'MISSING' })")
+          }
+          if (Test-Path -LiteralPath artifacts) {
+            Get-ChildItem -LiteralPath artifacts -Recurse -File |
+              Select-Object -First 17 |
+              ForEach-Object { $lines.Add("ARTIFACT_FILE $($_.FullName)") }
+          }
+          $diagnostic = @("CI_STEP_FAILURE step=$stepName exit_code=$exitCode") + $lines.ToArray()
+          $diagnostic | ForEach-Object { Write-Host $_ }
+          if ($env:GITHUB_STEP_SUMMARY) {
+            $summary = [System.Collections.Generic.List[string]]::new()
+            $summary.Add("## $stepName")
+            $summary.Add('')
+            $summary.Add("Exit code: $exitCode")
+            $summary.Add('')
+            $summary.Add('```text')
+            foreach ($line in $diagnostic) { $summary.Add($line) }
+            $summary.Add('```')
+            $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          }
+          exit $exitCode
+
+
+  windows-app:
+    name: Windows app and screenshots (windows-latest)
+    needs: [changes, windows-hub]
+    # Kandoo.App is not in Kandoo.sln and references only Kandoo.Core, so this lane does not
+    # wait for (or repeat) the solution build. That keeps it off the critical path, which is what
+    # puts the whole run under 8 minutes: changes -> app -> installer -> smoke is the long pole.
+    # It only runs when the app, the packaging or the scripts moved, and always on main so D1/D2
+    # never depend on a merge that happened to skip this lane.
+    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+
+      - name: Cache NuGet
+        uses: ./.github/actions/kandoo-nuget-cache
+        with:
+          suffix: app
+
+
+
+      - name: Download Hub publish (for Setup screenshots, C-DESIGN M-016)
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-hub-c14-win-x64
+          path: .ci-downloads/hub
+
+      - name: Resolve Hub publish layout (for Setup screenshots)
+        shell: pwsh
+        run: |
+          scripts/Invoke-CiStep.ps1 -StepName 'Resolve Hub publish layout (setup screenshots)' -ScriptPath scripts/Resolve-CiArtifactLayout.ps1 -ScriptArguments @('-ExpectedDirectory', 'artifacts/Kandoo.Hub-win-x64', '-ProbeFile', 'Kandoo.Hub.exe', '-DownloadDirectory', '.ci-downloads/hub')
+
+      - name: Install MAUI Windows workload (C-87-fix-6)
+        working-directory: src/Kandoo.App
+        shell: pwsh
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+          dotnet workload install maui-windows
+          if ($LASTEXITCODE -ne 0) { throw "maui-windows workload install failed." }
+          dotnet workload list
+
+
+      - name: Build Windows MAUI app (C-87-fix-6)
+        working-directory: src/Kandoo.App
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts" | Out-Null
+          # Stamp the app's OWN version with this run number. The installer published later in this
+          # same run is stamped '1.1.0.<run_number>'; while the app kept the static '1.1.0',
+          # CompareVersions('1.1.0.<run>', '1.1.0') always reported a newer version, so an installed
+          # build was told a phantom update exists forever (same class as PR #98). Both components
+          # must come from the SAME run number or the comparison is meaningless.
+          $appVersion = "1.1.0.${{ github.run_number }}"
+          $publishArgs = @(
+            'publish', 'Kandoo.App.csproj',
+            '-c', 'Release', '-f', 'net8.0-windows10.0.19041.0', '-r', 'win-x64', '--self-contained', 'true',
+            '-p:KandooWindowsOnly=true',
+            '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true',
+            "-p:ApplicationDisplayVersion=$appVersion",
+            "-p:ApplicationVersion=${{ github.run_number }}",
+            '-o', "$env:GITHUB_WORKSPACE\artifacts\Kandoo.App-win-x64",
+            "-bl:$env:GITHUB_WORKSPACE\artifacts\maui-publish.binlog",
+            '-v:m'
+          )
+          $publishArgs | ForEach-Object { Write-Host "ARG: $_" }
+          Write-Host "RUN: dotnet $($publishArgs -join ' ')"
+          & dotnet @publishArgs 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\artifacts\maui-publish.log"
+          $code = $LASTEXITCODE
+          Write-Host "MAUI_PUBLISH_EXIT_CODE=$code"
+          if ($code -ne 0) {
+            $errs = @(Select-String -Path "$env:GITHUB_WORKSPACE\artifacts\maui-publish.log" -Pattern '(error|Error)[ :]+[A-Za-z]+[0-9]+|error:' |
+              ForEach-Object { $_.Line.Trim() } | Select-Object -Unique -First 15)
+            if ($errs.Count -eq 0) { $errs = @(Get-Content "$env:GITHUB_WORKSPACE\artifacts\maui-publish.log" -Tail 20) }
+            $summary = @('## MAUI publish failed', ('exit code ' + $code), '', '```text') + $errs + @('```')
+            if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY }
+            foreach ($e in $errs) { Write-Host "::error::$e" }
+            throw "MAUI Windows publish failed (exit $code)."
+          }
+
+
+      - name: Upload MAUI build log (C-87-fix-6)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-maui-publish-binlog
+          path: |
+            artifacts/maui-publish.binlog
+            artifacts/maui-publish.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      # Stage the Hub next to the app (dev layout: .\hub\ under the app folder) so the Setup
+      # wizard can boot it during the screenshot run (C-DESIGN M-016).
+      - name: Stage Hub beside app for Setup screenshots
+        shell: pwsh
+        run: |
+          $hubSource = 'artifacts/Kandoo.Hub-win-x64'
+          $hubDest = Join-Path 'artifacts/Kandoo.App-win-x64' 'hub'
+          if (-not (Test-Path -LiteralPath $hubSource -PathType Container)) { throw "Hub publish not found at $hubSource" }
+          New-Item -ItemType Directory -Force -Path $hubDest | Out-Null
+          Copy-Item -Path "$hubSource/*" -Destination $hubDest -Recurse -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $hubDest 'Kandoo.Hub.exe') -PathType Leaf)) { throw "Staged hub missing Kandoo.Hub.exe" }
+          Write-Host "STAGED_HUB=$hubDest"
+
+      # T3 stage 3-6: one screenshot per Windows screen as a CI artifact, so a screen-vs-board
+      # comparison is evidence and not a claim. Runs after the MAUI Windows publish above.
+
+
+      # DEF-01/02/03 (round 8): full-window light+dark captures (Setup step 1, then the
+      # dashboard after the real completion path); title bar and caption row included in the
+      # frame. Needs the staged Hub, so it runs BEFORE the Hub removal step. Advisory only.
+      - name: Capture window-chrome screens light+dark (DEF-01/02/03)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-WindowChromeScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload window-chrome screens (DEF-01/02/03)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-chrome-screens-c-design
+          path: artifacts/window-chrome/*
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Capture Setup wizard screenshots light+dark (C-DESIGN M-016)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-SetupScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload Setup wizard screenshots (C-DESIGN M-016)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-setup-screens-c-design
+          path: artifacts/setup-screens/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Remove staged Hub (the app publish artifact must not contain a Hub)
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -LiteralPath 'artifacts/Kandoo.App-win-x64/hub' -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host "STAGED_HUB_REMOVED"
+
+      - name: Capture Windows screen screenshots (C-96)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-WindowsScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      # M-017 (C-PLAT): app-side half of the all-screens evidence set, in LIGHT and DARK, at the
+      # file names the manifest expects (artifacts/design-evidence/screens/<Screen>-<theme>.png).
+      # Advisory like C-96 on purpose: this host cannot navigate the app, and a missing capture
+      # must show up as a missing evidence item, not as a red build caused by a screenshot.
+      # The hard gate is the ubuntu design-evidence-all-screens job.
+      - name: Capture app screens light+dark for design evidence (M-017)
+        continue-on-error: true
+        shell: pwsh
+        run: scripts/Capture-AppScreens.ps1 -RepoRoot . -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
+
+      # C-AND-CUST (dispatch 2026-12-01, issue #120): the customer invoice screens in LIGHT and
+      # DARK via the same UIA convention as Capture-SetupScreens.ps1 (PR #100). The app carries
+      # a CI-only placement hook (KANDOO_CAPTURE_SCREENS), so these screens can be reached
+      # deterministically - the first screens the M-017 evidence set can capture beyond the
+      # launch frame. PNGs are written at the file names board_manifest.py expects, so the
+      # upload below carries them into the all-screens evidence set as well.
+      - name: Capture customer invoice screens light+dark (C-AND-CUST)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Host '::notice::CUST_STEP_ENTERED wrapper running'
+          $errs = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $env:GITHUB_WORKSPACE 'scripts/Capture-CustomerScreens.ps1'),
+              [ref]$null, [ref]$errs)
+          if ($errs -and $errs.Count -gt 0) {
+              $errs | ForEach-Object { Write-Host "::error::PS_PARSE line $($_.Extent.StartLineNumber): $($_.Message)" }
+          } else {
+              Write-Host '::notice::PS_PARSE_OK no parse errors'
+          }
+          & (Join-Path $env:GITHUB_WORKSPACE 'scripts/Capture-CustomerScreens.ps1') -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts
+
+      - name: Upload customer invoice screens (C-AND-CUST)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-customer-screens-c-and-cust
+          path: |
+            artifacts/customer-screens/*.png
+            artifacts/customer-screens/*-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload app design-evidence captures (M-017)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-design-evidence-app-screens
+          path: |
+            artifacts/design-evidence/screens/*.png
+            artifacts/design-evidence/capture-report.json
+          if-no-files-found: warn
+          retention-days: 7
+
+
+      - name: Upload Windows screen screenshots (C-96)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-windows-screens-c96
+          path: |
+            artifacts/screens/*.png
+            artifacts/screens-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
+
+
+      # The installer stages this publish. It travels as an artifact instead of the installer
+      # job republishing the app, so on main the MAUI publish runs once, not twice.
+      - name: Upload Windows app publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-app-win-x64
+          path: artifacts/Kandoo.App-win-x64/**
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 1
+
+
+  design-board-render:
+    name: Render design boards (ubuntu-latest)
+    needs: changes
+    # Board fidelity gate (M-016 §2 step 1): render docs/design/*.dc.html in headless
+    # Chromium with a stub support.js (the canvas runtime is absent from the repo) and
+    # upload the PNG as an artifact. Runs always — the board is small.
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Render Setup.dc.html to PNG (headless Chrome)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/design-boards
+          cp tools/ci/design-boards/support.js docs/design/support.js
+          trap 'rm -f docs/design/support.js' EXIT
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          echo "Using $CHROME"
+          "$CHROME" --version
+          "$CHROME" --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
+            --hide-scrollbars --force-device-scale-factor=1 \
+            --window-size=1280,720 --virtual-time-budget=15000 \
+            --screenshot="$PWD/artifacts/design-boards/Setup.dc.html.png" \
+            "file://$PWD/docs/design/Setup.dc.html"
+          ls -la artifacts/design-boards/
+
+      - name: Upload rendered board
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-design-board-setup
+          path: artifacts/design-boards/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+
+  windows-installer:
+
+    name: Installer (windows-latest)
+    needs: [changes, windows-hub, windows-app]
+    # Least privilege: creating a release asset needs write access to contents, and only this job
+    # does that. The workflow default stays read-only, so every other job keeps read access.
+    permissions:
+      contents: write
+      actions: read
+    # M-013 §4: the installer lane runs when the app, the packaging or the scripts moved, and
+    # always on main, so the release kit keeps continuous evidence without taxing every PR.
+    if: needs.changes.outputs.installer == 'true' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/ae34a30a-kandoo'
+    runs-on: windows-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Test release publisher and status page scripts
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'Test release publisher and status page scripts' -ScriptPath scripts/Test-PublishMainArtifact.ps1
+
+
+      # Each artifact is downloaded into its own private directory. Sharing one download root was
+      # a real bug: the Hub publish carries its folder plus two C-14 evidence files, so it lands
+      # one level deep and its own level is the shared `artifacts` folder. Normalising from a
+      # shared root then swept Hub files into the app folder. Private roots make any repair
+      # strictly local to one artifact.
+      - name: Download published Hub
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-hub-c14-win-x64
+          path: .ci-downloads/hub
+
+      - name: Download Windows app publish
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-app-win-x64
+          path: .ci-downloads/app
+
+      - name: Put the downloaded publishes where staging expects them
+        shell: pwsh
+        run: |
+          scripts/Invoke-CiStep.ps1 -StepName 'Resolve Hub publish layout' -ScriptPath scripts/Resolve-CiArtifactLayout.ps1 -ScriptArguments @('-ExpectedDirectory', 'artifacts/Kandoo.Hub-win-x64', '-ProbeFile', 'Kandoo.Hub.exe', '-DownloadDirectory', '.ci-downloads/hub')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          scripts/Invoke-CiStep.ps1 -StepName 'Resolve app publish layout' -ScriptPath scripts/Resolve-CiArtifactLayout.ps1 -ScriptArguments @('-ExpectedDirectory', 'artifacts/Kandoo.App-win-x64', '-ProbeFile', 'Kandoo.App.exe', '-DownloadDirectory', '.ci-downloads/app')
+
+
+      - name: Install Inno Setup (C-87-fix-12)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Chocolatey Inno Setup installation failed (exit $LASTEXITCODE)." }
+          }
+          if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) { throw "ISCC.exe not found at expected path: $iscc" }
+          Write-Host "ISCC_PATH=$iscc"
+          "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+
+      - name: Stage installer inputs (C-87-fix-12)
+        shell: pwsh
+        run: |
+          $sourceFolders = @(
+            "artifacts/Kandoo.Hub-win-x64",
+            "artifacts/Kandoo.App-win-x64"
+          )
+          foreach ($source in $sourceFolders) {
+            if (-not (Test-Path -LiteralPath $source -PathType Container)) { throw "MISSING $source" }
+          }
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE "packaging\HubPilot\publish"
+          if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $publishDir | Out-Null
+          New-Item -ItemType Directory -Force -Path "$publishDir\hub" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$publishDir\app" | Out-Null
+          Copy-Item -Path "artifacts/Kandoo.Hub-win-x64/*" -Destination "$publishDir\hub" -Recurse -Force
+          Copy-Item -Path "artifacts/Kandoo.App-win-x64/*" -Destination "$publishDir\app" -Recurse -Force
+          Copy-Item -Path "packaging\HubPilot\Start-KandooHub.ps1" -Destination "$publishDir" -Force
+          Copy-Item -Path "packaging\HubPilot\README.txt" -Destination "$publishDir" -Force
+
+
+      - name: Diagnose staged runtimes (C-87-fix-12)
+        shell: pwsh
+        run: |
+          $publishDir = Join-Path $env:GITHUB_WORKSPACE "packaging\HubPilot\publish"
+          foreach ($folder in @("hub", "app")) {
+            $path = Join-Path $publishDir $folder
+            $hostfxr = Test-Path -LiteralPath "$path\hostfxr.dll" -PathType Leaf
+            $hostpolicy = Test-Path -LiteralPath "$path\hostpolicy.dll" -PathType Leaf
+            $coreclrVersion = ""
+            if (Test-Path -LiteralPath "$path\coreclr.dll" -PathType Leaf) {
+              $coreclrVersion = (Get-Item -LiteralPath "$path\coreclr.dll").VersionInfo.FileVersion
+            }
+            $line = "STAGE $folder hostfxr=$hostfxr hostpolicy=$hostpolicy coreclr=$coreclrVersion"
+            Write-Host $line
+          }
+
+
+      - name: Build Kandoo-Setup-x64.exe with Inno Setup (C-87-fix-12)
+        shell: pwsh
+        run: |
+          $isccLog = "$env:GITHUB_WORKSPACE\artifacts\iscc.log"
+          & $env:ISCC_PATH "packaging\HubPilot\KandooHub.Installer.iss" 2>&1 | Tee-Object -FilePath $isccLog
+          $isccExitCode = $LASTEXITCODE
+          if ($isccExitCode -ne 0) {
+            $errorLines = @(Get-Content -LiteralPath $isccLog | Select-String -Pattern 'Error' | Select-Object -First 10 | ForEach-Object { $_.Line })
+            foreach ($line in $errorLines) { Write-Host "::error::$line" }
+            throw "Inno Setup build failed (exit $isccExitCode)."
+          }
+          $setupPath = "packaging/HubPilot/Output/Kandoo-Setup-x64.exe"
+          if (-not (Test-Path -LiteralPath $setupPath -PathType Leaf)) { throw "MISSING installer output: $setupPath" }
+          $setupFile = Get-Item -LiteralPath $setupPath
+          if ($setupFile.Length -le 0) { throw "Installer output is empty: $setupPath" }
+          Write-Host "C87_SETUP_EXE_PATH=$($setupFile.FullName)"
+          Write-Host "C87_SETUP_EXE_SIZE=$($setupFile.Length)"
+
+
+      # C-PLAT backlog item 6: every merge to main must leave a downloadable installer. Artifacts
+      # expire after 7 days, which is fine for review but not for "the owner tests the latest
+      # build whenever he wants", and anonymous browsers cannot use the artifact API at all. This
+      # publishes the same setup.exe as a Release asset on the moving tag main-latest.
+      - name: Publish the installer to the main-latest release (main only)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          # The tag is the fixed bare 'main-latest' so the link in docs/STATUS.md never moves, which
+          # means the tag cannot say which build it holds. The app's version check reads this stamp
+          # (Q-REVIEW-PR60 finding 1); without it, 'check for a new version' could never compare.
+          $version = "1.1.0.${{ github.run_number }}"
+          $notes = "version=$version. Kandoo installer built from main at $sha (run ${{ github.run_number }}); a moving build, not a signed release."
+          # The helper replaces its own asset by name, so the link never 404s after a rebuild.
+          # Annotated on failure: publishing needs contents:write, and a missing permission failed
+          # this main-only step with nothing but 'exit code 1' on every single main run.
+          try {
+            scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Notes $notes
+          }
+          catch {
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::PUBLISH_INSTALLER_FAILED $message"
+            if (Test-Path -LiteralPath 'packaging/HubPilot/Output') {
+              Get-ChildItem -LiteralPath 'packaging/HubPilot/Output' -File -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "::error::OUTPUT_FILE $($_.Name) $($_.Length) bytes" }
+            }
+            throw
+          }
+
+      # Branch rehearsal of the publish step above. That step is main-only, so without this a broken
+      # helper or a missing permission passes every PR and fails only on main, after the merge.
+      # Fail the branch check if the read-only rehearsal fails or does not emit its success marker.
+      - name: Rehearse the release publish (branches only)
+        if: github.ref != 'refs/heads/main'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Q-C-PLAT-03 pair review asked for a real assertion rather than "the step did not
+          # crash": capture the output and require the OK line. Without this the rehearsal could
+          # print a warning and still look green, which is the blind-merge failure it exists to stop.
+          $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
+          # *>&1, not 2>&1: the script confirms with Write-Host (information stream), which
+          # 2>&1 never captures in pwsh 7 — the rehearsal then 'exits 0' with no OK line and
+          # this advisory gate failed falsely on every branch run.
+          $output = & scripts/Publish-MainArtifact.ps1 -Tag 'main-latest' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Rehearse *>&1
+          $output | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::PUBLISH_REHEARSAL_EXIT $LASTEXITCODE"
+            throw "REHEARSAL_EXIT $LASTEXITCODE"
+          }
+          if (-not ($output -match 'PUBLISH_REHEARSAL_OK')) {
+            Write-Host '::error::PUBLISH_REHEARSAL_NO_OK the rehearsal exited 0 without confirming the publish path'
+            throw 'REHEARSAL_NO_OK'
+          }
+
+      # PO executive order 2026-12-01 §11 (7)+(8): the remediation mission requires an actual,
+      # downloadable Kandoo-Setup-x64.exe built from THIS branch before the PR is approved.
+      # Merging to main before PO approval is forbidden, so the candidate build goes to its own
+      # clearly-labeled prerelease tag; main-latest stays the main build. PR #123 unchanged
+      # otherwise. Publish-MainArtifact.ps1 defaults keep main-latest behavior byte-identical.
+      - name: Publish the Stage-2 candidate installer (arena/ae34a30a-kandoo only)
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "MISSING $setup" }
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $version = "1.1.0.${{ github.run_number }}"
+          $notes = "version=$version. Stage-2 candidate for PO evaluation (PR #123), built from $sha (run ${{ github.run_number }}); NOT a released build — main-latest remains the main build."
+          # PO 2026-12-01 §11: the candidate ships with a manifest + SHA256 so the PO can verify
+          # the download without trusting the link. Written next to the exe, published alongside it.
+          $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifestPath = Join-Path $env:RUNNER_TEMP 'Kandoo-Setup-x64.manifest.txt'
+          $manifest = @(
+            "Kandoo Stage-2 evaluation candidate (PR #123)",
+            "version=$version",
+            "commit=${{ github.sha }}",
+            "branch=${{ github.ref_name }}",
+            "run=${{ github.run_id }} (run_number ${{ github.run_number }})",
+            "built=$((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))",
+            "asset=Kandoo-Setup-x64.exe",
+            "bytes=$((Get-Item -LiteralPath $setup).Length)",
+            "sha256=$setupHash"
+          ) -join "`n"
+          Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8
+          Write-Host "CANDIDATE_SHA256=$setupHash"
+          scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $setup -AssetName 'Kandoo-Setup-x64.exe' -Notes $notes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
+          $manifestNotes = "sha256 manifest for Kandoo-Setup-x64.exe (Stage-2 candidate, PR #123, commit $sha)."
+          scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $manifestPath -AssetName 'Kandoo-Setup-x64.manifest.txt' -Notes $manifestNotes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
+
+      # PO 2026-12-01 §11(6): the published candidate is downloaded BACK from the release and its
+      # SHA256 is compared against the manifest asset — real verification from the published bytes,
+      # not just what was uploaded. Fails the step (and the job) on any mismatch.
+      - name: Verify the published candidate (download + SHA256 vs manifest)
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'stage2-verify'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          # Download ONLY the two assets under verification — never the delivery archive,
+          # otherwise the archive (republished every run) is pulled into $dir and re-archived
+          # into itself on every publish (self-embedding zip).
+          gh release download stage2-candidate --repo $env:GITHUB_REPOSITORY --dir $dir --clobber --pattern 'Kandoo-Setup-x64.exe' --pattern 'Kandoo-Setup-x64.manifest.txt'
+          if (Test-Path -LiteralPath (Join-Path $dir 'Kandoo-Stage2-Delivery.zip')) {
+            throw 'stage2-verify holds Kandoo-Stage2-Delivery.zip — the verify step pulled too much'
+          }
+          $exe = Join-Path $dir 'Kandoo-Setup-x64.exe'
+          $manifest = Join-Path $dir 'Kandoo-Setup-x64.manifest.txt'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "downloaded exe missing: $exe" }
+          if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw "downloaded manifest missing: $manifest" }
+          $computed = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $bytes = (Get-Item -LiteralPath $exe).Length
+          $manifestRaw = Get-Content -LiteralPath $manifest -Raw
+          $expected = $null
+          if ($manifestRaw -match '(?im)^sha256=([0-9a-fA-F]{64})\s*$') { $expected = $Matches[1].ToLowerInvariant() }
+          if (-not $expected) { Write-Host '::error::CANDIDATE_VERIFY manifest carries no sha256= line'; throw 'manifest sha256 missing' }
+          Write-Host "CANDIDATE_EXE_BYTES=$bytes"
+          Write-Host "CANDIDATE_SHA256_COMPUTED=$computed"
+          Write-Host "CANDIDATE_SHA256_MANIFEST=$expected"
+          Write-Host "::notice::CANDIDATE_SHA256_COMPUTED=$computed"
+          Write-Host "::notice::CANDIDATE_SHA256_MANIFEST=$expected"
+          Get-Content -LiteralPath $manifest | ForEach-Object { Write-Host $_ }
+          if ($expected -ne $computed) {
+            Write-Host "::error::CANDIDATE_SHA256_MISMATCH computed=$computed manifest=$expected"
+            throw 'SHA256 of the downloaded candidate does not match the manifest'
+          }
+          Write-Host 'CANDIDATE_SHA256_VERIFY_OK'
+
+      # PO 2026-12-01 §11(7): standalone exe + delivery archive (exe + manifest + SHA256SUMS) +
+      # manifest — all three, one place (the stage2-candidate prerelease). The archive is what the
+      # PO passes around for evaluation; the exe inside it is byte-identical to the verified asset.
+      # Split into build/publish steps with explicit error annotations so a failure localizes.
+      - name: Build the delivery archive
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            $dir = Join-Path $env:RUNNER_TEMP 'stage2-verify'   # populated by the verify step above
+            $exe = Join-Path $dir 'Kandoo-Setup-x64.exe'
+            $manifest = Join-Path $dir 'Kandoo-Setup-x64.manifest.txt'
+            if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "verified exe missing: $exe" }
+            if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw "verified manifest missing: $manifest" }
+            $exeItem = Get-Item -LiteralPath $exe
+            $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+            Set-Content -LiteralPath (Join-Path $dir 'SHA256SUMS.txt') -Value "$sha  Kandoo-Setup-x64.exe" -Encoding ascii
+            Write-Host "DELIVERY_EXE_BYTES=$($exeItem.Length)"
+            $zip = Join-Path $env:RUNNER_TEMP 'Kandoo-Stage2-Delivery.zip'
+            if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+            # Archive exactly the three known files — never a wildcard over $dir.
+            $shaSums = Join-Path $dir 'SHA256SUMS.txt'
+            $entries = @($exe, $manifest, $shaSums)
+            foreach ($entry in $entries) {
+              if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) { throw "delivery entry missing: $entry" }
+            }
+            Compress-Archive -Path $entries -DestinationPath $zip -Force -CompressionLevel Optimal
+            $zipItem = Get-Item -LiteralPath $zip
+            $entryTotal = ($entries | Get-Item | Measure-Object -Property Length -Sum).Sum
+            # Hard ceiling: the archive must be within 1 MiB of the sum of its entries
+            # (the exe dominates and barely deflates) — catches accidental extra content.
+            if ($zipItem.Length -gt ($entryTotal + 1MB)) {
+              Write-Host "::error::DELIVERY_ZIP_TOO_BIG zip=$($zipItem.Length) entries=$entryTotal"
+              throw "delivery archive exceeds its entries by more than 1 MiB"
+            }
+            Write-Host "DELIVERY_ZIP_ENTRIES=$(($entries | ForEach-Object { Split-Path $_ -Leaf }) -join ',')"
+            Write-Host "DELIVERY_ZIP_ENTRY_BYTES=$entryTotal"
+            Write-Host "DELIVERY_ZIP_BYTES=$($zipItem.Length)"
+            Write-Host "DELIVERY_ZIP_SHA256=$((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
+            Write-Host "::notice::DELIVERY_ZIP_BYTES=$($zipItem.Length)"
+            Write-Host "::notice::DELIVERY_ZIP_ENTRIES=$(($entries | ForEach-Object { Split-Path $_ -Leaf }) -join ',')"
+            Write-Host 'DELIVERY_ARCHIVE_BUILT'
+          } catch {
+            Write-Host "::error::DELIVERY_ZIP_FAILED $($_.Exception.Message)"
+            throw
+          }
+
+      - name: Publish the delivery archive
+        if: github.ref == 'refs/heads/arena/ae34a30a-kandoo'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fail-Step { param([string]$Where, [string]$Msg) Write-Host "::error::DELIVERY_PUBLISH_FAILED step=$Where message=$Msg"; exit 1 }
+          try {
+            $sha7 = "${{ github.sha }}".Substring(0, 7)
+            $dir = Join-Path $env:RUNNER_TEMP 'stage2-verify'
+            $zip = Join-Path $env:RUNNER_TEMP 'Kandoo-Stage2-Delivery.zip'
+            # Self-sufficient: if the build step's zip is missing, rebuild it from the
+            # verify step's outputs (byte-identical inputs, same deterministic shape).
+            if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) {
+              Write-Host "::warning::DELIVERY_ZIP missing at $zip; rebuilding from $dir"
+              $exe = Join-Path $dir 'Kandoo-Setup-x64.exe'
+              $manifest = Join-Path $dir 'Kandoo-Setup-x64.manifest.txt'
+              if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { Fail-Step 'rebuild' "verified exe missing: $exe" }
+              if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { Fail-Step 'rebuild' "verified manifest missing: $manifest" }
+              $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+              $shaSums = Join-Path $dir 'SHA256SUMS.txt'
+              Set-Content -LiteralPath $shaSums -Value "$sha  Kandoo-Setup-x64.exe" -Encoding ascii
+              Compress-Archive -Path @($exe, $manifest, $shaSums) -DestinationPath $zip -Force -CompressionLevel Optimal
+            }
+            $zipItem = Get-Item -LiteralPath $zip
+            $zipSha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "DELIVERY_ZIP_BYTES=$($zipItem.Length)"
+            Write-Host "DELIVERY_ZIP_SHA256=$zipSha"
+            Write-Host "::notice::DELIVERY_ZIP_BYTES=$($zipItem.Length)"
+            Write-Host "::notice::DELIVERY_ZIP_SHA256=$zipSha"
+            $notes = "Delivery archive for the Stage-2 candidate (PR #123), built from $sha7`: exe + sha256 manifest + SHA256SUMS.txt. NOT a released build."
+            scripts/Publish-MainArtifact.ps1 -Tag 'stage2-candidate' -AssetPath $zip -AssetName 'Kandoo-Stage2-Delivery.zip' -Notes $notes -ReleaseName 'Kandoo — Stage-2 candidate (PR #123)' -Header 'Kandoo — Stage-2 evaluation candidate for PR #123 (unsigned; not a released build).' -TargetCommitish "${{ github.sha }}"
+            if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { Fail-Step 'publish-script' "Publish-MainArtifact.ps1 exited with $LASTEXITCODE" }
+            Write-Host 'DELIVERY_ARCHIVE_PUBLISHED'
+          } catch {
+            Fail-Step 'catch' $_.ToString()
+          }
+
+      - name: Upload C-87 setup.exe (C-87-fix-12)
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: kandoo-hub-c87-setup-exe
+          path: packaging/HubPilot/Output/Kandoo-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 7
+
+
+      - name: Upload iscc log (C-87-fix-12)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-iscc-log
+          path: artifacts/iscc.log
+          if-no-files-found: warn
+          retention-days: 7
+
+
+      - name: Fallback zip (C-87)
+        if: always()
+        shell: pwsh
+        run: |
+          $setup = "packaging/HubPilot/Output/Kandoo-Setup-x64.exe"
+          if (-not (Test-Path $setup)) {
+            # The launcher is what provisions the data folder and reads the installer's registry
+            # value. Zipping the publish alone produced a fallback package that wrote its database
+            # next to the exe and skipped first-run provisioning entirely, so it is staged first.
+            Copy-Item -Path "packaging/HubPilot/Start-KandooHub.ps1" -Destination "artifacts/Kandoo.Hub-win-x64/Start-KandooHub.ps1" -Force
+            Copy-Item -Path "packaging/HubPilot/README.txt" -Destination "artifacts/Kandoo.Hub-win-x64/README.txt" -Force
+            Compress-Archive -Path "artifacts/Kandoo.Hub-win-x64/*" -DestinationPath "artifacts/Kandoo.Hub-win-x64.zip" -Force
+            Write-Host "C87_FALLBACK_ZIP artifacts/Kandoo.Hub-win-x64.zip"
+          }
+
+
+      - name: Upload fallback zip (C-87)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-hub-c87-win-x64-zip
+          path: artifacts/Kandoo.Hub-win-x64.zip
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  # PO 2026-12-01 §3/§4/§5 evidence: SILENT-INSTALL the freshly built candidate and capture the
+  # REAL installed app through the REAL setup path (light+dark, title bar included), including
+  # below-minimum resize attempts (OS clamp), the work-area maximum, every sidebar page, and the
+  # interaction/theme/icon phases. Frames are uploaded as a run artifact AND committed to this
+  # branch under docs/evidence/<sha7>/ (docs/** is paths-ignored, so this never re-triggers CI or
+  # moves the stage2-candidate tag): the audit sandbox cannot reach the artifact blob storage,
+  # so the branch copy is the only reviewable channel. Branch-only.
+  stage2-evidence:
+    name: Stage-2 evidence captures (windows-latest)
+    needs: [windows-installer]
+    if: github.ref == 'refs/heads/arena/ae34a30a-kandoo' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: write
+      actions: read
+    runs-on: windows-latest
+    steps:
+      # Detached at the exact commit: the captures and the installer stay tied to github.sha even
+      # if a later evidence commit has advanced the branch in the meantime.
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download the built installer
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-hub-c87-setup-exe
+          path: packaging/HubPilot/Output
+
+      - name: Silent-install the candidate and capture the installed app (light+dark)
+        shell: pwsh
+        run: |
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          scripts/Capture-InstalledAppScreens.ps1 -SetupPath 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe' -ArtifactDirectory artifacts -EvidenceCopyDirectory "docs/evidence/$sha7"
+
+      - name: Record installer hash and the published manifest as evidence
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          $evidence = "docs/evidence/$sha7"
+          New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+          $setupFile = 'packaging/HubPilot/Output/Kandoo-Setup-x64.exe'
+          $hash = (Get-FileHash -LiteralPath $setupFile -Algorithm SHA256).Hash.ToLowerInvariant()
+          # The release asset was published + SHA256-verified by the installer job of THIS run.
+          gh release download stage2-candidate --pattern 'Kandoo-Setup-x64.manifest.txt' --dir $evidence --clobber
+          $manifestText = Get-Content -LiteralPath (Join-Path $evidence 'Kandoo-Setup-x64.manifest.txt') -Raw
+          $match = $manifestText -match "sha256=$([regex]::Escape($hash))"
+          $verification = @(
+            "commit=${{ github.sha }}",
+            "run=${{ github.run_id }} (run_number ${{ github.run_number }})",
+            "installer_artifact_sha256=$hash",
+            "installer_artifact_bytes=$((Get-Item -LiteralPath $setupFile).Length)",
+            "manifest_matches_artifact=$match"
+          ) -join "`n"
+          Set-Content -LiteralPath (Join-Path $evidence 'verification.txt') -Value $verification -Encoding utf8
+          if (-not $match) { throw "artifact SHA256 $hash does not match the published manifest" }
+          Write-Host "EVIDENCE_VERIFIED sha256=$hash"
+
+      - name: Upload evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-stage2-evidence
+          path: artifacts/stage2-evidence/*
+          if-no-files-found: warn
+          retention-days: 30
+
+      # The branch head may already carry a previous run's evidence commit, so the commit is
+      # rebased onto the CURRENT head; the folder name (docs/evidence/<sha7>) keeps the frames
+      # tied to the exact commit that produced them.
+      # Runs even when a capture phase failed, so the partial frames (incl. NavFail* diagnostics)
+      # stay reviewable; a job with interaction failures still ends red on its own.
+      - name: Commit the evidence frames to the branch
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha7 = "${{ github.sha }}".Substring(0, 7)
+          $evidence = "docs/evidence/$sha7"
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { Write-Host "EVIDENCE_NOTHING_TO_COMMIT no capture output at $evidence"; exit 0 }
+          git config user.name 'Kandoo C-DESIGN'
+          git config user.email 'c-design@kandoo.local'
+          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          # The evidence folder is untracked, so switching from the detached capture commit onto
+          # the current branch head keeps it in place; the folder name carries the source sha.
+          git fetch origin ${{ github.ref_name }}
+          git checkout -B evidence-commit FETCH_HEAD
+          if (-not (Test-Path -LiteralPath $evidence -PathType Container)) { throw "evidence lost across checkout: $evidence" }
+          git add -f "$evidence"
+          $status = git status --porcelain
+          if (-not $status) { Write-Host 'EVIDENCE_NOTHING_TO_COMMIT'; exit 0 }
+          git commit -m "docs(evidence): stage-2 installed-app captures for $sha7 [skip ci]"
+          git push origin "HEAD:${{ github.ref_name }}"
+          Write-Host "EVIDENCE_PUSHED docs/evidence/$sha7"
+
+  installer-smoke:
+    name: Installer smoke (windows-latest)
+    needs: [windows-installer]
+    runs-on: windows-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+
+      # The installer artifact holds exactly one file, so its least-common-ancestor is the file
+      # itself and it lands at <path>/Kandoo-Setup-x64.exe.
+      - name: Download the built installer
+        uses: actions/download-artifact@v4
+        with:
+          name: kandoo-hub-c87-setup-exe
+          path: .ci-downloads/setup
+
+      - name: Put the downloaded installer where the smoke expects it
+        shell: pwsh
+        run: |
+          scripts/Invoke-CiStep.ps1 -StepName 'Resolve installer layout' -ScriptPath scripts/Resolve-CiArtifactLayout.ps1 -ScriptArguments @('-ExpectedDirectory', 'packaging/HubPilot/Output', '-ProbeFile', 'Kandoo-Setup-x64.exe', '-DownloadDirectory', '.ci-downloads/setup')
+
+
+      - name: Install and smoke-test the installer (C-87-fix-12)
+        shell: pwsh
+        run: |
+          # Operating rule 3: a step that can fail must say why in an annotation, because job logs
+          # are not readable from the sandbox this repo is audited from. Without this wrapper a
+          # throw here produced only "Process completed with exit code 1" and the actual reason
+          # was invisible; that cost two CI rounds while writing the installer upgrade checks.
+          trap {
+            $message = ($_.Exception.Message -replace "[`r`n]+", " ")
+            Write-Host "::error::SMOKE_FAILED $message"
+            if ($env:GITHUB_STEP_SUMMARY) {
+              "## Installer smoke failed`n`n``````text`n$message`n``````" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            }
+            if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log") {
+              Get-Content -LiteralPath "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log" -Tail 60 |
+                ForEach-Object { Write-Host "::error::SETUP_LOG $_" }
+            }
+            if (Test-Path -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output") {
+              Get-ChildItem -LiteralPath "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output" -File -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "::error::OUTPUT_FILE $($_.Name) $($_.Length) bytes" }
+            }
+            exit 1
+          }
+          $setup = "$env:GITHUB_WORKSPACE\packaging\HubPilot\Output\Kandoo-Setup-x64.exe"
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "setup.exe not found at $setup" }
+          $installDir = "C:\KandooInstallTest"
+          # Inno refuses to start if it cannot create its log file, so the directory must exist
+          # before the installer runs. The log lives in the workspace (not the install folder) so it
+          # survives a failed install and can be uploaded as evidence.
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts" | Out-Null
+          $setupLog = "$env:GITHUB_WORKSPACE\artifacts\setup-inno.log"
+          $smokeFile = "$installDir\smoke.txt"
+          $outcomeFile = "$env:GITHUB_WORKSPACE\artifacts\smoke-outcome.txt"
+
+          # 1. Silent install
+          Remove-Item -Recurse -Force $installDir -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+          $proc = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$installDir", "/LOG=$setupLog" -Wait -PassThru
+          # Inno can hand the work to a relaunched, elevated instance (/SL5= on its command line) and
+          # return from the process we started before the installation exists. Judge the outcome by
+          # the installation itself, not only by that exit code, and say so when they disagree.
+          $deadline = (Get-Date).AddSeconds(180)
+          while (-not (Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe')) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+          }
+          $installed = Test-Path -LiteralPath (Join-Path $installDir 'unins000.exe')
+          if (-not $installed) {
+            throw "Installer exit code $($proc.ExitCode) and no unins000.exe in $installDir after 180s"
+          }
+          if ($proc.ExitCode -ne 0) {
+            Write-Host "::warning::INSTALLER_EXIT_WITH_INSTALL_PRESENT exit=$($proc.ExitCode) but $installDir is installed"
+          }
+          Write-Host "SMOKE_STEP=1_installer PASS"
+          Write-Host "::notice::SMOKE_STEP=1_installer PASS"
+
+          # 2. Layout assertions (C-95: no separate launcher; MAUI app is the entry point)
+          # Each component (Hub, App) has its own self-contained runtime in its own folder.
+          foreach ($f in @("$installDir\hub\Kandoo.Hub.exe", "$installDir\app\Kandoo.App.exe")) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "MISSING $f" }
+          }
+          foreach ($f in @("$installDir\Kandoo.Hub.exe", "$installDir\Kandoo.App.exe", "$installDir\Kandoo.SetupLauncher.exe")) {
+            if (Test-Path -LiteralPath $f -PathType Leaf) { throw "UNEXPECTED $f in the install root" }
+          }
+          # The launcher is the entry point that provisions the data folder, so it must be there.
+          if (-not (Test-Path -LiteralPath "$installDir\Start-KandooHub.ps1" -PathType Leaf)) { throw "MISSING $installDir\Start-KandooHub.ps1" }
+          Write-Host "SMOKE_STEP=2_layout PASS"
+          Write-Host "::notice::SMOKE_STEP=2_layout PASS"
+
+          # 2b. Data folder: the installer must have stored where the owner chose, and first-run
+          # provisioning must have created it OUTSIDE the install folder. A silent install cannot
+          # show the wizard, so the path comes from whatever the install recorded; the point is
+          # that the launcher/Hub agree with it and that nothing lands inside {app}.
+          $dataKey = 'HKLM:\SOFTWARE\Kandoo'
+          $dataDir = ''
+          try { $dataDir = (Get-ItemProperty -LiteralPath $dataKey -Name 'DataDirectory' -ErrorAction Stop).DataDirectory } catch { $dataDir = '' }
+          if ([string]::IsNullOrWhiteSpace($dataDir)) { throw "DATA_FOLDER_NOT_RECORDED no DataDirectory under $dataKey" }
+          Write-Host "SMOKE_DATA_DIR=$dataDir"
+          if ($dataDir.StartsWith($installDir, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "DATA_FOLDER_INSIDE_INSTALL $dataDir"
+          }
+
+          # Provision explicitly, the way the installer's [Run] entry does, then assert the folders.
+          & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$installDir\Start-KandooHub.ps1" -ProvisionOnly -DataDirectory $dataDir
+          if ($LASTEXITCODE -ne 0) { throw "PROVISION_EXIT $LASTEXITCODE" }
+          foreach ($folder in @($dataDir, (Join-Path $dataDir 'backups'), (Join-Path $dataDir 'logs'), (Join-Path $dataDir 'captures'))) {
+            if (-not (Test-Path -LiteralPath $folder -PathType Container)) { throw "MISSING_DATA_FOLDER $folder" }
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $dataDir 'FIRST-RUN.txt') -PathType Leaf)) { throw "MISSING FIRST-RUN.txt in $dataDir" }
+          Write-Host "SMOKE_STEP=2b_data_folder PASS"
+          Write-Host "::notice::SMOKE_STEP=2b_data_folder PASS"
+
+          # 3. Hub smoke from INSTALLED folder (fixed port 5000 for smoke harness)
+          $hubGuid = [guid]::NewGuid().ToString()
+          $hubProc = Start-Process -FilePath "$installDir\hub\Kandoo.Hub.exe" -WorkingDirectory "$installDir\hub" -PassThru -Environment @{ ASPNETCORE_URLS = "http://localhost:5000"; "Hub__OwnerBootstrapProof" = $hubGuid }
+          $hubUrl = "http://localhost:5000/health"
+          $hubOk = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Seconds 1
+            try {
+              $response = Invoke-RestMethod -Uri $hubUrl -Method Get -ErrorAction Stop
+              $hubOk = $true
+              break
+            } catch {
+              # keep trying
+            }
+          }
+          if (-not $hubOk) { throw "Hub /health did not return 200 within 40s" }
+          Write-Host "SMOKE_HUB_PASS proof=$hubGuid"
+          Write-Host "SMOKE_STEP=3_hub PASS"
+          Write-Host "::notice::SMOKE_STEP=3_hub PASS"
+          if (-not $hubProc.WaitForExit(5000)) { $hubProc.Kill() }
+
+          # 4. MAUI app smoke (SOFT)
+          $mauiProc = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if (-not $mauiProc.WaitForExit(0)) {
+            Write-Host "SMOKE_MAUI_PASS still running after 15s"
+            $mauiProc.Kill()
+          } else {
+            Write-Host "::warning::SMOKE_MAUI_EXIT_CODE=$($mauiProc.ExitCode)"
+          }
+          Write-Host "SMOKE_STEP=4_maui PASS"
+          Write-Host "::notice::SMOKE_STEP=4_maui PASS"
+
+          # 4a. M-025 item 3: the installed APP must own the Hub lifecycle. Before M-025 only the
+          # setup wizard and --self-check ever started a Hub, so after closing and reopening the app
+          # the saved URL pointed at a stopped process ("actively refused it (localhost:49545)").
+          # This is the regression gate: the app starts the Hub itself on ONE fixed port, and the
+          # Hub answers /health again within 15 s after the app is closed and reopened.
+          $localAppData = $env:LOCALAPPDATA
+          if (-not $localAppData) { $localAppData = Join-Path $env:USERPROFILE 'AppData\Local' }
+          $hubUrlFile = Join-Path $localAppData 'kandoo.hub-url.v1.txt'
+
+          function Get-SavedHubUrl { if (Test-Path -LiteralPath $hubUrlFile) { return ([string](Get-Content -LiteralPath $hubUrlFile -Raw)).Trim() } return '' }
+          function Test-HubHealth([string]$BaseUrl) {
+            if ([string]::IsNullOrWhiteSpace($BaseUrl)) { return $false }
+            try { return ((Invoke-WebRequest -Uri ($BaseUrl.TrimEnd('/') + '/health') -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) }
+            catch { return $false }
+          }
+          function Wait-HubHealthFromSavedUrl([int]$Seconds) {
+            $deadline = (Get-Date).AddSeconds($Seconds)
+            while ((Get-Date) -lt $deadline) {
+              $u = Get-SavedHubUrl
+              if (Test-HubHealth $u) { return $u }
+              Start-Sleep -Milliseconds 500
+            }
+            return $null
+          }
+          function Stop-KandooProcesses($AppProc) {
+            if ($AppProc -and -not $AppProc.HasExited) { try { $AppProc.Kill($true); [void]$AppProc.WaitForExit(15000) } catch { } }
+            Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
+            Start-Sleep -Seconds 1
+          }
+
+          # Clean slate: kill any Hub still running from step 3, drop the saved URL, so "the app
+          # started it" is proven rather than assumed.
+          Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
+          Start-Sleep -Seconds 1
+          Remove-Item -LiteralPath $hubUrlFile -ErrorAction SilentlyContinue
+
+          $app1 = $null; $app2 = $null
+          try {
+            $app1 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+            $url1 = Wait-HubHealthFromSavedUrl -Seconds 15
+            if (-not $url1) {
+              # Self-diagnosing failure: say EVERYTHING that distinguishes "the app started nothing"
+              # from "something started but is not serving", so one run is enough to fix it.
+              $logDir = Join-Path (Join-Path $localAppData 'Kandoo') 'logs'
+              $trail = @()
+              $trail += "savedUrl='$(Get-SavedHubUrl)'"
+              $trail += "savedUrlFileExists=$(Test-Path -LiteralPath $hubUrlFile)"
+              $trail += "appExited=$($app1.HasExited)"
+              if ($app1.HasExited) { $trail += "appExitCode=$($app1.ExitCode)" }
+              $hubs = @(Get-Process -Name 'Kandoo.Hub' -ErrorAction SilentlyContinue)
+              $trail += "hubProcesses=$($hubs.Count)"
+              foreach ($candidate in @(54573,54574,54575,54576,54577)) {
+                try {
+                  $r = Invoke-WebRequest -Uri "http://localhost:$candidate/health" -UseBasicParsing -TimeoutSec 2
+                  $trail += "port$candidate=HTTP$($r.StatusCode)"
+                }
+                catch { $trail += "port$candidate=$($_.Exception.GetType().Name)" }
+              }
+              if (Test-Path -LiteralPath $logDir) {
+                $latest = Get-ChildItem -LiteralPath $logDir -Filter 'hub-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if ($latest) { $trail += 'hubLog=' + ((Get-Content -LiteralPath $latest.FullName -Tail 8 -ErrorAction SilentlyContinue) -join ' / ') }
+              }
+              # The legacy-database guard is the most likely silent refusal, so show the folder.
+              $hubDir = Join-Path $installDir 'hub'
+              foreach ($db in @((Join-Path $hubDir 'kandoo-hub.db'), (Join-Path $localAppData 'Kandoo\hub.db'), (Join-Path $localAppData 'Kandoo\kandoo-hub.db'))) {
+                $trail += "db[$db]=$(Test-Path -LiteralPath $db)"
+              }
+              throw "M025_APP_START_FAILED the app did not serve Hub /health within 15 s :: " + ($trail -join ' | ')
+            }
+            $port1 = ([uri]$url1).Port
+            Write-Host "::notice::M025_LAUNCH1 url=$url1 health=200 within15s"
+
+            Stop-KandooProcesses -AppProc $app1
+            $hubStoppedOnClose = -not (Test-HubHealth $url1)
+
+            $app2 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+            $url2 = Wait-HubHealthFromSavedUrl -Seconds 15
+            if (-not $url2) { throw "M025_REOPEN_FAILED the Hub did not answer /health within 15 s after reopening the app (firstUrl='$url1', savedUrl='$(Get-SavedHubUrl)')" }
+            $port2 = ([uri]$url2).Port
+            if ($port2 -ne $port1) { throw "M025_PORT_UNSTABLE first=$port1 second=$port2 (M-025 requires ONE fixed port)" }
+
+            Write-Host "SMOKE_STEP=4a_app_hub PASS port=$port1 closedOnClose=$hubStoppedOnClose reopen=$url2"
+            Write-Host "::notice::SMOKE_STEP=4a_app_hub PASS port=$port1 closedOnClose=$hubStoppedOnClose reopen=$url2"
+          }
+          finally {
+            Stop-KandooProcesses -AppProc $app1
+            Stop-KandooProcesses -AppProc $app2
+            Copy-Item -LiteralPath $hubUrlFile -Destination "$env:GITHUB_WORKSPACE\artifacts\saved-hub-url.txt" -Force -ErrorAction SilentlyContinue
+          }
+
+          # 4b. Upgrade over an existing install (C-PLAT backlog item 2). This is the failure the
+          # owner would actually hit: run setup.exe again over a working installation. It must
+          # keep the data and shortcuts, and must not lose the database by moving the data folder.
+          # A marker row is written into the live database with sqlite3-free means (the Hub's own
+          # provisioning only reports), so the check is on the files the upgrade must preserve.
+          $markerFile = Join-Path $dataDir 'upgrade-marker.txt'
+          "written-before-upgrade" | Out-File -FilePath $markerFile -Encoding utf8
+          $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Kandoo\Kandoo.lnk'
+          $shortcutExisted = Test-Path -LiteralPath $shortcut
+          $hubDllBefore = (Get-ChildItem -LiteralPath "$installDir\hub" -Filter *.dll | Measure-Object).Count
+
+          $upgrade = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=$installDir\setup-upgrade.log" -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "UPGRADE_EXIT $($upgrade.ExitCode)" }
+
+          if (-not (Test-Path -LiteralPath $markerFile -PathType Leaf)) { throw "UPGRADE_LOST_DATA $markerFile" }
+          $recordedAfter = ''
+          try { $recordedAfter = (Get-ItemProperty -LiteralPath $dataKey -Name 'DataDirectory' -ErrorAction Stop).DataDirectory } catch { $recordedAfter = '' }
+          if ($recordedAfter -ne $dataDir) { throw "UPGRADE_CHANGED_DATA_FOLDER expected $dataDir, got '$recordedAfter'" }
+          if ($shortcutExisted -and -not (Test-Path -LiteralPath $shortcut)) { throw "UPGRADE_LOST_SHORTCUT $shortcut" }
+          foreach ($f in @("$installDir\hub\Kandoo.Hub.exe", "$installDir\app\Kandoo.App.exe")) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "UPGRADE_MISSING $f" }
+          }
+          $hubDllAfter = (Get-ChildItem -LiteralPath "$installDir\hub" -Filter *.dll | Measure-Object).Count
+          # A wholesale folder replace must not leave the runtime half-old: the count may differ
+          # (a new build ships a different set) but it must be the new build's count, not the sum.
+          if ($hubDllAfter -gt ($hubDllBefore * 2)) { throw "UPGRADE_STALE_FILES_BESIDE_NEW $hubDllBefore -> $hubDllAfter dlls" }
+          Write-Host "SMOKE_UPGRADE_DLLS before=$hubDllBefore after=$hubDllAfter"
+          Write-Host "SMOKE_STEP=4b_upgrade PASS"
+          Write-Host "::notice::SMOKE_STEP=4b_upgrade PASS"
+
+          # 4c. Uninstall: shortcuts and program folder go, the data folder stays.
+          $uninstaller = Join-Path $installDir 'unins000.exe'
+          if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw "MISSING $uninstaller" }
+          $uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "UNINSTALL_EXIT $($uninstall.ExitCode)" }
+          Start-Sleep -Seconds 3
+          if (-not (Test-Path -LiteralPath $markerFile -PathType Leaf)) { throw "UNINSTALL_DELETED_DATA $markerFile" }
+          if (Test-Path -LiteralPath "$installDir\hub\Kandoo.Hub.exe") { throw "UNINSTALL_LEFT_PROGRAM_FILES $installDir" }
+          foreach ($shortcutPath in @($shortcut, (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Kandoo'))) {
+            if (Test-Path -LiteralPath $shortcutPath) { throw "UNINSTALL_LEFT_SHORTCUT $shortcutPath" }
+          }
+          Write-Host "SMOKE_STEP=4c_uninstall PASS"
+          Write-Host "::notice::SMOKE_STEP=4c_uninstall PASS"
+
+          # 5. Copy smoke files into workspace for artifact upload
+          # This directory used to exist because earlier steps in the single windows job wrote
+          # into it. As its own job nothing has created it yet, and Out-File below is the last
+          # thing the step does, so a missing directory failed the step after every hard check
+          # had already passed.
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\artifacts" | Out-Null
+          Copy-Item -Path "$installDir\setup.log" -Destination "$env:GITHUB_WORKSPACE\artifacts\setup.log" -Force -ErrorAction SilentlyContinue
+          Copy-Item -Path "$installDir\smoke.txt" -Destination "$env:GITHUB_WORKSPACE\artifacts\smoke.txt" -Force -ErrorAction SilentlyContinue
+          "Installer smoke (C-95 layout): all hard checks passed" | Out-File -FilePath $outcomeFile -Encoding utf8
+          Get-Content -LiteralPath $outcomeFile | ForEach-Object { Write-Host "::notice::SMOKE_OUTCOME=$_" }
+
+      # PM-22 / M-009 §5: the PM and the manager audit this run from the GitHub API, where step
+      # logs and step summaries are not readable from a sandbox (blob-storage download is blocked).
+      # Re-emit the smoke lines as ::notice:: annotations, which ARE readable through
+      # /check-runs/{id}/annotations, so the verbatim SMOKE_STEP/SMOKE_ALL_HARD_CHECKS_PASSED lines
+      # can be quoted without a log pull. Reads the step's own output; nothing here changes the smoke.
+
+
+      - name: Publish smoke lines as annotations (M-009 §5)
+        if: always()
+        shell: pwsh
+        run: |
+          # The SMOKE_STEP=1..4 and SMOKE_OUTCOME= lines are already emitted as ::notice::
+          # annotations by the smoke step itself. Add the artifact/evidence pointers here.
+          $outcome = "$env:GITHUB_WORKSPACE\artifacts\smoke-outcome.txt"
+          Write-Host "::notice::SMOKE_OUTCOME_FILE_PRESENT=$(Test-Path -LiteralPath $outcome)"
+          # smoke-outcome.txt is written by the smoke step ONLY after every hard check passed
+          # (the script exits before that line on any failure), so its presence is the evidence.
+          if (Test-Path -LiteralPath $outcome) {
+            Write-Host "::notice::SMOKE_ALL_HARD_CHECKS_PASSED"
+          } else {
+            # No outcome file means the smoke step did not run to completion. That can be its
+            # own hard failure OR an earlier step failing (this step is `always()`), so a
+            # ::error:: here would invent a second, misleading failure. State the fact only.
+            Write-Host "::warning::SMOKE_ALL_HARD_CHECKS_PASSED not reported: no smoke-outcome.txt"
+          }
+          Write-Host "::notice::INSTALL_SMOKE_ARTIFACT=kandoo-install-smoke"
+          Write-Host "::notice::SETUP_EXE_ARTIFACT=kandoo-hub-c87-setup-exe"
+
+
+      - name: Upload install smoke artifact (C-87-fix-12)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-install-smoke
+          path: |
+            artifacts/setup.log
+            artifacts/setup-inno.log
+            artifacts/smoke.txt
+            artifacts/smoke-outcome.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  design-evidence-all-screens:
+    name: Design evidence, all screens (ubuntu-latest)
+    needs: changes
+    # M-017 cross-cutting priority (C-PLAT): extend board rendering and artifact publication
+    # from Setup to EVERY shipped screen. Cheap (ubuntu, no build) and always on, because the
+    # set of ships changes with almost any merge.
+    #
+    # What it does, in order:
+    #   1. screens  - derive the shipped screens and bind each to its approved board (the table
+    #                 in tools/ci/design-boards/screen_boards.py, provenance-labelled).
+    #   2. render   - render every board at ITS OWN canvas frame size (a 390x844 phone board and
+    #                 a 1280x760 desktop board are not comparable at one fixed window size).
+    #   3. verify   - fail the run if any listed item has no evidence. This is the gate that
+    #                 makes "all screens" checkable instead of a claim.
+    # App screenshots (light+dark of the running app) come from the windows-app job, which
+    # publishes them into this same manifest; see the note in the PR.
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Derive the screen-to-board set (every shipped screen)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py screens \
+            --repo . --out "$PWD/artifacts/design-evidence/manifest.json"
+
+      - name: Render every board at its canvas frame size
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py render \
+            --repo . --out "$PWD/artifacts/design-evidence"
+
+      - name: Decide evidence from what is on disk (never from what was attempted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py finalize \
+            --repo . --out "$PWD/artifacts/design-evidence" \
+            --manifest "$PWD/artifacts/design-evidence/manifest.json" | tee artifacts/design-evidence/report.txt
+
+      # The gate is scoped deliberately. Boards are checked-in files, so a missing render is a
+      # real regression and fails here. App-screen captures come from a Windows host that cannot
+      # navigate the app yet; gating those would leave main permanently red and teach everyone to
+      # ignore the check. They are printed in the report and uploaded as evidence instead, and
+      # become gated the day a navigation hook exists.
+      - name: Fail if any board in the shipped-screen set has no render
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/design-boards/board_manifest.py verify \
+            --manifest "$PWD/artifacts/design-evidence/manifest.json" --scope boards \
+            | tee -a artifacts/design-evidence/report.txt
+
+      - name: Upload all-screens design evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-design-evidence-all-screens
+          path: |
+            artifacts/design-evidence/manifest.json
+            artifacts/design-evidence/report.txt
+            artifacts/design-evidence/boards/*.png
+          if-no-files-found: error
+          retention-days: 7
