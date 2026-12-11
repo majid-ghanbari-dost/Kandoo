@@ -94,6 +94,16 @@ public sealed class CustomerListInvoice
 
     [JsonPropertyName("remaining_balance")]
     public long? RemainingBalance { get; set; }
+
+    // M-021 (R-028 §2 row 2, customer side): a «مشتری شماره نمی‌دهد» invoice carries
+    // customer_phone_declined=true and is NEVER visible in the customer app. The projection
+    // must already exclude these; these extras let the client enforce the ruling at the app
+    // boundary as well (defense-in-depth — evidence, never claims).
+    [JsonPropertyName("customer_phone")]
+    public string? CustomerPhone { get; set; }
+
+    [JsonPropertyName("customer_phone_declined")]
+    public bool? CustomerPhoneDeclined { get; set; }
 }
 
 /// <summary>GET /v1/customer/invoices — one store group.</summary>
@@ -199,6 +209,14 @@ public sealed class CustomerInvoiceDetail
 
     [JsonPropertyName("lifecycle_status")]
     public string? LifecycleStatus { get; set; }
+
+    // M-021 (R-028 §2 row 2, customer side): same ruling as the list rows — a declined-number
+    // invoice is never visible in the customer app (see CustomerVisibilityGuard).
+    [JsonPropertyName("customer_phone")]
+    public string? CustomerPhone { get; set; }
+
+    [JsonPropertyName("customer_phone_declined")]
+    public bool? CustomerPhoneDeclined { get; set; }
 }
 
 /// <summary>GET /v1/customer/invoices/{store}/{invoice} — response body.</summary>

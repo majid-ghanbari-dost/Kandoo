@@ -23,6 +23,15 @@ public sealed record HubProductRegistrationResult(
     long? OperationSeq,
     bool IdempotentReplay);
 
+/// <summary>M-028 §8: outcome of deleting a group or subgroup.</summary>
+public sealed record HubProductGroupDeleteResult(
+    string Code,
+    int AffectedProducts,
+    IReadOnlyList<string> DeletedGroupIds);
+
+/// <summary>M-028 §8: one group row on the management screen.</summary>
+public sealed record HubProductGroupView(ProductGroup Group, int ProductCount);
+
 public sealed record HubProductRetirementResult(
     ProductUpdateStatus Status,
     Product? Product,
@@ -245,6 +254,93 @@ public sealed class HubProductCatalogService
 
         return result.Response!;
     }
+
+    /// <summary>M-028 §8: rename one group or subgroup (the level never changes).</summary>
+    public string RenameProductGroup(Guid storeId, Guid deviceId, string operationId, string groupId, string name)
+    {
+        if (string.IsNullOrWhiteSpace(groupId) || string.IsNullOrWhiteSpace(name) || name.Length > 256)
+        {
+            throw new ArgumentException("A group ID and a name from 1 through 256 characters are required.", nameof(name));
+        }
+
+        var payload = HubJson.Element(new { group_id = groupId, name = name.Trim() });
+        var request = new OperationRequest(storeId, deviceId, operationId, "product.group.rename", null, payload);
+        var result = _store.Execute(request, transaction =>
+        {
+            var concrete = (SqliteHubTransaction)transaction;
+            return concrete.RenameProductGroup(storeId, groupId, name.Trim());
+        });
+        if (result.Status == OperationExecutionStatus.OperationIdConflict)
+        {
+            throw new InvalidOperationException("OPERATION_ID_CONFLICT");
+        }
+
+        return result.Response!;
+    }
+
+    /// <summary>
+    /// M-028 §8: delete one group or subgroup. Deleting a GROUP moves its products AND its subgroups'
+    /// products to «بدون گروه» (subgroup cleared) and removes the subgroups; deleting a SUBGROUP keeps
+    /// its products in the parent group. The affected-product count is returned for the confirmation.
+    /// </summary>
+    public HubProductGroupDeleteResult DeleteProductGroup(
+        Guid storeId, Guid deviceId, string operationId, string groupId)
+    {
+        if (string.IsNullOrWhiteSpace(groupId))
+        {
+            throw new ArgumentException("A group ID is required.", nameof(groupId));
+        }
+
+        var payload = HubJson.Element(new { group_id = groupId });
+        var request = new OperationRequest(storeId, deviceId, operationId, "product.group.delete", null, payload);
+        var result = _store.Execute(request, transaction =>
+        {
+            var concrete = (SqliteHubTransaction)transaction;
+            var group = concrete.GetProductGroup(storeId, groupId);
+            if (group is null)
+            {
+                return JsonSerializer.Serialize(new HubProductGroupDeleteResult("UNKNOWN_GROUP", 0, Array.Empty<string>()), HubJson.Options);
+            }
+
+            var deleted = new List<string> { groupId };
+            var affected = 0;
+            if (group.ParentGroupId is null)
+            {
+                // Root: its subgroups go away with it and their products drop to «بدون گروه».
+                foreach (var child in concrete.GetProductGroups(storeId)
+                             .Where(candidate => string.Equals(candidate.ParentGroupId, groupId, StringComparison.Ordinal)))
+                {
+                    affected += concrete.MoveProductsToGroup(storeId, child.GroupId, null);
+                    concrete.DeleteProductGroupRow(storeId, child.GroupId);
+                    deleted.Add(child.GroupId);
+                }
+
+                affected += concrete.MoveProductsToGroup(storeId, groupId, null);
+            }
+            else
+            {
+                // Subgroup: the products stay in their group, only the subgroup level disappears.
+                affected += concrete.MoveProductsToGroup(storeId, groupId, group.ParentGroupId);
+            }
+
+            concrete.DeleteProductGroupRow(storeId, groupId);
+            return JsonSerializer.Serialize(new HubProductGroupDeleteResult("DELETED", affected, deleted.ToArray()), HubJson.Options);
+        });
+        if (result.Status == OperationExecutionStatus.OperationIdConflict)
+        {
+            throw new InvalidOperationException("OPERATION_ID_CONFLICT");
+        }
+
+        return JsonSerializer.Deserialize<HubProductGroupDeleteResult>(result.Response!, HubJson.Options)!;
+    }
+
+    /// <summary>Groups with the product counts the management screen shows (M-028 §8).</summary>
+    public IReadOnlyList<HubProductGroupView> GetProductGroupViews(Guid storeId) =>
+        _store.GetProductGroups(storeId)
+            .Select(group => new HubProductGroupView(
+                group,
+                _store.CountProductsInGroup(storeId, group.GroupId)))
+            .ToArray();
 
     private static DateTimeOffset clockNow() => DateTimeOffset.UtcNow;
 

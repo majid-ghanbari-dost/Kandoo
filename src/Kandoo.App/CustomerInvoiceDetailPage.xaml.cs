@@ -87,6 +87,16 @@ public partial class CustomerInvoiceDetailPage : ContentPage
                 return;
             }
 
+            // M-021 (R-028 §2 row 2): a declined-number invoice is never visible in the
+            // customer app — if the projection ever leaks one, show the same settled answer
+            // as a missing invoice (recorded-values honesty; never a raw error).
+            if (!CustomerVisibilityGuard.IsVisible(result.Value.Invoice))
+            {
+                HideConnectionActions();
+                StatusLabel.Text = "فاکتور یافت نشد.";
+                return;
+            }
+
             _detail = result.Value.Invoice;
             HideConnectionActions();
             StatusLabel.Text = string.Empty;
