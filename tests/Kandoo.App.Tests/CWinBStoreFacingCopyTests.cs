@@ -78,7 +78,7 @@ public sealed class CWinBStoreFacingCopyTests
         // assignment shape itself is now forbidden on every C-WIN-B page.
         var code = LineComment.Replace(Read(file), string.Empty);
         Assert.DoesNotMatch(new Regex(@"\.Text\s*=\s*exception\.Message\s*;"), code);
-        Assert.DoesNotMatch(new Regex(@"\.Text\s*=\s*\$\"[^\"]*\{exception\.Message\}"), code);
+        Assert.DoesNotMatch(new Regex("\\.Text\\s*=\\s*\\$\"[^\"]*\\{exception\\.Message\\}"), code);
     }
 
     [Fact]
