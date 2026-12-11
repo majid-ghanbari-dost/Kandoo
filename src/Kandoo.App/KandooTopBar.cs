@@ -107,7 +107,17 @@ internal static class KandooTopBar
         }
 
         AttachedPages.Add(new WeakReference<ContentPage>(page));
-        page.Appearing += (_, _) => Update(page);
+        // PO-authorized, T-005 (C-PLAT; M-039 ruling ③ scope): on pop-back onto a pushed page,
+        // MAUI re-binds the page's navigation proxy around Appearing, and this immediate read
+        // can observe a stale or absent stack — collapsing the back tab for the rest of the
+        // stay (UIA: IsEnabled=True but offscreen, infinite bounds). Re-dispatch the same
+        // Update once the handler settles so the ruled visibility rule is re-applied with the
+        // settled value. Idempotent; no visual or design change; journey tests unchanged.
+        page.Appearing += (_, _) =>
+        {
+            Update(page);
+            page.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(500), () => Update(page));
+        };
         Update(page);
     }
 
