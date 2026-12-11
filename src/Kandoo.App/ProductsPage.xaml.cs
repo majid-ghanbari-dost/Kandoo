@@ -12,7 +12,23 @@ public partial class ProductsPage : ContentPage
     private IReadOnlyList<ProductRow> _allRows = Array.Empty<ProductRow>();
     private IReadOnlyDictionary<string, string> _groupNamesById = new Dictionary<string, string>(StringComparer.Ordinal);
     private ProductListFilter _activeFilter = ProductListFilter.All;
+    private IReadOnlyList<GroupOption> _groups = Array.Empty<GroupOption>();
+    private GroupEditorMode _groupEditorMode = GroupEditorMode.None;
+    private string? _groupEditorGroupId;
+
+    private enum GroupEditorMode
+    {
+        None,
+        Rename,
+        AddSubgroup
+    }
     private string? _lastError;
+    // M-031 §2: the row to mark after a save returned here from the editor.
+    private static string? _pendingHighlightProductId;
+    private string? _highlightProductId;
+
+    /// <summary>Mark the row a save just touched when the list is shown again.</summary>
+    public static void RequestHighlight(string? productId) => _pendingHighlightProductId = productId;
 
     public ProductsPage(HubConnectionSettings? settings = null)
     {
@@ -26,17 +42,24 @@ public partial class ProductsPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(SearchBorder, 10);
         StoreSidebarHelper.ApplyRoundedCorners(TableCard, 16);
         StoreSidebarHelper.ApplyRoundedCorners(EmptyState, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupsPanel, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupsCard, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupEditorCard, 16);
+        StoreSidebarHelper.ApplyRoundedCorners(CreateGroupNameBorder, 8);
+        StoreSidebarHelper.ApplyRoundedCorners(GroupEditorNameBorder, 8);
 
         UpdateFilterChips();
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری کالاها."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
         UpdateEmptyState(isEmpty: true, errorMessage: null);
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _highlightProductId = _pendingHighlightProductId;
+        _pendingHighlightProductId = null;
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (HasValidSettings(_settings))
         {
@@ -65,6 +88,30 @@ public partial class ProductsPage : ContentPage
     {
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         await Navigation.PushAsync(new ProductEditorPage(_settings));
+    }
+
+    /// <summary>
+    /// M-028 §8: «مدیریت گروه‌ها» opens the panel in this page (there is no separate screen, so the
+    /// design-evidence map keeps seeing one products screen). Operator and manager only; a SELLER
+    /// device is refused by the Hub and told so in Persian.
+    /// </summary>
+    private async void OnProductGroupsClicked(object? sender, EventArgs e)
+    {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
+        if (!HasValidSettings(_settings))
+        {
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
+            return;
+        }
+
+        GroupsPanel.IsVisible = true;
+        await LoadGroupsAsync();
+    }
+
+    private void OnCloseGroupsClicked(object? sender, EventArgs e)
+    {
+        CloseGroupEditor();
+        GroupsPanel.IsVisible = false;
     }
 
     private async void OnImportFromOtherSoftwareClicked(object? sender, EventArgs e)
@@ -102,10 +149,10 @@ public partial class ProductsPage : ContentPage
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (!HasValidSettings(_settings))
         {
-            StatusLabel.Text = "تنظیمات اتصال به هاب و نشست دستگاه لازم است.";
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
             UpdateEmptyState(
                 isEmpty: true,
-                errorMessage: "تنظیمات هاب یافت نشد؛ ابتدا راه‌اندازی فروشگاه یا جفت‌سازی را انجام دهید.");
+                errorMessage: "تنظیمات سرویس کندو یافت نشد؛ ابتدا راه‌اندازی فروشگاه یا جفت‌سازی را انجام دهید.");
             return;
         }
 
@@ -157,9 +204,23 @@ public partial class ProductsPage : ContentPage
         var visible = ProductCatalogFilter.Apply(_allRows, _activeFilter, SearchEntry.Text, _groupNamesById);
         ProductItems.Children.Clear();
 
+        View? highlighted = null;
         foreach (var row in visible)
         {
-            ProductItems.Add(BuildProductRowView(row));
+            var view = BuildProductRowView(row);
+            ProductItems.Add(view);
+            if (_highlightProductId is not null &&
+                string.Equals(row.ProductId, _highlightProductId, StringComparison.Ordinal))
+            {
+                highlighted = view;
+            }
+        }
+
+        if (highlighted is not null)
+        {
+            // M-031 §2: coming back from the editor lands ON the row the save touched, not at the
+            // top of a rebuilt list.
+            Dispatcher.Dispatch(() => _ = BodyScroll.ScrollToAsync(highlighted, ScrollToPosition.Center, animated: false));
         }
 
         StatusLabel.Text = _allRows.Count == visible.Count
@@ -172,6 +233,16 @@ public partial class ProductsPage : ContentPage
     private View BuildProductRowView(ProductRow row)
     {
         var container = new VerticalStackLayout { Spacing = 0 };
+        if (_highlightProductId is not null &&
+            string.Equals(row.ProductId, _highlightProductId, StringComparison.Ordinal))
+        {
+            // M-031 §2: the row the operator just created/changed is visible at a glance.
+            container.BackgroundColor = KandooTheme.Current() == AppTheme.Dark
+                ? Color.FromArgb("#3D3225")
+                : Color.FromArgb("#FFF3D0");
+            SemanticProperties.SetDescription(container, "کالای تازه ثبت یا ویرایش‌شده");
+        }
+
         container.Add(new BoxView
         {
             HeightRequest = 1,
@@ -184,18 +255,22 @@ public partial class ProductsPage : ContentPage
             {
                 new ColumnDefinition(new GridLength(90)),
                 new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
-                new ColumnDefinition(new GridLength(140)),
-                new ColumnDefinition(new GridLength(100)),
-                new ColumnDefinition(new GridLength(140)),
+                new ColumnDefinition(new GridLength(150)),
+                new ColumnDefinition(new GridLength(130)),
                 new ColumnDefinition(new GridLength(90)),
+                new ColumnDefinition(new GridLength(120)),
+                new ColumnDefinition(new GridLength(170)),
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8
         };
 
+        // M-028 §5: the tag and the barcode are two columns; «—» is honest for an empty field.
         grid.Add(new Label
         {
-            Text = row.CodeDisplay,
+            Text = row.ProductTagNumber is long tag
+                ? tag.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : "—",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 15,
             TextColor = StoreSidebarHelper.FieldText,
@@ -230,12 +305,21 @@ public partial class ProductsPage : ContentPage
 
         grid.Add(new Label
         {
+            Text = string.IsNullOrWhiteSpace(row.Barcode) ? "—" : row.Barcode!,
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = string.IsNullOrWhiteSpace(row.Barcode) ? StoreSidebarHelper.SecondaryText : StoreSidebarHelper.FieldText,
+            VerticalOptions = LayoutOptions.Center
+        }, 2, 0);
+
+        grid.Add(new Label
+        {
             Text = row.TablePriceDisplay,
             FontFamily = row.IsIncompletePrice ? "Vazirmatn" : "Vazirmatn-Bold",
             FontSize = 15,
-            TextColor = row.IsIncompletePrice ? StoreSidebarHelper.MutedInk : StoreSidebarHelper.Green,
+            TextColor = row.IsIncompletePrice ? StoreSidebarHelper.SecondaryText : RowGreen,
             VerticalOptions = LayoutOptions.Center
-        }, 2, 0);
+        }, 3, 0);
 
         grid.Add(new Label
         {
@@ -244,7 +328,7 @@ public partial class ProductsPage : ContentPage
             FontSize = 15,
             TextColor = StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
-        }, 3, 0);
+        }, 4, 0);
 
         var badge = new Border
         {
@@ -262,7 +346,7 @@ public partial class ProductsPage : ContentPage
             }
         };
         StoreSidebarHelper.ApplyRoundedCorners(badge, 6);
-        grid.Add(badge, 4, 0);
+        grid.Add(badge, 5, 0);
 
         var editButton = new Button
         {
@@ -281,10 +365,390 @@ public partial class ProductsPage : ContentPage
         {
             await Navigation.PushAsync(new ProductEditorPage(_settings, row));
         };
-        grid.Add(editButton, 5, 0);
+
+        // M-028 §5: delete is a soft delete behind a confirmation, never a silent removal.
+        var deleteButton = new Button
+        {
+            Text = "حذف",
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 13,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.StatusReview,
+            CornerRadius = 8,
+            MinimumHeightRequest = 38,
+            Padding = new Thickness(10, 4),
+            VerticalOptions = LayoutOptions.Center
+        };
+        SemanticProperties.SetDescription(deleteButton, $"حذف کالای {row.Name}");
+        deleteButton.Clicked += async (_, _) => await ConfirmDeleteAsync(row);
+
+        var actions = new HorizontalStackLayout
+        {
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center
+        };
+        actions.Add(editButton);
+        actions.Add(deleteButton);
+        grid.Add(actions, 6, 0);
 
         container.Add(grid);
         return container;
+    }
+
+    private HubProductEditorDataSource GroupSource => new(_httpClient, _settings!);
+
+    private async Task LoadGroupsAsync()
+    {
+        try
+        {
+            _groups = await GroupSource.LoadGroupOptionsAsync();
+            RenderGroups();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            _groups = Array.Empty<GroupOption>();
+            GroupsStack.Children.Clear();
+            GroupsCard.IsVisible = false;
+            GroupsEmptyLabel.IsVisible = true;
+            GroupsEmptyLabel.Text = "دریافت گروه‌ها از سرویس کندو ناموفق بود. «بروزرسانی» را امتحان کنید.";
+            GroupsStatusLabel.Text = "خطا در دریافت گروه‌ها.";
+        }
+    }
+
+    private void RenderGroups()
+    {
+        GroupsStack.Children.Clear();
+        var roots = HubProductEditorDataSource.FilterRootGroups(_groups);
+        GroupsCard.IsVisible = roots.Count > 0;
+        GroupsEmptyLabel.IsVisible = roots.Count == 0;
+        GroupsEmptyLabel.Text = "هنوز گروهی ساخته نشده است. با «+ گروه» اولین گروه را بسازید.";
+
+        foreach (var root in roots)
+        {
+            var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, root.GroupId);
+            GroupsStack.Children.Add(BuildDivider());
+            GroupsStack.Children.Add(BuildGroupRow(root, subgroups, isSubgroup: false));
+            foreach (var subgroup in subgroups)
+            {
+                GroupsStack.Children.Add(BuildDivider());
+                GroupsStack.Children.Add(BuildGroupRow(subgroup, Array.Empty<GroupOption>(), isSubgroup: true));
+            }
+        }
+
+        GroupsSummaryLabel.Text = roots.Count > 0
+            ? FormattableString.Invariant(
+                $"{roots.Count} گروه و {_groups.Count - roots.Count} زیرگروه. دو سطح: گروه و زیرگروه.")
+            : "دو سطح: گروه و زیرگروه. کالاهای یک گروه حذف‌شده به «بدون گروه» منتقل می‌شوند؛ کالاهای یک زیرگروه حذف‌شده در گروه خود می‌مانند.";
+    }
+
+    private static View BuildDivider() => new BoxView
+    {
+        HeightRequest = 1,
+        Color = StoreSidebarHelper.DividerCream
+    };
+
+    private View BuildGroupRow(GroupOption group, IReadOnlyList<GroupOption> subgroups, bool isSubgroup)
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(new GridLength(isSubgroup ? 40 : 0)),
+                new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
+                new ColumnDefinition(new GridLength(120)),
+                new ColumnDefinition(new GridLength(300))
+            },
+            Padding = new Thickness(16, 12),
+            ColumnSpacing = 8
+        };
+
+        grid.Add(new Label
+        {
+            Text = isSubgroup ? "زیرگروه" : "گروه",
+            FontFamily = "Vazirmatn",
+            FontSize = 12.5,
+            TextColor = StoreSidebarHelper.SecondaryText,
+            VerticalOptions = LayoutOptions.Center
+        }, 0, 0);
+
+        var nameStack = new VerticalStackLayout
+        {
+            Spacing = 2,
+            VerticalOptions = LayoutOptions.Center
+        };
+        nameStack.Add(new Label
+        {
+            Text = isSubgroup ? $"   {group.LeafName}" : group.LeafName,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 15,
+            TextColor = StoreSidebarHelper.FieldText
+        });
+        if (!isSubgroup && subgroups.Count > 0)
+        {
+            nameStack.Add(new Label
+            {
+                Text = FormattableString.Invariant($"{subgroups.Count} زیرگروه"),
+                FontFamily = "Vazirmatn",
+                FontSize = 12,
+                TextColor = StoreSidebarHelper.SecondaryText
+            });
+        }
+
+        grid.Add(nameStack, 1, 0);
+
+        // What the confirmation says: the group itself plus everything its subgroups hold.
+        var productCount = group.ProductCount + subgroups.Sum(child => child.ProductCount);
+        grid.Add(new Label
+        {
+            Text = FormattableString.Invariant($"{productCount} کالا"),
+            FontFamily = "Vazirmatn",
+            FontSize = 14,
+            TextColor = StoreSidebarHelper.SecondaryText,
+            VerticalOptions = LayoutOptions.Center
+        }, 2, 0);
+
+        var actions = new HorizontalStackLayout
+        {
+            Spacing = 6,
+            VerticalOptions = LayoutOptions.Center
+        };
+        actions.Add(SmallButton("تغییر نام", () => BeginGroupRename(group)));
+        if (!isSubgroup)
+        {
+            actions.Add(SmallButton("+ زیرگروه", () => BeginAddSubgroup(group)));
+        }
+
+        actions.Add(SmallButton("حذف", () => _ = ConfirmDeleteGroupAsync(group, productCount, isSubgroup)));
+        grid.Add(actions, 3, 0);
+
+        return grid;
+    }
+
+    private static Button SmallButton(string text, Action onClick)
+    {
+        var button = new Button
+        {
+            Text = text,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 13,
+            BackgroundColor = StoreSidebarHelper.Wax,
+            TextColor = StoreSidebarHelper.FieldText,
+            CornerRadius = 8,
+            MinimumHeightRequest = 38,
+            Padding = new Thickness(10, 4),
+            VerticalOptions = LayoutOptions.Center
+        };
+        button.Clicked += (_, _) => onClick();
+        return button;
+    }
+
+    private void BeginGroupRename(GroupOption group)
+    {
+        _groupEditorMode = GroupEditorMode.Rename;
+        _groupEditorGroupId = group.GroupId;
+        GroupEditorTitleLabel.Text = $"تغییر نام «{group.LeafName}»";
+        GroupEditorNameEntry.Text = group.LeafName;
+        GroupEditorCard.IsVisible = true;
+        GroupEditorNameEntry.Focus();
+    }
+
+    private void BeginAddSubgroup(GroupOption root)
+    {
+        _groupEditorMode = GroupEditorMode.AddSubgroup;
+        _groupEditorGroupId = root.GroupId;
+        GroupEditorTitleLabel.Text = $"زیرگروه تازه در «{root.LeafName}»";
+        GroupEditorNameEntry.Text = string.Empty;
+        GroupEditorCard.IsVisible = true;
+        GroupEditorNameEntry.Focus();
+    }
+
+    private void CloseGroupEditor()
+    {
+        _groupEditorMode = GroupEditorMode.None;
+        _groupEditorGroupId = null;
+        GroupEditorCard.IsVisible = false;
+        GroupEditorNameEntry.Text = string.Empty;
+    }
+
+    private void OnGroupEditorCancelClicked(object? sender, EventArgs e) => CloseGroupEditor();
+
+    private async void OnGroupEditorSaveClicked(object? sender, EventArgs e)
+    {
+        var name = GroupEditorNameEntry.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            GroupsStatusLabel.Text = "نام گروه نمی‌تواند خالی باشد.";
+            return;
+        }
+
+        if (!HasValidSettings(_settings) || _groupEditorGroupId is null)
+        {
+            GroupsStatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
+            return;
+        }
+
+        GroupEditorSaveButton.IsEnabled = false;
+        try
+        {
+            if (_groupEditorMode == GroupEditorMode.Rename)
+            {
+                await GroupSource.RenameGroupAsync(_groupEditorGroupId, name);
+                GroupsStatusLabel.Text = $"نام گروه به «{name}» تغییر کرد.";
+            }
+            else if (_groupEditorMode == GroupEditorMode.AddSubgroup)
+            {
+                var parent = _groups.FirstOrDefault(group =>
+                    string.Equals(group.GroupId, _groupEditorGroupId, StringComparison.Ordinal));
+                await GroupSource.CreateGroupAsync(name, _groupEditorGroupId, parent?.LeafName);
+                GroupsStatusLabel.Text = $"زیرگروه «{name}» ساخته شد.";
+            }
+
+            CloseGroupEditor();
+            await LoadGroupsAsync();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            GroupsStatusLabel.Text = DescribeGroupFailure(exception);
+        }
+        finally
+        {
+            GroupEditorSaveButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnCreateGroupClicked(object? sender, EventArgs e)
+    {
+        var name = CreateGroupNameEntry.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            GroupsStatusLabel.Text = "نام گروه نمی‌تواند خالی باشد.";
+            return;
+        }
+
+        if (!HasValidSettings(_settings))
+        {
+            GroupsStatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
+            return;
+        }
+
+        CreateGroupButton.IsEnabled = false;
+        try
+        {
+            await GroupSource.CreateGroupAsync(name);
+            CreateGroupNameEntry.Text = string.Empty;
+            GroupsStatusLabel.Text = $"گروه «{name}» ساخته شد.";
+            await LoadGroupsAsync();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            GroupsStatusLabel.Text = DescribeGroupFailure(exception);
+        }
+        finally
+        {
+            CreateGroupButton.IsEnabled = true;
+        }
+    }
+
+    private async Task ConfirmDeleteGroupAsync(GroupOption group, int affectedProducts, bool isSubgroup)
+    {
+        if (!HasValidSettings(_settings))
+        {
+            GroupsStatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
+            return;
+        }
+
+        var countText = FormattableString.Invariant($"{affectedProducts} کالا");
+        var message = isSubgroup
+            ? $"زیرگروه «{group.LeafName}» حذف می‌شود. {countText} در گروه بالای آن باقی می‌ماند. حذف ادامه یابد؟"
+            : $"گروه «{group.LeafName}» و زیرگروه‌هایش حذف می‌شوند. {countText} به «بدون گروه» منتقل می‌شود. حذف ادامه یابد؟";
+
+        var confirmed = await KandooDialog.ShowAsync(this, "حذف گروه", message, "حذف", "انصراف");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var outcome = await GroupSource.DeleteGroupAsync(group.GroupId);
+            GroupsStatusLabel.Text = FormattableString.Invariant(
+                $"«{group.LeafName}» حذف شد؛ {outcome.AffectedProducts} کالا جابه‌جا شد.");
+            await LoadGroupsAsync();
+            // The list carries the group names, and a deleted group changed them.
+            await LoadFromHubAsync();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            GroupsStatusLabel.Text = DescribeGroupFailure(exception);
+        }
+    }
+
+    /// <summary>
+    /// The Hub's own words decide the message: a duplicate at the same level, a missing level
+    /// permission, or a network problem each read differently and none of them guess.
+    /// </summary>
+    private static string DescribeGroupFailure(Exception exception)
+    {
+        var text = exception.Message;
+        if (text.Contains("DUPLICATE_GROUP_NAME", StringComparison.Ordinal))
+        {
+            return "گروهی با همین نام در این سطح وجود دارد. نام دیگری انتخاب کنید.";
+        }
+
+        if (text.Contains("INSUFFICIENT_LEVEL", StringComparison.Ordinal))
+        {
+            return "سطح دسترسی این دستگاه اجازهٔ مدیریت گروه‌ها را ندارد؛ با مدیر فروشگاه تماس بگیرید.";
+        }
+
+        if (exception is HttpRequestException or TaskCanceledException)
+        {
+            return HubServiceMessages.UnavailableTitle;
+        }
+
+        return "مدیریت گروه‌ها ناموفق بود.";
+    }
+
+    /// <summary>
+    /// M-028 §5: the row leaves the list and stops being offered on new invoices, while old
+    /// invoices and stock events stay intact — so the confirmation says exactly that.
+    /// </summary>
+    private async Task ConfirmDeleteAsync(ProductRow row)
+    {
+        if (!HasValidSettings(_settings))
+        {
+            StatusLabel.Text = "تنظیمات اتصال به سرویس کندو و نشست دستگاه لازم است.";
+            return;
+        }
+
+        var confirmed = await KandooDialog.ShowAsync(
+            this,
+            "حذف کالا",
+            $"کالای «{row.Name}» از فهرست کالاها و از فاکتورهای جدید حذف می‌شود؛ فاکتورهای قبلی و رویدادهای موجودی آن دست‌نخورده می‌مانند. حذف ادامه یابد؟",
+            "حذف کالا",
+            "انصراف");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            await source.RetireProductAsync(row.ProductId, row.Version);
+            _allRows = _allRows.Where(candidate =>
+                !string.Equals(candidate.ProductId, row.ProductId, StringComparison.Ordinal)).ToArray();
+            RenderFilteredRows();
+            StatusLabel.Text = $"کالای «{row.Name}» حذف شد (حذف نرم؛ تاریخچه‌اش باقی است).";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _lastError = StorePageDiagnostics.RecordPageError(nameof(ProductsPage), exception, _settings);
+            StatusLabel.Text = "حذف کالا ناموفق بود.";
+        }
     }
 
     private async void OnCopyReportClicked(object? sender, EventArgs e)
@@ -335,6 +799,15 @@ public partial class ProductsPage : ContentPage
         EmptyStateErrorLabel.Text = string.Empty;
         EmptyStateErrorLabel.IsVisible = false;
     }
+
+    // M-026 §2 precedent: rows built at runtime must follow the theme. Main's #128 delivered the
+    // shared accessors (StoreSidebarHelper.FieldText / SecondaryText), so this lane's local
+    // RowInk/RowMuted pair is gone — one token source per surface.
+
+    // Green #256B43 on White = 6.44:1; DarkGreen #6FD096 on DarkCard #2A221C is the token pair the
+    // design system already measured (>= 6.6:1) for body green text.
+    private static Color RowGreen =>
+        KandooTheme.Current() == AppTheme.Dark ? Color.FromArgb("#6FD096") : StoreSidebarHelper.Green;
 
     private static bool HasValidSettings(HubConnectionSettings? settings) =>
         settings is not null &&

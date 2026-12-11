@@ -438,6 +438,8 @@ public partial class SetupWizardPage : ContentPage
         _hubBaseUrl = supervisor.EnsureStartedWithCurrentProof(waitTimeout: TimeSpan.FromSeconds(30));
         if (_hubBaseUrl is null)
         {
+            // Technical detail is for diagnostics only; keep the storefront message friendly.
+            AppCrashReports.LogNote("SetupWizard", "Hub startup failed: " + (supervisor.LastError ?? "no diagnostic detail"));
             throw new InvalidOperationException(
                 "سرویس کندو در زمان راه‌اندازی در دسترس نشد. دوباره تلاش کنید.");
         }

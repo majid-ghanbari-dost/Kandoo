@@ -198,6 +198,70 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         return "CREATED";
     }
 
+    /// <summary>M-028 §8: renaming keeps the level; a duplicate name at the same level is rejected.</summary>
+    public string RenameProductGroup(Guid storeId, string groupId, string name)
+    {
+        var group = GetProductGroup(storeId, groupId);
+        if (group is null)
+        {
+            return "UNKNOWN_GROUP";
+        }
+
+        var normalized = ProductIdentity.NormalizeText(name);
+        var sibling = GetProductGroups(storeId).FirstOrDefault(candidate =>
+            !string.Equals(candidate.GroupId, groupId, StringComparison.Ordinal) &&
+            string.Equals(candidate.ParentGroupId, group.ParentGroupId, StringComparison.Ordinal) &&
+            ProductIdentity.NormalizeText(candidate.Name) == normalized);
+        if (sibling is not null)
+        {
+            return "DUPLICATE_GROUP_NAME";
+        }
+
+        using var command = Command("""
+            UPDATE product_groups SET name = $name WHERE store_id = $store AND group_id = $group;
+            """);
+        Add(command, "$name", name.Trim());
+        Add(command, "$store", Uuid(storeId));
+        Add(command, "$group", groupId);
+        command.ExecuteNonQuery();
+        return "RENAMED";
+    }
+
+    /// <summary>How many active products sit directly in this group (what a delete confirmation shows).</summary>
+    public int CountProductsInGroup(Guid storeId, string groupId)
+    {
+        using var command = Command("""
+            SELECT COUNT(*) FROM products
+            WHERE store_id = $store AND group_id = $group AND is_active = 1;
+            """);
+        Add(command, "$store", Uuid(storeId));
+        Add(command, "$group", groupId);
+        var value = command.ExecuteScalar();
+        return value is null or DBNull ? 0 : Convert.ToInt32(value);
+    }
+
+    /// <summary>Moves every product of a group to another group, or to «بدون گروه» when null.</summary>
+    public int MoveProductsToGroup(Guid storeId, string groupId, string? targetGroupId)
+    {
+        using var command = Command("""
+            UPDATE products SET group_id = $target WHERE store_id = $store AND group_id = $group;
+            """);
+        Add(command, "$target", targetGroupId);
+        Add(command, "$store", Uuid(storeId));
+        Add(command, "$group", groupId);
+        return command.ExecuteNonQuery();
+    }
+
+    public bool DeleteProductGroupRow(Guid storeId, string groupId)
+    {
+        using var command = Command("""
+            DELETE FROM product_groups WHERE store_id = $store AND group_id = $group;
+            """);
+        Add(command, "$store", Uuid(storeId));
+        Add(command, "$group", groupId);
+        return command.ExecuteNonQuery() > 0;
+    }
+
     public string AssignProductToGroup(Guid storeId, string productId, string? groupId)
     {
         var product = GetProduct(storeId, productId);

@@ -27,7 +27,7 @@ public sealed partial class StatesPage : ContentPage
         if (string.IsNullOrWhiteSpace(baseUrl) ||
             !Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
         {
-            ShowProbeStatus("نشانی هاب هنوز تنظیم نشده است؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.", isError: true);
+            ShowProbeStatus("نشانی سرویس کندو هنوز تنظیم نشده است؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.", isError: true);
             return;
         }
 
@@ -39,17 +39,17 @@ public sealed partial class StatesPage : ContentPage
             using var response = await _httpClient.GetAsync(healthUrl);
             if (response.IsSuccessStatusCode)
             {
-                ShowProbeStatus($"ارتباط با هاب برقرار است ({healthUrl} — HTTP {(int)response.StatusCode}).", isError: false);
+                ShowProbeStatus("ارتباط با سرویس کندو برقرار است.", isError: false);
             }
             else
             {
-                ShowProbeStatus($"هاب پاسخ خطا برگرداند: HTTP {(int)response.StatusCode}.", isError: true);
+                ShowProbeStatus("سرویس کندو پاسخ درستی نداد.", isError: true);
             }
         }
         catch (Exception exception)
         {
             _ = StorePageDiagnostics.RecordPageError(nameof(StatesPage), exception, _settings);
-            ShowProbeStatus($"ارتباط با هاب هنوز قطع است: {exception.Message}", isError: true);
+            ShowProbeStatus("ارتباط با سرویس کندو هنوز برقرار نشد.", isError: true);
         }
         finally
         {
@@ -72,13 +72,13 @@ public sealed partial class StatesPage : ContentPage
             CopyReportButton.Text = "کپی گزارش خطا ✓";
             ShowProbeStatus(
                 string.IsNullOrWhiteSpace(lastCrash)
-                    ? $"خلاصهٔ تشخیصی و مسیر پوشهٔ گزارش‌ها ({StorePageDiagnostics.Default.LogsDirectory}) در حافظه موقت کپی شد."
+                    ? "خلاصهٔ وضعیت در حافظه موقت کپی شد."
                     : "گزارش تشخیصی و آخرین خطای برنامه در حافظه موقت کپی شد.",
                 isError: false);
         }
         catch (Exception exception)
         {
-            ShowProbeStatus($"کپی گزارش ناموفق بود: {exception.Message}", isError: true);
+            ShowProbeStatus("کپی گزارش انجام نشد.", isError: true);
         }
     }
 

@@ -43,18 +43,35 @@ public sealed class ProductCatalogTests
     }
 
     [Fact]
-    public void TC_D9_R4_NearDuplicateRequiresCandidateSpecificAcknowledgement()
+    public void TC_D9_R4_AcknowledgementIsNoLongerNeededBecauseOnlyATrueDuplicateIsRefused()
     {
+        // M-028 §3 retired the coarse name-similarity prompt: two different spellings are two
+        // products without any warning, while the same identity names the product that exists.
         var catalog = new ProductCatalog();
         catalog.Register(TestData.S1, "prod-1", "شیرکاکائو", 1000);
-        var warning = catalog.Register(TestData.S1, "prod-2", "شیر کاکائو", 1000);
-        var created = catalog.Register(TestData.S1, "prod-2", "شیر کاکائو", 1000, "prod-1");
+        var spaced = catalog.Register(TestData.S1, "prod-2", "شیر کاکائو", 1000);
+        var exact = catalog.Register(TestData.S1, "prod-3", "شیرکاکائو", 1000);
 
-        Assert.Equal(ProductRegistrationStatus.NearDuplicateWarning, warning.Status);
-        Assert.Equal("prod-1", warning.CandidateProductId);
-        Assert.Equal(ProductRegistrationStatus.Created, created.Status);
+        Assert.Equal(ProductRegistrationStatus.Created, spaced.Status);
+        Assert.Equal(ProductRegistrationStatus.ExactDuplicate, exact.Status);
+        Assert.Equal("prod-1", exact.CandidateProductId);
         Assert.Equal(2, catalog.Count(TestData.S1));
         Assert.NotEqual(catalog.Get(TestData.S1, "prod-1")!.NormalizedName, catalog.Get(TestData.S1, "prod-2")!.NormalizedName);
+    }
+
+    [Fact]
+    public void TC_M028_S3_ADifferentColourIsADifferentProduct()
+    {
+        var catalog = new ProductCatalog();
+        var green = catalog.Register(TestData.S1, "prod-g", "بادکنک کرومی", 250_000, type: "بادکنک", color: "سبز");
+        var blue = catalog.Register(TestData.S1, "prod-b", "بادکنک کرومی", 250_000, type: "بادکنک", color: "آبی");
+        var againGreen = catalog.Register(TestData.S1, "prod-g2", "بادکنک کرومی", 900_000, type: "بادکنک", color: "سبز");
+
+        Assert.Equal(ProductRegistrationStatus.Created, green.Status);
+        Assert.Equal(ProductRegistrationStatus.Created, blue.Status);
+        Assert.Equal(ProductRegistrationStatus.ExactDuplicate, againGreen.Status);
+        Assert.Equal("prod-g", againGreen.CandidateProductId);
+        Assert.Equal(2, catalog.Count(TestData.S1));
     }
 
     [Fact]

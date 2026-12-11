@@ -27,8 +27,8 @@ public sealed partial class ReceivablesPage : ContentPage
 
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری طلب از مشتری‌ها."
-            : "تنظیمات اتصال به هاب یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
-        UpdateEmptyState(isEmpty: true, subtitle: "برای دریافت جمع طلب و بدهکاران، ارتباط با هاب لازم است.");
+            : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
+        UpdateEmptyState(isEmpty: true, subtitle: "برای دریافت جمع طلب و بدهکاران، ارتباط با سرویس کندو لازم است.");
     }
 
     protected override async void OnAppearing()
@@ -49,10 +49,10 @@ public sealed partial class ReceivablesPage : ContentPage
         if (!HasValidSettings(_settings))
         {
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = "نشست فعال هاب برای مشاهدهٔ طلب از مشتری‌ها لازم است.";
+            StatusLabel.Text = "نشست فعال سرویس کندو برای مشاهدهٔ طلب از مشتری‌ها لازم است.";
             UpdateEmptyState(
                 isEmpty: true,
-                errorMessage: "تنظیمات هاب یافت نشد.",
+                errorMessage: "تنظیمات سرویس کندو یافت نشد.",
                 isHubOffline: false);
             return;
         }
@@ -83,7 +83,7 @@ public sealed partial class ReceivablesPage : ContentPage
 
             RenderDebtors(debtors, summary.ReceivableOutstandingRials);
             StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
-            StatusLabel.Text = "جمع طلب و بدهکاران از رویدادهای قطعی هاب بارگذاری شد.";
+            StatusLabel.Text = "جمع طلب و بدهکاران از رویدادهای قطعی سرویس کندو بارگذاری شد.";
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -109,7 +109,7 @@ public sealed partial class ReceivablesPage : ContentPage
         if (debtors.Count == 0)
         {
             var note = summaryOutstandingRials > 0
-                ? "جمع طلب در هاب ثبت شده است؛ مسیر فهرست تفکیکی بدهکاران در هاب هنوز فعال نیست."
+                ? "جمع طلب در سرویس کندو ثبت شده است؛ فهرست تفکیکی بدهکاران در سرویس کندو هنوز فعال نیست."
                 : "همهٔ فاکتورهای صادرشده تسویه شده‌اند و طلب بازی وجود ندارد.";
             UpdateEmptyState(isEmpty: true, subtitle: note);
             return;
@@ -152,7 +152,7 @@ public sealed partial class ReceivablesPage : ContentPage
                 await KandooDialog.ShowAsync(
                     this,
                     "ثبت پرداخت",
-                    $"ثبت رویداد تسویهٔ نسیه برای «{debtor.Name}» در نسخهٔ فعلی هاب (C-94 v0 فقط‌خواندنی) مسیر نوشتن اختصاصی ندارد.",
+                    $"ثبت رویداد تسویهٔ نسیه برای «{debtor.Name}» فعلاً پشتیبانی نمی‌شود؛ بخش بدهکاران فقط‌خواندنی است.",
                     "متوجه شدم");
             };
             grid.Add(settleBtn, 4, 0);
