@@ -61,15 +61,6 @@ public partial class ProductsPage : ContentPage
         _highlightProductId = _pendingHighlightProductId;
         _pendingHighlightProductId = null;
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
-        // M-031 §2 / T-005 (C-PLAT): on pop-back onto the section page, MAUI re-binds the page's
-        // navigation proxy around Appearing, and KandooTopBar's visibility rule reads a stale or
-        // absent stack at that instant — collapsing the back tab for the rest of the stay
-        // (UIA: «بازگشت به صفحهٔ قبلی» enabled but IsOffscreen with an infinite bounds rect).
-        // Re-assert once now and once after the handler settles; Update is idempotent and only
-        // re-applies the same rule, so this cannot invent or duplicate the control.
-        KandooTopBar.RefreshAll();
-        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(600), KandooTopBar.RefreshAll);
-        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(1500), KandooTopBar.RefreshAll);
         if (HasValidSettings(_settings))
         {
             await LoadFromHubAsync();
