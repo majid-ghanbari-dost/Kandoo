@@ -54,10 +54,17 @@ public static class HubRuntime
         try
         {
             // One attempt on the launch path, short budget; the watchdog does the patient retries.
-            return HubSupervisor.Shared.EnsureStarted(
+            var url = HubSupervisor.Shared.EnsureStarted(
                 HubConnectionResolver.LoadHubBaseUrl(),
                 waitTimeout: LaunchPathBudget,
                 maxAttempts: 1);
+            if (url is not null)
+            {
+                // PO-09: the owner session lives one hour; take a fresh one at every launch.
+                OwnerSessionRenewal.RenewIfDue(force: true);
+            }
+
+            return url;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -105,6 +112,8 @@ public static class HubRuntime
             try
             {
                 HubSupervisor.Shared.EnsureHealthy();
+                // PO-09: keep the saved owner session fresh while the app stays open.
+                OwnerSessionRenewal.RenewIfDue();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
