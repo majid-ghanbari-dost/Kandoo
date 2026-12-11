@@ -177,7 +177,22 @@ function Find-Button {
     }
     $available = @()
     if ($null -ne $Root) { $available = @(Get-VisibleButtons -Root $Root | ForEach-Object { $_.Name }) }
-    throw "BUTTON_NOT_FOUND fragment='$NameFragment' available=$($available -join '|')"
+    # R-038 diagnostics: dump the FULL UIA census including off-screen/disabled buttons and
+    # the visible text set — enough to tell "bar button hidden by rule" from "bar button
+    # reparented off-screen" from "bar button missing from the tree entirely".
+    $census = @()
+    if ($null -ne $Root) {
+        foreach ($button in (Get-Descendants -Root $Root -ControlType ([System.Windows.Automation.ControlType]::Button))) {
+            try {
+                $p = $button.Current
+                $rect = $p.BoundingRectangle
+                $census += ('{0}|off={1}|en={2}|id={3}|rect={4:0},{5:0},{6:0}x{7:0}' -f $p.Name, $p.IsOffscreen, $p.IsEnabled, $p.AutomationId, $rect.X, $rect.Y, $rect.Width, $rect.Height)
+            } catch { }
+        }
+    }
+    $texts = @()
+    if ($null -ne $Root) { try { $texts = Get-VisibleTexts -Root $Root } catch { } }
+    throw "BUTTON_NOT_FOUND fragment='$NameFragment' available=$($available -join '|') uia=[$($census -join '~')] texts=[$($texts -join '~')]"
 }
 
 function Invoke-ButtonByFragment {
