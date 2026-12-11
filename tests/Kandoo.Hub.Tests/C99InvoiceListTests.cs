@@ -37,7 +37,7 @@ public sealed class C99InvoiceListTests : IDisposable
         // A phone-declined draft that never issues: one line, 7 × 900 rials → 6300.
         var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
         {
-            operation_id = "c99-payable-draft",
+            operation_id = "c99-payable-declined-draft",
             service_type = "SALE",
             customer_phone_declined = true
         }, device.Session.Token);
