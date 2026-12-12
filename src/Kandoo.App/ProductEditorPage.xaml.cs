@@ -1301,6 +1301,14 @@ public partial class ProductEditorPage : ContentPage
 
     private async void OnBackToCatalogClicked(object? sender, EventArgs e)
     {
+        // M-031 §2: the in-page exit asks as well — «ماندن» keeps the operator on the
+        // form. This restores the guard this PR carried since T-001 onto #118's
+        // ConfirmLeaveAsync (flagged on #141; PM/C-DESIGN may veto with a 4-line revert).
+        if (!await ConfirmLeaveAsync())
+        {
+            return;
+        }
+
         await Navigation.PopAsync();
     }
 

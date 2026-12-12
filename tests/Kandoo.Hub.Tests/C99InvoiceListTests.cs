@@ -21,6 +21,86 @@ public sealed class C99InvoiceListTests : IDisposable
     }
 
     [Fact]
+    public async Task C99_PayableRials_EqualsTheSumOfTheLineTotals()
+    {
+        var storeId = Guid.NewGuid();
+        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+        var device = await _api.Pair(owner, storeId, Guid.NewGuid());
+
+        // An issued invoice with two recorded lines: 1 × 2000 and 3 × 1000 rials → 5000.
+        var issuedId = await IssueLinesAsync(storeId, device.Session.Token, "c99-payable", new (string, long, long)[]
+        {
+            ("c99-payable-line-1", 1_000L, 2_000L),
+            ("c99-payable-line-2", 3_000L, 1_000L)
+        });
+
+        // A phone-declined draft that never issues: one line, 7 × 900 rials → 6300.
+        var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "c99-payable-declined-draft",
+            service_type = "SALE",
+            customer_phone_declined = true
+        }, device.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var draftId = draft.Body.GetProperty("response").GetProperty("invoice").GetProperty("invoice_id").GetGuid();
+        var draftItem = await _api.Post($"/v1/stores/{storeId:D}/invoices/{draftId:D}/items", new
+        {
+            operation_id = "c99-payable-draft-item",
+            service_type = "SALE",
+            description = "قلم پیش‌نویس",
+            quantity_millis = 7_000,
+            unit_price_rials = 900
+        }, device.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, draftItem.StatusCode);
+
+        var list = await _api.Get($"/v1/stores/{storeId:D}/invoices", device.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var rows = list.Body.GetProperty("items").EnumerateArray().ToList();
+        var issuedRow = rows.Single(element => element.GetProperty("invoice_id").GetGuid() == issuedId);
+        Assert.Equal("ISSUED", issuedRow.GetProperty("status").GetString());
+        Assert.Equal(5000, issuedRow.GetProperty("payable_rials").GetInt64());
+        var draftRow = rows.Single(element => element.GetProperty("invoice_id").GetGuid() == draftId);
+        Assert.Equal("DRAFT", draftRow.GetProperty("status").GetString());
+        Assert.Equal(6300, draftRow.GetProperty("payable_rials").GetInt64());
+    }
+
+    private async Task<Guid> IssueLinesAsync(
+        Guid storeId,
+        string token,
+        string operationId,
+        IReadOnlyList<(string OperationId, long QuantityMillis, long UnitPriceRials)> lines)
+    {
+        var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = $"{operationId}-draft",
+            service_type = "SALE",
+            customer_phone = "+989120000101"
+        }, token);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var invoiceId = draft.Body.GetProperty("response").GetProperty("invoice").GetProperty("invoice_id").GetGuid();
+        foreach (var (lineOperationId, quantityMillis, unitPriceRials) in lines)
+        {
+            var item = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/items", new
+            {
+                operation_id = lineOperationId,
+                service_type = "SALE",
+                description = "قلم آزمایشی",
+                quantity_millis = quantityMillis,
+                unit_price_rials = unitPriceRials
+            }, token);
+            Assert.Equal(HttpStatusCode.OK, item.StatusCode);
+        }
+
+        var issue = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/issue", new
+        {
+            operation_id = $"{operationId}-issue",
+            service_type = "SALE"
+        }, token);
+        Assert.Equal(HttpStatusCode.OK, issue.StatusCode);
+        return invoiceId;
+    }
+
+    [Fact]
     public async Task C99_TheWholeJourney_IsListedWithItsStatus()
     {
         var storeId = Guid.NewGuid();
@@ -37,6 +117,7 @@ public sealed class C99InvoiceListTests : IDisposable
         Assert.Equal(invoiceId, item.GetProperty("invoice_id").GetGuid());
         Assert.Equal("ISSUED", item.GetProperty("status").GetString());
         Assert.Equal(1, item.GetProperty("display_number").GetInt64());
+        Assert.Equal(2000, item.GetProperty("payable_rials").GetInt64());
         Assert.False(item.GetProperty("customer_phone_declined").GetBoolean());
         Assert.Equal("+989120000101", item.GetProperty("customer_phone").GetString());
         Assert.Equal("WRITTEN", item.GetProperty("sms_status").GetString());

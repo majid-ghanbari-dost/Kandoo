@@ -1,0 +1,13 @@
+#141 — rebase evidence (posted 2026-12-10, post-#118)
+Evidenced head : 3c981089cdb050e50cca16454be144eb8a3d0832 (merge of post-#118 main 8347e1d)
+Strip head     : 037095a665ceeca1f58dbbc5ab0d973a694d3e14
+Before rebase  : 81fb28dfe30e68d88222cd39adb57c28159c8465 (CI fully green — runs 48541094740/48541094742)
+Ruling         : M-039 ruling ③ / R-037 (arena/order-15-status fe6834b7)
+
+What to verify on this head:
+1. KandooTopBar.cs carries no delta from this PR vs the merge base (back-tab semantics owned by #118/§2, D-4).
+2. tests/Kandoo.App.Tests/KandooThemeIconMissionTests.cs pins the §2 line (taken wholesale from #118).
+3. scripts/Test-NavigationJourney.ps1 and the ci.yml journey gate + KANDOO_START_PAGE boot hook are present.
+4. tools/screenshots/Capture-CWinBScreens.ps1 + cwinb-screens.json present (T-002 duty 3 workflow preserved).
+5. App tests job (Kandoo App lane): all pass; whole-repo check set all green; nothing [skip ci].
+6. PR #141 is NOT merged; the PM merges (PM-36/PM-39). T-002/T-003 evidence of record stands on the pre-rebase head.
