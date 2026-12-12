@@ -314,7 +314,12 @@ public partial class SettingsPage : ContentPage
             ErrorTitleLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
                 : HubServiceMessages.UnexpectedTitle;
-            ErrorDetailLabel.Text = exception.Message;
+            // M-025 item 4 / BACKLOG item 5: the card is store-facing, so it may not print the
+            // exception text. The technical string already went to _lastError above and is what
+            // «کپی گزارش خطا» copies.
+            ErrorDetailLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
         }
@@ -378,7 +383,7 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در پشتیبان‌گیری";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
@@ -423,7 +428,7 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
@@ -470,7 +475,7 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;

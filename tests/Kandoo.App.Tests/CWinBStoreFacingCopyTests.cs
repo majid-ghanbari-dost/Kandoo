@@ -68,6 +68,29 @@ public sealed class CWinBStoreFacingCopyTests
         Assert.Contains("StorePageDiagnostics.RecordPageError", code, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [MemberData(nameof(PageFiles))]
+    public void NoStoreScreenAssignsAnExceptionMessageToAVisibleLabel(string file)
+    {
+        // T-005 audit (2026-12-10): the literal scan above cannot see `Label.Text = exception.Message`
+        // because the leak is a variable, not a string. It reached the store once already — the
+        // Settings error card printed the raw .NET text under «سرویس کندو در دسترس نیست» — so the
+        // assignment shape itself is now forbidden on every C-WIN-B page.
+        var code = LineComment.Replace(Read(file), string.Empty);
+        Assert.DoesNotMatch(new Regex(@"\.Text\s*=\s*exception\.Message\s*;"), code);
+        Assert.DoesNotMatch(new Regex("\\.Text\\s*=\\s*\\$\"[^\"]*\\{exception\\.Message\\}"), code);
+    }
+
+    [Fact]
+    public void SettingsErrorCardUsesTheSharedSentencesInsteadOfTheExceptionText()
+    {
+        var code = Read("SettingsPage.xaml.cs");
+        // The card is store-facing; the technical string stays in _lastError / the copied report.
+        Assert.Contains("HubServiceMessages.UnavailableSubtitle", code, StringComparison.Ordinal);
+        Assert.Contains("HubServiceMessages.UnexpectedSubtitle", code, StringComparison.Ordinal);
+        Assert.Contains("StorePageDiagnostics.RecordPageError", code, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<string> VisibleLiterals(string file)
     {
         var text = LineComment.Replace(Read(file), string.Empty);
