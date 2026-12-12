@@ -31,6 +31,41 @@
                        Style="{StaticResource CaptionStyle}"
                        TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
 
+                <!-- PO-08 (PO test 2026-12-11, screen 44): a step-by-step guide so the operator
+                     understands what this page does, how to add a phone and why. Every colour is
+                     a light/dark pair, so it reads in both themes. -->
+                <Border x:Name="GuideCard"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                        StrokeThickness="0"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="راهنمای این صفحه"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                        <Label Text="در این صفحه مشخص می‌کنید چه کسانی با گوشی خودشان به فروشگاه وصل شوند و چه کارهایی بتوانند انجام دهند. چرا گوشی اضافه کنیم؟ تا فروشنده یا همکار شما بدون نشستن پشت کامپیوتر اصلی فاکتور بزند و کالا ثبت کند، و هر کس فقط همان کاری را ببیند که به او سپرده‌اید."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{AppThemeBinding Light=#3F2F1D, Dark={StaticResource DarkText}}" />
+                        <Label Text="۱. سطح دسترسی را انتخاب کنید: «فروشنده» فقط فاکتور می‌زند، «اپراتور» کالا هم تعریف می‌کند و «مدیر» به همه‌چیز دسترسی دارد."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{AppThemeBinding Light=#3F2F1D, Dark={StaticResource DarkText}}" />
+                        <Label Text="۲. روی «ساخت کد جفت‌سازی» بزنید؛ یک کد کوتاه‌مدت و یک‌بارمصرف ساخته می‌شود."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{AppThemeBinding Light=#3F2F1D, Dark={StaticResource DarkText}}" />
+                        <Label Text="۳. گوشی و این کامپیوتر باید به یک شبکهٔ وای‌فای وصل باشند. برنامهٔ کندو را در گوشی باز کنید و کد را آنجا وارد کنید."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{AppThemeBinding Light=#3F2F1D, Dark={StaticResource DarkText}}" />
+                        <Label Text="۴. گوشی در بخش «دستگاه‌های متصل» همین صفحه دیده می‌شود. هر وقت لازم شد سطح دسترسی‌اش را تغییر دهید یا دسترسی‌اش را قطع کنید."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="14"
+                               TextColor="{AppThemeBinding Light=#3F2F1D, Dark={StaticResource DarkText}}" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- Card 1: Add phone / pairing grant matching Devices.dc.html -->
                 <Border x:Name="AddPhoneCard"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
