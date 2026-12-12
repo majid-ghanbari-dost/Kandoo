@@ -16,6 +16,13 @@ public partial class ProductsPage : ContentPage
     private GroupEditorMode _groupEditorMode = GroupEditorMode.None;
     private string? _groupEditorGroupId;
 
+    // PO-01: dark-theme twins of the light chip colours, so a chip takes BOTH its fill and its
+    // label from one light/dark pair and the pair follows a runtime theme switch.
+    private static readonly Color ChipLightFill = Color.FromArgb("#F5E9C8");
+    private static readonly Color ChipDarkFill = Color.FromArgb("#3D3225");
+    private static readonly Color ChipLightText = Color.FromArgb("#2B1D0E");
+    private static readonly Color ChipDarkText = Color.FromArgb("#F4EBDD");
+
     private enum GroupEditorMode
     {
         None,
@@ -48,6 +55,11 @@ public partial class ProductsPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(CreateGroupNameBorder, 8);
         StoreSidebarHelper.ApplyRoundedCorners(GroupEditorNameBorder, 8);
 
+        // PO-01 (screen 38): the «مدیریت گروه‌ها» button had a FIXED cream fill in XAML while its
+        // label follows the theme, so in the dark theme it was cream text on a cream button.
+        ProductGroupsButton.SetAppThemeColor(Button.BackgroundColorProperty, ChipLightFill, ChipDarkFill);
+        ProductGroupsButton.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipDarkText);
+
         UpdateFilterChips();
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری کالاها."
@@ -58,6 +70,12 @@ public partial class ProductsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+
         _highlightProductId = _pendingHighlightProductId;
         _pendingHighlightProductId = null;
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
@@ -65,6 +83,33 @@ public partial class ProductsPage : ContentPage
         {
             await LoadFromHubAsync();
         }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01 root cause (screen 43): the rows and group rows are built in code with the colours of
+    /// the theme that was active WHEN THEY WERE BUILT. After a Moon/Sun switch they kept the old
+    /// theme's text colour on the new theme's surface (pale text on white). They are rebuilt on
+    /// every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e)
+    {
+        Dispatcher.Dispatch(() =>
+        {
+            RenderFilteredRows();
+            if (GroupsPanel.IsVisible && _groups.Count > 0)
+            {
+                RenderGroups();
+            }
+        });
     }
 
     private async void OnLoadClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
@@ -138,9 +183,25 @@ public partial class ProductsPage : ContentPage
         StyleChip(FilterLowStockChip, _activeFilter == ProductListFilter.LowStock);
     }
 
+    /// <summary>
+    /// PO-01 root cause (screen 38): the chip fill was set in code to the fixed light Wax while the
+    /// label (XAML) followed the theme, so in the dark theme every inactive chip was cream text on
+    /// a cream fill. Fill and label now come from ONE light/dark pair that follows the theme, and
+    /// the active honey chip always carries dark ink (honey is the same in both themes).
+    /// </summary>
     private static void StyleChip(Button chip, bool active)
     {
-        chip.BackgroundColor = active ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        if (active)
+        {
+            chip.SetAppThemeColor(Button.BackgroundColorProperty, StoreSidebarHelper.Honey, StoreSidebarHelper.Honey);
+            chip.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipLightText);
+        }
+        else
+        {
+            chip.SetAppThemeColor(Button.BackgroundColorProperty, ChipLightFill, ChipDarkFill);
+            chip.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipDarkText);
+        }
+
         chip.FontFamily = active ? "Vazirmatn-Bold" : "Vazirmatn";
     }
 
@@ -367,12 +428,15 @@ public partial class ProductsPage : ContentPage
         };
 
         // M-028 §5: delete is a soft delete behind a confirmation, never a silent removal.
+        // PO-01 (screen 43): the fill was the fixed light Wax while the label «حذف» is the
+        // theme-aware review colour (light orange in dark) — an unreadable word. The fill now
+        // follows the theme like the label.
         var deleteButton = new Button
         {
             Text = "حذف",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
-            BackgroundColor = StoreSidebarHelper.Wax,
+            BackgroundColor = StoreSidebarHelper.WaxSurface,
             TextColor = StoreSidebarHelper.StatusReview,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
@@ -527,12 +591,14 @@ public partial class ProductsPage : ContentPage
 
     private static Button SmallButton(string text, Action onClick)
     {
+        // PO-01: theme-aware fill AND label (the fixed light Wax fill made these unreadable in the
+        // dark theme); rebuilt on a theme change by OnThemeChanged.
         var button = new Button
         {
             Text = text,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
-            BackgroundColor = StoreSidebarHelper.Wax,
+            BackgroundColor = StoreSidebarHelper.WaxSurface,
             TextColor = StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
