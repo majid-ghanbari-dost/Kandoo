@@ -9,6 +9,8 @@ namespace Kandoo.App.Tests;
 /// leaving a form with unsaved edits asks «تغییرات ذخیره‌نشده دارید» first. Esc / Alt+Left are the
 /// keyboard equivalents. The pure dirty-state rule is tested directly; the MAUI wiring is pinned
 /// against source (no UI host or installed build is claimed here).
+/// PO-02/PO-03 (2026-12-11): the rail switches tabs in ONE transition (never through Home) and the
+/// back control and the theme toggle sit together at the LEFT end of the dedicated top bar.
 /// </summary>
 public sealed class M031BackNavigationTests
 {
@@ -75,6 +77,30 @@ public sealed class M031BackNavigationTests
         Assert.Contains("Grid.SetColumn(moon, 1);", source, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// PO-03 (PO test 2026-12-11, screens 36/37/44): the back control and the light/dark toggle sit
+    /// TOGETHER at the LEFT end of one dedicated top bar on every page — not beside the page title,
+    /// not in the middle of the wizard card, not at the top right of Home.
+    /// </summary>
+    [Fact]
+    public void TopBar_PO03_BackAndThemeToggleSitTogetherAtTheLeftEndOfTheDedicatedBar()
+    {
+        var source = Read("src/Kandoo.App/KandooTopBar.cs");
+
+        // The title-row integration is switched off for every page.
+        Assert.Contains("private const bool PlaceControlsInTitleRow = false;", source, StringComparison.Ordinal);
+        Assert.Contains("integrated = PlaceControlsInTitleRow && TryPlaceControlsBesidePageTitle(", source, StringComparison.Ordinal);
+
+        // The dedicated bar is left-to-right: column 0 (the left end) is the back control, the
+        // theme toggle is the next column, the rest of the row is empty.
+        Assert.Contains("FlowDirection = FlowDirection.LeftToRight", source, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(back, 0);", source, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(moon, 1);", source, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(sun, 1);", source, StringComparison.Ordinal);
+        Assert.Contains("back.HorizontalOptions = LayoutOptions.Start;", source, StringComparison.Ordinal);
+        Assert.Contains("moon.HorizontalOptions = LayoutOptions.Start;", source, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ProductEditor_EscapeClosesTheGroupPopoverFirst()
     {
@@ -93,13 +119,27 @@ public sealed class M031BackNavigationTests
         Assert.Contains("isHomePage: activeSection == StoreSidebarSection.Home", source, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The rail's sections are siblings, not a stack: switching tabs must leave exactly
+    /// «Home → section» so back always lands on Home. PO-02 (2026-12-11): the previous mechanism
+    /// (PopToRootAsync, then PushAsync on the popped page's own Navigation) left the operator on
+    /// Home because a popped page's Navigation no longer reaches the NavigationPage. The new
+    /// mechanism inserts the destination UNDER the current page while that page is still attached,
+    /// removes the pages between, and pops the current page: one transition, never through Home.
+    /// </summary>
     [Fact]
     public void SidebarTabs_DoNotBuildAStackSoBackAlwaysLandsOnHome()
     {
         var source = Read("src/Kandoo.App/StoreSidebarHelper.cs");
-        Assert.Contains("navigation.NavigationStack.Count > 1", source, StringComparison.Ordinal);
-        Assert.Contains("await navigation.PopToRootAsync(false);", source, StringComparison.Ordinal);
-        Assert.Contains("await navigation!.PushAsync(destination);", source, StringComparison.Ordinal);
+        Assert.Contains("stack.Count > 1 && stack.Contains(current)", source, StringComparison.Ordinal);
+        Assert.Contains("navigation.RemovePage(stale);", source, StringComparison.Ordinal);
+        Assert.Contains("navigation.InsertPageBefore(destination, current);", source, StringComparison.Ordinal);
+        Assert.Contains("await navigation.PopAsync();", source, StringComparison.Ordinal);
+        Assert.Contains("await navigation.PushAsync(destination);", source, StringComparison.Ordinal);
+
+        // The mechanism that stranded the operator on Home must not come back.
+        Assert.DoesNotContain("await navigation.PopToRootAsync(false);", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("await navigation!.PushAsync(destination);", source, StringComparison.Ordinal);
     }
 
     [Fact]
