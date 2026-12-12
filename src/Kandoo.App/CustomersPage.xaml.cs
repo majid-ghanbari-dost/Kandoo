@@ -7,6 +7,13 @@ namespace Kandoo.App;
 
 public partial class CustomersPage : ContentPage
 {
+    /// <summary>
+    /// PO-06 (PO test 2026-12-11, screen 40): with the table and the detail card side by side the
+    /// grid became wider than the window and the detail card was cut off at the edge. The card now
+    /// sits under the table unless the window is genuinely wide.
+    /// </summary>
+    private const double SideBySideMinWidth = 1500;
+
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<CustomerRow> _allCustomers = Array.Empty<CustomerRow>();
@@ -40,6 +47,12 @@ public partial class CustomersPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (HasValidSettings(_settings) && !_showingSyntheticPreview)
         {
@@ -47,12 +60,29 @@ public partial class CustomersPage : ContentPage
         }
     }
 
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01: rows and the detail card are built in code with the colours of the theme active when
+    /// they were built, so after a Moon/Sun switch they showed the old theme's colours on the new
+    /// surface. They are rebuilt on every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        Dispatcher.Dispatch(RenderCustomerList);
+
     private void OnPageSizeChanged(object? sender, EventArgs e)
     {
         if (Width <= 0)
             return;
 
-        if (Width < 860)
+        if (Width < SideBySideMinWidth)
         {
             MasterDetailGrid.ColumnDefinitions.Clear();
             MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
@@ -188,6 +218,13 @@ public partial class CustomersPage : ContentPage
             Color = StoreSidebarHelper.DividerCream
         });
 
+        // PO-01: the row fill was a FIXED white (selected: fixed cream) while the labels follow the
+        // theme, so the dark theme showed cream text on a white row. Fill and labels now come from
+        // the same theme: card surface, the selected row in the wax tone of the theme.
+        var rowFill = isSelected
+            ? (KandooTheme.Current() == AppTheme.Dark ? StoreSidebarHelper.WaxSurface : Color.FromArgb("#FFF4D6"))
+            : StoreSidebarHelper.CardSurface;
+
         var grid = new Grid
         {
             ColumnDefinitions =
@@ -199,7 +236,7 @@ public partial class CustomersPage : ContentPage
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8,
-            BackgroundColor = isSelected ? Color.FromArgb("#FFF4D6") : Colors.White
+            BackgroundColor = rowFill
         };
 
         grid.Add(new Label
@@ -234,7 +271,7 @@ public partial class CustomersPage : ContentPage
             Text = row.OutstandingDisplay,
             FontFamily = row.OutstandingRials > 0 ? "Vazirmatn-Bold" : "Vazirmatn",
             FontSize = 14,
-            TextColor = row.OutstandingRials > 0 ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink,
+            TextColor = row.OutstandingRials > 0 ? StoreSidebarHelper.StatusReview : StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 3, 0);
 
@@ -275,8 +312,8 @@ public partial class CustomersPage : ContentPage
         DetailTotalLabel.Text = customer.TotalDisplay;
         DetailOutstandingLabel.Text = customer.OutstandingDisplay;
         DetailOutstandingLabel.TextColor = customer.OutstandingRials > 0
-            ? StoreSidebarHelper.Review
-            : StoreSidebarHelper.Ink;
+            ? StoreSidebarHelper.StatusReview
+            : StoreSidebarHelper.FieldText;
 
         if (customer.Invoices.Count == 0)
         {
