@@ -1,3 +1,5 @@
+using Kandoo.App.Logic;
+
 namespace Kandoo.App;
 
 internal sealed class AndroidStoreAccountingPage : ContentPage
@@ -50,7 +52,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         };
         Content = AndroidStorePhoneChrome.CreatePhoneRoot(
             this, "حسابداری", new ScrollView { Content = body }, () => _settings, AndroidStoreTab.More);
-        AndroidStoreOfflineBanner.Attach(this);
+        AndroidStoreOfflineBanner.Attach(this, LoadAsync);
     }
 
     protected override async void OnAppearing()
@@ -64,7 +66,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
     {
         if (_settings is null)
         {
-            _status.Text = "برای بارگذاری گزارش حسابداری، فروشگاه را به هاب جفت کنید.";
+            _status.Text = "برای بارگذاری گزارش حسابداری، فروشگاه را به سرویس کندو متصل کنید.";
             return;
         }
 
@@ -80,9 +82,11 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or TaskCanceledException or ArgumentException)
         {
-            _status.Text = $"گزارش حسابداری در دسترس نیست: {exception.Message}";
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreAccountingPage), exception, _settings);
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, true, LoadAsync);
+            _status.Text = HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage);
             _metrics.Children.Clear();
-            _metrics.Children.Add(MakeLabel("دادهٔ حسابداری از هاب دریافت نشد؛ ارقام تخمینی نمایش داده نمی‌شود.", 14, StoreSidebarHelper.Review));
+            _metrics.Children.Add(MakeLabel("دادهٔ حسابداری دریافت نشد؛ ارقام تخمینی نمایش داده نمی‌شود.", 14, StoreSidebarHelper.Review));
         }
     }
 

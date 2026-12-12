@@ -5,9 +5,10 @@ using Kandoo.App.Logic;
 
 namespace Kandoo.App;
 
-public sealed partial class DevicesPage : ContentPage
+public sealed partial class DevicesPage : ContentPage, IStoreLeaveGuard
 {
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
+    private string? _initialLanEndpoint;
     private HubConnectionSettings? _settings;
     private IReadOnlyList<DeviceRow> _devices = Array.Empty<DeviceRow>();
     private IssuedPairingGrant? _latestGrant;
@@ -17,11 +18,16 @@ public sealed partial class DevicesPage : ContentPage
     {
         _settings = HubConnectionResolver.Resolve(settings) ?? settings;
         InitializeComponent();
+#if ANDROID
+        SidebarHost.IsVisible = false;
+        KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
+#else
         StoreSidebarHelper.AttachSidebar(
             this,
             SidebarHost,
             StoreSidebarSection.Devices,
             () => _settings);
+#endif
 
         StoreSidebarHelper.ApplyRoundedCorners(AddPhoneCard, 12);
         StoreSidebarHelper.ApplyRoundedCorners(ConnectedDevicesCard, 12);
@@ -32,12 +38,31 @@ public sealed partial class DevicesPage : ContentPage
 
         RolePicker.SelectedIndex = 0;
         LanEndpointEntry.Text = HubDeviceAdministrationDataSource.SuggestCompanionHttpsEndpoint(_settings?.BaseUrl);
+        _initialLanEndpoint = LanEndpointEntry.Text;
 
         RenderDeviceRows();
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری دستگاه‌های متصل."
             : "تنظیمات نشست مالک سرویس کندو یافت نشد؛ ابتدا راه‌اندازی فروشگاه را انجام دهید.";
     }
+
+    private bool HasUnsavedChanges =>
+        !string.Equals(LanEndpointEntry.Text, _initialLanEndpoint, StringComparison.Ordinal) ||
+        RolePicker.SelectedIndex > 0;
+
+    public Task<bool> ConfirmLeaveAsync() =>
+        StoreLeaveGuardPrompt.ConfirmAsync(this, HasUnsavedChanges);
+
+#if ANDROID
+    protected override bool OnBackButtonPressed()
+    {
+        if (!AndroidStoreBackNavigation.CanNavigateBack(this))
+            return false;
+
+        _ = AndroidStoreBackNavigation.NavigateBackAsync(this, ConfirmLeaveAsync);
+        return true;
+    }
+#endif
 
     protected override async void OnAppearing()
     {
@@ -87,8 +112,11 @@ public sealed partial class DevicesPage : ContentPage
             DeviceItems.Children.Clear();
             var isOffline = exception is HttpRequestException or TaskCanceledException;
             StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = isOffline ? HubServiceMessages.UnavailableTitle : $"خطا در دریافت دستگاه‌ها.";
-            UpdateEmptyState(isEmpty: true, errorMessage: exception.Message, isHubOffline: isOffline);
+            StatusLabel.Text = HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage);
+            UpdateEmptyState(
+                isEmpty: true,
+                errorMessage: HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage),
+                isHubOffline: isOffline);
         }
         finally
         {

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Kandoo.App.Logic;
 
 namespace Kandoo.App;
 
@@ -77,7 +78,7 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
 
         Content = AndroidStorePhoneChrome.CreatePhoneRoot(
             this, "مشتری‌ها", body, () => _settings, AndroidStoreTab.More);
-        AndroidStoreOfflineBanner.Attach(this);
+        AndroidStoreOfflineBanner.Attach(this, LoadCustomersAsync);
     }
 
     protected override async void OnAppearing()
@@ -91,8 +92,8 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
     {
         if (_settings is null)
         {
-            _statusLabel.Text = "برای بارگذاری مشتری‌ها، فروشگاه را به هاب جفت کنید.";
-            _emptyLabel.Text = "اتصال هاب پیکربندی نشده است.";
+            _statusLabel.Text = "برای بارگذاری مشتری‌ها، فروشگاه را به سرویس کندو متصل کنید.";
+            _emptyLabel.Text = "اتصال به سرویس کندو آماده نیست. تنظیمات را بررسی و دوباره تلاش کنید.";
             _emptyLabel.IsVisible = true;
             return;
         }
@@ -103,14 +104,17 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
             var result = await new HubCustomersDataSource(_httpClient, _settings).LoadDirectoryAsync();
             _allRows = result.Customers;
             _loaded = true;
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
             ApplySearch();
-            _statusLabel.Text = result.StatusNote ?? $"{_allRows.Count} مشتری از هاب بارگذاری شد.";
+            _statusLabel.Text = $"{_allRows.Count} مشتری از سرویس کندو بارگذاری شد.";
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or TaskCanceledException)
         {
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreCustomersPage), exception, _settings);
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, true, LoadCustomersAsync);
             _allRows = Array.Empty<CustomerRow>();
             ApplySearch();
-            _statusLabel.Text = $"بارگذاری مشتری‌ها ناموفق بود: {exception.Message}";
+            _statusLabel.Text = HubServiceMessages.ForFailure(exception, HubServiceMessages.UnexpectedMessage);
         }
     }
 

@@ -15,10 +15,65 @@ namespace Kandoo.App.Tests;
 /// </summary>
 public sealed class C92PhoneChromeBoardTextTests
 {
+    [Fact]
+    public void M026_AndroidProductGroupFlow_WiresDisabledHintAndCreateAutoSelection()
+    {
+        var source = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs"));
+
+        Assert.Contains("_subGroupPicker.IsEnabled = false", source, StringComparison.Ordinal);
+        Assert.Contains("_subGroupPicker.IsEnabled = root is not null", source, StringComparison.Ordinal);
+        Assert.Contains("_subGroupCreateHint.Text = root is null ? \"اول گروه را انتخاب کنید\"", source, StringComparison.Ordinal);
+        Assert.Contains("_subGroupCreateHint.IsVisible = root is null", source, StringComparison.Ordinal);
+        Assert.Contains("_groupPicker.Items.Add(\"بدون گروه\")", source, StringComparison.Ordinal);
+        Assert.Contains("_subGroupPicker.Items.Add(\"بدون زیرگروه\")", source, StringComparison.Ordinal);
+        Assert.Contains("CreatePickerField(\"گروه (اختیاری)\"", source, StringComparison.Ordinal);
+        Assert.Contains("CreatePickerField(\"زیرگروه (اختیاری)\"", source, StringComparison.Ordinal);
+        Assert.Contains("CreateSmallButton(\"+ گروه\")", source, StringComparison.Ordinal);
+        Assert.Contains("CreateSmallButton(\"+ زیرگروه\")", source, StringComparison.Ordinal);
+        Assert.Contains("var parent = isSubGroup ? SelectedRootGroup() : null", source, StringComparison.Ordinal);
+        Assert.Contains("source.CreateGroupAsync(name, parent?.GroupId, parent?.RawName)", source, StringComparison.Ordinal);
+        Assert.Contains("_groupPicker.SelectedIndex = createdIndex + 1", source, StringComparison.Ordinal);
+        Assert.Contains("_subGroupPicker.SelectedIndex = createdIndex + 1", source, StringComparison.Ordinal);
+        Assert.Contains("_subGroupPicker.SelectedIndex = 0", source, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// The Phone-* boards define one shared 4-tab bottom nav; the shared chrome
     /// component must render exactly those labels.
     /// </summary>
+    [Fact]
+    public void M031_PhoneTabsReturnToHomeAndHomeHasNoInPageBack()
+    {
+        var chrome = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs"));
+        var home = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "src/Kandoo.App/MainPage.xaml.cs"));
+
+        Assert.Contains("isHome: true", home, StringComparison.Ordinal);
+        Assert.Contains("if (isTopLevel && tab == activeTab)", chrome, StringComparison.Ordinal);
+        Assert.Contains("AttachBottomNavigation((ContentPage)destination, () => settings, tab, isTopLevel: true)", chrome, StringComparison.Ordinal);
+        Assert.Contains("var pageIsTopLevel = !isHome && isTopLevel", chrome, StringComparison.Ordinal);
+        var resetToHome = chrome.IndexOf("await host.Navigation.PopToRootAsync()", StringComparison.Ordinal);
+        var openSibling = chrome.IndexOf("await host.Navigation.PushAsync(destination)", StringComparison.Ordinal);
+        Assert.True(resetToHome >= 0 && openSibling > resetToHome,
+            "Changing phone tabs must reset to Home before opening the selected sibling page.");
+        Assert.Contains("backButton.Clicked += async", chrome, StringComparison.Ordinal);
+        Assert.Contains("IsVisible = false", chrome, StringComparison.Ordinal);
+        Assert.Contains("host.Appearing += (_, _) =>", chrome, StringComparison.Ordinal);
+        Assert.Contains("(host.Navigation?.NavigationStack?.Count ?? 0) > 1", chrome, StringComparison.Ordinal);
+        Assert.Contains("AndroidStoreBackNavigation.NavigateBackAsync(host, confirmLeave)", chrome, StringComparison.Ordinal);
+        Assert.Contains("Text = \"بازگشت ←\"", chrome, StringComparison.Ordinal);
+        Assert.Contains("FlowDirection = FlowDirection.LeftToRight", chrome, StringComparison.Ordinal);
+        var more = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "src/Kandoo.App/Platforms/Android/AndroidStoreMorePage.cs"));
+        var phoneInvoices = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile(
+            "src/Kandoo.App/Platforms/Android/AndroidStoreInvoicesPage.cs"));
+        Assert.Contains("new AndroidStoreInvoicesPage(_settings)", more, StringComparison.Ordinal);
+        Assert.Contains("AndroidStorePhoneChrome.CreatePhoneRoot(", phoneInvoices, StringComparison.Ordinal);
+        Assert.Contains("AndroidStoreTab.More", phoneInvoices, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void C92_Phone_Nav_Labels_Are_Verbatim_In_Board_And_Chrome()
     {
@@ -120,9 +175,12 @@ public sealed class C92PhoneChromeBoardTextTests
     [InlineData("docs/design/Phone-Products.dc.html",
         new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductsPage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
         new[] { "کالاها", "همه", "قیمت ناقص", "کالای جدید", "بازبینی", "فاکتور", "بیشتر" })]
+    // M-026's group controls, empty options, and disabled hint are asserted in
+    // M026_AndroidProductGroupFlow_WiresDisabledHintAndCreateAutoSelection above.
+    // Phone-Product-v2 predates that ruling and does not contain those newer strings.
     [InlineData("docs/design/Phone-Product-v2.dc.html",
         new[] { "src/Kandoo.App/Platforms/Android/AndroidStoreProductCreatePage.cs", "src/Kandoo.App/Platforms/Android/AndroidStorePhoneChrome.cs" },
-        new[] { "ثبت کالا", "کالای جدید", "کالا را ریز کنید", "نام کالا", "گروه / زیرگروه (اختیاری)", "نوع", "رنگ", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "خودکار", "بازبینی", "فاکتور" })]
+        new[] { "ثبت کالا", "کالای جدید", "کالا را ریز کنید", "نام کالا", "گروه (اختیاری)", "زیرگروه (اختیاری)", "نوع", "رنگ", "قیمت فروش", "قیمت خرید", "تعداد در انبار", "تگ رقمی", "خودکار", "بازبینی", "فاکتور" })]
     // Q-REVIEW-PR75 note 1: the phone pairing consumer is MainPage's PairingSection
     // (HubPairingDataSource.PairAsync), not the desktop Settings/Devices admin pages.
     [InlineData("docs/design/Phone-Pair.dc.html",

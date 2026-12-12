@@ -1,12 +1,15 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Kandoo.App.Logic;
+using Kandoo.Core;
 
 namespace Kandoo.App;
 
 /// <summary>Phone-sized product registration with a durable offline create queue.</summary>
-internal sealed class AndroidStoreProductCreatePage : ContentPage
+internal sealed class AndroidStoreProductCreatePage : ContentPage, IStoreLeaveGuard
 {
     private readonly AndroidStoreProductOutbox _outbox;
+    private readonly Action<ProductEditorCreateResult>? _onCreated;
     private readonly HttpClient _httpClient = new();
     private HubConnectionSettings? _settings;
     private readonly Entry _nameEntry;
@@ -19,6 +22,14 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
     private readonly Entry _barcodeEntry;
     private readonly Picker _groupPicker;
     private readonly Picker _subGroupPicker;
+    private readonly Button _createGroupButton;
+    private readonly Button _createSubGroupButton;
+    private readonly Entry _newGroupEntry;
+    private readonly Entry _newSubGroupEntry;
+    private readonly Button _saveNewGroupButton;
+    private readonly Button _saveNewSubGroupButton;
+    private readonly Label _groupCreateHint;
+    private readonly Label _subGroupCreateHint;
     private readonly Label _statusLabel;
     private IReadOnlyList<GroupOption> _allGroups = Array.Empty<GroupOption>();
     private IReadOnlyList<GroupOption> _rootGroups = Array.Empty<GroupOption>();
@@ -28,11 +39,13 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
 
     public AndroidStoreProductCreatePage(
         HubConnectionSettings? settings,
-        AndroidStoreProductOutbox outbox)
+        AndroidStoreProductOutbox outbox,
+        Action<ProductEditorCreateResult>? onCreated = null)
     {
         _settings = HubConnectionResolver.Resolve(settings) ?? settings;
         _httpClient.Timeout = TimeSpan.FromSeconds(8);
         _outbox = outbox ?? throw new ArgumentNullException(nameof(outbox));
+        _onCreated = onCreated;
         Title = "کالای جدید";
         FlowDirection = FlowDirection.RightToLeft;
         BackgroundColor = StoreSidebarHelper.PageSurface;
@@ -51,12 +64,27 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         _barcodeEntry.Completed += (_, _) => _barcodeEntry.Unfocus();
         _groupPicker = CreatePicker("انتخاب گروه");
         _subGroupPicker = CreatePicker("انتخاب زیرگروه");
+        _createGroupButton = CreateSmallButton("+ گروه");
+        _createSubGroupButton = CreateSmallButton("+ زیرگروه");
+        _newGroupEntry = CreateEntry("نام گروه", Keyboard.Default);
+        _newSubGroupEntry = CreateEntry("نام زیرگروه", Keyboard.Default);
+        _saveNewGroupButton = CreateSmallButton("ثبت");
+        _saveNewSubGroupButton = CreateSmallButton("ثبت");
+        _groupCreateHint = CreateInlineHint();
+        _subGroupCreateHint = CreateInlineHint();
         _groupPicker.Items.Add("بدون گروه");
         _groupPicker.SelectedIndex = 0;
         _subGroupPicker.Items.Add("بدون زیرگروه");
         _subGroupPicker.SelectedIndex = 0;
         _subGroupPicker.IsEnabled = false;
         _groupPicker.SelectedIndexChanged += (_, _) => PopulateSubGroups();
+        _createGroupButton.Clicked += (_, _) => ToggleCreatePopover(isSubGroup: false);
+        _createSubGroupButton.Clicked += (_, _) => ToggleCreatePopover(isSubGroup: true);
+        _saveNewGroupButton.Clicked += async (_, _) => await CreateGroupAsync(isSubGroup: false);
+        _saveNewSubGroupButton.Clicked += async (_, _) => await CreateGroupAsync(isSubGroup: true);
+        _newGroupEntry.Completed += async (_, _) => await CreateGroupAsync(isSubGroup: false);
+        _newSubGroupEntry.Completed += async (_, _) => await CreateGroupAsync(isSubGroup: true);
+        PopulateSubGroups();
         _statusLabel = new Label
         {
             FontFamily = "Vazirmatn",
@@ -91,8 +119,10 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             Children =
             {
                 CreateField("نام کالا", _nameEntry),
-                CreateField("گروه / زیرگروه (اختیاری)", _groupPicker),
-                CreateField("زیرگروه", _subGroupPicker),
+                CreatePickerField("گروه (اختیاری)", _groupPicker, _createGroupButton,
+                    _newGroupEntry, _saveNewGroupButton, _groupCreateHint),
+                CreatePickerField("زیرگروه (اختیاری)", _subGroupPicker, _createSubGroupButton,
+                    _newSubGroupEntry, _saveNewSubGroupButton, _subGroupCreateHint),
                 typeAndColor,
                 saleAndPurchase,
                 stockAndTag,
@@ -145,8 +175,34 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             }
         };
         Content = new ScrollView { Content = content };
-        KandooTopBar.Attach(this);
-        AndroidStoreOfflineBanner.Attach(this);
+        KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
+        AndroidStoreOfflineBanner.Attach(this, LoadGroupsAsync);
+    }
+
+    private bool HasUnsavedChanges =>
+        !string.IsNullOrWhiteSpace(_nameEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_typeEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_colorEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_priceEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_purchasePriceEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_stockEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_tagEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_barcodeEntry.Text) ||
+        _groupPicker.SelectedIndex > 0 ||
+        _subGroupPicker.SelectedIndex > 0 ||
+        !string.IsNullOrWhiteSpace(_newGroupEntry.Text) ||
+        !string.IsNullOrWhiteSpace(_newSubGroupEntry.Text);
+
+    public Task<bool> ConfirmLeaveAsync() =>
+        StoreLeaveGuardPrompt.ConfirmAsync(this, HasUnsavedChanges);
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (!AndroidStoreBackNavigation.CanNavigateBack(this))
+            return false;
+
+        _ = AndroidStoreBackNavigation.NavigateBackAsync(this, ConfirmLeaveAsync);
+        return true;
     }
 
     protected override async void OnAppearing()
@@ -230,13 +286,15 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
                 return;
             }
 
-            if (outcome.Created is null)
+            var created = outcome.Created;
+            if (created is null)
             {
-                _statusLabel.Text = "پاسخی از Hub دریافت نشد؛ ثبت کالا تأیید نشده است.";
+                _statusLabel.Text = HubServiceMessages.UnavailableMessage;
                 return;
             }
 
             _statusLabel.Text = "کالا ثبت شد.";
+            _onCreated?.Invoke(created);
             await Navigation.PopAsync();
         }
         catch (AndroidStoreProductCreateRetryException retry)
@@ -245,13 +303,14 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _statusLabel.Text = $"ثبت کالا ناموفق بود: {exception.Message}";
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreProductCreatePage), exception, _settings);
+            _statusLabel.Text = HubServiceMessages.ForFailure(exception, "ثبت کالا انجام نشد. دوباره تلاش کنید.");
         }
         catch (Exception exception)
         {
-            // Clicked handlers are async void; a last-resort UI error prevents an
-            // unexpected I/O or platform exception from terminating the app.
-            _statusLabel.Text = $"ثبت کالا ناموفق بود؛ برنامه باز می‌ماند. {exception.Message}";
+            // Keep technical detail in the diagnostic log, never in store-facing copy.
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreProductCreatePage), exception, _settings);
+            _statusLabel.Text = HubServiceMessages.UnexpectedMessage;
         }
         finally
         {
@@ -285,12 +344,13 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         try
         {
             await _outbox.EnqueueAsync(request);
-            _statusLabel.Text = "کالا در صف همگام‌سازی ذخیره شد و پس از اتصال به Hub ثبت می‌شود.";
+            _statusLabel.Text = "کالا در صف همگام‌سازی ذخیره شد و پس از اتصال به سرویس کندو ثبت می‌شود.";
             await Navigation.PopAsync();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
-            _statusLabel.Text = $"ذخیرهٔ آفلاین ناموفق بود؛ دادهٔ واردشده هنوز در صف قرار نگرفته است. {exception.Message}";
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreProductCreatePage), exception, _settings);
+            _statusLabel.Text = "ذخیرهٔ آفلاین انجام نشد؛ اطلاعات واردشده هنوز ثبت نشده است. دوباره تلاش کنید.";
         }
     }
 
@@ -313,15 +373,18 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            // Group selection is optional; the product form remains usable without it.
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreProductCreatePage), exception, _settings);
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, true, LoadGroupsAsync);
+            _groupCreateHint.Text = HubServiceMessages.ForFailure(
+                exception,
+                "فهرست گروه‌ها بارگذاری نشد؛ می‌توانید دوباره تلاش کنید یا بدون گروه ادامه دهید.");
+            _groupCreateHint.IsVisible = true;
         }
     }
 
     private void PopulateSubGroups()
     {
-        var root = _groupPicker.SelectedIndex > 0 && _groupPicker.SelectedIndex <= _rootGroups.Count
-            ? _rootGroups[_groupPicker.SelectedIndex - 1]
-            : null;
+        var root = SelectedRootGroup();
         _subGroups = HubProductEditorDataSource.FilterSubGroups(_allGroups, root?.GroupId);
 
         _subGroupPicker.Items.Clear();
@@ -331,7 +394,128 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
             _subGroupPicker.Items.Add(group.LeafName);
         }
         _subGroupPicker.SelectedIndex = 0;
-        _subGroupPicker.IsEnabled = _subGroups.Count > 0;
+        _subGroupPicker.IsEnabled = root is not null;
+        _createSubGroupButton.IsEnabled = root is not null;
+        _subGroupCreateHint.Text = root is null ? "اول گروه را انتخاب کنید" : string.Empty;
+        _subGroupCreateHint.IsVisible = root is null;
+    }
+
+    private GroupOption? SelectedRootGroup() =>
+        _groupPicker.SelectedIndex > 0 && _groupPicker.SelectedIndex <= _rootGroups.Count
+            ? _rootGroups[_groupPicker.SelectedIndex - 1]
+            : null;
+
+    private void ToggleCreatePopover(bool isSubGroup)
+    {
+        var selectedRoot = SelectedRootGroup();
+        if (isSubGroup && selectedRoot is null)
+        {
+            _subGroupCreateHint.Text = "اول گروه را انتخاب کنید";
+            _subGroupCreateHint.IsVisible = true;
+            return;
+        }
+
+        var targetEntry = isSubGroup ? _newSubGroupEntry : _newGroupEntry;
+        var targetSave = isSubGroup ? _saveNewSubGroupButton : _saveNewGroupButton;
+        var targetHint = isSubGroup ? _subGroupCreateHint : _groupCreateHint;
+        var currentlyOpen = targetEntry.IsVisible;
+        targetEntry.IsVisible = !currentlyOpen;
+        targetSave.IsVisible = !currentlyOpen;
+        targetHint.IsVisible = !currentlyOpen;
+        targetHint.Text = string.Empty;
+        if (!currentlyOpen)
+        {
+            targetEntry.Text = string.Empty;
+            targetEntry.Focus();
+        }
+    }
+
+    private async Task CreateGroupAsync(bool isSubGroup)
+    {
+        var entry = isSubGroup ? _newSubGroupEntry : _newGroupEntry;
+        var hint = isSubGroup ? _subGroupCreateHint : _groupCreateHint;
+        var name = entry.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            hint.Text = "نام را وارد کنید";
+            hint.IsVisible = true;
+            return;
+        }
+
+        var parent = isSubGroup ? SelectedRootGroup() : null;
+        if (isSubGroup && parent is null)
+        {
+            hint.Text = "اول گروه را انتخاب کنید";
+            hint.IsVisible = true;
+            return;
+        }
+
+        var siblings = isSubGroup
+            ? HubProductEditorDataSource.FilterSubGroups(_allGroups, parent!.GroupId)
+            : HubProductEditorDataSource.FilterRootGroups(_allGroups);
+        if (siblings.Any(group => ProductGroupNameNormalizer.AreDuplicates(group.RawName, name)))
+        {
+            hint.Text = "این نام در همین سطح وجود دارد";
+            hint.IsVisible = true;
+            return;
+        }
+
+        var saveButton = isSubGroup ? _saveNewSubGroupButton : _saveNewGroupButton;
+        saveButton.IsEnabled = false;
+        try
+        {
+            if (!HasValidSettings(_settings))
+            {
+                throw new HttpRequestException(HubServiceMessages.UnavailableMessage);
+            }
+
+            var source = new HubProductEditorDataSource(_httpClient, _settings!);
+            var created = await source.CreateGroupAsync(name, parent?.GroupId, parent?.RawName);
+            _allGroups = _allGroups.Append(created).ToArray();
+
+            if (isSubGroup)
+            {
+                _rootGroups = HubProductEditorDataSource.FilterRootGroups(_allGroups);
+                PopulateSubGroups();
+                var createdIndex = _subGroups.ToList().FindIndex(group => group.GroupId == created.GroupId);
+                if (createdIndex >= 0)
+                    _subGroupPicker.SelectedIndex = createdIndex + 1;
+            }
+            else
+            {
+                _rootGroups = HubProductEditorDataSource.FilterRootGroups(_allGroups);
+                _groupPicker.Items.Clear();
+                _groupPicker.Items.Add("بدون گروه");
+                foreach (var group in _rootGroups)
+                    _groupPicker.Items.Add(group.LeafName);
+                var createdIndex = _rootGroups.ToList().FindIndex(group => group.GroupId == created.GroupId);
+                _groupPicker.SelectedIndex = createdIndex + 1;
+                _subGroupPicker.SelectedIndex = 0;
+            }
+
+            entry.Text = string.Empty;
+            entry.IsVisible = false;
+            saveButton.IsVisible = false;
+            hint.Text = string.Empty;
+            hint.IsVisible = false;
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
+            _statusLabel.Text = isSubGroup ? "زیرگروه ساخته و انتخاب شد." : "گروه ساخته و انتخاب شد.";
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreProductCreatePage), exception, _settings);
+            var isDuplicate = exception.Message.Contains("DUPLICATE_GROUP_NAME", StringComparison.Ordinal);
+            hint.Text = isDuplicate
+                ? "این نام در همین سطح وجود دارد"
+                : HubServiceMessages.ForFailure(exception, "ساخت گروه انجام نشد. دوباره تلاش کنید.");
+            hint.IsVisible = true;
+            if (!isDuplicate)
+                AndroidStoreOfflineBanner.SetHubUnavailable(this, true, () => CreateGroupAsync(isSubGroup));
+        }
+        finally
+        {
+            saveButton.IsEnabled = true;
+        }
     }
 
     private string? SelectedGroupId()
@@ -349,6 +533,72 @@ internal sealed class AndroidStoreProductCreatePage : ContentPage
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static View CreatePickerField(
+        string title,
+        Picker picker,
+        Button createButton,
+        Entry nameEntry,
+        Button saveButton,
+        Label hint)
+    {
+        var pickerRow = new HorizontalStackLayout
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Spacing = 6,
+            Children = { picker, createButton }
+        };
+        picker.HorizontalOptions = LayoutOptions.FillAndExpand;
+        createButton.VerticalOptions = LayoutOptions.Center;
+
+        var popoverRow = new HorizontalStackLayout
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            Spacing = 6,
+            Children = { nameEntry, saveButton }
+        };
+        nameEntry.HorizontalOptions = LayoutOptions.FillAndExpand;
+        nameEntry.IsVisible = false;
+        saveButton.IsVisible = false;
+
+        return new VerticalStackLayout
+        {
+            Spacing = 4,
+            Children =
+            {
+                new Label
+                {
+                    Text = title,
+                    FontFamily = "Vazirmatn-Bold",
+                    FontSize = 14,
+                    TextColor = StoreSidebarHelper.SecondaryText
+                },
+                pickerRow,
+                popoverRow,
+                hint
+            }
+        };
+    }
+
+    private static Button CreateSmallButton(string text) => new()
+    {
+        Text = text,
+        FontFamily = "Vazirmatn-Bold",
+        FontSize = 13,
+        BackgroundColor = StoreSidebarHelper.Green,
+        TextColor = Colors.White,
+        CornerRadius = 8,
+        Padding = new Thickness(10, 0),
+        MinimumHeightRequest = 42
+    };
+
+    private static Label CreateInlineHint() => new()
+    {
+        FontFamily = "Vazirmatn",
+        FontSize = 12,
+        TextColor = StoreSidebarHelper.SecondaryText,
+        IsVisible = false
+    };
 
     private static Grid CreateTwoColumnRow(View first, View second)
     {

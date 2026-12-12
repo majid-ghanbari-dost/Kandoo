@@ -49,10 +49,10 @@ public partial class MainPage : ContentPage
         PairingSection.IsVisible = true;
         if (_profile.Role is AppUserRole.Store or AppUserRole.Both)
         {
-            AndroidStorePhoneChrome.AttachBottomNavigation(this, ResolveStoreSettings, AndroidStoreTab.Review);
+            AndroidStorePhoneChrome.AttachBottomNavigation(this, ResolveStoreSettings, AndroidStoreTab.Review, isHome: true, isTopLevel: false);
         }
 
-        AndroidStoreOfflineBanner.Attach(this);
+        AndroidStoreOfflineBanner.Attach(this, LoadQueueAsync);
 #endif
         _coordinator = new ReviewQueueCoordinator(
             new FakeReviewQueueDataSource(),
@@ -141,7 +141,7 @@ public partial class MainPage : ContentPage
 #if ANDROID
             if (!_coordinator.IsDemo)
             {
-                AndroidStoreOfflineBanner.SetHubUnavailable(this, true);
+                AndroidStoreOfflineBanner.SetHubUnavailable(this, true, LoadQueueAsync);
             }
 #endif
             _lastError = StorePageDiagnostics.RecordPageError(nameof(MainPage), exception, ResolveStoreSettings());
@@ -382,7 +382,7 @@ public partial class MainPage : ContentPage
     private async void OnPairClicked(object? sender, EventArgs e)
     {
         PairButton.IsEnabled = false;
-        PairingStatusLabel.Text = "در حال مصرف کد با Hub واقعی…";
+        PairingStatusLabel.Text = "در حال اتصال به سرویس کندو…";
         try
         {
             var code = PairingCodeParser.Parse(PairingCodeEntry.Text);

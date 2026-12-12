@@ -19,11 +19,11 @@ internal sealed class AndroidStoreMorePage : ContentPage
             await Navigation.PushAsync(new AndroidStoreReturnPage(_settings)));
         AddMenuItem(menu, "حسابداری", "فروش، سود، طلب و ارزش موجودی", async () =>
             await Navigation.PushAsync(new AndroidStoreAccountingPage(_settings)));
-        AddMenuItem(menu, "فاکتورها", "نمایش فهرست پس از در دسترس بودن API هاب", async () =>
-            await Navigation.PushAsync(new InvoicesListPage(_settings)));
+        AddMenuItem(menu, "فاکتورها", "نمایش فهرست پس از در دسترس بودن سرویس فروشگاه", async () =>
+            await Navigation.PushAsync(new AndroidStoreInvoicesPage(_settings)));
         AddMenuItem(menu, "دستگاه‌ها و دسترسی", "مدیریت دستگاه‌های متصل", async () =>
             await Navigation.PushAsync(new DevicesPage(_settings)));
-        AddMenuItem(menu, "تنظیمات", "تنظیمات فروشگاه و اتصال هاب", async () =>
+        AddMenuItem(menu, "تنظیمات", "تنظیمات فروشگاه و سرویس کندو", async () =>
             await Navigation.PushAsync(new SettingsPage(_settings)));
         AddMenuItem(menu, "راهنما", "راهنمای استفاده از برنامه", async () =>
         {
@@ -36,8 +36,7 @@ internal sealed class AndroidStoreMorePage : ContentPage
 
         var scroller = new ScrollView { Content = menu };
         Content = AndroidStorePhoneChrome.CreatePhoneRoot(
-            this, "بیشتر", scroller, () => _settings, AndroidStoreTab.More);
-        AndroidStoreOfflineBanner.Attach(this);
+            this, "بیشتر", scroller, () => _settings, AndroidStoreTab.More, isTopLevel: true);
     }
 
     private static void AddMenuItem(

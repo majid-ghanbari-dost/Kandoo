@@ -6,7 +6,7 @@ using Kandoo.App.Logic;
 
 namespace Kandoo.App;
 
-public partial class SettingsPage : ContentPage
+public partial class SettingsPage : ContentPage, IStoreLeaveGuard
 {
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private readonly SharedTokenFile _tokenFile = new();
@@ -19,14 +19,27 @@ public partial class SettingsPage : ContentPage
     {
         _settings = HubConnectionResolver.Resolve(settings) ?? settings;
         InitializeComponent();
+#if ANDROID
+        SidebarHost.IsVisible = false;
+        BackupPathEntry.IsReadOnly = true;
+        ChangeBackupFolderButton.IsVisible = true;
+        KandooTopBar.Attach(this, confirmLeave: ConfirmLeaveAsync);
+#else
         StoreSidebarHelper.AttachSidebar(
             this,
             SidebarHost,
             StoreSidebarSection.Settings,
             () => _settings);
+#endif
 
         ApplyRoundedChrome();
 
+#if ANDROID
+        DiagnosticsCard.IsVisible = false;
+        StatusDevDetails.IsVisible = false;
+        LogsDirectoryRow.IsVisible = false;
+        LogsDirectoryDivider.IsVisible = false;
+#else
         // M-024 §1: developer tools are visible only in a debug build or with KANDOO_DEV=1.
         DiagnosticsCard.IsVisible = DevToolsGate.Enabled;
         // M-027 §3: the version hash, the cloud-queue detail and the log folder are developer
@@ -35,17 +48,40 @@ public partial class SettingsPage : ContentPage
         StatusDevDetails.IsVisible = DevToolsGate.Enabled;
         LogsDirectoryRow.IsVisible = DevToolsGate.Enabled;
         LogsDirectoryDivider.IsVisible = DevToolsGate.Enabled;
+#endif
 
         LoadLocalSettings();
+#if !ANDROID
         if (DevToolsGate.Enabled)
         {
             PrefillDiagnostics();
         }
+#endif
 
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بررسی وضعیت سرویس کندو."
             : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
     }
+
+    private bool HasUnsavedChanges => _loadedRecord is not null &&
+        (!string.Equals(StoreNameEntry.Text, _loadedRecord.StoreName, StringComparison.Ordinal) ||
+         !string.Equals(ManagerNameEntry.Text, _loadedRecord.ManagerName, StringComparison.Ordinal) ||
+         !string.Equals(ManagerPhoneEntry.Text, _loadedRecord.ManagerPhone, StringComparison.Ordinal) ||
+         !string.Equals(PrinterNameEntry.Text, _loadedRecord.PrinterName, StringComparison.Ordinal));
+
+    public Task<bool> ConfirmLeaveAsync() =>
+        StoreLeaveGuardPrompt.ConfirmAsync(this, HasUnsavedChanges);
+
+#if ANDROID
+    protected override bool OnBackButtonPressed()
+    {
+        if (!AndroidStoreBackNavigation.CanNavigateBack(this))
+            return false;
+
+        _ = AndroidStoreBackNavigation.NavigateBackAsync(this, ConfirmLeaveAsync);
+        return true;
+    }
+#endif
 
     protected override async void OnAppearing()
     {
@@ -100,6 +136,9 @@ public partial class SettingsPage : ContentPage
     // Their stored values are preserved verbatim across saves so internal services
     // (demo outbox, capture plumbing, per-invoice print default) keep working.
     private StoreLocalSettingsRecord? _loadedRecord;
+#if ANDROID
+    private string? _androidBackupTreeUri;
+#endif
 
     private void LoadLocalSettings()
     {
@@ -113,7 +152,24 @@ public partial class SettingsPage : ContentPage
             : "ثبت نشده";
         LogsDirectoryValueLabel.Text = Path.Combine(_localSettingsStore.DefaultDataRoot, "logs");
 
+#if ANDROID
+        if (AndroidBackupFolderPicker.TryParseTreeUri(record.BackupDirectory, out var treeUri) && treeUri is not null)
+        {
+            _androidBackupTreeUri = record.BackupDirectory;
+            BackupPathEntry.Text = AndroidBackupFolderPicker.GetFriendlyDisplayPath(treeUri);
+        }
+        else
+        {
+            _androidBackupTreeUri = null;
+            BackupPathEntry.Text = string.IsNullOrWhiteSpace(record.BackupDirectory)
+                ? "پوشهٔ پیش‌فرض پشتیبان‌گیری"
+                : Path.GetFileName(record.BackupDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrWhiteSpace(BackupPathEntry.Text))
+                BackupPathEntry.Text = "پوشهٔ پیش‌فرض پشتیبان‌گیری";
+        }
+#else
         BackupPathEntry.Text = record.BackupDirectory;
+#endif
         _backupScheduleLoaded = false;
         _backupSchedule = record.BackupSchedule.Contains("هفتگی", StringComparison.Ordinal)
             || record.BackupSchedule.Contains("weekly", StringComparison.OrdinalIgnoreCase)
@@ -124,6 +180,33 @@ public partial class SettingsPage : ContentPage
         _backupScheduleLoaded = true;
 
         PrinterNameEntry.Text = record.PrinterName;
+    }
+
+    private async void OnChangeBackupFolderClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        try
+        {
+            var treeUri = await AndroidBackupFolderPicker.PickAsync();
+            if (treeUri is null)
+                return;
+
+            var current = _loadedRecord ?? _localSettingsStore.Load();
+            var saved = _localSettingsStore.Save(current with { BackupDirectory = treeUri.ToString() });
+            _loadedRecord = saved;
+            _androidBackupTreeUri = saved.BackupDirectory;
+            BackupPathEntry.Text = AndroidBackupFolderPicker.GetFriendlyDisplayPath(treeUri);
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            BackupValueLabel.Text = "پوشهٔ پشتیبان در این دستگاه ذخیره شد.";
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException or Java.Lang.SecurityException or Android.Content.ActivityNotFoundException)
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
+            BackupValueLabel.Text = "انتخاب پوشهٔ پشتیبان انجام نشد. دوباره تلاش کنید.";
+        }
+#else
+        await Task.CompletedTask;
+#endif
     }
 
     private string BackupScheduleCode() => _backupSchedule;
@@ -197,13 +280,23 @@ public partial class SettingsPage : ContentPage
         SmsEnabled: _loadedRecord?.SmsEnabled ?? false,
         SmsSenderLine: _loadedRecord?.SmsSenderLine ?? string.Empty,
         SmsTestPhone: _loadedRecord?.SmsTestPhone ?? string.Empty,
-        BackupDirectory: BackupPathEntry.Text ?? string.Empty,
+        BackupDirectory: BackupDirectoryForStorage(),
         BackupSchedule: StoreLocalSettingsStore.FormatSetupScheduleLabel(BackupScheduleCode()),
         DefaultPrintCustomerInvoice: _loadedRecord?.DefaultPrintCustomerInvoice ?? false,
         PrinterName: PrinterNameEntry.Text ?? string.Empty,
         CaptureEnabled: _loadedRecord?.CaptureEnabled ?? false,
         SpoolDirectory: _loadedRecord?.SpoolDirectory ?? string.Empty,
         CaptureDirectory: _loadedRecord?.CaptureDirectory ?? string.Empty);
+
+    private string BackupDirectoryForStorage()
+    {
+#if ANDROID
+        return _androidBackupTreeUri ?? _loadedRecord?.BackupDirectory ??
+            Path.Combine(_localSettingsStore.DefaultDataRoot, "backups");
+#else
+        return BackupPathEntry.Text ?? string.Empty;
+#endif
+    }
 
     /// <summary>
     /// M-027 §3: the store user gets one «کپی گزارش» button. It copies the four store lines plus
@@ -314,7 +407,9 @@ public partial class SettingsPage : ContentPage
             ErrorTitleLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
                 : HubServiceMessages.UnexpectedTitle;
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
         }

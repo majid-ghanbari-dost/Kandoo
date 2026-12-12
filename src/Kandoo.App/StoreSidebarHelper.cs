@@ -114,6 +114,9 @@ internal static class StoreSidebarHelper
     public static Color StatusGreen =>
         IsDarkTheme ? ResolveToken("DarkGreen", DarkGreenFallback) : Green;
 
+    /// <summary>Fixed Ink-on-Cream foreground for controls whose cream surface is theme-invariant.</summary>
+    public static Color CreamSurfaceText => ResolveToken("Ink", Ink);
+
     public static Func<HubConnectionSettings?, Page>? AccountingPageFactory { get; set; }
 
     public static readonly TimeSpan DefaultLanHttpTimeout = TimeSpan.FromSeconds(8);

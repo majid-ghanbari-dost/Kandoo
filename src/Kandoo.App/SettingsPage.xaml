@@ -352,6 +352,11 @@
                                        MinimumHeightRequest="44"
                                        Placeholder="[پوشه‌ی پشتیبان]" />
                             </Border>
+                            <Button x:Name="ChangeBackupFolderButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Text="تغییر پوشه"
+                                    Clicked="OnChangeBackupFolderClicked"
+                                    IsVisible="False" />
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Spacing="4">

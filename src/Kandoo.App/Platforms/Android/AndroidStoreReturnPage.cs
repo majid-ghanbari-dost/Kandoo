@@ -1,8 +1,9 @@
 using System.Text.Json;
+using Kandoo.App.Logic;
 
 namespace Kandoo.App;
 
-internal sealed class AndroidStoreReturnPage : ContentPage
+internal sealed class AndroidStoreReturnPage : ContentPage, IStoreLeaveGuard
 {
     private readonly HttpClient _httpClient = new();
     private readonly HubConnectionSettings? _settings;
@@ -65,35 +66,69 @@ internal sealed class AndroidStoreReturnPage : ContentPage
         form.Add(_history);
 
         Content = AndroidStorePhoneChrome.CreatePhoneRoot(
-            this, "برگشت فاکتور", new ScrollView { Content = form }, () => _settings, AndroidStoreTab.Invoice);
-        AndroidStoreOfflineBanner.Attach(this);
+            this,
+            "برگشت فاکتور",
+            new ScrollView { Content = form },
+            () => _settings,
+            AndroidStoreTab.Invoice,
+            confirmLeave: ConfirmLeaveAsync);
+        AndroidStoreOfflineBanner.Attach(this, LoadProductsAsync);
         RefreshLocalHistory();
+    }
+
+    private bool HasUnsavedChanges =>
+        !string.IsNullOrWhiteSpace(_invoiceNumber.Text) ||
+        !string.IsNullOrWhiteSpace(_quantity.Text) ||
+        !string.IsNullOrWhiteSpace(_reason.Text) ||
+        _productPicker.SelectedIndex > 0 ||
+        _refundPicker.SelectedIndex > 0;
+
+    public Task<bool> ConfirmLeaveAsync() =>
+        StoreLeaveGuardPrompt.ConfirmAsync(this, HasUnsavedChanges);
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (!AndroidStoreBackNavigation.CanNavigateBack(this))
+            return false;
+
+        _ = AndroidStoreBackNavigation.NavigateBackAsync(this, ConfirmLeaveAsync);
+        return true;
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await LoadProductsAsync();
+    }
+
+    private async Task LoadProductsAsync()
+    {
         if (_settings is null)
         {
-            _status.Text = "برای ثبت برگشت، فروشگاه را به هاب جفت کنید.";
+            _status.Text = "برای ثبت برگشت، فروشگاه را به سرویس کندو متصل کنید.";
             return;
         }
 
-        if (_products.Count == 0)
+        if (_products.Count > 0)
+            return;
+
+        try
         {
-            try
-            {
-                _products = await new HubProductDataSource(_httpClient, _settings).LoadProductsAsync(null, null, 200);
-                _productPicker.Items.Clear();
-                _productPicker.Items.Add("بدون کالای انبار");
-                foreach (var product in _products)
-                    _productPicker.Items.Add($"{product.Name} — موجودی: {product.StockDisplay}");
-                _productPicker.SelectedIndex = 0;
-            }
-            catch (Exception exception) when (IsExpected(exception))
-            {
-                _status.Text = $"دریافت فهرست کالا انجام نشد؛ برگشت را بدون اتصال به موجودی ثبت کنید. {exception.Message}";
-            }
+            _products = await new HubProductDataSource(_httpClient, _settings).LoadProductsAsync(null, null, 200);
+            _productPicker.Items.Clear();
+            _productPicker.Items.Add("بدون کالای انبار");
+            foreach (var product in _products)
+                _productPicker.Items.Add($"{product.Name} — موجودی: {product.StockDisplay}");
+            _productPicker.SelectedIndex = 0;
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, false);
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreReturnPage), exception, _settings);
+            AndroidStoreOfflineBanner.SetHubUnavailable(this, true, LoadProductsAsync);
+            _status.Text = HubServiceMessages.ForFailure(
+                exception,
+                "فهرست کالا بارگذاری نشد. برگشت را دوباره تلاش کنید.");
         }
     }
 
@@ -115,7 +150,7 @@ internal sealed class AndroidStoreReturnPage : ContentPage
 
         if (_settings is null)
         {
-            _status.Text = "برای ثبت رویداد برگشت، اتصال هاب لازم است.";
+            _status.Text = "برای ثبت رویداد برگشت، اتصال به سرویس کندو لازم است.";
             return;
         }
 
@@ -149,7 +184,8 @@ internal sealed class AndroidStoreReturnPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            _status.Text = $"ثبت برگشت ناموفق بود: {exception.Message}";
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreReturnPage), exception, _settings);
+            _status.Text = HubServiceMessages.ForFailure(exception, "ثبت برگشت انجام نشد. دوباره تلاش کنید.");
         }
     }
 
@@ -167,7 +203,8 @@ internal sealed class AndroidStoreReturnPage : ContentPage
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _history.Text = $"خواندن دفتر رویداد برگشت ناموفق بود: {exception.Message}";
+            StorePageDiagnostics.RecordPageError(nameof(AndroidStoreReturnPage), exception, _settings);
+            _history.Text = "دفتر رویداد برگشت در دسترس نیست.";
         }
     }
 
