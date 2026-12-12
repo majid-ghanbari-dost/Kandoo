@@ -435,6 +435,14 @@ screen shows.
   opacity dim moved from the label to the icon only (M-030 §2 label rule). Evidence names:
   `Customer_Palette_Text_Pairs_Meet_4_5_In_Both_Themes`, `Customer_Otp_Page_Text_Pairs_Meet_4_5_In_Both_Themes`,
   `Customer_Nav_Tab_Labels_Meet_The_M030_Ruling_In_Both_Themes`.
+- **Hub-connection wording 2026-12-08 (M-025 §4 parity):** customer connection states = ruled
+  Persian sentence + retry («تلاش دوباره») + «کپی گزارش خطا» (technical detail only in the copied
+  report). Evidence names: `CustomerConnectionWordingTests` (sentence guards + shared-component
+  pins + `CustomerErrorReport` report contract).
+- **Product row parity 2026-12-09 (M-028 §3/§5, R-028 row 3 customer side):** invoice line rows
+  show identity parts (type/colour) + digit tag + barcode when recorded — store-catalog wording
+  (`تگ` Persian digits, `بارکد` as recorded). Evidence names: `M028CustomerProductRowTests`
+  (5 facts) + `CustomerInvoiceDetail-<theme>.png` in `kandoo-customer-screens-c-and-cust`.
 ---
 
 ## Phone screens (`src/Kandoo.App/Platforms/Android/`)
@@ -526,5 +534,3 @@ Because of that last row, the totals above stay as they are: they measure the ni
 ## Question index (files in `docs/questions/`)
 
 `Q-C-HOLOO-02` stock delta vs absolute · `Q-C-HOLOO-03` product delete owner · `Q-C-HOLOO-04` two group buttons + group screen · `Q-C-HOLOO-05` group duplicate semantics · `Q-C-HOLOO-06` customer as object · `Q-C-HOLOO-07` invoice screen rebuild · `Q-C-HOLOO-08` `invoice.return` + local fallback · `Q-C-HOLOO-09` store-facing wording sweep (this file's checks 2 and 8) · `Q-C-HOLOO-10` backup schedule not running + Settings level gate · `Q-C-HOLOO-11` setup repair/reset · `Q-C-HOLOO-12` imperative-token dark-theme defect (this file's check 9) · `Q-C-HOLOO-13` phone pairing typed code · `Q-C-HOLOO-14` Windows ships customer mode that §1 says is Android-only.
-
-

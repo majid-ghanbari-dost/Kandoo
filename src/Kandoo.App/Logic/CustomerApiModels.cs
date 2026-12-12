@@ -140,6 +140,23 @@ public sealed class CustomerLineItem
 
     [JsonPropertyName("line_total_rials")]
     public long? LineTotalRials { get; set; }
+
+    // M-028 §3/§5 parity (R-028 row 3, customer side): the product identity parts that
+    // distinguish same-name products (type/colour) plus the digit tag and barcode shown on
+    // every product row. Optional extras beyond the accepted vector subset — rendered only
+    // when recorded (same honesty policy as the PHP customer web page). The digit tag is
+    // numeric on the Hub side (mirrors the store ProductTagNumber).
+    [JsonPropertyName("product_type")]
+    public string? ProductType { get; set; }
+
+    [JsonPropertyName("product_colour")]
+    public string? ProductColour { get; set; }
+
+    [JsonPropertyName("digit_tag")]
+    public long? DigitTag { get; set; }
+
+    [JsonPropertyName("barcode")]
+    public string? Barcode { get; set; }
 }
 
 /// <summary>One recorded payment of a customer invoice detail (v1.1 recorded values).</summary>
