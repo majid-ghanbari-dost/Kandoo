@@ -323,8 +323,9 @@ public partial class SetupWizardPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
+            // PO-12: the technical detail goes behind «کپی گزارش خطا», never on the screen.
             _lastError = exception.Message;
-            ShowStatus("کد نمایشی در صندوق خروجی نوشته نشد: " + exception.Message, isError: true);
+            ShowStatus("کد نمایشی در صندوق خروجی نوشته نشد. «کپی گزارش خطا» را بزنید.", isError: true);
             CopyReportButton.IsVisible = true;
         }
     }
@@ -346,7 +347,7 @@ public partial class SetupWizardPage : ContentPage
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            ShowStatus("نوشتن کد نمایشی ناموفق بود: " + exception.Message, isError: true);
+            ShowStatus("نوشتن کد نمایشی ناموفق بود. «کپی گزارش خطا» را بزنید.", isError: true);
             CopyReportButton.IsVisible = true;
         }
     }
@@ -383,7 +384,8 @@ public partial class SetupWizardPage : ContentPage
         ShowButtonDisabledVisual(FillDemoCodeButton);
         try
         {
-            ShowStatus("کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…");
+            // PO-12: «هاب» is a technical word; the store sees the service name it already knows.
+            ShowStatus("کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی سرویس کندو…");
             // A faulted background setup (a slow first Hub boot that outlasted the wait budget)
             // must not brick the wizard: restart it, so every «تأیید کد» is a real retry.
             if (_setupTask?.IsFaulted == true)
@@ -393,13 +395,15 @@ public partial class SetupWizardPage : ContentPage
                 SetupProgressCaption.IsVisible = true;
                 _setupTask = InitializeInBackgroundAsync(StoreNameEntry.Text?.Trim() ?? string.Empty);
             }
-            await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی هاب شروع نشده است."));
+            await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی سرویس کندو شروع نشده است."));
             AdvanceToStep3();
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
+            // PO-12: no HTTP codes, token names or English text on the screen; the detail stays in
+            // the copied report.
             _lastError = exception.Message;
-            ShowStatus("خطا در راه‌اندازی خودکار: " + exception.Message, isError: true);
+            ShowStatus("راه‌اندازی خودکار کامل نشد. دوباره «تأیید کد» را بزنید یا «کپی گزارش خطا» را بفرستید.", isError: true);
             CopyReportButton.IsVisible = true;
             SetStep(2);
         }
@@ -517,6 +521,7 @@ public partial class SetupWizardPage : ContentPage
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync();
+            // The technical detail (HTTP code and body) reaches only the copied report.
             throw new InvalidOperationException($"نشست مالک ایجاد نشد (HTTP {(int)response.StatusCode}): {body}");
         }
 
@@ -556,7 +561,7 @@ public partial class SetupWizardPage : ContentPage
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            ShowStatus("ذخیره تنظیمات ناموفق بود: " + exception.Message, isError: true);
+            ShowStatus("ذخیره تنظیمات ناموفق بود. «کپی گزارش خطا» را بزنید.", isError: true);
             CopyReportButton.IsVisible = true;
             return;
         }
