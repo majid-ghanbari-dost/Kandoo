@@ -15,6 +15,13 @@ public sealed partial class AccountingPage : ContentPage
         InventoryValue
     }
 
+    // PO-01: dark-theme twins of the light chip colours, so a chip takes BOTH its fill and its
+    // label from one light/dark pair and the pair follows a runtime theme switch.
+    private static readonly Color ChipLightFill = Color.FromArgb("#F5E9C8");
+    private static readonly Color ChipDarkFill = Color.FromArgb("#3D3225");
+    private static readonly Color ChipLightText = Color.FromArgb("#2B1D0E");
+    private static readonly Color ChipDarkText = Color.FromArgb("#F4EBDD");
+
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private AccountingTab _activeTab = AccountingTab.Overview;
@@ -38,6 +45,7 @@ public sealed partial class AccountingPage : ContentPage
             () => _settings);
 
         ApplyRoundedChrome();
+        SetProView(false);
         UpdateTabVisibility();
         UpdatePeriodChips();
         StatusLabel.Text = HasValidSettings(_settings)
@@ -48,12 +56,35 @@ public sealed partial class AccountingPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (HasValidSettings(_settings))
         {
             await LoadFromHubAsync();
         }
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01: the table rows are built in code with the colours of the theme active when they were
+    /// built; after a Moon/Sun switch they kept the old theme's text colour on the new surface.
+    /// They are rebuilt on every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        Dispatcher.Dispatch(RenderData);
 
     private void ApplyRoundedChrome()
     {
@@ -84,7 +115,9 @@ public sealed partial class AccountingPage : ContentPage
     private void SetProView(bool enabled)
     {
         _isProView = enabled;
-        ProViewToggleButton.BackgroundColor = enabled ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        // PO-01: fill and label come from ONE light/dark pair that follows the theme; the honey
+        // (on) state always carries dark ink.
+        StyleToggle(ProViewToggleButton, enabled);
         ProViewToggleButton.Text = enabled ? "نمای حرفه‌ای روشن است" : "نمای حرفه‌ای (برای حسابدار)";
         SemanticProperties.SetDescription(
             ProViewToggleButton,
@@ -211,10 +244,30 @@ public sealed partial class AccountingPage : ContentPage
         StyleChip(PeriodCustomChip, _activePeriod == AccountingPeriodKind.Custom);
     }
 
+    /// <summary>
+    /// PO-01 root cause (screen 39): the chip fill was set in code to the fixed light Wax while the
+    /// label (XAML) followed the theme, so in the dark theme every inactive tab was cream text on a
+    /// cream fill. Fill and label now come from ONE light/dark pair that follows the theme, and the
+    /// active honey chip always carries dark ink (honey is the same in both themes).
+    /// </summary>
     private static void StyleChip(Button chip, bool active)
     {
-        chip.BackgroundColor = active ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        StyleToggle(chip, active);
         chip.FontFamily = active ? "Vazirmatn-Bold" : "Vazirmatn";
+    }
+
+    private static void StyleToggle(Button button, bool active)
+    {
+        if (active)
+        {
+            button.SetAppThemeColor(Button.BackgroundColorProperty, StoreSidebarHelper.Honey, StoreSidebarHelper.Honey);
+            button.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipLightText);
+        }
+        else
+        {
+            button.SetAppThemeColor(Button.BackgroundColorProperty, ChipLightFill, ChipDarkFill);
+            button.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipDarkText);
+        }
     }
 
     private async Task LoadFromHubAsync()
