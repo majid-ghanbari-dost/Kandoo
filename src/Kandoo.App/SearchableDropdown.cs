@@ -8,12 +8,13 @@ namespace Kandoo.App;
 /// scrollable list of every choice; typing narrows it («تش» suggests «تشریفات»); a click on a
 /// choice (or Enter on the typed text) selects it. The group and the subgroup are two independent
 /// instances. Every colour is a light/dark pair, so it reads in both themes.
+/// Every choice is listed (there is no row cap): the list is a fixed-height ScrollView, so the last
+/// choice of a long list is reached by scrolling.
 /// </summary>
 internal sealed class SearchableDropdown : ContentView
 {
     private const double RowHeight = 40;
     private const double MaxListHeight = 200;
-    private const int MaxRows = 100;
 
     private static readonly Color Ink = Color.FromArgb("#2B1D0E");
     private static readonly Color DarkText = Color.FromArgb("#F4EBDD");
@@ -140,6 +141,12 @@ internal sealed class SearchableDropdown : ContentView
 
     public bool IsListOpen => _listBorder.IsVisible;
 
+    /// <summary>How many rows the list currently holds (every matching choice, uncapped).</summary>
+    public int VisibleRowCount => _listStack.Children.OfType<Button>().Count();
+
+    /// <summary>The height of the scrolling list: at most <see cref="MaxListHeight"/>, so a long list scrolls.</summary>
+    public double ListHeight => _listScroll.HeightRequest;
+
     /// <summary>Replaces the choices and the current selection without raising <see cref="SelectionChanged"/>.</summary>
     public void SetItems(IReadOnlyList<DropdownItem> items, string? selectedId)
     {
@@ -235,13 +242,12 @@ internal sealed class SearchableDropdown : ContentView
             return;
         }
 
-        var shown = Math.Min(matches.Count, MaxRows);
-        for (var i = 0; i < shown; i++)
+        foreach (var match in matches)
         {
-            _listStack.Add(BuildRow(matches[i]));
+            _listStack.Add(BuildRow(match));
         }
 
-        _listScroll.HeightRequest = Math.Min(MaxListHeight, shown * RowHeight);
+        _listScroll.HeightRequest = Math.Min(MaxListHeight, matches.Count * RowHeight);
     }
 
     private Button BuildRow(DropdownItem item)
