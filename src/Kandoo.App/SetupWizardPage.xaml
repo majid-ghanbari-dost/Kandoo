@@ -211,11 +211,25 @@
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Style="{StaticResource FieldLabelStyle}" Text="مسیر پوشه پشتیبان" />
-                                <Border x:Name="BackupPathBorder" Style="{StaticResource FieldBorderStyle}">
-                                    <Entry x:Name="BackupPathEntry"
-                                           Style="{StaticResource FieldEntryStyle}"
-                                           Placeholder="مسیر کامل پوشه پشتیبان" />
-                                </Border>
+                                <!-- PO-05 (PO test 2026-12-11, screen 35): the folder was typed by hand.
+                                     The button opens the system folder picker; the default path stays
+                                     prefilled. Same Grid pattern as the demo-code row in step 2. -->
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Border x:Name="BackupPathBorder" Style="{StaticResource FieldBorderStyle}">
+                                        <Entry x:Name="BackupPathEntry"
+                                               Style="{StaticResource FieldEntryStyle}"
+                                               Placeholder="مسیر کامل پوشه پشتیبان" />
+                                    </Border>
+                                    <Button x:Name="BrowseBackupFolderButton"
+                                            Grid.Column="1"
+                                            Style="{StaticResource OutlinedButtonStyle}"
+                                            HeightRequest="44"
+                                            MinimumHeightRequest="44"
+                                            Padding="16,0"
+                                            Text="انتخاب پوشه"
+                                            Clicked="OnBrowseBackupFolderClicked"
+                                            SemanticProperties.Description="انتخاب پوشه پشتیبان از روی سیستم" />
+                                </Grid>
                                 <Label x:Name="BackupPathError" Style="{StaticResource FieldErrorStyle}" />
                             </VerticalStackLayout>
 
