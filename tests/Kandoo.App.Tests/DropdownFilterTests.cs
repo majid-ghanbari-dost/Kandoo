@@ -77,7 +77,7 @@ public sealed class DropdownFilterTests
     [Fact]
     public void AHalfSpaceInTheChoiceDoesNotStopTheMatch()
     {
-        // «اسباب‌بازی» is written with a zero-width non-joiner; the operator types it without.
+        // The choice is written with a zero-width non-joiner; the operator types it without.
         Assert.Equal(new[] { Toys }, DropdownFilter.Filter(new[] { Toys, Ceremonies }, "اسباببازی"));
         Assert.Equal(new[] { Toys }, DropdownFilter.Filter(new[] { Toys, Ceremonies }, "اسباب\u200cبازی"));
     }
@@ -95,7 +95,7 @@ public sealed class DropdownFilterTests
     {
         var result = DropdownFilter.Filter(new[] { Toys }, "اسباب");
 
-        Assert.Equal("اسباب\u200cبازی", result.Single().Text);
+        Assert.Equal("اسباب\u200cبازی", Assert.Single(result).Text);
     }
 
     [Fact]
@@ -104,6 +104,6 @@ public sealed class DropdownFilterTests
         var many = Enumerable.Range(1, 250).Select(i => Item("group " + i)).ToList();
 
         Assert.Equal(250, DropdownFilter.Filter(many, null).Count);
-        Assert.Equal(1, DropdownFilter.Filter(many, "group 250").Count);
+        Assert.Single(DropdownFilter.Filter(many, "group 250"));
     }
 }
