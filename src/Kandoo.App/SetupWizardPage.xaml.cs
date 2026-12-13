@@ -25,6 +25,12 @@ public partial class SetupWizardPage : ContentPage
     private readonly SetupDemoVerification _verification = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox"));
 
+    // PO-01: the stepper and the status line are painted in code with the colours of the theme that
+    // was active when they were painted. These remember what was painted so it can be painted
+    // again after a Moon/Sun switch.
+    private int _currentStep = 1;
+    private bool _statusIsError;
+
     // C-95: Hub port is chosen dynamically per run (free localhost port)
     // so this run never conflicts with a Hub from a previous run.
 
@@ -52,6 +58,42 @@ public partial class SetupWizardPage : ContentPage
 
         SetStep(1);
     }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01 root cause (screens 34, 35): the stepper captions and the status line took their
+    /// colour from the theme at the moment they were painted. After the operator pressed the
+    /// Moon/Sun toggle they kept the previous theme's text colour on the new theme's page (dark
+    /// ink on the dark page, cream on the cream page), so the step names vanished. They are
+    /// painted again on every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        Dispatcher.Dispatch(() =>
+        {
+            SetStep(_currentStep);
+            if (StatusLabel.IsVisible)
+            {
+                StatusLabel.TextColor = _statusIsError ? ThemedErrorText : ThemedStatusMuted;
+            }
+        });
 
     /// <summary>Responsive column (PO 2026-12-01 §2 responsive behaviour): the board column is
     /// 560 px on wide windows and shrinks on narrow ones instead of clipping. The setup window
@@ -115,6 +157,7 @@ public partial class SetupWizardPage : ContentPage
     /// done = green with check, active = honey with ink number, upcoming = wax outline.</summary>
     private void SetStep(int step)
     {
+        _currentStep = step;
         Step1Panel.IsVisible = step == 1;
         Step2Panel.IsVisible = step == 2;
         Step3Panel.IsVisible = step == 3;
@@ -160,6 +203,7 @@ public partial class SetupWizardPage : ContentPage
 
     private void ShowStatus(string message, bool isError = false)
     {
+        _statusIsError = isError;
         StatusLabel.Text = message;
         StatusLabel.TextColor = isError ? ThemedErrorText : ThemedStatusMuted;
         StatusLabel.IsVisible = true;

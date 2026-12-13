@@ -13,9 +13,19 @@ namespace Kandoo.App;
 /// Shared page chrome. The back action is intentionally a high-contrast rounded control,
 /// while theme glyphs use native text rendering rather than overlapping raster-like boxes.
 /// The bar re-tints immediately when the user changes theme.
+/// PO-03 (PO test 2026-12-11): the back control and the light/dark toggle sit TOGETHER at the
+/// LEFT end of a dedicated top bar on EVERY page (same place, same height), never inside the
+/// page title row (where they ended up beside the title, in the middle of the wizard card, or at
+/// the top right of Home).
 /// </summary>
 internal static class KandooTopBar
 {
+    /// <summary>
+    /// PO-03: the controls live in the dedicated top bar on every page. The title-row
+    /// integration below is kept only so that a future design can opt in again.
+    /// </summary>
+    private const bool PlaceControlsInTitleRow = false;
+
     private static readonly BindableProperty AttachedProperty =
         BindableProperty.CreateAttached(
             "KandooTopBarAttached",
@@ -401,32 +411,35 @@ internal static class KandooTopBar
         SemanticProperties.SetDescription(sunHost, "بازگشت به تم روشن");
         var sun = BuildIconButton("بازگشت به تم روشن", () => KandooTheme.Set(AppTheme.Light), sunHost);
 
+        // PO-03: a LEFT-to-right bar, so column 0 is the LEFT end of the window: the back
+        // control first, the theme toggle right after it, the rest of the row empty. The same bar
+        // sits on every page at the same height; it never moves into the page content.
         var bar = new Grid
         {
             ColumnDefinitions =
             {
                 new ColumnDefinition(GridLength.Auto),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star)
             },
             Padding = new Thickness(10, 2),
-            ColumnSpacing = 6,
+            ColumnSpacing = 8,
             HeightRequest = 46,
-            FlowDirection = FlowDirection.RightToLeft
+            FlowDirection = FlowDirection.LeftToRight
         };
 
-        integrated = TryPlaceControlsBesidePageTitle(original, back, moon, sun);
+        integrated = PlaceControlsInTitleRow && TryPlaceControlsBesidePageTitle(original, back, moon, sun);
         if (!integrated)
         {
-            // Fallback layout (no page title found): same order as the integrated row —
-            // toggle first, back control on the LEFT corner (M-031 §1).
+            bar.Children.Add(back);
             bar.Children.Add(moon);
             bar.Children.Add(sun);
-            bar.Children.Add(back);
-            Grid.SetColumn(moon, 0);
-            Grid.SetColumn(sun, 0);
-            Grid.SetColumn(back, 2);
-            back.HorizontalOptions = LayoutOptions.End;
+            Grid.SetColumn(back, 0);
+            Grid.SetColumn(moon, 1);
+            Grid.SetColumn(sun, 1);
+            back.HorizontalOptions = LayoutOptions.Start;
+            moon.HorizontalOptions = LayoutOptions.Start;
+            sun.HorizontalOptions = LayoutOptions.Start;
         }
 
         var divider = new BoxView { HeightRequest = 1, VerticalOptions = LayoutOptions.End };

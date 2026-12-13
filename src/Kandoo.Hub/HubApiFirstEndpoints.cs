@@ -20,6 +20,7 @@ public static partial class HubApiFirstEndpoints
         MapReviewApi(app);
         MapSmsApi(app);
         MapAccountingApi(app);
+        MapOwnerSessionRenewal(app);
     }
 
     private static void MapProductApi(WebApplication app)
