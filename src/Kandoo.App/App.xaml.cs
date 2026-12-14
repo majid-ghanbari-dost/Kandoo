@@ -13,15 +13,6 @@ public partial class App : Application
     {
         UserAppTheme = KandooTheme.ResolveStartup();
 
-        // M-025 item 2: the Hub now starts WITH the app. Before this call existed only the
-        // First-Run Setup wizard and --self-check started a Hub, so after a close/reopen (or a
-        // reboot) every screen talked to a saved URL whose process was long gone: the owner saw
-        // "actively refused it (localhost:49545)". EnsureStarted() is bounded and never throws;
-        // when it fails the pages show the shared "سرویس کندو در دسترس نیست" card and the
-        // watchdog keeps retrying, instead of the app dying on startup.
-        HubRuntime.EnsureStarted();
-        HubRuntime.StartWatchdog();
-
         InitializeComponent();
         IUserProfileStore profiles = new PreferencesUserProfileStore();
         var profile = profiles.Load();
@@ -35,11 +26,20 @@ public partial class App : Application
         }
         else
         {
-            // C-92 role switch: the remembered role decides the home screen
-            // (customer mode lands on فاکتورهای من; store/both on the store workspace).
-            startPage = profile is null
-                ? new SetupWizardPage(profiles)
-                : RoleStartPages.HomeFor(profile, profiles);
+            // CI integration tests can open the configured workspace without editing a real
+            // profile. This is deliberately opt-in; normal first-run still opens Setup.
+            if (string.Equals(Environment.GetEnvironmentVariable("KANDOO_START_PAGE"), "dashboard", StringComparison.OrdinalIgnoreCase))
+            {
+                startPage = new MainPage(profile ?? new LocalUserProfile(AppUserRole.Store), profiles);
+            }
+            else
+            {
+                // C-92 role switch: the remembered role decides the home screen
+                // (customer mode lands on فاکتورهای من; store/both on the store workspace).
+                startPage = profile is null
+                    ? new SetupWizardPage(profiles)
+                    : RoleStartPages.HomeFor(profile, profiles);
+            }
         }
         // The NavigationPage bar sits below the Windows custom title bar. Roots carry no
         // back affordance and the platform bar renders the page title with system-default
@@ -56,8 +56,23 @@ public partial class App : Application
     // C-DESIGN: Set title bar colors and window sizes per UI-QUALITY-SPEC §1
     protected override Window CreateWindow(IActivationState activationState)
     {
+        // Setup owns its proof-bearing Hub until it has saved the owner token/profile.
+        // Starting the app-wide Hub before knowing the root page creates a second supervisor.
+        var setupWizard = MainPage is NavigationPage startNavigation &&
+            startNavigation.RootPage is SetupWizardPage setupPage ? setupPage : null;
+        if (setupWizard is null &&
+            !string.Equals(Environment.GetEnvironmentVariable("KANDOO_SKIP_HUB_AUTOSTART"), "1", StringComparison.Ordinal))
+        {
+            HubRuntime.EnsureStarted();
+            HubRuntime.StartWatchdog();
+        }
+
         var window = base.CreateWindow(activationState);
         window.FlowDirection = FlowDirection.LeftToRight;
+        if (setupWizard is not null)
+        {
+            window.Destroying += (_, _) => setupWizard.StopHubIfNotAdopted();
+        }
 
         // Set window size based on the starting page (DIPs; the Windows-only lifecycle hook
         // clamps + re-centers to the monitor work area in physical pixels — see WindowChrome).
@@ -73,7 +88,7 @@ public partial class App : Application
         // the hover/ALT-TAB preview must all read exactly "Kandoo". The in-app Persian
         // identity (KandooTopBar heading, page content) is unaffected — only the window
         // caption is pinned here and in WindowChrome.ApplyMainChrome / Kandoo.App.csproj.
-        if (MainPage is NavigationPage navPage && navPage.RootPage is SetupWizardPage)
+        if (setupWizard is not null)
         {
             window.Width = 880;
             window.Height = 720;
