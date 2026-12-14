@@ -118,10 +118,11 @@ internal static class StoreSidebarHelper
 
     public static readonly TimeSpan DefaultLanHttpTimeout = TimeSpan.FromSeconds(8);
 
-    public static HttpClient CreateHubHttpClient() => new()
-    {
-        Timeout = DefaultLanHttpTimeout
-    };
+    public static HttpClient CreateHubHttpClient() =>
+        new(new Kandoo.App.Logic.OwnerSessionRenewalHandler())
+        {
+            Timeout = DefaultLanHttpTimeout
+        };
 
     public static void ApplyRoundedCorners(Border border, double cornerRadius = 16)
     {
