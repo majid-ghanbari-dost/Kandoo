@@ -8,7 +8,7 @@ job only costs minutes. So the default for every flag is **true** and it is only
 by evidence:
 
   - build    : off only when EVERY changed file is documentation
-  - installer: off only when nothing under src/Kandoo.App, packaging, scripts or the
+  - installer: off only when nothing under src/Kandoo.App, src/Kandoo.Hub, packaging, scripts or the
                workflows changed (the installer embeds the app + Hub, and its .iss and smoke
                script live under packaging/ and scripts/). On main both lanes always run, so a
                break introduced by an unrelated merge is still caught within one merge.
@@ -119,7 +119,7 @@ else {
 
         # Inputs of the installer and of the installer smoke. The .iss is under packaging/,
         # the smoke script and demo-check under scripts/, and the workflow itself.
-        if ($normalized -match '^(src/Kandoo\.App/|packaging/|scripts/|\.github/workflows/)') {
+        if ($normalized -match '^(src/Kandoo\.App/|src/Kandoo\.Hub/|packaging/|scripts/|\.github/workflows/)') {
             $appTouched = $true
         }
     }
