@@ -346,6 +346,89 @@ public sealed class ApiFirstInvoiceTests : IDisposable
     }
 
     [Fact]
+    public void ExistingPreRevocationDatabaseMigratesAuditColumnsWithoutResetOrDataLoss()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "kandoo-invoice-migration", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var databasePath = Path.Combine(directory, "legacy.db");
+        var storeId = Guid.NewGuid();
+        var invoiceId = Guid.NewGuid();
+        try
+        {
+            using (var legacy = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={databasePath};Pooling=False"))
+            {
+                legacy.Open();
+                using var command = legacy.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE invoices (
+                        store_id TEXT NOT NULL,
+                        invoice_id TEXT NOT NULL,
+                        created_operation_id TEXT NOT NULL,
+                        created_by_device_id TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        external_invoice_number TEXT NULL,
+                        display_number INTEGER NULL,
+                        status INTEGER NOT NULL,
+                        retired_at TEXT NULL,
+                        retirement_reason INTEGER NULL,
+                        issued_at TEXT NULL,
+                        issued_payload TEXT NULL,
+                        issued_content_sha256 TEXT NULL,
+                        customer_id TEXT NULL,
+                        customer_phone_declined INTEGER NOT NULL DEFAULT 0,
+                        sms_status TEXT NULL,
+                        PRIMARY KEY (store_id, invoice_id)
+                    );
+                    INSERT INTO invoices (
+                        store_id, invoice_id, created_operation_id, created_by_device_id,
+                        created_at, external_invoice_number, display_number, status,
+                        customer_phone_declined, sms_status
+                    ) VALUES (
+                        $store, $invoice, 'legacy-create', $device,
+                        '2026-01-01T00:00:00.0000000+00:00', 'legacy-number', NULL, 0, 0, NULL
+                    );
+                    """;
+                command.Parameters.AddWithValue("$store", storeId.ToString("D"));
+                command.Parameters.AddWithValue("$invoice", invoiceId.ToString("D"));
+                command.Parameters.AddWithValue("$device", Guid.NewGuid().ToString("D"));
+                command.ExecuteNonQuery();
+            }
+
+            using var migrated = new SqliteHubStore($"Data Source={databasePath};Pooling=False");
+            var invoice = migrated.GetInvoice(storeId, invoiceId);
+            Assert.NotNull(invoice);
+            Assert.Equal("legacy-create", invoice!.CreatedOperationId);
+            Assert.Equal("legacy-number", invoice.ExternalInvoiceNumber);
+            Assert.Equal(InvoiceStatus.Draft, invoice.Status);
+            Assert.Null(invoice.RevokedAt);
+            Assert.Null(invoice.RevocationReason);
+            Assert.Null(invoice.RevokedByDeviceId);
+            Assert.Null(invoice.RevocationOperationId);
+
+            using var verify = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={databasePath};Pooling=False");
+            verify.Open();
+            using var pragma = verify.CreateCommand();
+            pragma.CommandText = "PRAGMA table_info(invoices);";
+            using var reader = pragma.ExecuteReader();
+            var columns = new HashSet<string>(StringComparer.Ordinal);
+            while (reader.Read())
+            {
+                columns.Add(reader.GetString(1));
+            }
+
+            Assert.Contains("revoked_at", columns);
+            Assert.Contains("revocation_reason", columns);
+            Assert.Contains("revoked_by_device_id", columns);
+            Assert.Contains("revocation_operation_id", columns);
+        }
+        finally
+        {
+            try { Directory.Delete(directory, recursive: true); }
+            catch (DirectoryNotFoundException) { }
+        }
+    }
+
+    [Fact]
     public async Task InvoiceRevocationRequiresManagerLevelAndLeavesInvoiceIssuedWhenDenied()
     {
         var storeId = Guid.NewGuid();
