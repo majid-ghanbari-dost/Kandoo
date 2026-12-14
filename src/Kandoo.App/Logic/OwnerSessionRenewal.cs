@@ -4,22 +4,24 @@ using System.Text.Json;
 namespace Kandoo.App.Logic;
 
 /// <summary>
-/// PO-09: the Hub owner session lasts one hour. This keeps the saved token fresh by asking the
-/// local Hub for a new one (using the machine-local bootstrap proof) well before it expires, and
-/// once at every launch. Without it every Hub request answered 401 after an hour.
+/// PO-09: refresh owner credentials proactively and retry a single owner request after 401.
+/// The observed client-side failure window is about 15 minutes; renew after five minutes so
+/// a short-lived Hub session cannot expire while an operator is working.
+
 /// </summary>
 public static class OwnerSessionRenewal
 {
     public const string TokenFileName = "kandoo.device-token.v1.json";
 
-    /// <summary>Renew when the saved token file is at least this old (the session lives 60 minutes).</summary>
-    public static readonly TimeSpan RenewAfter = TimeSpan.FromMinutes(20);
+    /// <summary>Refresh well before the shortest observed owner-session expiry.</summary>
+    public static readonly TimeSpan RenewAfter = TimeSpan.FromMinutes(5);
 
     /// <summary>A failed attempt is not repeated more often than this.</summary>
     public static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(60);
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     private static readonly object Gate = new();
+    private static readonly SemaphoreSlim RenewalGate = new(1, 1);
     private static DateTime _lastAttemptUtc = DateTime.MinValue;
 
     public static bool IsDue(string? localAppDataFolder = null, DateTime? nowUtc = null)
@@ -78,6 +80,9 @@ public static class OwnerSessionRenewal
     public static async Task<bool> TryRenewAsync(
         string? localAppDataFolder = null, CancellationToken cancellationToken = default)
     {
+        await RenewalGate.WaitAsync(cancellationToken);
+        try
+        {
         var folder = ResolveFolder(localAppDataFolder);
         var tokenFile = new SharedTokenFile(folder);
         var record = tokenFile.Load();
@@ -113,6 +118,11 @@ public static class OwnerSessionRenewal
 
         tokenFile.Save(new DeviceTokenRecord(token, record.StoreId));
         return true;
+        }
+        finally
+        {
+            RenewalGate.Release();
+        }
     }
 
     private static string ResolveFolder(string? folder) =>
