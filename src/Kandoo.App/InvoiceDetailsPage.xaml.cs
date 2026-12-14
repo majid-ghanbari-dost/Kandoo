@@ -42,7 +42,9 @@ public partial class InvoiceDetailsPage : ContentPage
             var root = document.RootElement;
 
             InvoiceNumberLabel.Text = OptionalString(root, "invoice_number") ?? "بدون شماره";
-            StatusLabel.Text = OptionalString(root, "status") ?? "ناشناخته";
+            var invoiceStatus = OptionalString(root, "status") ?? "ناشناخته";
+            StatusLabel.Text = invoiceStatus == "REVOKED" ? "باطل‌شده" : invoiceStatus;
+            VoidButton.IsVisible = string.Equals(invoiceStatus, "ISSUED", StringComparison.OrdinalIgnoreCase);
             DateLabel.Text = OptionalString(root, "issued_at") ?? "—";
             TotalLabel.Text = OptionalLong(root, "total_rials").HasValue
                 ? FormattableString.Invariant($"{OptionalLong(root, "total_rials").Value:N0} ریال")
