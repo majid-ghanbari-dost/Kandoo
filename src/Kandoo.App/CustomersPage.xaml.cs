@@ -8,11 +8,15 @@ namespace Kandoo.App;
 public partial class CustomersPage : ContentPage
 {
     /// <summary>
-    /// PO-06 (PO test 2026-12-11, screen 40): with the table and the detail card side by side the
-    /// grid became wider than the window and the detail card was cut off at the edge. The card now
-    /// sits under the table unless the window is genuinely wide.
+    /// PO-06: use the measured width of the customer content grid, not the outer page/window width.
+    /// The design needs at least 380px for the customer list, 320px for the detail card, and 20px
+    /// between them before the two columns can be shown side by side.
     /// </summary>
-    private const double SideBySideMinWidth = 1500;
+    private const double MinimumMasterColumnWidth = 380;
+    private const double MinimumDetailColumnWidth = 320;
+    private const double MasterDetailColumnSpacing = 20;
+    private const double SideBySideMinWidth =
+        MinimumMasterColumnWidth + MinimumDetailColumnWidth + MasterDetailColumnSpacing;
 
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
@@ -36,7 +40,7 @@ public partial class CustomersPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(DetailCard, 16);
         StoreSidebarHelper.ApplyRoundedCorners(SyntheticBanner, 10);
 
-        SizeChanged += OnPageSizeChanged;
+        MasterDetailGrid.SizeChanged += OnMasterDetailSizeChanged;
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری مشتری‌ها."
             : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
@@ -77,30 +81,33 @@ public partial class CustomersPage : ContentPage
     private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
         Dispatcher.Dispatch(RenderCustomerList);
 
-    private void OnPageSizeChanged(object? sender, EventArgs e)
+    private void OnMasterDetailSizeChanged(object? sender, EventArgs e)
     {
-        if (Width <= 0)
+        var availableWidth = MasterDetailGrid.Width;
+        if (availableWidth <= 0)
             return;
 
-        if (Width < SideBySideMinWidth)
+        var shouldStack = availableWidth < SideBySideMinWidth;
+        var isStacked = Grid.GetRow(DetailCard) == 1;
+        if (shouldStack == isStacked)
+            return;
+
+        MasterDetailGrid.ColumnDefinitions.Clear();
+        MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        Grid.SetColumn(MasterColumn, 0);
+        Grid.SetRow(MasterColumn, 0);
+
+        if (shouldStack)
         {
-            MasterDetailGrid.ColumnDefinitions.Clear();
-            MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            Grid.SetColumn(MasterColumn, 0);
-            Grid.SetRow(MasterColumn, 0);
             Grid.SetColumn(DetailCard, 0);
             Grid.SetRow(DetailCard, 1);
+            return;
         }
-        else
-        {
-            MasterDetailGrid.ColumnDefinitions.Clear();
-            MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(2, GridUnitType.Star)));
-            MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
-            Grid.SetColumn(MasterColumn, 0);
-            Grid.SetRow(MasterColumn, 0);
-            Grid.SetColumn(DetailCard, 1);
-            Grid.SetRow(DetailCard, 0);
-        }
+
+        MasterDetailGrid.ColumnDefinitions.Add(
+            new ColumnDefinition(new GridLength(MinimumDetailColumnWidth)));
+        Grid.SetColumn(DetailCard, 1);
+        Grid.SetRow(DetailCard, 0);
     }
 
     private async void OnLoadClicked(object? sender, EventArgs e)

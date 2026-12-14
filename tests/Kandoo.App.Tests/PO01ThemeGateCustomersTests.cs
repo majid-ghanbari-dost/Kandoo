@@ -38,11 +38,16 @@ public sealed class PO01ThemeGateCustomersTests
     }
 
     [Fact]
-    public void CustomersPage_PO06_DetailCardIsStackedUnlessTheWindowIsWide()
+    public void CustomersPage_PO06_ResponsiveLayoutUsesMeasuredContentWidthAndDesignMinimums()
     {
         var source = File.ReadAllText(Path.Combine(FindRepoRoot(), Page));
-        Assert.Contains("private const double SideBySideMinWidth = 1500;", source, StringComparison.Ordinal);
-        Assert.Contains("if (Width < SideBySideMinWidth)", source, StringComparison.Ordinal);
+        Assert.Contains("private const double MinimumMasterColumnWidth = 380;", source, StringComparison.Ordinal);
+        Assert.Contains("private const double MinimumDetailColumnWidth = 320;", source, StringComparison.Ordinal);
+        Assert.Contains("private const double MasterDetailColumnSpacing = 20;", source, StringComparison.Ordinal);
+        Assert.Contains("MasterDetailGrid.SizeChanged += OnMasterDetailSizeChanged;", source, StringComparison.Ordinal);
+        Assert.Contains("var availableWidth = MasterDetailGrid.Width;", source, StringComparison.Ordinal);
+        Assert.Contains("var shouldStack = availableWidth < SideBySideMinWidth;", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("if (Width < SideBySideMinWidth)", source, StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot()

@@ -559,6 +559,12 @@ public partial class SetupWizardPage : ContentPage
             _tokenFile.Save(_pendingToken);
             SaveHubBaseUrl(_hubBaseUrl);
             _profiles.Save(_shopProfile!);
+
+            // Transfer the exact supervisor started with this Setup bootstrap proof.
+            if (_hubProcess is null)
+                throw new InvalidOperationException("سرویس راه‌اندازی فروشگاه آماده نیست.");
+            HubRuntime.Adopt(_hubProcess);
+            _hubProcess = null;
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
@@ -595,6 +601,9 @@ public partial class SetupWizardPage : ContentPage
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
+
+    /// <summary>Stops the Hub when the app closes before Setup has transferred ownership.</summary>
+    public void StopHubIfNotAdopted() => StopPreviousHub();
 
     /// <summary>Stops the Hub started by a previous attempt of this setup, if any.</summary>
     private void StopPreviousHub()

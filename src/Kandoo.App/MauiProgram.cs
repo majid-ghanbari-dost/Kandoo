@@ -6,6 +6,9 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+#if WINDOWS
+        WindowsStartupDiagnostics.Write("maui.create.begin");
+#endif
         AppCrashReports.RegisterGlobalHandlers();
         var builder = MauiApp.CreateBuilder();
         builder
@@ -21,6 +24,9 @@ public static class MauiProgram
                 {
                     windows.OnWindowCreated(window =>
                     {
+                        WindowsStartupDiagnostics.Write("maui.window.created");
+                        try
+                        {
                         bool isSetup = false;
                         if (Application.Current?.MainPage is NavigationPage navigationPage)
                         {
@@ -28,6 +34,13 @@ public static class MauiProgram
                         }
 
                         Kandoo.App.WinUI.WindowChrome.Configure(window, isSetup);
+                        WindowsStartupDiagnostics.Write("maui.window.chrome.configured");
+                        }
+                        catch (Exception exception)
+                        {
+                            WindowsStartupDiagnostics.Write("maui.window.chrome.failed", exception);
+                            throw;
+                        }
                     });
                 });
 #endif
@@ -49,6 +62,10 @@ public static class MauiProgram
             })
 #endif
             ;
-        return builder.Build();
+        var app = builder.Build();
+#if WINDOWS
+        WindowsStartupDiagnostics.Write("maui.create.completed");
+#endif
+        return app;
     }
 }
