@@ -110,6 +110,102 @@ public sealed class ApiFirstInvoiceTests : IDisposable
     }
 
     [Fact]
+    public async Task InvoiceRevocationIsAuditedIdempotentAndDoesNotTouchIssuedContentOrStock()
+    {
+        var storeId = Guid.NewGuid();
+        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+        var paired = await _api.Pair(owner, storeId, Guid.NewGuid());
+
+        var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "revoke-draft-1",
+            service_type = "SALE",
+            customer_phone = "+989120000101"
+        }, paired.Session.Token);
+        var invoiceId = draft.Body.GetProperty("response").GetProperty("invoice").GetProperty("invoice_id").GetGuid();
+
+        var item = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/items", new
+        {
+            operation_id = "revoke-item-1",
+            service_type = "SALE",
+            description = "Original item",
+            quantity_millis = 2_000,
+            unit_price_rials = 1_500
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, item.StatusCode);
+
+        var issued = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/issue", new
+        {
+            operation_id = "revoke-issue-1",
+            service_type = "SALE"
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+        var before = _factory.Store.GetInvoice(storeId, invoiceId)!;
+        var issuedPayload = before.IssuedPayload;
+        var issuedHash = before.IssuedContentSha256;
+        var displayNumber = before.DisplayNumber;
+        var items = before.Items.ToArray();
+        var inventoryBefore = _factory.Store.GetInventoryEvents().Count;
+
+        var revokeBody = new
+        {
+            operation_id = "revoke-issued-1",
+            reason = "صدور اشتباه فاکتور"
+        };
+        var revoked = await _api.Post(
+            $"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/revoke",
+            revokeBody,
+            paired.Session.Token);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+        Assert.Equal("SUCCEEDED", revoked.Body.GetProperty("status").GetString());
+        var revokedInvoice = revoked.Body.GetProperty("response").GetProperty("invoice");
+        Assert.Equal("REVOKED", revokedInvoice.GetProperty("status").GetString());
+        Assert.Equal(revokeBody.reason, revokedInvoice.GetProperty("revocation_reason").GetString());
+        Assert.Equal(paired.Session.DeviceId, revokedInvoice.GetProperty("revoked_by_device_id").GetGuid());
+        Assert.Equal("NOT_PERFORMED", revoked.Body.GetProperty("response").GetProperty("financial_effects")
+            .GetProperty("refund").GetString());
+        Assert.Equal("NOT_PERFORMED", revoked.Body.GetProperty("response").GetProperty("financial_effects")
+            .GetProperty("inventory_return").GetString());
+
+        var persisted = _factory.Store.GetInvoice(storeId, invoiceId)!;
+        Assert.Equal(InvoiceStatus.Revoked, persisted.Status);
+        Assert.Equal(revokeBody.reason, persisted.RevocationReason);
+        Assert.Equal(paired.Session.DeviceId, persisted.RevokedByDeviceId);
+        Assert.Equal("revoke-issued-1", persisted.RevocationOperationId);
+        Assert.NotNull(persisted.RevokedAt);
+        Assert.Equal(issuedPayload, persisted.IssuedPayload);
+        Assert.Equal(issuedHash, persisted.IssuedContentSha256);
+        Assert.Equal(displayNumber, persisted.DisplayNumber);
+        Assert.Equal(items, persisted.Items);
+        Assert.Equal(inventoryBefore, _factory.Store.GetInventoryEvents().Count);
+
+        var operationCount = _factory.Store.LoadOperationLog().Count(storeId);
+        var replay = await _api.Post(
+            $"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/revoke",
+            revokeBody,
+            paired.Session.Token);
+        Assert.True(replay.Body.GetProperty("idempotent_replay").GetBoolean());
+        Assert.Equal(operationCount, _factory.Store.LoadOperationLog().Count(storeId));
+
+        var duplicate = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/revoke", new
+        {
+            operation_id = "revoke-issued-2",
+            reason = "دلیل دوم"
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal("INVOICE_ALREADY_REVOKED", duplicate.Body.GetProperty("status").GetString());
+        Assert.Equal(operationCount, _factory.Store.LoadOperationLog().Count(storeId));
+
+        var wrongStore = await _api.Post($"/v1/stores/{Guid.NewGuid():D}/invoices/{invoiceId:D}/revoke", new
+        {
+            operation_id = "revoke-wrong-store",
+            reason = "نباید انجام شود"
+        }, paired.Session.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, wrongStore.StatusCode);
+        Assert.Equal(InvoiceStatus.Revoked, _factory.Store.GetInvoice(storeId, invoiceId)!.Status);
+    }
+
+    [Fact]
     public async Task C23_ReviewApiIsFailClosedThenIssuesOnceWithOptionalPrint()
     {
         var storeId = Guid.NewGuid();
