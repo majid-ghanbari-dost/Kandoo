@@ -15,19 +15,22 @@ public sealed class PO05BackupFolderPickerTests
         Assert.Contains("x:Name=\"BrowseBackupFolderButton\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Clicked=\"OnBrowseBackupFolderClicked\"", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"BackupPathEntry\"", xaml, StringComparison.Ordinal);
+        var settings = File.ReadAllText(Path.Combine(FindRepoRoot(), "src/Kandoo.App/SettingsPage.xaml"));
+        Assert.Contains("x:Name=\"ChangeBackupFolderButton\"", settings, StringComparison.Ordinal);
     }
 
     [Fact]
     public void SetupStep3_UsesTheWindowsFolderPickerAndKeepsTheDefaultPath()
     {
         var root = FindRepoRoot();
-        var picker = File.ReadAllText(Path.Combine(root, "src/Kandoo.App/SetupWizardPage.BackupFolder.cs"));
+        var picker = File.ReadAllText(Path.Combine(root, "src/Kandoo.App/BackupFolderPicker.cs"));
         Assert.Contains("Windows.Storage.Pickers.FolderPicker", picker, StringComparison.Ordinal);
         Assert.Contains("WinRT.Interop.InitializeWithWindow.Initialize(", picker, StringComparison.Ordinal);
-        Assert.Contains("BackupPathEntry.Text = folder.Path;", picker, StringComparison.Ordinal);
+        Assert.Contains("AndroidBackupFolderPicker.PickAsync()", picker, StringComparison.Ordinal);
 
         var page = File.ReadAllText(Path.Combine(root, "src/Kandoo.App/SetupWizardPage.xaml.cs"));
-        Assert.Contains("BackupPathEntry.Text = Path.Combine(", page, StringComparison.Ordinal);
+        Assert.Contains("_backupDirectoryValue = Path.Combine(", page, StringComparison.Ordinal);
+        Assert.Contains("BackupPathEntry.IsReadOnly = true", page, StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot()
