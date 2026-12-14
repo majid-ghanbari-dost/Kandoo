@@ -129,8 +129,9 @@ public partial class InvoiceDetailsPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception))
         {
+            VoidButton.IsEnabled = true;
             _lastError = exception.Message;
-            OperationStatusLabel.Text = exception.Message;
+            OperationStatusLabel.Text = "ابطال فاکتور انجام نشد. اتصال و وضعیت فاکتور را بررسی کنید.";
             CopyReportButton.IsVisible = true;
         }
     }
