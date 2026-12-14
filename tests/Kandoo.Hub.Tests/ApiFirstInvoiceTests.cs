@@ -410,9 +410,9 @@ public sealed class ApiFirstInvoiceTests : IDisposable
             Assert.Null(invoice.RevokedByDeviceId);
             Assert.Null(invoice.RevocationOperationId);
 
-            // The migration is part of the transaction boundary. Commit a normal store write
-            // before inspecting the schema so this verifies durable migration, not a rolled-back read.
-            migrated.SaveInvoice(invoice);
+            // The migration is part of the transaction boundary. Commit an unrelated,
+            // legitimate store write before inspecting the schema; issued invoice content is immutable.
+            migrated.SaveProduct(new Product(storeId, "migration-probe", "Migration probe", "migration-probe", "test", 100, 1));
 
             using var verify = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={databasePath};Pooling=False");
             verify.Open();
