@@ -1460,6 +1460,8 @@ jobs:
           Remove-Item -LiteralPath $hubUrlFile -ErrorAction SilentlyContinue
 
           $app1 = $null; $app2 = $null
+          $previousStartPage = [Environment]::GetEnvironmentVariable('KANDOO_START_PAGE', 'Process')
+          $env:KANDOO_START_PAGE = 'dashboard'
           try {
             $app1 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
             $url1 = Wait-HubHealthFromSavedUrl -Seconds 15
@@ -1510,6 +1512,11 @@ jobs:
           finally {
             Stop-KandooProcesses -AppProc $app1
             Stop-KandooProcesses -AppProc $app2
+            if ($null -eq $previousStartPage) {
+              Remove-Item Env:KANDOO_START_PAGE -ErrorAction SilentlyContinue
+            } else {
+              $env:KANDOO_START_PAGE = $previousStartPage
+            }
             Copy-Item -LiteralPath $hubUrlFile -Destination "$env:GITHUB_WORKSPACE\artifacts\saved-hub-url.txt" -Force -ErrorAction SilentlyContinue
           }
 
