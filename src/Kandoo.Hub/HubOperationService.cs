@@ -116,6 +116,7 @@ public sealed class HubOperationService
                 "invoice.item_add" => AddItem(request, transaction),
                 "invoice.issue" => Issue(request, transaction),
                 "invoice.cancel" => Cancel(request, transaction),
+                "invoice.revoke" => RevokeInvoice(request, transaction),
                 _ => Rejected("OPERATION_TYPE_UNSUPPORTED")
             };
         }
@@ -589,6 +590,55 @@ public sealed class HubOperationService
         transaction.SaveInvoice(invoice);
         transaction.SaveDraftLock(draftLock);
         return Accepted(new { invoice = InvoiceProjection(invoice), @lock = LockProjection(draftLock, invoice.CustomerPhoneDeclined) });
+    }
+
+    private string RevokeInvoice(OperationRequest request, IHubTransaction transaction)
+    {
+        var invoiceId = RequiredGuid(request.Payload, "invoice_id");
+        var reason = RequiredString(request.Payload, "reason").Trim();
+        if (reason.Length > 500)
+        {
+            throw new DomainException("VALIDATION_ERROR");
+        }
+
+        var invoice = transaction.GetInvoice(request.StoreId, invoiceId)
+            ?? throw new DomainException("INVOICE_NOT_FOUND");
+        if (invoice.Status == InvoiceStatus.Revoked)
+        {
+            throw new DomainException("INVOICE_ALREADY_REVOKED");
+        }
+
+        try
+        {
+            invoice.Revoke(reason, request.DeviceId, request.OperationId, _clock.UtcNow);
+        }
+        catch (InvalidOperationException)
+        {
+            throw new DomainException("INVOICE_NOT_ISSUED");
+        }
+        catch (ArgumentException)
+        {
+            throw new DomainException("VALIDATION_ERROR");
+        }
+
+        transaction.SaveInvoice(invoice);
+        return Accepted(new
+        {
+            invoice = new
+            {
+                invoice_id = invoice.InvoiceId,
+                status = "REVOKED",
+                revoked_at = invoice.RevokedAt,
+                revocation_reason = invoice.RevocationReason,
+                revoked_by_device_id = invoice.RevokedByDeviceId,
+                revocation_operation_id = invoice.RevocationOperationId
+            },
+            financial_effects = new
+            {
+                refund = "NOT_PERFORMED",
+                inventory_return = "NOT_PERFORMED"
+            }
+        });
     }
 
     private DraftLock RequireOwnedLock(OperationRequest request, Guid invoiceId)
