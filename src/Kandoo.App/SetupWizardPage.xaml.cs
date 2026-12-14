@@ -559,6 +559,13 @@ public partial class SetupWizardPage : ContentPage
             _tokenFile.Save(_pendingToken);
             SaveHubBaseUrl(_hubBaseUrl);
             _profiles.Save(_shopProfile!);
+
+            // Transfer the exact supervisor that started the Hub with this setup's bootstrap
+            // proof. The app watchdog must own this same process, not start a second proofless Hub.
+            if (_hubProcess is null)
+                throw new InvalidOperationException("سرویس راه‌اندازی فروشگاه آماده نیست.");
+            HubRuntime.Adopt(_hubProcess);
+            _hubProcess = null;
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
@@ -595,6 +602,9 @@ public partial class SetupWizardPage : ContentPage
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
+
+    /// <summary>Called when the app closes while Setup is still in progress.</summary>
+    public void StopHubIfNotAdopted() => StopPreviousHub();
 
     /// <summary>Stops the Hub started by a previous attempt of this setup, if any.</summary>
     private void StopPreviousHub()
