@@ -345,6 +345,50 @@ public sealed class ApiFirstInvoiceTests : IDisposable
         throw new FileNotFoundException("Could not locate the E-11 draft Mode-B golden.");
     }
 
+    [Fact]
+    public async Task InvoiceRevocationRequiresManagerLevelAndLeavesInvoiceIssuedWhenDenied()
+    {
+        var storeId = Guid.NewGuid();
+        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+
+        var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "revoke-auth-draft",
+            service_type = "SALE",
+            customer_phone = "+989120000102"
+        }, owner.Token);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var invoiceId = draft.Body.GetProperty("response").GetProperty("invoice").GetProperty("invoice_id").GetGuid();
+
+        var item = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/items", new
+        {
+            operation_id = "revoke-auth-item",
+            service_type = "SALE",
+            description = "Authorization test item",
+            quantity_millis = 1_000,
+            unit_price_rials = 1_000
+        }, owner.Token);
+        Assert.Equal(HttpStatusCode.OK, item.StatusCode);
+
+        var issued = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/issue", new
+        {
+            operation_id = "revoke-auth-issue",
+            service_type = "SALE"
+        }, owner.Token);
+        Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+
+        var operatorDevice = await _api.Pair(owner, storeId, Guid.NewGuid());
+        var denied = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/revoke", new
+        {
+            operation_id = "revoke-auth-denied",
+            reason = "Operator must not revoke"
+        }, operatorDevice.Session.Token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal("INSUFFICIENT_LEVEL", denied.Body.GetProperty("code").GetString());
+        Assert.Equal(InvoiceStatus.Issued, _factory.Store.GetInvoice(storeId, invoiceId)!.Status);
+    }
+
     public void Dispose()
     {
         _api.Dispose();
