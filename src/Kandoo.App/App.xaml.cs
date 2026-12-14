@@ -30,7 +30,7 @@ public partial class App : Application
             // profile. This is deliberately opt-in; normal first-run still opens Setup.
             if (string.Equals(Environment.GetEnvironmentVariable("KANDOO_START_PAGE"), "dashboard", StringComparison.OrdinalIgnoreCase))
             {
-                startPage = new MainPage();
+                startPage = new MainPage(profile ?? new LocalUserProfile(AppUserRole.Store), profiles);
             }
             else
             {
