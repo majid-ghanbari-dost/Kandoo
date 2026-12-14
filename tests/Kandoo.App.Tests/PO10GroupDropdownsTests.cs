@@ -67,6 +67,22 @@ public sealed class PO10GroupDropdownsTests
     }
 
     [Fact]
+    public void EditingACommittedChoiceClearsItBeforeFilteringTheNewQuery()
+    {
+        var source = Read("src/Kandoo.App/SearchableDropdown.cs");
+        var handler = source.Split("private void OnEntryTextChanged", StringSplitOptions.None)[1]
+            .Split("private void OpenList", StringSplitOptions.None)[0];
+
+        Assert.Contains("if (_selected is not null)", handler, StringComparison.Ordinal);
+        Assert.Contains("_selected = null;", handler, StringComparison.Ordinal);
+        Assert.Contains("SelectionChanged?.Invoke(this, null);", handler, StringComparison.Ordinal);
+        Assert.True(
+            handler.IndexOf("SelectionChanged?.Invoke(this, null);", StringComparison.Ordinal) <
+            handler.IndexOf("RebuildList(e.NewTextValue);", StringComparison.Ordinal),
+            "The committed selection must be cleared before the new query is rendered.");
+    }
+
+    [Fact]
     public void TheDropdownColoursAreLightDarkPairsInBothThemes()
     {
         var source = Read("src/Kandoo.App/SearchableDropdown.cs");
