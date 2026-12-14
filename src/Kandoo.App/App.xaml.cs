@@ -13,15 +13,6 @@ public partial class App : Application
     {
         UserAppTheme = KandooTheme.ResolveStartup();
 
-        // M-025 item 2: the Hub now starts WITH the app. Before this call existed only the
-        // First-Run Setup wizard and --self-check started a Hub, so after a close/reopen (or a
-        // reboot) every screen talked to a saved URL whose process was long gone: the owner saw
-        // "actively refused it (localhost:49545)". EnsureStarted() is bounded and never throws;
-        // when it fails the pages show the shared "سرویس کندو در دسترس نیست" card and the
-        // watchdog keeps retrying, instead of the app dying on startup.
-        HubRuntime.EnsureStarted();
-        HubRuntime.StartWatchdog();
-
         InitializeComponent();
         IUserProfileStore profiles = new PreferencesUserProfileStore();
         var profile = profiles.Load();
@@ -59,6 +50,22 @@ public partial class App : Application
         var window = base.CreateWindow(activationState);
         window.FlowDirection = FlowDirection.LeftToRight;
 
+        // The first-run wizard owns the Hub until it has written the current bootstrap proof and
+        // issued the owner session. Starting HubRuntime before the wizard would create a proofless
+        // Hub; the wizard would replace it with a second supervisor while the watchdog restarted
+        // the first one. Start the shared runtime only for an already-configured workspace.
+        var setupWizard = MainPage is NavigationPage startNavigation &&
+            startNavigation.RootPage is SetupWizardPage setupPage ? setupPage : null;
+        if (setupWizard is null)
+        {
+            HubRuntime.EnsureStarted();
+            HubRuntime.StartWatchdog();
+        }
+        else
+        {
+            window.Destroying += (_, _) => setupWizard.StopHubIfNotAdopted();
+        }
+
         // Set window size based on the starting page (DIPs; the Windows-only lifecycle hook
         // clamps + re-centers to the monitor work area in physical pixels — see WindowChrome).
         // DEF-02 (round 8) + PO 2026-12-01 §2: Setup 880 x 720 (owner: "somewhat narrower"
@@ -73,7 +80,7 @@ public partial class App : Application
         // the hover/ALT-TAB preview must all read exactly "Kandoo". The in-app Persian
         // identity (KandooTopBar heading, page content) is unaffected — only the window
         // caption is pinned here and in WindowChrome.ApplyMainChrome / Kandoo.App.csproj.
-        if (MainPage is NavigationPage navPage && navPage.RootPage is SetupWizardPage)
+        if (setupWizard is not null)
         {
             window.Width = 880;
             window.Height = 720;
