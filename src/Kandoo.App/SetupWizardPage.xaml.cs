@@ -41,8 +41,10 @@ public partial class SetupWizardPage : ContentPage
         // free port is chosen for this run.
         InitializeComponent();
         KandooTopBar.Attach(this);
-        BackupPathEntry.Text = Path.Combine(
+        _backupDirectoryValue = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
+        BackupPathEntry.IsReadOnly = true;
+        BackupPathEntry.Text = BackupFolderPicker.GetDisplayPath(_backupDirectoryValue);
         // Defect 13: the visible radio group shows the current choice; restore a previously
         // saved one so re-running setup does not silently reset it.
         var savedSchedule = _configurationStore.Load()?.BackupSchedule;
@@ -552,7 +554,7 @@ public partial class SetupWizardPage : ContentPage
                 : BackupDailyRadioButton.IsChecked ? "daily"
                 : null;
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
-                ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
+                ManagerPhoneEntry.Text, _backupDirectoryValue, schedule);
             _configurationStore.Save(configuration);
             _tokenFile.Save(_pendingToken);
             SaveHubBaseUrl(_hubBaseUrl);
