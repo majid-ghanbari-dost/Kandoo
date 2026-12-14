@@ -145,8 +145,7 @@ public partial class SettingsPage : ContentPage
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusGreen;
             BackupValueLabel.Text = "پوشهٔ پشتیبان ذخیره شد.";
         }
-        catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException
-            or IOException or System.Runtime.InteropServices.COMException)
+        catch (Exception exception)
         {
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
             BackupValueLabel.Text = "انتخاب پوشهٔ پشتیبان انجام نشد؛ دوباره تلاش کنید.";
@@ -379,6 +378,11 @@ public partial class SettingsPage : ContentPage
 
     private void OnBackupClicked(object? sender, EventArgs e)
     {
+#if ANDROID
+        BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
+        BackupValueLabel.Text = "پشتیبان‌گیری از پایگاه داده روی رایانهٔ میزبان سرویس کندو انجام می‌شود؛ پوشهٔ انتخاب‌شده در تنظیمات این دستگاه ذخیره شده است.";
+        return;
+#endif
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
@@ -416,6 +420,12 @@ public partial class SettingsPage : ContentPage
 
     private async void OnRestoreBackupClicked(object? sender, EventArgs e)
     {
+#if ANDROID
+        BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
+        BackupValueLabel.Text = "بازیابی پایگاه داده روی رایانهٔ میزبان سرویس کندو انجام می‌شود.";
+        await Task.CompletedTask;
+        return;
+#endif
         var backupDir = ResolveBackupDirectory();
         if (!Directory.Exists(backupDir))
         {
