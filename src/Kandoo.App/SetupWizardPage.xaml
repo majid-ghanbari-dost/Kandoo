@@ -189,9 +189,10 @@
                                                IsVisible="False"
                                                Color="{StaticResource Honey}"
                                                HorizontalOptions="Start" />
+                            <!-- PO-12: «هاب» and «نشست مالک» are technical words; the store sees plain words. -->
                             <Label x:Name="SetupProgressCaption"
                                    Style="{StaticResource FieldHelperStyle}"
-                                   Text="راه‌اندازی هاب، پایگاه داده و نشست مالک در پس‌زمینه انجام می‌شود…"
+                                   Text="راه‌اندازی سرویس کندو و پایگاه داده در پس‌زمینه انجام می‌شود…"
                                    IsVisible="False" />
 
                             <Button x:Name="VerifyCodeButton"

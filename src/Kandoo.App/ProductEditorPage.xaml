@@ -204,13 +204,18 @@
                                    FontSize="13"
                                    TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
-                            <!-- Inline popover (M-026 §1): one name field, Enter or «ثبت» saves through the Hub. -->
+                            <!-- Inline popover (M-026 §1): one name field, Enter or «ثبت» saves through the Hub.
+                                 PO-07 (PO test 2026-12-11, screens 42/9): the box sat at HorizontalOptions=Start,
+                                 which in this right-to-left page is the far RIGHT corner of the card, under the
+                                 row label. It now starts where the FIELDS start: the right margin is the label
+                                 column (130) plus the column gap (10). -->
                             <Border x:Name="CreateGroupPopover"
                                     IsVisible="False"
                                     BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
                                     Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                                     StrokeThickness="1"
                                     Padding="14,12"
+                                    Margin="0,0,140,0"
                                     MaximumWidthRequest="460"
                                     HorizontalOptions="Start">
                                 <VerticalStackLayout Spacing="8">
@@ -402,12 +407,14 @@
                                    FontSize="13"
                                    TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
+                            <!-- PO-07: same fix as the create form; the label column here is 190 wide. -->
                             <Border x:Name="EditGroupPopover"
                                     IsVisible="False"
                                     BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
                                     Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
                                     StrokeThickness="1"
                                     Padding="14,12"
+                                    Margin="0,0,200,0"
                                     MaximumWidthRequest="460"
                                     HorizontalOptions="Start">
                                 <VerticalStackLayout Spacing="8">

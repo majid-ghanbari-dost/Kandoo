@@ -16,6 +16,13 @@ public partial class ProductsPage : ContentPage
     private GroupEditorMode _groupEditorMode = GroupEditorMode.None;
     private string? _groupEditorGroupId;
 
+    // PO-10: the group manager is two independent type-ahead dropdowns (group, then subgroup) and
+    // the actions of the current selection. The selection is kept by id across reloads.
+    private SearchableDropdown? _subgroupCombo;
+    private VerticalStackLayout? _groupActions;
+    private string? _selectedRootId;
+    private string? _selectedSubId;
+
     // PO-01: dark-theme twins of the light chip colours, so a chip takes BOTH its fill and its
     // label from one light/dark pair and the pair follows a runtime theme switch.
     private static readonly Color ChipLightFill = Color.FromArgb("#F5E9C8");
@@ -482,28 +489,163 @@ public partial class ProductsPage : ContentPage
 
     private void RenderGroups()
     {
-        GroupsStack.Children.Clear();
         var roots = HubProductEditorDataSource.FilterRootGroups(_groups);
         GroupsCard.IsVisible = roots.Count > 0;
         GroupsEmptyLabel.IsVisible = roots.Count == 0;
         GroupsEmptyLabel.Text = "هنوز گروهی ساخته نشده است. با «+ گروه» اولین گروه را بسازید.";
 
-        foreach (var root in roots)
+        // A selection survives a reload by id; a group that no longer exists drops it.
+        if (_selectedRootId is not null &&
+            roots.All(root => !string.Equals(root.GroupId, _selectedRootId, StringComparison.Ordinal)))
         {
-            var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, root.GroupId);
-            GroupsStack.Children.Add(BuildDivider());
-            GroupsStack.Children.Add(BuildGroupRow(root, subgroups, isSubgroup: false));
-            foreach (var subgroup in subgroups)
-            {
-                GroupsStack.Children.Add(BuildDivider());
-                GroupsStack.Children.Add(BuildGroupRow(subgroup, Array.Empty<GroupOption>(), isSubgroup: true));
-            }
+            _selectedRootId = null;
+            _selectedSubId = null;
         }
+
+        BuildGroupManager(roots);
 
         GroupsSummaryLabel.Text = roots.Count > 0
             ? FormattableString.Invariant(
                 $"{roots.Count} گروه و {_groups.Count - roots.Count} زیرگروه. دو سطح: گروه و زیرگروه.")
             : "دو سطح: گروه و زیرگروه. کالاهای یک گروه حذف‌شده به «بدون گروه» منتقل می‌شوند؛ کالاهای یک زیرگروه حذف‌شده در گروه خود می‌مانند.";
+    }
+
+    /// <summary>
+    /// PO-10 (screen 46): the group manager is two independent dropdown fields. Clicking (or
+    /// tapping) a field opens a scrollable list of every group; typing narrows it; choosing a group
+    /// fills the subgroup list; with a group or subgroup chosen it can be renamed or deleted, and a
+    /// subgroup can be added to the group. Built again on a data load or a theme change.
+    /// </summary>
+    private void BuildGroupManager(IReadOnlyList<GroupOption> roots)
+    {
+        GroupsStack.Children.Clear();
+
+        var groupCombo = new SearchableDropdown
+        {
+            Placeholder = "گروه را انتخاب کنید یا تایپ کنید",
+            AccessibleName = "گروه"
+        };
+        groupCombo.SetItems(
+            roots.Select(root => new DropdownItem(root.GroupId, root.LeafName)).ToList(),
+            _selectedRootId);
+        groupCombo.SelectionChanged += (_, item) =>
+        {
+            _selectedRootId = item?.Id;
+            _selectedSubId = null;
+            RefreshSubgroupCombo();
+            RefreshGroupActions();
+        };
+
+        _subgroupCombo = new SearchableDropdown
+        {
+            Placeholder = "زیرگروه را انتخاب کنید یا تایپ کنید",
+            AccessibleName = "زیرگروه"
+        };
+        _subgroupCombo.SelectionChanged += (_, item) =>
+        {
+            _selectedSubId = item?.Id;
+            RefreshGroupActions();
+        };
+
+        _groupActions = new VerticalStackLayout { Spacing = 8 };
+
+        var host = new VerticalStackLayout { Spacing = 12, Padding = new Thickness(16) };
+        host.Add(LabeledRow("گروه", groupCombo));
+        host.Add(LabeledRow("زیرگروه", _subgroupCombo));
+        host.Add(_groupActions);
+        GroupsStack.Add(host);
+
+        RefreshSubgroupCombo();
+        RefreshGroupActions();
+    }
+
+    private static View LabeledRow(string label, View field)
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(new GridLength(90)),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 10
+        };
+        grid.Add(new Label
+        {
+            Text = label,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 15,
+            TextColor = StoreSidebarHelper.FieldText,
+            VerticalOptions = LayoutOptions.Start,
+            Margin = new Thickness(0, 12, 0, 0)
+        }, 0, 0);
+        grid.Add(field, 1, 0);
+        return grid;
+    }
+
+    private void RefreshSubgroupCombo()
+    {
+        if (_subgroupCombo is null)
+        {
+            return;
+        }
+
+        if (_selectedRootId is null)
+        {
+            _subgroupCombo.SetItems(Array.Empty<DropdownItem>(), null);
+            _subgroupCombo.IsEnabled = false;
+            return;
+        }
+
+        var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, _selectedRootId);
+        _subgroupCombo.SetItems(
+            subgroups.Select(sub => new DropdownItem(sub.GroupId, sub.LeafName)).ToList(),
+            _selectedSubId);
+        _subgroupCombo.IsEnabled = true;
+    }
+
+    private void RefreshGroupActions()
+    {
+        if (_groupActions is null)
+        {
+            return;
+        }
+
+        _groupActions.Children.Clear();
+        var root = _selectedRootId is null
+            ? null
+            : _groups.FirstOrDefault(group => string.Equals(group.GroupId, _selectedRootId, StringComparison.Ordinal));
+        if (root is null)
+        {
+            _groupActions.Add(new Label
+            {
+                Text = "برای تغییر نام، افزودن زیرگروه یا حذف، اول یک گروه را انتخاب کنید.",
+                FontFamily = "Vazirmatn",
+                FontSize = 13,
+                TextColor = StoreSidebarHelper.SecondaryText
+            });
+            return;
+        }
+
+        var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, root.GroupId);
+        var rootProducts = root.ProductCount + subgroups.Sum(child => child.ProductCount);
+
+        var groupRow = new HorizontalStackLayout { Spacing = 6 };
+        groupRow.Add(SmallButton("تغییر نام گروه", () => BeginGroupRename(root)));
+        groupRow.Add(SmallButton("+ زیرگروه", () => BeginAddSubgroup(root)));
+        groupRow.Add(SmallButton("حذف گروه", () => _ = ConfirmDeleteGroupAsync(root, rootProducts, isSubgroup: false), danger: true));
+        _groupActions.Add(groupRow);
+
+        var sub = _selectedSubId is null
+            ? null
+            : subgroups.FirstOrDefault(child => string.Equals(child.GroupId, _selectedSubId, StringComparison.Ordinal));
+        if (sub is not null)
+        {
+            var subRow = new HorizontalStackLayout { Spacing = 6 };
+            subRow.Add(SmallButton("تغییر نام زیرگروه", () => BeginGroupRename(sub)));
+            subRow.Add(SmallButton("حذف زیرگروه", () => _ = ConfirmDeleteGroupAsync(sub, sub.ProductCount, isSubgroup: true), danger: true));
+            _groupActions.Add(subRow);
+        }
     }
 
     private static View BuildDivider() => new BoxView
@@ -589,7 +731,7 @@ public partial class ProductsPage : ContentPage
         return grid;
     }
 
-    private static Button SmallButton(string text, Action onClick)
+    private static Button SmallButton(string text, Action onClick, bool danger = false)
     {
         // PO-01: theme-aware fill AND label (the fixed light Wax fill made these unreadable in the
         // dark theme); rebuilt on a theme change by OnThemeChanged.
@@ -599,7 +741,7 @@ public partial class ProductsPage : ContentPage
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
             BackgroundColor = StoreSidebarHelper.WaxSurface,
-            TextColor = StoreSidebarHelper.FieldText,
+            TextColor = danger ? StoreSidebarHelper.StatusReview : StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),
