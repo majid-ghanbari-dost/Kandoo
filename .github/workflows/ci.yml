@@ -612,6 +612,21 @@ jobs:
           if (-not (Test-Path -LiteralPath (Join-Path $hubDest 'Kandoo.Hub.exe') -PathType Leaf)) { throw "Staged hub missing Kandoo.Hub.exe" }
           Write-Host "STAGED_HUB=$hubDest"
 
+      # M-029 §3: exercise the published Windows app against the staged real Hub and seeded
+      # demo data. A navigation/back/dirty-form regression is a hard failure, not advisory.
+      - name: M-029 §3 navigation journey (Windows app, real Hub, demo data)
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'M-029 §3 navigation journey' -ScriptPath scripts/Test-NavigationJourney.ps1 -ScriptArguments @('-ArtifactDirectory', 'artifacts/store-journeys/navigation')
+
+      - name: Upload navigation journey evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-navigation-journey
+          path: artifacts/store-journeys/navigation/*
+          if-no-files-found: warn
+          retention-days: 7
+
       # T3 stage 3-6: one screenshot per Windows screen as a CI artifact, so a screen-vs-board
       # comparison is evidence and not a claim. Runs after the MAUI Windows publish above.
 
