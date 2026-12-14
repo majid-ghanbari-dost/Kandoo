@@ -109,10 +109,9 @@ public sealed class OwnerSessionRenewalHandlerTests
                 ? null
                 : await request.Content.ReadAsStringAsync(cancellationToken));
             return new HttpResponseMessage(
-                string.Equals(request.Headers.Authorization?.Parameter, "expired-token", StringComparison.Ordinal)
-                    || string.Equals(request.Headers.Authorization?.Parameter, "stale-token", StringComparison.Ordinal)
-                    ? HttpStatusCode.Unauthorized
-                    : HttpStatusCode.OK)
+                string.Equals(request.Headers.Authorization?.Parameter, "fresh-token", StringComparison.Ordinal)
+                    ? HttpStatusCode.OK
+                    : HttpStatusCode.Unauthorized)
             {
                 Content = new StringContent("{}")
             };
