@@ -117,7 +117,32 @@ internal static class KandooTopBar
         }
 
         AttachedPages.Add(new WeakReference<ContentPage>(page));
-        page.Appearing += (_, _) => Update(page);
+        page.Appearing += (_, _) =>
+        {
+            Update(page);
+#if WINDOWS
+            // WinUI can re-present a popped-back MAUI page with a fresh native visual subtree
+            // while MAUI still holds IsVisible=true. A normal Update() is then a true->true
+            // no-op and the native Button remains Collapsed. Re-assert the computed value with
+            // a real false->true transition after the page has been re-presented.
+            Microsoft.Maui.Controls.Application.Current?.Dispatcher.DispatchDelayed(
+                TimeSpan.FromMilliseconds(250),
+                () =>
+                {
+                    if (page.GetValue(PartsProperty) is not BarParts currentParts)
+                    {
+                        return;
+                    }
+
+                    bool hasParent =
+                        !currentParts.IsHomePage &&
+                        ((page.Navigation?.NavigationStack?.Count ?? 0) > 1 ||
+                         (page.Navigation?.ModalStack?.Count ?? 0) > 0);
+                    currentParts.BackButton.IsVisible = false;
+                    currentParts.BackButton.IsVisible = hasParent;
+                });
+#endif
+        };
         Update(page);
     }
 
