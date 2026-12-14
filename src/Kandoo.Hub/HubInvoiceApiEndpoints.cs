@@ -232,6 +232,15 @@ public static partial class HubApiFirstEndpoints
                 return AuthError(auth.Code);
             }
 
+            // Revoking an issued financial document is a manager-level action.
+            var revocationPermission = HubLevelGuard.Reject(
+                access.GetDevices(store_id).SingleOrDefault(device => device.DeviceId == auth.Session!.DeviceId),
+                HubOperatorLevel.Manager);
+            if (revocationPermission is not null)
+            {
+                return revocationPermission;
+            }
+
             if (request is null || string.IsNullOrWhiteSpace(request.OperationId) || string.IsNullOrWhiteSpace(request.Description) ||
                 request.QuantityMillis is null || request.UnitPriceRials is null)
             {
