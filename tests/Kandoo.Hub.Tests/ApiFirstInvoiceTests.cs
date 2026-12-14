@@ -177,6 +177,13 @@ public sealed class ApiFirstInvoiceTests : IDisposable
         Assert.Equal(issuedHash, persisted.IssuedContentSha256);
         Assert.Equal(displayNumber, persisted.DisplayNumber);
         Assert.Equal(items, persisted.Items);
+        var restoreProjection = HubInvoiceRestore.FromInvoice(persisted);
+        var restoredInvoice = restoreProjection.ToInvoice(persisted.Items);
+        Assert.Equal(InvoiceStatus.Revoked, restoredInvoice.Status);
+        Assert.Equal(persisted.RevokedAt, restoredInvoice.RevokedAt);
+        Assert.Equal(persisted.RevocationReason, restoredInvoice.RevocationReason);
+        Assert.Equal(persisted.RevokedByDeviceId, restoredInvoice.RevokedByDeviceId);
+        Assert.Equal(persisted.RevocationOperationId, restoredInvoice.RevocationOperationId);
         Assert.Equal(inventoryBefore, _factory.Store.GetInventoryEvents().Count);
 
         var operationCount = _factory.Store.LoadOperationLog().Count(storeId);
