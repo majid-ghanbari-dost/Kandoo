@@ -342,6 +342,7 @@ try {
     # not depend on PowerShell's ambient environment snapshot for these startup-critical values.
     $appStartEnvironment = @{
         KANDOO_START_PAGE = 'dashboard'
+        KANDOO_SKIP_HUB_AUTOSTART = '1'
         KANDOO_THEME = 'light'
         KANDOO_SCREEN = 'Main'
         KANDOO_FORCE_SETUP = ''
