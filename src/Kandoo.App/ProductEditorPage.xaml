@@ -209,15 +209,19 @@
                                  which in this right-to-left page is the far RIGHT corner of the card, under the
                                  row label. It now starts where the FIELDS start: the right margin is the label
                                  column (130) plus the column gap (10). -->
-                            <Border x:Name="CreateGroupPopover"
-                                    IsVisible="False"
-                                    BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
-                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
-                                    StrokeThickness="1"
-                                    Padding="14,12"
-                                    Margin="0,0,140,0"
-                                    MaximumWidthRequest="460"
-                                    HorizontalOptions="Start">
+                            <Grid x:Name="CreateGroupPopoverHost"
+                                  ColumnDefinitions="130,*,Auto,*,Auto"
+                                  ColumnSpacing="10">
+                                <Border x:Name="CreateGroupPopover"
+                                        Grid.Column="1"
+                                        Grid.ColumnSpan="2"
+                                        IsVisible="False"
+                                        BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
+                                        Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
+                                        StrokeThickness="1"
+                                        Padding="14,12"
+                                        MaximumWidthRequest="460"
+                                        HorizontalOptions="Fill">
                                 <VerticalStackLayout Spacing="8">
                                     <Label x:Name="CreateGroupPopoverTitle"
                                            Text="گروه تازه"
@@ -265,7 +269,8 @@
                                                 Clicked="OnCreateGroupCancelClicked" />
                                     </HorizontalStackLayout>
                                 </VerticalStackLayout>
-                            </Border>
+                                </Border>
+                            </Grid>
 
                             <Button x:Name="RestoreHiddenFieldsButton"
                                     IsVisible="False"
@@ -408,15 +413,19 @@
                                    TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
 
                             <!-- PO-07: same fix as the create form; the label column here is 190 wide. -->
-                            <Border x:Name="EditGroupPopover"
-                                    IsVisible="False"
-                                    BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
-                                    Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
-                                    StrokeThickness="1"
-                                    Padding="14,12"
-                                    Margin="0,0,200,0"
-                                    MaximumWidthRequest="460"
-                                    HorizontalOptions="Start">
+                            <Grid x:Name="EditGroupPopoverHost"
+                                  ColumnDefinitions="190,*,Auto,*,Auto"
+                                  ColumnSpacing="10">
+                                <Border x:Name="EditGroupPopover"
+                                        Grid.Column="1"
+                                        Grid.ColumnSpan="2"
+                                        IsVisible="False"
+                                        BackgroundColor="{AppThemeBinding Light=#FFFDF6, Dark={StaticResource DarkCard}}"
+                                        Stroke="{AppThemeBinding Light=#C9B88E, Dark={StaticResource DarkBorder}}"
+                                        StrokeThickness="1"
+                                        Padding="14,12"
+                                        MaximumWidthRequest="460"
+                                        HorizontalOptions="Fill">
                                 <VerticalStackLayout Spacing="8">
                                     <Label x:Name="EditGroupPopoverTitle"
                                            Text="گروه تازه"
@@ -464,7 +473,8 @@
                                                 Clicked="OnEditGroupCancelClicked" />
                                     </HorizontalStackLayout>
                                 </VerticalStackLayout>
-                            </Border>
+                                </Border>
+                            </Grid>
 
                             <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkWax}}" />
 
