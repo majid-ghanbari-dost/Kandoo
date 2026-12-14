@@ -19,8 +19,14 @@ public partial class App : Application
         // "actively refused it (localhost:49545)". EnsureStarted() is bounded and never throws;
         // when it fails the pages show the shared "سرویس کندو در دسترس نیست" card and the
         // watchdog keeps retrying, instead of the app dying on startup.
-        HubRuntime.EnsureStarted();
-        HubRuntime.StartWatchdog();
+        // The navigation journey owns a seeded Hub process and asks the app to connect to it.
+        // Skip the app-owned Hub startup only in that isolated CI run; normal launches still
+        // start and supervise their local Hub.
+        if (!string.Equals(Environment.GetEnvironmentVariable("KANDOO_SKIP_HUB_AUTOSTART"), "1", StringComparison.Ordinal))
+        {
+            HubRuntime.EnsureStarted();
+            HubRuntime.StartWatchdog();
+        }
 
         InitializeComponent();
         IUserProfileStore profiles = new PreferencesUserProfileStore();
