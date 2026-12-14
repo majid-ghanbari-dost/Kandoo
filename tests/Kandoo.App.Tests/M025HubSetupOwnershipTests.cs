@@ -11,7 +11,9 @@ public sealed class M025HubSetupOwnershipTests
         var constructor = app[..app.IndexOf("protected override Window CreateWindow", StringComparison.Ordinal)];
 
         Assert.DoesNotContain("HubRuntime.EnsureStarted();", constructor, StringComparison.Ordinal);
-        Assert.Contains("if (setupWizard is null)", app, StringComparison.Ordinal);
+        Assert.Contains("if (setupWizard is null &&", app, StringComparison.Ordinal);
+        Assert.Contains("KANDOO_START_PAGE", app, StringComparison.Ordinal);
+        Assert.Contains("KANDOO_SKIP_HUB_AUTOSTART", app, StringComparison.Ordinal);
         Assert.Contains("setupWizard.StopHubIfNotAdopted()", app, StringComparison.Ordinal);
     }
 
