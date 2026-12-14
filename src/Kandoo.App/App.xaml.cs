@@ -56,6 +56,9 @@ public partial class App : Application
     // C-DESIGN: Set title bar colors and window sizes per UI-QUALITY-SPEC §1
     protected override Window CreateWindow(IActivationState activationState)
     {
+#if WINDOWS
+        WindowsStartupDiagnostics.Write("maui.app.create-window.entered");
+#endif
         // Setup owns its proof-bearing Hub until it has saved the owner token/profile.
         // Starting the app-wide Hub before knowing the root page creates a second supervisor.
         var setupWizard = MainPage is NavigationPage startNavigation &&
@@ -68,6 +71,9 @@ public partial class App : Application
         }
 
         var window = base.CreateWindow(activationState);
+#if WINDOWS
+        WindowsStartupDiagnostics.Write("maui.app.base-window-created");
+#endif
         window.FlowDirection = FlowDirection.LeftToRight;
         if (setupWizard is not null)
         {
@@ -119,6 +125,9 @@ public partial class App : Application
         // DEF-01 (round 8): caption buttons are the OS-standard, always-visible ones.
         // The Windows-only lifecycle hook in MauiProgram/Platforms/Windows/WindowChrome.cs
         // owns icon + work-area placement; it no longer overrides caption button colors.
+#if WINDOWS
+        WindowsStartupDiagnostics.Write("maui.app.create-window.completed");
+#endif
         return window;
     }
 }
