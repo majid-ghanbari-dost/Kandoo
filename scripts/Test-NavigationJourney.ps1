@@ -328,17 +328,9 @@ try {
     [System.IO.File]::WriteAllText($hubUrlFile, $baseUrl)
     [System.IO.File]::WriteAllText($bootstrapFile, $bootstrapProof)
 
-    $shutdownAccepted = $false
-    try {
-        $stopping = Invoke-RestMethod -Uri "$baseUrl/host/shutdown" -Method Post -TimeoutSec 5
-        $shutdownAccepted = $stopping.status -eq 'HOST_STOPPING'
-    }
-    catch { $shutdownAccepted = $false }
-    if (-not $shutdownAccepted) { throw 'SEED_HUB_GRACEFUL_STOP_FAILED the seed Hub did not accept local shutdown.' }
-    if (-not $seedHub.WaitForExit(15000)) { throw 'SEED_HUB_GRACEFUL_STOP_TIMEOUT the seed Hub did not exit.' }
-    if ($seedHub.ExitCode -ne 0) { throw "SEED_HUB_GRACEFUL_STOP_EXIT code=$($seedHub.ExitCode)" }
-    $seedHub.Dispose()
-    $seedHub = $null
+    # Keep the seeded Hub alive while the app launches. HubRuntime can adopt the
+    # already-running local instance. Shutting it down here forced a second host startup
+    # on the same port and left the WinUI process alive without a visible window.
 
     [Environment]::SetEnvironmentVariable('KANDOO_SCREEN', 'Main', [EnvironmentVariableTarget]::Process)
     [Environment]::SetEnvironmentVariable('KANDOO_THEME', 'light', [EnvironmentVariableTarget]::Process)
