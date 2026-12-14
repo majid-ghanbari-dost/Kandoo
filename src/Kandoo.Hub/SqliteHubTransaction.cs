@@ -18,10 +18,10 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         EnsureInvoiceAuditColumns();
     }
 
-    // M-021 §2.1 / C-99: the customer_phone_declined and sms_status columns ride the
-    // invoices table. They are ensured here, inside the ambient transaction, so every
-    // store instance and every test factory is correct without a store-constructor
-    // change; SQLite DDL is transactional, so a rolled-back operation re-ensures next time.
+    // M-021 §2.1 / C-99 and audited invoice revocation columns ride the invoices table.
+    // They are ensured inside the ambient transaction so existing user databases migrate
+    // without reset and every store instance/test factory observes the same schema.
+    // SQLite DDL is transactional, so a rolled-back operation re-ensures next time.
     private void EnsureInvoiceAuditColumns()
     {
         var hasDeclined = false;
