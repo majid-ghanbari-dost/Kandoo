@@ -433,7 +433,11 @@ public static partial class HubApiFirstEndpoints
         customer_phone = invoice.CustomerPhoneDeclined
             ? null
             : phoneByInvoice.TryGetValue(invoice.InvoiceId, out var phone) ? phone : null,
-        sms_status = invoice.SmsStatus
+        sms_status = invoice.SmsStatus,
+        revoked_at = invoice.RevokedAt,
+        revocation_reason = invoice.RevocationReason,
+        revoked_by_device_id = invoice.RevokedByDeviceId,
+        revocation_operation_id = invoice.RevocationOperationId
     };
 
     /// <summary>Offset cursor for the C-99 invoice list, signed like the product-list cursor.</summary>
