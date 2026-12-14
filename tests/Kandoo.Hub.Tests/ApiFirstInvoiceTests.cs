@@ -187,6 +187,14 @@ public sealed class ApiFirstInvoiceTests : IDisposable
         Assert.True(replay.Body.GetProperty("idempotent_replay").GetBoolean());
         Assert.Equal(operationCount, _factory.Store.LoadOperationLog().Count(storeId));
 
+        var conflictingReplay = await _api.Post(
+            $"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/revoke",
+            new { operation_id = "revoke-issued-1", reason = "دلیل متفاوت" },
+            paired.Session.Token);
+        Assert.Equal(HttpStatusCode.Conflict, conflictingReplay.StatusCode);
+        Assert.Equal("OPERATION_ID_CONFLICT", conflictingReplay.Body.GetProperty("status").GetString());
+        Assert.Equal(operationCount, _factory.Store.LoadOperationLog().Count(storeId));
+
         var duplicate = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/revoke", new
         {
             operation_id = "revoke-issued-2",
@@ -194,7 +202,8 @@ public sealed class ApiFirstInvoiceTests : IDisposable
         }, paired.Session.Token);
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         Assert.Equal("INVOICE_ALREADY_REVOKED", duplicate.Body.GetProperty("status").GetString());
-        Assert.Equal(operationCount, _factory.Store.LoadOperationLog().Count(storeId));
+        // The rejected attempt is itself an immutable operation-log entry; invoice audit state is unchanged.
+        Assert.Equal(operationCount + 1, _factory.Store.LoadOperationLog().Count(storeId));
 
         var wrongStore = await _api.Post($"/v1/stores/{Guid.NewGuid():D}/invoices/{invoiceId:D}/revoke", new
         {
