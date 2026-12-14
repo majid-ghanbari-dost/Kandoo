@@ -1,0 +1,330 @@
+2026-12-14T18:36:21.7979710+00:00 diagnostics.handlers.registered
+2026-12-14T18:36:21.8051823+00:00 program.main.entered
+2026-12-14T18:36:21.8055218+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:36:21.8058879+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:36:21.8926600+00:00 winui.application.start.callback.entered
+2026-12-14T18:36:21.9094361+00:00 winui.app.constructed
+2026-12-14T18:36:21.9252982+00:00 maui.create.begin
+2026-12-14T18:36:22.0285195+00:00 maui.create.completed
+2026-12-14T18:36:22.2381386+00:00 maui.app.create-window.entered
+2026-12-14T18:36:22.2425982+00:00 maui.app.base-window-created
+2026-12-14T18:36:22.2444482+00:00 maui.app.create-window.completed
+2026-12-14T18:36:22.4544563+00:00 maui.window.created
+2026-12-14T18:36:22.4956423+00:00 maui.window.chrome.configured
+2026-12-14T18:36:33.2301236+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:36:33.2850418+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:36:33.2901999+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:36:33.2923004+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:36:33.2940589+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:40:12.3263304+00:00 diagnostics.handlers.registered
+2026-12-14T18:40:12.3327300+00:00 program.main.entered
+2026-12-14T18:40:12.3329898+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:40:12.3333869+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:40:12.3851743+00:00 winui.application.start.callback.entered
+2026-12-14T18:40:12.4009855+00:00 winui.app.constructed
+2026-12-14T18:40:12.4142522+00:00 maui.create.begin
+2026-12-14T18:40:12.4992965+00:00 maui.create.completed
+2026-12-14T18:40:12.7015180+00:00 maui.app.create-window.entered
+2026-12-14T18:40:12.7047347+00:00 maui.app.base-window-created
+2026-12-14T18:40:12.7052004+00:00 maui.app.create-window.completed
+2026-12-14T18:40:12.8980363+00:00 maui.window.created
+2026-12-14T18:40:12.9261351+00:00 maui.window.chrome.configured
+2026-12-14T18:40:38.5737533+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:40:38.6266561+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:40:38.6289080+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:40:38.6311497+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:40:38.6333460+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:40:44.0414465+00:00 diagnostics.handlers.registered
+2026-12-14T18:40:44.0477196+00:00 program.main.entered
+2026-12-14T18:40:44.0480066+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:40:44.0483098+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:40:44.0938477+00:00 winui.application.start.callback.entered
+2026-12-14T18:40:44.1089722+00:00 winui.app.constructed
+2026-12-14T18:40:44.1213646+00:00 maui.create.begin
+2026-12-14T18:40:44.2066549+00:00 maui.create.completed
+2026-12-14T18:40:44.4030483+00:00 maui.app.create-window.entered
+2026-12-14T18:40:44.4062822+00:00 maui.app.base-window-created
+2026-12-14T18:40:44.4067037+00:00 maui.app.create-window.completed
+2026-12-14T18:40:44.6004350+00:00 maui.window.created
+2026-12-14T18:40:44.6278631+00:00 maui.window.chrome.configured
+2026-12-14T18:41:13.3971020+00:00 diagnostics.handlers.registered
+2026-12-14T18:41:13.4039222+00:00 program.main.entered
+2026-12-14T18:41:13.4041776+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:41:13.4044774+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:41:13.4634548+00:00 winui.application.start.callback.entered
+2026-12-14T18:41:13.4778828+00:00 winui.app.constructed
+2026-12-14T18:41:13.4912988+00:00 maui.create.begin
+2026-12-14T18:41:13.5798501+00:00 maui.create.completed
+2026-12-14T18:41:13.7813835+00:00 maui.app.create-window.entered
+2026-12-14T18:41:13.7845917+00:00 maui.app.base-window-created
+2026-12-14T18:41:13.7850059+00:00 maui.app.create-window.completed
+2026-12-14T18:41:13.9782630+00:00 maui.window.created
+2026-12-14T18:41:14.0052335+00:00 maui.window.chrome.configured
+2026-12-14T18:41:43.8857759+00:00 diagnostics.handlers.registered
+2026-12-14T18:41:43.8922129+00:00 program.main.entered
+2026-12-14T18:41:43.8924926+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:41:43.8927892+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:41:43.9374230+00:00 winui.application.start.callback.entered
+2026-12-14T18:41:43.9529274+00:00 winui.app.constructed
+2026-12-14T18:41:43.9655085+00:00 maui.create.begin
+2026-12-14T18:41:44.0576082+00:00 maui.create.completed
+2026-12-14T18:41:44.2536623+00:00 maui.app.create-window.entered
+2026-12-14T18:41:44.2568024+00:00 maui.app.base-window-created
+2026-12-14T18:41:44.2572114+00:00 maui.app.create-window.completed
+2026-12-14T18:41:44.4499822+00:00 maui.window.created
+2026-12-14T18:41:44.4778826+00:00 maui.window.chrome.configured
+2026-12-14T18:42:14.3807793+00:00 diagnostics.handlers.registered
+2026-12-14T18:42:14.3872489+00:00 program.main.entered
+2026-12-14T18:42:14.3874924+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:42:14.3878435+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:42:14.4328381+00:00 winui.application.start.callback.entered
+2026-12-14T18:42:14.4469512+00:00 winui.app.constructed
+2026-12-14T18:42:14.4589038+00:00 maui.create.begin
+2026-12-14T18:42:14.5442175+00:00 maui.create.completed
+2026-12-14T18:42:14.7429416+00:00 maui.app.create-window.entered
+2026-12-14T18:42:14.7460854+00:00 maui.app.base-window-created
+2026-12-14T18:42:14.7464809+00:00 maui.app.create-window.completed
+2026-12-14T18:42:14.9359092+00:00 maui.window.created
+2026-12-14T18:42:14.9635268+00:00 maui.window.chrome.configured
+2026-12-14T18:42:44.6201475+00:00 diagnostics.handlers.registered
+2026-12-14T18:42:44.6269263+00:00 program.main.entered
+2026-12-14T18:42:44.6271640+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:42:44.6274619+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:42:44.6762815+00:00 winui.application.start.callback.entered
+2026-12-14T18:42:44.6906911+00:00 winui.app.constructed
+2026-12-14T18:42:44.7038993+00:00 maui.create.begin
+2026-12-14T18:42:44.7892498+00:00 maui.create.completed
+2026-12-14T18:42:44.9862896+00:00 maui.app.create-window.entered
+2026-12-14T18:42:44.9892242+00:00 maui.app.base-window-created
+2026-12-14T18:42:44.9897606+00:00 maui.app.create-window.completed
+2026-12-14T18:42:45.1884952+00:00 maui.window.created
+2026-12-14T18:42:45.2167204+00:00 maui.window.chrome.configured
+2026-12-14T18:46:49.9840689+00:00 diagnostics.handlers.registered
+2026-12-14T18:46:49.9907942+00:00 program.main.entered
+2026-12-14T18:46:49.9910711+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:46:49.9913731+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:46:50.0429699+00:00 winui.application.start.callback.entered
+2026-12-14T18:46:50.0574643+00:00 winui.app.constructed
+2026-12-14T18:46:50.0717092+00:00 maui.create.begin
+2026-12-14T18:46:50.1633744+00:00 maui.create.completed
+2026-12-14T18:46:50.3668270+00:00 maui.app.create-window.entered
+2026-12-14T18:46:50.3699883+00:00 maui.app.base-window-created
+2026-12-14T18:46:50.3703881+00:00 maui.app.create-window.completed
+2026-12-14T18:46:50.5621815+00:00 maui.window.created
+2026-12-14T18:46:50.5898607+00:00 maui.window.chrome.configured
+2026-12-14T18:47:16.2626364+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:47:16.3118861+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:47:16.3148837+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:47:16.3180120+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:47:16.3204397+00:00 taskscheduler.unobserved type=System.AggregateException hr=0x80131500
+System.AggregateException: A Task's exception(s) were not observed either by Waiting on the Task or accessing its Exception property. As a result, the unobserved exception was rethrown by the finalizer thread. (The I/O operation has been aborted because of either a thread exit or an application request.)
+ ---> System.Net.Sockets.SocketException (995): The I/O operation has been aborted because of either a thread exit or an application request.
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+   at System.Threading.Tasks.ValueTask.ValueTaskSourceAsTask.<>c.<.cctor>b__4_0(Object state)
+--- End of stack trace from previous location ---
+   at System.Net.Sockets.TcpClient.CompleteConnectAsync(Task task)
+   --- End of inner exception stack trace ---
+2026-12-14T18:47:21.7399910+00:00 diagnostics.handlers.registered
+2026-12-14T18:47:21.7462364+00:00 program.main.entered
+2026-12-14T18:47:21.7466115+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:47:21.7469388+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:47:21.7919144+00:00 winui.application.start.callback.entered
+2026-12-14T18:47:21.8063767+00:00 winui.app.constructed
+2026-12-14T18:47:21.8208862+00:00 maui.create.begin
+2026-12-14T18:47:21.9066378+00:00 maui.create.completed
+2026-12-14T18:47:22.1060484+00:00 maui.app.create-window.entered
+2026-12-14T18:47:22.1093554+00:00 maui.app.base-window-created
+2026-12-14T18:47:22.1097668+00:00 maui.app.create-window.completed
+2026-12-14T18:47:22.3056784+00:00 maui.window.created
+2026-12-14T18:47:22.3336801+00:00 maui.window.chrome.configured
+2026-12-14T18:47:50.6243194+00:00 diagnostics.handlers.registered
+2026-12-14T18:47:50.6310789+00:00 program.main.entered
+2026-12-14T18:47:50.6313993+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:47:50.6317322+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:47:50.6779496+00:00 winui.application.start.callback.entered
+2026-12-14T18:47:50.6921094+00:00 winui.app.constructed
+2026-12-14T18:47:50.7053161+00:00 maui.create.begin
+2026-12-14T18:47:50.7914354+00:00 maui.create.completed
+2026-12-14T18:47:50.9964844+00:00 maui.app.create-window.entered
+2026-12-14T18:47:50.9997994+00:00 maui.app.base-window-created
+2026-12-14T18:47:51.0002926+00:00 maui.app.create-window.completed
+2026-12-14T18:47:51.2075771+00:00 maui.window.created
+2026-12-14T18:47:51.2350509+00:00 maui.window.chrome.configured
+2026-12-14T18:48:21.1099070+00:00 diagnostics.handlers.registered
+2026-12-14T18:48:21.1167697+00:00 program.main.entered
+2026-12-14T18:48:21.1170269+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:48:21.1173268+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:48:21.1687189+00:00 winui.application.start.callback.entered
+2026-12-14T18:48:21.1838773+00:00 winui.app.constructed
+2026-12-14T18:48:21.1966780+00:00 maui.create.begin
+2026-12-14T18:48:21.2871570+00:00 maui.create.completed
+2026-12-14T18:48:21.4895110+00:00 maui.app.create-window.entered
+2026-12-14T18:48:21.4927982+00:00 maui.app.base-window-created
+2026-12-14T18:48:21.4932394+00:00 maui.app.create-window.completed
+2026-12-14T18:48:21.6892461+00:00 maui.window.created
+2026-12-14T18:48:21.7160003+00:00 maui.window.chrome.configured
+2026-12-14T18:48:51.5922584+00:00 diagnostics.handlers.registered
+2026-12-14T18:48:51.5989109+00:00 program.main.entered
+2026-12-14T18:48:51.5991534+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:48:51.5994460+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:48:51.6458020+00:00 winui.application.start.callback.entered
+2026-12-14T18:48:51.6603002+00:00 winui.app.constructed
+2026-12-14T18:48:51.6732415+00:00 maui.create.begin
+2026-12-14T18:48:51.7690564+00:00 maui.create.completed
+2026-12-14T18:48:51.9681696+00:00 maui.app.create-window.entered
+2026-12-14T18:48:51.9715431+00:00 maui.app.base-window-created
+2026-12-14T18:48:51.9719797+00:00 maui.app.create-window.completed
+2026-12-14T18:48:52.1760786+00:00 maui.window.created
+2026-12-14T18:48:52.2045808+00:00 maui.window.chrome.configured
+2026-12-14T18:49:21.5877406+00:00 diagnostics.handlers.registered
+2026-12-14T18:49:21.5942733+00:00 program.main.entered
+2026-12-14T18:49:21.5945179+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:49:21.5948740+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:49:21.6414007+00:00 winui.application.start.callback.entered
+2026-12-14T18:49:21.6565679+00:00 winui.app.constructed
+2026-12-14T18:49:21.6696259+00:00 maui.create.begin
+2026-12-14T18:49:21.7553268+00:00 maui.create.completed
+2026-12-14T18:49:21.9571682+00:00 maui.app.create-window.entered
+2026-12-14T18:49:22.0165580+00:00 maui.app.base-window-created
+2026-12-14T18:49:22.0170799+00:00 maui.app.create-window.completed
+2026-12-14T18:49:22.2139844+00:00 maui.window.created
+2026-12-14T18:49:22.2448556+00:00 maui.window.chrome.configured
+2026-12-14T18:49:32.2528594+00:00 diagnostics.handlers.registered
+2026-12-14T18:49:32.2592591+00:00 program.main.entered
+2026-12-14T18:49:32.2595684+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:49:32.2598942+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:49:32.3064834+00:00 winui.application.start.callback.entered
+2026-12-14T18:49:32.3216308+00:00 winui.app.constructed
+2026-12-14T18:49:32.3366397+00:00 maui.create.begin
+2026-12-14T18:49:32.4241061+00:00 maui.create.completed
+2026-12-14T18:49:32.6246393+00:00 maui.app.create-window.entered
+2026-12-14T18:49:32.6796673+00:00 maui.app.base-window-created
+2026-12-14T18:49:32.6801657+00:00 maui.app.create-window.completed
+2026-12-14T18:49:32.8723900+00:00 maui.window.created
+2026-12-14T18:49:32.9041231+00:00 maui.window.chrome.configured
+2026-12-14T18:49:42.6146538+00:00 diagnostics.handlers.registered
+2026-12-14T18:49:42.6211018+00:00 program.main.entered
+2026-12-14T18:49:42.6213605+00:00 winrt.comwrappers.initialize.begin
+2026-12-14T18:49:42.6216981+00:00 winrt.comwrappers.initialize.completed
+2026-12-14T18:49:42.6678136+00:00 winui.application.start.callback.entered
+2026-12-14T18:49:42.6824860+00:00 winui.app.constructed
+2026-12-14T18:49:42.6949385+00:00 maui.create.begin
+2026-12-14T18:49:42.7866707+00:00 maui.create.completed
+2026-12-14T18:49:42.9848588+00:00 maui.app.create-window.entered
+2026-12-14T18:49:43.0406657+00:00 maui.app.base-window-created
+2026-12-14T18:49:43.0411724+00:00 maui.app.create-window.completed
+2026-12-14T18:49:43.2396831+00:00 maui.window.created
+2026-12-14T18:49:43.2683723+00:00 maui.window.chrome.configured
