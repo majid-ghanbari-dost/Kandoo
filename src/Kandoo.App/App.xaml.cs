@@ -47,13 +47,10 @@ public partial class App : Application
     // C-DESIGN: Set title bar colors and window sizes per UI-QUALITY-SPEC §1
     protected override Window CreateWindow(IActivationState activationState)
     {
-        var window = base.CreateWindow(activationState);
-        window.FlowDirection = FlowDirection.LeftToRight;
-
         // The first-run wizard owns the Hub until it has written the current bootstrap proof and
         // issued the owner session. Starting HubRuntime before the wizard would create a proofless
         // Hub; the wizard would replace it with a second supervisor while the watchdog restarted
-        // the first one. Start the shared runtime only for an already-configured workspace.
+        // the first one. Start the regular workspace Hub before creating/showing its window.
         var setupWizard = MainPage is NavigationPage startNavigation &&
             startNavigation.RootPage is SetupWizardPage setupPage ? setupPage : null;
         if (setupWizard is null)
@@ -61,7 +58,10 @@ public partial class App : Application
             HubRuntime.EnsureStarted();
             HubRuntime.StartWatchdog();
         }
-        else
+
+        var window = base.CreateWindow(activationState);
+        window.FlowDirection = FlowDirection.LeftToRight;
+        if (setupWizard is not null)
         {
             window.Destroying += (_, _) => setupWizard.StopHubIfNotAdopted();
         }
