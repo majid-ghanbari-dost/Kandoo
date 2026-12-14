@@ -346,7 +346,23 @@ try {
     [Environment]::SetEnvironmentVariable('KANDOO_FORCE_SETUP', $null, [EnvironmentVariableTarget]::Process)
     [Environment]::SetEnvironmentVariable('KANDOO_SCROLL', $null, [EnvironmentVariableTarget]::Process)
 
-    $appProcess = Start-Process -FilePath $appExe -WorkingDirectory $appDir -PassThru
+    # Pass the CI boot/theme flags directly to the child process. Start-Process must
+    # not depend on PowerShell's ambient environment snapshot for these startup-critical values.
+    $appStartEnvironment = @{
+        KANDOO_START_PAGE = 'dashboard'
+        KANDOO_THEME = 'light'
+        KANDOO_SCREEN = 'Main'
+        KANDOO_FORCE_SETUP = ''
+        KANDOO_SCROLL = ''
+    }
+    Write-ProgressLine 'APP_START_ENV KANDOO_START_PAGE=dashboard KANDOO_THEME=light'
+    $appStartInfo = @{
+        FilePath = $appExe
+        WorkingDirectory = $appDir
+        PassThru = $true
+        Environment = $appStartEnvironment
+    }
+    $appProcess = Start-Process @appStartInfo
     $appProcessId = $appProcess.Id
     $windowDeadline = (Get-Date).AddSeconds(45)
     $root = $null
@@ -357,7 +373,18 @@ try {
         if ($null -ne $root) { break }
         Start-Sleep -Milliseconds 500
     }
-    if ($null -eq $root) { throw 'APP_WINDOW_TIMEOUT no visible app window within 45 seconds.' }
+    if ($null -eq $root) {
+        $processSnapshot = @(Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessName -match 'Kandoo|Hub' } |
+            ForEach-Object { "$($_.ProcessName)|pid=$($_.Id)|exited=$($_.HasExited)|hwnd=$($_.MainWindowHandle)|title=$($_.MainWindowTitle)" })
+        Write-ProgressLine "APP_PROCESS_SNAPSHOT $($processSnapshot -join ';')"
+        $crashDetail = Join-Path $localAppData 'Kandoo\logs\last-crash-detail.txt'
+        if (Test-Path -LiteralPath $crashDetail -PathType Leaf) {
+            Copy-Item -LiteralPath $crashDetail -Destination (Join-Path $outDir 'last-crash-detail.txt') -Force
+            Write-ProgressLine "APP_CRASH_DETAIL copied=$crashDetail"
+        }
+        throw 'APP_WINDOW_TIMEOUT no visible app window within 45 seconds.'
+    }
 
     # Home ready: the sidebar renders the «کالاها» entry once the workspace is up.
     $null = Find-Button -Root $root -NameFragment 'کالاها' -WaitSeconds $TimeoutSeconds
