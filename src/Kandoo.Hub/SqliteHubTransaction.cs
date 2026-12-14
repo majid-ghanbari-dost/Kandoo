@@ -509,10 +509,23 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         }
 
         // Issued invoice item rows are immutable. Terminal status changes must not rewrite them.
-        if (invoice.Status is not (InvoiceStatus.Issued or InvoiceStatus.Revoked or InvoiceStatus.Superseded))
+        // Restore imports into a fresh database through this same method, so insert terminal
+        // invoice items exactly once when no rows exist yet; otherwise preserve the existing rows.
+        var terminalInvoice = invoice.Status is InvoiceStatus.Issued or InvoiceStatus.Revoked or InvoiceStatus.Superseded;
+        var terminalItemsAlreadyExist = false;
+        if (terminalInvoice)
         {
-            using (var delete = Command("DELETE FROM invoice_items WHERE store_id = $store AND invoice_id = $invoice;"))
+            using var exists = Command("SELECT EXISTS(SELECT 1 FROM invoice_items WHERE store_id = $store AND invoice_id = $invoice);");
+            Add(exists, "$store", Uuid(invoice.StoreId));
+            Add(exists, "$invoice", Uuid(invoice.InvoiceId));
+            terminalItemsAlreadyExist = Convert.ToInt64(exists.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
+        }
+
+        if (!terminalInvoice || !terminalItemsAlreadyExist)
+        {
+            if (!terminalInvoice)
             {
+                using var delete = Command("DELETE FROM invoice_items WHERE store_id = $store AND invoice_id = $invoice;");
                 Add(delete, "$store", Uuid(invoice.StoreId));
                 Add(delete, "$invoice", Uuid(invoice.InvoiceId));
                 delete.ExecuteNonQuery();
