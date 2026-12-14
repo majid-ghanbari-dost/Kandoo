@@ -21,6 +21,8 @@ public sealed record HubInvoiceItemRequest(
 
 public sealed record HubInvoicePaymentRequest(string? Type, long? Amount);
 
+public sealed record HubInvoiceRevokeRequest(string? OperationId, string? Reason);
+
 public sealed record HubInvoiceIssueRequest(
     string? OperationId,
     string? ServiceType,
@@ -356,6 +358,37 @@ public static partial class HubApiFirstEndpoints
             }
 
             return OperationWithPrint(result, request.Print, printStatus);
+        });
+
+        app.MapPost("/v1/stores/{store_id}/invoices/{invoice_id}/revoke", (
+            Guid store_id,
+            Guid invoice_id,
+            HubInvoiceRevokeRequest? request,
+            HttpContext context,
+            IHubAccessStore access,
+            IClock clock,
+            HubOperationService operations) =>
+        {
+            var auth = Authenticate(context, store_id, access, clock);
+            if (!auth.IsAuthenticated)
+            {
+                return AuthError(auth.Code);
+            }
+
+            if (request is null || string.IsNullOrWhiteSpace(request.OperationId) ||
+                string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 500)
+            {
+                return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id and a reason of 1-500 characters are required.");
+            }
+
+            var payload = HubJson.Element(new
+            {
+                invoice_id,
+                reason = request.Reason.Trim()
+            });
+            var result = Submit(
+                store_id, auth.Session!, operations, request.OperationId, "invoice.revoke", payload);
+            return OperationWithCurrency(result);
         });
     }
 
