@@ -2,37 +2,26 @@ using Xunit;
 
 namespace Kandoo.App.Tests;
 
-/// <summary>
-/// PO-07 (PO test 2026-12-11, screens 42 and 9): the box that creates a group or a subgroup opened in
-/// the far corner of the card because HorizontalOptions=Start is the RIGHT edge in this right-to-left
-/// page. It must start where the fields start (right margin = label column + column gap) and stay
-/// inside the card, in both the create and the edit form. Source-pinned like the other App tests.
-/// </summary>
+/// <summary>PO-07: group/subgroup creation popovers must anchor to the field that opened them.</summary>
 public sealed class PO07GroupPopoverPlacementTests
 {
-    private static string Xaml() =>
-        File.ReadAllText(Path.Combine(FindRepoRoot(), "src/Kandoo.App/ProductEditorPage.xaml"));
+    private static string Read(string path) =>
+        File.ReadAllText(Path.Combine(FindRepoRoot(), path));
 
     [Fact]
-    public void CreateForm_GroupPopoverStartsUnderTheFieldsNotUnderTheLabel()
+    public void CreateAndEditPopoversUseFieldAlignedHostGrids()
     {
-        var xaml = Xaml();
-        var start = xaml.IndexOf("x:Name=\"CreateGroupPopover\"", StringComparison.Ordinal);
-        Assert.True(start > 0, "CreateGroupPopover not found");
-        var element = xaml.Substring(start, 700);
-        Assert.Contains("Margin=\"0,0,140,0\"", element, StringComparison.Ordinal);
-        Assert.Contains("MaximumWidthRequest=\"460\"", element, StringComparison.Ordinal);
-    }
+        var xaml = Read("src/Kandoo.App/ProductEditorPage.xaml");
+        var code = Read("src/Kandoo.App/ProductEditorPage.xaml.cs");
 
-    [Fact]
-    public void EditForm_GroupPopoverStartsUnderTheFieldsNotUnderTheLabel()
-    {
-        var xaml = Xaml();
-        var start = xaml.IndexOf("x:Name=\"EditGroupPopover\"", StringComparison.Ordinal);
-        Assert.True(start > 0, "EditGroupPopover not found");
-        var element = xaml.Substring(start, 700);
-        Assert.Contains("Margin=\"0,0,200,0\"", element, StringComparison.Ordinal);
-        Assert.Contains("MaximumWidthRequest=\"460\"", element, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"CreateGroupPopoverHost\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"EditGroupPopoverHost\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ColumnDefinitions=\"130,*,Auto,*,Auto\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ColumnDefinitions=\"190,*,Auto,*,Auto\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumn(popover, isSubgroup ? 3 : 1);", code, StringComparison.Ordinal);
+        Assert.Contains("Grid.SetColumnSpan(popover, 2);", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Margin=\"0,0,140,0\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Margin=\"0,0,200,0\"", xaml, StringComparison.Ordinal);
     }
 
     private static string FindRepoRoot()
@@ -41,10 +30,7 @@ public sealed class PO07GroupPopoverPlacementTests
         while (current is not null)
         {
             if (File.Exists(Path.Combine(current.FullName, "Kandoo.sln")))
-            {
                 return current.FullName;
-            }
-
             current = current.Parent;
         }
 
