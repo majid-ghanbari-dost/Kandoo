@@ -83,6 +83,14 @@ public static class HubRuntime
     public static void Adopt(HubSupervisor supervisor)
     {
         ArgumentNullException.ThrowIfNull(supervisor);
+        if (!OperatingSystem.IsWindows())
+        {
+            // The local Hub is a Windows process; Android must not retain a supervisor that
+            // the app-wide runtime cannot monitor or stop.
+            supervisor.Stop();
+            return;
+        }
+
         if (supervisor.BaseUrl is null)
             throw new InvalidOperationException("Cannot adopt a Hub supervisor that has not started.");
 
@@ -164,9 +172,9 @@ public static class HubRuntime
             _started = false;
             _watchdog?.Dispose();
             _watchdog = null;
-            if (!OperatingSystem.IsWindows()) return;
             var supervisor = _activeSupervisor;
             _activeSupervisor = HubSupervisor.Shared;
+            if (!OperatingSystem.IsWindows()) return;
             try
             {
                 supervisor.Stop();
