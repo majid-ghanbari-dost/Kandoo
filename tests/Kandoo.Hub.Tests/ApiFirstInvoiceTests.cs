@@ -382,10 +382,12 @@ public sealed class ApiFirstInvoiceTests : IDisposable
                     INSERT INTO invoices (
                         store_id, invoice_id, created_operation_id, created_by_device_id,
                         created_at, external_invoice_number, display_number, status,
+                        issued_at, issued_payload, issued_content_sha256,
                         customer_phone_declined, sms_status
                     ) VALUES (
                         $store, $invoice, 'legacy-create', $device,
-                        '2026-01-01T00:00:00.0000000+00:00', 'legacy-number', NULL, 0, 0, NULL
+                        '2026-01-01T00:00:00.0000000+00:00', 'legacy-number', 17, 3,
+                        '2026-01-01T00:01:00.0000000+00:00', '{"legacy":true}', 'legacy-sha256', 0, NULL
                     );
                     """;
                 command.Parameters.AddWithValue("$store", storeId.ToString("D"));
@@ -399,7 +401,10 @@ public sealed class ApiFirstInvoiceTests : IDisposable
             Assert.NotNull(invoice);
             Assert.Equal("legacy-create", invoice!.CreatedOperationId);
             Assert.Equal("legacy-number", invoice.ExternalInvoiceNumber);
-            Assert.Equal(InvoiceStatus.Draft, invoice.Status);
+            Assert.Equal(InvoiceStatus.Issued, invoice.Status);
+            Assert.Equal(17, invoice.DisplayNumber);
+            Assert.Equal("legacy-sha256", invoice.IssuedContentSha256);
+            Assert.Equal("{\"legacy\":true}", invoice.IssuedPayload);
             Assert.Null(invoice.RevokedAt);
             Assert.Null(invoice.RevocationReason);
             Assert.Null(invoice.RevokedByDeviceId);
