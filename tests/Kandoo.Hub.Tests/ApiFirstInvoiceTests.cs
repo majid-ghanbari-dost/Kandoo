@@ -114,7 +114,25 @@ public sealed class ApiFirstInvoiceTests : IDisposable
     {
         var storeId = Guid.NewGuid();
         var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
-        var paired = await _api.Pair(owner, storeId, Guid.NewGuid());
+        var managerGrant = await _api.IssueGrant(owner, storeId, level: HubOperatorLevel.Manager);
+        Assert.Equal(HttpStatusCode.OK, managerGrant.StatusCode);
+        var managerQr = managerGrant.Body.GetProperty("qr");
+        var managerPairingId = managerQr.GetProperty("pairing_id").GetString()!;
+        var managerNonce = managerQr.GetProperty("nonce").GetString()!;
+        var managerDeviceId = Guid.NewGuid();
+        var managerConsume = await _api.Consume(managerPairingId, managerNonce, managerDeviceId);
+        Assert.Equal(HttpStatusCode.OK, managerConsume.StatusCode);
+        var paired = new PairedDevice(
+            new TestSession(
+                managerConsume.Body.GetProperty("session_token").GetString()!,
+                managerConsume.Body.GetProperty("session").GetProperty("session_id").GetString()!,
+                managerDeviceId,
+                null),
+            managerConsume.Body.GetProperty("device_credential").GetString()!,
+            managerPairingId,
+            managerNonce,
+            managerQr,
+            managerConsume.Body);
 
         var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
         {
