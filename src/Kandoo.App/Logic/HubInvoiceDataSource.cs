@@ -132,7 +132,7 @@ public sealed class HubInvoiceDataSource
 
         var body = new Dictionary<string, object?>
         {
-            ["operation_id"] = $"invoice-revoke-{Guid.NewGuid():N}",
+            ["operation_id"] = $"invoice-revoke-{invoiceId}",
             ["reason"] = reason.Trim()
         };
         using var request = new HttpRequestMessage(
