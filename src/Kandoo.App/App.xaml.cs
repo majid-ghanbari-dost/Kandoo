@@ -33,6 +33,12 @@ public partial class App : Application
         {
             startPage = new SetupWizardPage(profiles);
         }
+        else if (string.Equals(Environment.GetEnvironmentVariable("KANDOO_START_PAGE"), "dashboard", StringComparison.OrdinalIgnoreCase))
+        {
+            // CI-only navigation/evidence harness: boot the store workspace without requiring
+            // an interactive first-run wizard. Normal installs remain role-based when unset.
+            startPage = RoleStartPages.HomeFor(profile ?? new LocalUserProfile(AppUserRole.Store), profiles);
+        }
         else
         {
             // C-92 role switch: the remembered role decides the home screen
