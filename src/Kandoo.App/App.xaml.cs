@@ -26,11 +26,20 @@ public partial class App : Application
         }
         else
         {
-            // C-92 role switch: the remembered role decides the home screen
-            // (customer mode lands on فاکتورهای من; store/both on the store workspace).
-            startPage = profile is null
-                ? new SetupWizardPage(profiles)
-                : RoleStartPages.HomeFor(profile, profiles);
+            // CI integration tests can open the configured workspace without editing a real
+            // profile. This is deliberately opt-in; normal first-run still opens Setup.
+            if (string.Equals(Environment.GetEnvironmentVariable("KANDOO_START_PAGE"), "dashboard", StringComparison.OrdinalIgnoreCase))
+            {
+                startPage = new MainPage();
+            }
+            else
+            {
+                // C-92 role switch: the remembered role decides the home screen
+                // (customer mode lands on فاکتورهای من; store/both on the store workspace).
+                startPage = profile is null
+                    ? new SetupWizardPage(profiles)
+                    : RoleStartPages.HomeFor(profile, profiles);
+            }
         }
         // The NavigationPage bar sits below the Windows custom title bar. Roots carry no
         // back affordance and the platform bar renders the page title with system-default
@@ -53,7 +62,8 @@ public partial class App : Application
         // the first one. Start the regular workspace Hub before creating/showing its window.
         var setupWizard = MainPage is NavigationPage startNavigation &&
             startNavigation.RootPage is SetupWizardPage setupPage ? setupPage : null;
-        if (setupWizard is null)
+        if (setupWizard is null &&
+            !string.Equals(Environment.GetEnvironmentVariable("KANDOO_SKIP_HUB_AUTOSTART"), "1", StringComparison.Ordinal))
         {
             HubRuntime.EnsureStarted();
             HubRuntime.StartWatchdog();
