@@ -392,7 +392,7 @@ try {
 
     # PO-02/03: switching directly from Products to Accounting must not bounce through Home.
     Invoke-ButtonByFragment -NameFragment 'حسابداری' -Step 'PRODUCTS_TO_ACCOUNTING' -WaitSeconds 15
-    $null = Find-Button -Root $null -NameFragment 'گزارش فروش' -WaitSeconds $TimeoutSeconds
+    $null = Wait-TextVisible -Text 'گزارش فروش' -WaitSeconds $TimeoutSeconds
     $steps.Add('ACCOUNTING_OPEN_FROM_PRODUCTS')
     Write-ProgressLine 'STEP ACCOUNTING_OPEN_FROM_PRODUCTS'
 
