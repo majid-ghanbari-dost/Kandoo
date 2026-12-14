@@ -1183,7 +1183,7 @@ jobs:
   stage2-evidence:
     name: Stage-2 evidence captures (windows-latest)
     needs: [windows-installer]
-    if: github.ref == 'refs/heads/arena/ae34a30a-kandoo' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: (github.ref == 'refs/heads/arena/ae34a30a-kandoo' || github.ref == 'refs/heads/assistant/po06-runtime-acceptance') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
       actions: read
