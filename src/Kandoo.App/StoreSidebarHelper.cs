@@ -49,7 +49,7 @@ internal static class StoreSidebarHelper
 
     /// <summary>True when the app is currently rendering the dark theme.</summary>
     public static bool IsDarkTheme =>
-        Application.Current?.RequestedTheme == AppTheme.Dark;
+        KandooTheme.Current() == AppTheme.Dark;
 
     /// <summary>
     /// Resolves a design-token color from the application resource dictionary (so XAML token
