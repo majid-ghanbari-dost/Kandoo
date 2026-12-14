@@ -390,6 +390,17 @@ try {
     $null = Find-Button -Root $null -NameFragment 'کالای جدید' -WaitSeconds $TimeoutSeconds
     Write-ProgressLine 'STEP PRODUCTS_READY'
 
+    # PO-02/03: switching directly from Products to Accounting must not bounce through Home.
+    Invoke-ButtonByFragment -NameFragment 'حسابداری' -Step 'PRODUCTS_TO_ACCOUNTING' -WaitSeconds 15
+    $null = Find-Button -Root $null -NameFragment 'گزارش فروش' -WaitSeconds $TimeoutSeconds
+    $steps.Add('ACCOUNTING_OPEN_FROM_PRODUCTS')
+    Write-ProgressLine 'STEP ACCOUNTING_OPEN_FROM_PRODUCTS'
+
+    Invoke-ButtonByFragment -NameFragment 'کالاها' -Step 'ACCOUNTING_TO_PRODUCTS' -WaitSeconds 15
+    $null = Find-Button -Root $null -NameFragment 'کالای جدید' -WaitSeconds $TimeoutSeconds
+    $steps.Add('PRODUCTS_REOPENED_FROM_ACCOUNTING')
+    Write-ProgressLine 'STEP PRODUCTS_REOPENED_FROM_ACCOUNTING'
+
     # Step 2: apply a filter that narrows the catalog to exactly one seeded demo product
     # (ماشین لباسشویی — product tag display search hits Name). The filter must survive the
     # round trip to a sub-page and back.
