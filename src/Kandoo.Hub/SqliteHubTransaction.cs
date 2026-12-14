@@ -26,6 +26,10 @@ internal sealed class SqliteHubTransaction : IHubTransaction
     {
         var hasDeclined = false;
         var hasSms = false;
+        var hasRevokedAt = false;
+        var hasRevocationReason = false;
+        var hasRevokedByDeviceId = false;
+        var hasRevocationOperationId = false;
         using (var pragma = Command("PRAGMA table_info(invoices);"))
         using (var reader = pragma.ExecuteReader())
         {
@@ -41,6 +45,10 @@ internal sealed class SqliteHubTransaction : IHubTransaction
                 {
                     hasSms = true;
                 }
+                if (name == "revoked_at") hasRevokedAt = true;
+                if (name == "revocation_reason") hasRevocationReason = true;
+                if (name == "revoked_by_device_id") hasRevokedByDeviceId = true;
+                if (name == "revocation_operation_id") hasRevocationOperationId = true;
             }
         }
 
@@ -56,6 +64,10 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             using var alter = Command("ALTER TABLE invoices ADD COLUMN sms_status TEXT NULL;");
             alter.ExecuteNonQuery();
         }
+        if (!hasRevokedAt) { using var alter = Command("ALTER TABLE invoices ADD COLUMN revoked_at TEXT NULL;"); alter.ExecuteNonQuery(); }
+        if (!hasRevocationReason) { using var alter = Command("ALTER TABLE invoices ADD COLUMN revocation_reason TEXT NULL;"); alter.ExecuteNonQuery(); }
+        if (!hasRevokedByDeviceId) { using var alter = Command("ALTER TABLE invoices ADD COLUMN revoked_by_device_id TEXT NULL;"); alter.ExecuteNonQuery(); }
+        if (!hasRevocationOperationId) { using var alter = Command("ALTER TABLE invoices ADD COLUMN revocation_operation_id TEXT NULL;"); alter.ExecuteNonQuery(); }
     }
 
     public Product? GetProduct(Guid storeId, string productId)
@@ -388,7 +400,8 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             SELECT store_id, invoice_id, created_operation_id, created_by_device_id,
                    created_at, external_invoice_number, display_number, status,
                    retired_at, retirement_reason, issued_at, issued_payload,
-                   issued_content_sha256, customer_id, customer_phone_declined, sms_status
+                   issued_content_sha256, customer_id, customer_phone_declined, sms_status,
+                   revoked_at, revocation_reason, revoked_by_device_id, revocation_operation_id
             FROM invoices WHERE store_id = $store AND invoice_id = $invoice;
             """))
         {
@@ -453,9 +466,11 @@ internal sealed class SqliteHubTransaction : IHubTransaction
                 (store_id, invoice_id, created_operation_id, created_by_device_id,
                  created_at, external_invoice_number, display_number, status,
                  retired_at, retirement_reason, issued_at, issued_payload,
-                 issued_content_sha256, customer_id, customer_phone_declined, sms_status)
+                 issued_content_sha256, customer_id, customer_phone_declined, sms_status,
+                  revoked_at, revocation_reason, revoked_by_device_id, revocation_operation_id)
             VALUES ($store, $invoice, $operation, $device, $created, $external,
-                    $display, $status, $retired, $retirement, $issued, $payload, $digest, $customer, $declined, $sms)
+                    $display, $status, $retired, $retirement, $issued, $payload, $digest, $customer, $declined, $sms,
+                    $revokedAt, $revocationReason, $revokedBy, $revocationOperation)
             ON CONFLICT(store_id, invoice_id) DO UPDATE SET
                 created_operation_id = excluded.created_operation_id,
                 created_by_device_id = excluded.created_by_device_id,
@@ -464,7 +479,10 @@ internal sealed class SqliteHubTransaction : IHubTransaction
                 retired_at = excluded.retired_at, retirement_reason = excluded.retirement_reason,
                 issued_at = excluded.issued_at, issued_payload = excluded.issued_payload,
                 issued_content_sha256 = excluded.issued_content_sha256, customer_id = excluded.customer_id,
-                customer_phone_declined = excluded.customer_phone_declined, sms_status = excluded.sms_status;
+                customer_phone_declined = excluded.customer_phone_declined, sms_status = excluded.sms_status,
+                 revoked_at = excluded.revoked_at, revocation_reason = excluded.revocation_reason,
+                 revoked_by_device_id = excluded.revoked_by_device_id,
+                 revocation_operation_id = excluded.revocation_operation_id;
             """))
         {
             Add(command, "$store", Uuid(invoice.StoreId));
@@ -483,34 +501,42 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             Add(command, "$customer", invoice.CustomerId is Guid customer ? Uuid(customer) : null);
             Add(command, "$declined", invoice.CustomerPhoneDeclined);
             Add(command, "$sms", invoice.SmsStatus);
+            Add(command, "$revokedAt", invoice.RevokedAt is DateTimeOffset revokedAt ? Date(revokedAt) : null);
+            Add(command, "$revocationReason", invoice.RevocationReason);
+            Add(command, "$revokedBy", invoice.RevokedByDeviceId is Guid revokedBy ? Uuid(revokedBy) : null);
+            Add(command, "$revocationOperation", invoice.RevocationOperationId);
             command.ExecuteNonQuery();
         }
 
-        using (var delete = Command("DELETE FROM invoice_items WHERE store_id = $store AND invoice_id = $invoice;"))
+        // Issued invoice item rows are immutable. Terminal status changes must not rewrite them.
+        if (invoice.Status is not (InvoiceStatus.Issued or InvoiceStatus.Revoked or InvoiceStatus.Superseded))
         {
-            Add(delete, "$store", Uuid(invoice.StoreId));
-            Add(delete, "$invoice", Uuid(invoice.InvoiceId));
-            delete.ExecuteNonQuery();
-        }
+            using (var delete = Command("DELETE FROM invoice_items WHERE store_id = $store AND invoice_id = $invoice;"))
+            {
+                Add(delete, "$store", Uuid(invoice.StoreId));
+                Add(delete, "$invoice", Uuid(invoice.InvoiceId));
+                delete.ExecuteNonQuery();
+            }
 
-        foreach (var item in invoice.Items)
-        {
-            using var command = Command("""
-                INSERT INTO invoice_items
-                    (store_id, invoice_id, invoice_item_id, line_number, description,
-                     quantity_millis, unit_price_rials, line_total_rials, product_id)
-                VALUES ($store, $invoice, $id, $line, $description, $quantity, $price, $total, $product);
-                """);
-            Add(command, "$store", Uuid(invoice.StoreId));
-            Add(command, "$invoice", Uuid(invoice.InvoiceId));
-            Add(command, "$id", Uuid(item.InvoiceItemId));
-            Add(command, "$line", item.LineNumber);
-            Add(command, "$description", item.Description);
-            Add(command, "$quantity", item.QuantityMillis);
-            Add(command, "$price", item.UnitPriceRials);
-            Add(command, "$total", item.LineTotalRials);
-            Add(command, "$product", item.ProductId);
-            command.ExecuteNonQuery();
+            foreach (var item in invoice.Items)
+            {
+                using var command = Command("""
+                    INSERT INTO invoice_items
+                        (store_id, invoice_id, invoice_item_id, line_number, description,
+                         quantity_millis, unit_price_rials, line_total_rials, product_id)
+                    VALUES ($store, $invoice, $id, $line, $description, $quantity, $price, $total, $product);
+                    """);
+                Add(command, "$store", Uuid(invoice.StoreId));
+                Add(command, "$invoice", Uuid(invoice.InvoiceId));
+                Add(command, "$id", Uuid(item.InvoiceItemId));
+                Add(command, "$line", item.LineNumber);
+                Add(command, "$description", item.Description);
+                Add(command, "$quantity", item.QuantityMillis);
+                Add(command, "$price", item.UnitPriceRials);
+                Add(command, "$total", item.LineTotalRials);
+                Add(command, "$product", item.ProductId);
+                command.ExecuteNonQuery();
+            }
         }
     }
 
@@ -991,7 +1017,11 @@ internal sealed class SqliteHubTransaction : IHubTransaction
             row.IssuedContentSha256,
             row.CustomerId,
             row.CustomerPhoneDeclined,
-            row.SmsStatus);
+            row.SmsStatus,
+            row.RevokedAt is null ? null : ParseDate(row.RevokedAt),
+            row.RevocationReason,
+            row.RevokedByDeviceId,
+            row.RevocationOperationId);
         return invoice;
     }
 
@@ -1066,7 +1096,11 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         reader.IsDBNull(12) ? null : reader.GetString(12),
         reader.IsDBNull(13) ? null : Guid.Parse(reader.GetString(13)),
         reader.GetInt32(14) != 0,
-        reader.IsDBNull(15) ? null : reader.GetString(15));
+        reader.IsDBNull(15) ? null : reader.GetString(15),
+        reader.IsDBNull(16) ? null : reader.GetString(16),
+        reader.IsDBNull(17) ? null : reader.GetString(17),
+        reader.IsDBNull(18) ? null : Guid.Parse(reader.GetString(18)),
+        reader.IsDBNull(19) ? null : reader.GetString(19));
 
     private static string Uuid(Guid value) => value.ToString("D");
     private static string Date(DateTimeOffset value) => value.ToString("O", CultureInfo.InvariantCulture);
@@ -1089,7 +1123,11 @@ internal sealed class SqliteHubTransaction : IHubTransaction
         string? IssuedContentSha256,
         Guid? CustomerId,
         bool CustomerPhoneDeclined,
-        string? SmsStatus);
+        string? SmsStatus,
+        string? RevokedAt,
+        string? RevocationReason,
+        Guid? RevokedByDeviceId,
+        string? RevocationOperationId);
 }
 
 public sealed record ProductGroup(
