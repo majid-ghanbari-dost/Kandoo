@@ -179,6 +179,14 @@ internal sealed class SearchableDropdown : ContentView
         }
         else
         {
+            // A non-empty edit is a new, uncommitted query. Drop the previous choice immediately
+            // so the owner clears dependent subgroup/actions instead of acting on a stale group.
+            if (_selected is not null)
+            {
+                _selected = null;
+                SelectionChanged?.Invoke(this, null);
+            }
+
             RebuildList(e.NewTextValue);
         }
 
