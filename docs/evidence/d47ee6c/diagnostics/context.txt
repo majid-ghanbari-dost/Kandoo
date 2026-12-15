@@ -1,0 +1,4 @@
+source_sha=d47ee6cf9dbc276a01efbda49cb484e9c58e3dde
+run=49642426694
+UTC=2026-12-15T20:54:20.7440281Z
+Hub exits below include normal driver/supervisor cleanup; correlate timestamps, do not infer a startup crash from a forced kill.
