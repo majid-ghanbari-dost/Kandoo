@@ -49,7 +49,7 @@ internal static class StoreSidebarHelper
 
     /// <summary>True when the app is currently rendering the dark theme.</summary>
     public static bool IsDarkTheme =>
-        Application.Current?.RequestedTheme == AppTheme.Dark;
+        KandooTheme.Current() == AppTheme.Dark;
 
     /// <summary>
     /// Resolves a design-token color from the application resource dictionary (so XAML token
@@ -118,10 +118,11 @@ internal static class StoreSidebarHelper
 
     public static readonly TimeSpan DefaultLanHttpTimeout = TimeSpan.FromSeconds(8);
 
-    public static HttpClient CreateHubHttpClient() => new()
-    {
-        Timeout = DefaultLanHttpTimeout
-    };
+    public static HttpClient CreateHubHttpClient() =>
+        new(new Kandoo.App.Logic.OwnerSessionRenewalHandler())
+        {
+            Timeout = DefaultLanHttpTimeout
+        };
 
     public static void ApplyRoundedCorners(Border border, double cornerRadius = 16)
     {
@@ -402,14 +403,36 @@ internal static class StoreSidebarHelper
         // M-031 §2: the seven sidebar sections are SIBLINGS, not a stack — switching tabs must
         // always leave exactly «Home → section», so back from any section lands on Home whichever
         // page the operator was on before.
+        //
+        // PO-02 (PO test 2026-12-11): the old code did PopToRootAsync and then PushAsync on the
+        // popped page's own Navigation. Once a page is popped its Navigation no longer reaches
+        // the NavigationPage, so the push went nowhere and the operator was left on Home and had
+        // to click the tab again. Now the destination is inserted UNDER the current page while
+        // that page is still attached, the pages in between are removed, and the current page is
+        // popped: one transition straight to the target, never through Home.
         var navigation = current.Navigation;
-        if (navigation is not null && navigation.NavigationStack.Count > 1)
+        if (navigation is null)
         {
-            await navigation.PopToRootAsync(false);
+            return;
         }
 
-        await navigation!.PushAsync(destination);
-        AppCrashReports.LogNote("Sidebar", $"pushed {destination.GetType().Name}");
+        var stack = navigation.NavigationStack;
+        if (stack.Count > 1 && stack.Contains(current))
+        {
+            foreach (var stale in stack.Skip(1).Where(page => !ReferenceEquals(page, current)).ToList())
+            {
+                navigation.RemovePage(stale);
+            }
+
+            navigation.InsertPageBefore(destination, current);
+            await navigation.PopAsync();
+        }
+        else
+        {
+            await navigation.PushAsync(destination);
+        }
+
+        AppCrashReports.LogNote("Sidebar", $"opened {destination.GetType().Name} stackCount={navigation.NavigationStack.Count}");
     }
 
     private static ReviewQueuePage CreateReviewPage(HubConnectionSettings? settings)

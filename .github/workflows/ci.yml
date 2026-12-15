@@ -1454,17 +1454,67 @@ jobs:
           Write-Host "::notice::SMOKE_STEP=3_hub PASS"
           if (-not $hubProc.WaitForExit(5000)) { $hubProc.Kill() }
 
-          # 4. MAUI app smoke (SOFT)
-          $mauiProc = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
-          Start-Sleep -Seconds 15
-          if (-not $mauiProc.WaitForExit(0)) {
-            Write-Host "SMOKE_MAUI_PASS still running after 15s"
-            $mauiProc.Kill()
-          } else {
-            Write-Host "::warning::SMOKE_MAUI_EXIT_CODE=$($mauiProc.ExitCode)"
+          # 4. MAUI app smoke (HARD): the process must own a visible top-level Win32 window.
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class KandooWindowProbe {
+            public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+            [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr extra);
+            [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+            [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+            public static IntPtr FindVisibleWindow(int targetProcessId) {
+              IntPtr found = IntPtr.Zero;
+              EnumWindows((hWnd, extra) => {
+                uint processId;
+                GetWindowThreadProcessId(hWnd, out processId);
+                if (processId == (uint)targetProcessId && IsWindowVisible(hWnd)) {
+                  found = hWnd;
+                  return false;
+                }
+                return true;
+              }, IntPtr.Zero);
+              return found;
+            }
           }
-          Write-Host "SMOKE_STEP=4_maui PASS"
-          Write-Host "::notice::SMOKE_STEP=4_maui PASS"
+          '@
+          function Wait-VisibleAppWindow($AppProc, [int]$Seconds) {
+            $deadline = (Get-Date).AddSeconds($Seconds)
+            while ((Get-Date) -lt $deadline) {
+              $AppProc.Refresh()
+              if ($AppProc.HasExited) { return [IntPtr]::Zero }
+              $handle = [KandooWindowProbe]::FindVisibleWindow($AppProc.Id)
+              if ($handle -ne [IntPtr]::Zero) { return $handle }
+              Start-Sleep -Milliseconds 250
+            }
+            return [IntPtr]::Zero
+          }
+          $previousStartPageSmoke = [Environment]::GetEnvironmentVariable('KANDOO_START_PAGE', 'Process')
+          $env:KANDOO_START_PAGE = 'dashboard'
+          $mauiProc = $null
+          try {
+            $mauiProc = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+            $mauiHwnd = Wait-VisibleAppWindow -AppProc $mauiProc -Seconds 30
+            if ($mauiHwnd -eq [IntPtr]::Zero) {
+              $mauiProc.Refresh()
+              $startupLog = Join-Path $env:LOCALAPPDATA 'Kandoo\logs\windows-startup.log'
+              $startupTail = if (Test-Path -LiteralPath $startupLog) { (Get-Content -LiteralPath $startupLog -Tail 60) -join ' / ' } else { 'startup-log-missing' }
+              $exitInfo = if ($mauiProc.HasExited) { "exitCode=$($mauiProc.ExitCode)" } else { 'process-still-running' }
+              throw "M025_WINDOW_NOT_VISIBLE $exitInfo startupLog=$startupTail"
+            }
+            Write-Host "SMOKE_MAUI_WINDOW_PASS hwnd=$($mauiHwnd.ToInt64())"
+            Write-Host "::notice::SMOKE_MAUI_WINDOW_PASS hwnd=$($mauiHwnd.ToInt64())"
+            Write-Host "SMOKE_STEP=4_maui_window PASS"
+            Write-Host "::notice::SMOKE_STEP=4_maui_window PASS"
+          }
+          finally {
+            if ($mauiProc -and -not $mauiProc.HasExited) { $mauiProc.Kill($true); [void]$mauiProc.WaitForExit(15000) }
+            if ($null -eq $previousStartPageSmoke) {
+              Remove-Item Env:KANDOO_START_PAGE -ErrorAction SilentlyContinue
+            } else {
+              $env:KANDOO_START_PAGE = $previousStartPageSmoke
+            }
+          }
 
           # 4a. M-025 item 3: the installed APP must own the Hub lifecycle. Before M-025 only the
           # setup wizard and --self-check ever started a Hub, so after closing and reopening the app
@@ -1503,8 +1553,13 @@ jobs:
           Remove-Item -LiteralPath $hubUrlFile -ErrorAction SilentlyContinue
 
           $app1 = $null; $app2 = $null
+          $previousStartPage = [Environment]::GetEnvironmentVariable('KANDOO_START_PAGE', 'Process')
+          $env:KANDOO_START_PAGE = 'dashboard'
           try {
             $app1 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+            $hwnd1 = Wait-VisibleAppWindow -AppProc $app1 -Seconds 30
+            if ($hwnd1 -eq [IntPtr]::Zero) { throw "M025_WINDOW_FIRST_LAUNCH_FAILED" }
+            Write-Host "::notice::M025_WINDOW_FIRST_LAUNCH_PASS hwnd=$($hwnd1.ToInt64())"
             $url1 = Wait-HubHealthFromSavedUrl -Seconds 15
             if (-not $url1) {
               # Self-diagnosing failure: say EVERYTHING that distinguishes "the app started nothing"
@@ -1542,6 +1597,9 @@ jobs:
             $hubStoppedOnClose = -not (Test-HubHealth $url1)
 
             $app2 = Start-Process -FilePath "$installDir\app\Kandoo.App.exe" -PassThru
+            $hwnd2 = Wait-VisibleAppWindow -AppProc $app2 -Seconds 30
+            if ($hwnd2 -eq [IntPtr]::Zero) { throw "M025_WINDOW_REOPEN_FAILED" }
+            Write-Host "::notice::M025_WINDOW_REOPEN_PASS hwnd=$($hwnd2.ToInt64())"
             $url2 = Wait-HubHealthFromSavedUrl -Seconds 15
             if (-not $url2) { throw "M025_REOPEN_FAILED the Hub did not answer /health within 15 s after reopening the app (firstUrl='$url1', savedUrl='$(Get-SavedHubUrl)')" }
             $port2 = ([uri]$url2).Port
@@ -1553,6 +1611,11 @@ jobs:
           finally {
             Stop-KandooProcesses -AppProc $app1
             Stop-KandooProcesses -AppProc $app2
+            if ($null -eq $previousStartPage) {
+              Remove-Item Env:KANDOO_START_PAGE -ErrorAction SilentlyContinue
+            } else {
+              $env:KANDOO_START_PAGE = $previousStartPage
+            }
             Copy-Item -LiteralPath $hubUrlFile -Destination "$env:GITHUB_WORKSPACE\artifacts\saved-hub-url.txt" -Force -ErrorAction SilentlyContinue
           }
 

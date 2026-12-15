@@ -19,6 +19,7 @@ public partial class SettingsPage : ContentPage
     {
         _settings = HubConnectionResolver.Resolve(settings) ?? settings;
         InitializeComponent();
+        BackupPathEntry.IsReadOnly = true;
         StoreSidebarHelper.AttachSidebar(
             this,
             SidebarHost,
@@ -93,6 +94,7 @@ public partial class SettingsPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(SyncChipBadge, 6);
     }
 
+    private string _backupDirectoryValue = string.Empty;
     private bool _backupScheduleLoaded;
     private string _backupSchedule = "daily";
 
@@ -113,7 +115,8 @@ public partial class SettingsPage : ContentPage
             : "ثبت نشده";
         LogsDirectoryValueLabel.Text = Path.Combine(_localSettingsStore.DefaultDataRoot, "logs");
 
-        BackupPathEntry.Text = record.BackupDirectory;
+        _backupDirectoryValue = record.BackupDirectory;
+        BackupPathEntry.Text = BackupFolderPicker.GetDisplayPath(_backupDirectoryValue);
         _backupScheduleLoaded = false;
         _backupSchedule = record.BackupSchedule.Contains("هفتگی", StringComparison.Ordinal)
             || record.BackupSchedule.Contains("weekly", StringComparison.OrdinalIgnoreCase)
@@ -124,6 +127,30 @@ public partial class SettingsPage : ContentPage
         _backupScheduleLoaded = true;
 
         PrinterNameEntry.Text = record.PrinterName;
+    }
+
+    private async void OnChangeBackupFolderClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var selected = await BackupFolderPicker.PickAsync();
+            if (string.IsNullOrWhiteSpace(selected))
+            {
+                return;
+            }
+
+            _backupDirectoryValue = selected;
+            BackupPathEntry.Text = BackupFolderPicker.GetDisplayPath(selected);
+            _loadedRecord = _localSettingsStore.Save(BuildCurrentRecord());
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusGreen;
+            BackupValueLabel.Text = "پوشهٔ پشتیبان ذخیره شد.";
+        }
+        catch (Exception exception)
+        {
+            BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
+            BackupValueLabel.Text = "انتخاب پوشهٔ پشتیبان انجام نشد؛ دوباره تلاش کنید.";
+            StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
+        }
     }
 
     private string BackupScheduleCode() => _backupSchedule;
@@ -197,7 +224,7 @@ public partial class SettingsPage : ContentPage
         SmsEnabled: _loadedRecord?.SmsEnabled ?? false,
         SmsSenderLine: _loadedRecord?.SmsSenderLine ?? string.Empty,
         SmsTestPhone: _loadedRecord?.SmsTestPhone ?? string.Empty,
-        BackupDirectory: BackupPathEntry.Text ?? string.Empty,
+        BackupDirectory: string.IsNullOrWhiteSpace(_backupDirectoryValue) ? (BackupPathEntry.Text ?? string.Empty) : _backupDirectoryValue,
         BackupSchedule: StoreLocalSettingsStore.FormatSetupScheduleLabel(BackupScheduleCode()),
         DefaultPrintCustomerInvoice: _loadedRecord?.DefaultPrintCustomerInvoice ?? false,
         PrinterName: PrinterNameEntry.Text ?? string.Empty,
@@ -314,7 +341,9 @@ public partial class SettingsPage : ContentPage
             ErrorTitleLabel.Text = isOffline
                 ? HubServiceMessages.UnavailableTitle
                 : HubServiceMessages.UnexpectedTitle;
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = isOffline
+                ? HubServiceMessages.UnavailableSubtitle
+                : HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
         }
@@ -351,6 +380,11 @@ public partial class SettingsPage : ContentPage
 
     private void OnBackupClicked(object? sender, EventArgs e)
     {
+#if ANDROID
+        BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
+        BackupValueLabel.Text = "پشتیبان‌گیری از پایگاه داده روی رایانهٔ میزبان سرویس کندو انجام می‌شود؛ پوشهٔ انتخاب‌شده در تنظیمات این دستگاه ذخیره شده است.";
+        return;
+#endif
         try
         {
             var saved = _localSettingsStore.Save(BuildCurrentRecord());
@@ -378,7 +412,7 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در پشتیبان‌گیری";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
@@ -388,6 +422,12 @@ public partial class SettingsPage : ContentPage
 
     private async void OnRestoreBackupClicked(object? sender, EventArgs e)
     {
+#if ANDROID
+        BackupValueLabel.TextColor = StoreSidebarHelper.SecondaryText;
+        BackupValueLabel.Text = "بازیابی پایگاه داده روی رایانهٔ میزبان سرویس کندو انجام می‌شود.";
+        await Task.CompletedTask;
+        return;
+#endif
         var backupDir = ResolveBackupDirectory();
         if (!Directory.Exists(backupDir))
         {
@@ -423,7 +463,7 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;
@@ -470,7 +510,7 @@ public partial class SettingsPage : ContentPage
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
             ErrorTitleLabel.Text = "خطا در بازیابی نسخهٔ پشتیبان";
-            ErrorDetailLabel.Text = exception.Message;
+            ErrorDetailLabel.Text = HubServiceMessages.UnexpectedSubtitle;
             CopyStatusLabel.Text = string.Empty;
             ErrorStateCard.IsVisible = true;
             BackupValueLabel.TextColor = StoreSidebarHelper.StatusReview;

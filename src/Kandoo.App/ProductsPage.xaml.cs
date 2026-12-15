@@ -16,6 +16,20 @@ public partial class ProductsPage : ContentPage
     private GroupEditorMode _groupEditorMode = GroupEditorMode.None;
     private string? _groupEditorGroupId;
 
+    // PO-10: the group manager is two independent type-ahead dropdowns (group, then subgroup) and
+    // the actions of the current selection. The selection is kept by id across reloads.
+    private SearchableDropdown? _subgroupCombo;
+    private VerticalStackLayout? _groupActions;
+    private string? _selectedRootId;
+    private string? _selectedSubId;
+
+    // PO-01: dark-theme twins of the light chip colours, so a chip takes BOTH its fill and its
+    // label from one light/dark pair and the pair follows a runtime theme switch.
+    private static readonly Color ChipLightFill = Color.FromArgb("#F5E9C8");
+    private static readonly Color ChipDarkFill = Color.FromArgb("#3D3225");
+    private static readonly Color ChipLightText = Color.FromArgb("#2B1D0E");
+    private static readonly Color ChipDarkText = Color.FromArgb("#F4EBDD");
+
     private enum GroupEditorMode
     {
         None,
@@ -48,6 +62,11 @@ public partial class ProductsPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(CreateGroupNameBorder, 8);
         StoreSidebarHelper.ApplyRoundedCorners(GroupEditorNameBorder, 8);
 
+        // PO-01 (screen 38): the «مدیریت گروه‌ها» button had a FIXED cream fill in XAML while its
+        // label follows the theme, so in the dark theme it was cream text on a cream button.
+        ProductGroupsButton.SetAppThemeColor(Button.BackgroundColorProperty, ChipLightFill, ChipDarkFill);
+        ProductGroupsButton.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipDarkText);
+
         UpdateFilterChips();
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری کالاها."
@@ -58,6 +77,12 @@ public partial class ProductsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+
         _highlightProductId = _pendingHighlightProductId;
         _pendingHighlightProductId = null;
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
@@ -65,6 +90,33 @@ public partial class ProductsPage : ContentPage
         {
             await LoadFromHubAsync();
         }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01 root cause (screen 43): the rows and group rows are built in code with the colours of
+    /// the theme that was active WHEN THEY WERE BUILT. After a Moon/Sun switch they kept the old
+    /// theme's text colour on the new theme's surface (pale text on white). They are rebuilt on
+    /// every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e)
+    {
+        Dispatcher.Dispatch(() =>
+        {
+            RenderFilteredRows();
+            if (GroupsPanel.IsVisible && _groups.Count > 0)
+            {
+                RenderGroups();
+            }
+        });
     }
 
     private async void OnLoadClicked(object? sender, EventArgs e) => await LoadFromHubAsync();
@@ -138,9 +190,25 @@ public partial class ProductsPage : ContentPage
         StyleChip(FilterLowStockChip, _activeFilter == ProductListFilter.LowStock);
     }
 
+    /// <summary>
+    /// PO-01 root cause (screen 38): the chip fill was set in code to the fixed light Wax while the
+    /// label (XAML) followed the theme, so in the dark theme every inactive chip was cream text on
+    /// a cream fill. Fill and label now come from ONE light/dark pair that follows the theme, and
+    /// the active honey chip always carries dark ink (honey is the same in both themes).
+    /// </summary>
     private static void StyleChip(Button chip, bool active)
     {
-        chip.BackgroundColor = active ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        if (active)
+        {
+            chip.SetAppThemeColor(Button.BackgroundColorProperty, StoreSidebarHelper.Honey, StoreSidebarHelper.Honey);
+            chip.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipLightText);
+        }
+        else
+        {
+            chip.SetAppThemeColor(Button.BackgroundColorProperty, ChipLightFill, ChipDarkFill);
+            chip.SetAppThemeColor(Button.TextColorProperty, ChipLightText, ChipDarkText);
+        }
+
         chip.FontFamily = active ? "Vazirmatn-Bold" : "Vazirmatn";
     }
 
@@ -367,12 +435,15 @@ public partial class ProductsPage : ContentPage
         };
 
         // M-028 §5: delete is a soft delete behind a confirmation, never a silent removal.
+        // PO-01 (screen 43): the fill was the fixed light Wax while the label «حذف» is the
+        // theme-aware review colour (light orange in dark) — an unreadable word. The fill now
+        // follows the theme like the label.
         var deleteButton = new Button
         {
             Text = "حذف",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
-            BackgroundColor = StoreSidebarHelper.Wax,
+            BackgroundColor = StoreSidebarHelper.WaxSurface,
             TextColor = StoreSidebarHelper.StatusReview,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
@@ -418,28 +489,163 @@ public partial class ProductsPage : ContentPage
 
     private void RenderGroups()
     {
-        GroupsStack.Children.Clear();
         var roots = HubProductEditorDataSource.FilterRootGroups(_groups);
         GroupsCard.IsVisible = roots.Count > 0;
         GroupsEmptyLabel.IsVisible = roots.Count == 0;
         GroupsEmptyLabel.Text = "هنوز گروهی ساخته نشده است. با «+ گروه» اولین گروه را بسازید.";
 
-        foreach (var root in roots)
+        // A selection survives a reload by id; a group that no longer exists drops it.
+        if (_selectedRootId is not null &&
+            roots.All(root => !string.Equals(root.GroupId, _selectedRootId, StringComparison.Ordinal)))
         {
-            var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, root.GroupId);
-            GroupsStack.Children.Add(BuildDivider());
-            GroupsStack.Children.Add(BuildGroupRow(root, subgroups, isSubgroup: false));
-            foreach (var subgroup in subgroups)
-            {
-                GroupsStack.Children.Add(BuildDivider());
-                GroupsStack.Children.Add(BuildGroupRow(subgroup, Array.Empty<GroupOption>(), isSubgroup: true));
-            }
+            _selectedRootId = null;
+            _selectedSubId = null;
         }
+
+        BuildGroupManager(roots);
 
         GroupsSummaryLabel.Text = roots.Count > 0
             ? FormattableString.Invariant(
                 $"{roots.Count} گروه و {_groups.Count - roots.Count} زیرگروه. دو سطح: گروه و زیرگروه.")
             : "دو سطح: گروه و زیرگروه. کالاهای یک گروه حذف‌شده به «بدون گروه» منتقل می‌شوند؛ کالاهای یک زیرگروه حذف‌شده در گروه خود می‌مانند.";
+    }
+
+    /// <summary>
+    /// PO-10 (screen 46): the group manager is two independent dropdown fields. Clicking (or
+    /// tapping) a field opens a scrollable list of every group; typing narrows it; choosing a group
+    /// fills the subgroup list; with a group or subgroup chosen it can be renamed or deleted, and a
+    /// subgroup can be added to the group. Built again on a data load or a theme change.
+    /// </summary>
+    private void BuildGroupManager(IReadOnlyList<GroupOption> roots)
+    {
+        GroupsStack.Children.Clear();
+
+        var groupCombo = new SearchableDropdown
+        {
+            Placeholder = "گروه را انتخاب کنید یا تایپ کنید",
+            AccessibleName = "گروه"
+        };
+        groupCombo.SetItems(
+            roots.Select(root => new DropdownItem(root.GroupId, root.LeafName)).ToList(),
+            _selectedRootId);
+        groupCombo.SelectionChanged += (_, item) =>
+        {
+            _selectedRootId = item?.Id;
+            _selectedSubId = null;
+            RefreshSubgroupCombo();
+            RefreshGroupActions();
+        };
+
+        _subgroupCombo = new SearchableDropdown
+        {
+            Placeholder = "زیرگروه را انتخاب کنید یا تایپ کنید",
+            AccessibleName = "زیرگروه"
+        };
+        _subgroupCombo.SelectionChanged += (_, item) =>
+        {
+            _selectedSubId = item?.Id;
+            RefreshGroupActions();
+        };
+
+        _groupActions = new VerticalStackLayout { Spacing = 8 };
+
+        var host = new VerticalStackLayout { Spacing = 12, Padding = new Thickness(16) };
+        host.Add(LabeledRow("گروه", groupCombo));
+        host.Add(LabeledRow("زیرگروه", _subgroupCombo));
+        host.Add(_groupActions);
+        GroupsStack.Add(host);
+
+        RefreshSubgroupCombo();
+        RefreshGroupActions();
+    }
+
+    private static View LabeledRow(string label, View field)
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(new GridLength(90)),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 10
+        };
+        grid.Add(new Label
+        {
+            Text = label,
+            FontFamily = "Vazirmatn-Bold",
+            FontSize = 15,
+            TextColor = StoreSidebarHelper.FieldText,
+            VerticalOptions = LayoutOptions.Start,
+            Margin = new Thickness(0, 12, 0, 0)
+        }, 0, 0);
+        grid.Add(field, 1, 0);
+        return grid;
+    }
+
+    private void RefreshSubgroupCombo()
+    {
+        if (_subgroupCombo is null)
+        {
+            return;
+        }
+
+        if (_selectedRootId is null)
+        {
+            _subgroupCombo.SetItems(Array.Empty<DropdownItem>(), null);
+            _subgroupCombo.IsEnabled = false;
+            return;
+        }
+
+        var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, _selectedRootId);
+        _subgroupCombo.SetItems(
+            subgroups.Select(sub => new DropdownItem(sub.GroupId, sub.LeafName)).ToList(),
+            _selectedSubId);
+        _subgroupCombo.IsEnabled = true;
+    }
+
+    private void RefreshGroupActions()
+    {
+        if (_groupActions is null)
+        {
+            return;
+        }
+
+        _groupActions.Children.Clear();
+        var root = _selectedRootId is null
+            ? null
+            : _groups.FirstOrDefault(group => string.Equals(group.GroupId, _selectedRootId, StringComparison.Ordinal));
+        if (root is null)
+        {
+            _groupActions.Add(new Label
+            {
+                Text = "برای تغییر نام، افزودن زیرگروه یا حذف، اول یک گروه را انتخاب کنید.",
+                FontFamily = "Vazirmatn",
+                FontSize = 13,
+                TextColor = StoreSidebarHelper.SecondaryText
+            });
+            return;
+        }
+
+        var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, root.GroupId);
+        var rootProducts = root.ProductCount + subgroups.Sum(child => child.ProductCount);
+
+        var groupRow = new HorizontalStackLayout { Spacing = 6 };
+        groupRow.Add(SmallButton("تغییر نام گروه", () => BeginGroupRename(root)));
+        groupRow.Add(SmallButton("+ زیرگروه", () => BeginAddSubgroup(root)));
+        groupRow.Add(SmallButton("حذف گروه", () => _ = ConfirmDeleteGroupAsync(root, rootProducts, isSubgroup: false), danger: true));
+        _groupActions.Add(groupRow);
+
+        var sub = _selectedSubId is null
+            ? null
+            : subgroups.FirstOrDefault(child => string.Equals(child.GroupId, _selectedSubId, StringComparison.Ordinal));
+        if (sub is not null)
+        {
+            var subRow = new HorizontalStackLayout { Spacing = 6 };
+            subRow.Add(SmallButton("تغییر نام زیرگروه", () => BeginGroupRename(sub)));
+            subRow.Add(SmallButton("حذف زیرگروه", () => _ = ConfirmDeleteGroupAsync(sub, sub.ProductCount, isSubgroup: true), danger: true));
+            _groupActions.Add(subRow);
+        }
     }
 
     private static View BuildDivider() => new BoxView
@@ -525,15 +731,17 @@ public partial class ProductsPage : ContentPage
         return grid;
     }
 
-    private static Button SmallButton(string text, Action onClick)
+    private static Button SmallButton(string text, Action onClick, bool danger = false)
     {
+        // PO-01: theme-aware fill AND label (the fixed light Wax fill made these unreadable in the
+        // dark theme); rebuilt on a theme change by OnThemeChanged.
         var button = new Button
         {
             Text = text,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,
-            BackgroundColor = StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.FieldText,
+            BackgroundColor = StoreSidebarHelper.WaxSurface,
+            TextColor = danger ? StoreSidebarHelper.StatusReview : StoreSidebarHelper.FieldText,
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),

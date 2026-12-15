@@ -5,8 +5,9 @@ namespace Kandoo.App;
 public partial class InvoicesListPage : ContentPage
 {
     private readonly HttpClient _httpClient = new();
-    private readonly HubConnectionSettings? _settings;
+    private HubConnectionSettings? _settings;
     private string? _lastError;
+    private string? _nextCursor;
 
     public InvoicesListPage(HubConnectionSettings? settings = null)
     {
@@ -24,33 +25,48 @@ public partial class InvoicesListPage : ContentPage
             : "آماده بارگذاری فاکتورها.";
     }
 
-    private async void OnLoadClicked(object? sender, EventArgs e)
+    private async void OnLoadClicked(object? sender, EventArgs e) => await LoadAsync(false);
+
+    private async void OnMoreClicked(object? sender, EventArgs e) => await LoadAsync(true);
+
+    private async Task LoadAsync(bool append)
     {
+        _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (_settings is null)
         {
-            StatusLabel.Text = "تنظیمات هاب فراهم نشده است.";
+            StatusLabel.Text = "سرویس کندو در دسترس نیست؛ دوباره تلاش کنید.";
             return;
         }
-
+        if (append && string.IsNullOrEmpty(_nextCursor)) return;
         LoadButton.IsEnabled = false;
+        MoreButton.IsEnabled = false;
         _lastError = null;
         try
         {
-            // C-91: Invoices list page — placeholder until backend invoices list API
-            // is available in the Hub. The Hub API currently supports draft creation,
-            // item add, and issue, but not invoices listing.
-            StatusLabel.Text = "فهرست فاکتورها در حال حاضر از سمت هاب پشتیبانی نمی‌شود.";
-            InvoicesList.Clear();
-            EmptyState.IsVisible = true;
+            var page = await new HubInvoicesListDataSource(_httpClient, _settings)
+                .LoadAsync(append ? _nextCursor : null);
+            if (!append) InvoicesList.Clear();
+            foreach (var row in page.Items)
+            {
+                var parts = new List<string> { row.Number };
+                if (!string.IsNullOrEmpty(row.CustomerMarker)) parts.Add(row.CustomerMarker);
+                if (row.SmsLabel is not null) parts.Add(row.SmsLabel);
+                InvoicesList.Add(new Label { Text = string.Join(" • ", parts), Style = KandooStyles.Find(this, "BodyStyle") });
+            }
+            _nextCursor = page.NextCursor;
+            MoreButton.IsVisible = !string.IsNullOrEmpty(_nextCursor);
+            EmptyState.IsVisible = InvoicesList.Count == 0;
+            StatusLabel.Text = EmptyState.IsVisible ? "" : "فاکتورها بارگذاری شدند.";
         }
         catch (Exception exception) when (IsExpected(exception))
         {
             _lastError = exception.Message;
-            StatusLabel.Text = exception.Message;
+            StatusLabel.Text = "بارگذاری فاکتورها انجام نشد؛ دوباره تلاش کنید.";
         }
         finally
         {
             LoadButton.IsEnabled = true;
+            MoreButton.IsEnabled = true;
         }
     }
 

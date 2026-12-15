@@ -6,6 +6,9 @@ namespace Kandoo.App;
 
 public static class HubApiUtilities
 {
+    public static readonly HttpRequestOptionsKey<bool> OwnerSessionRequestOption =
+        new("Kandoo.OwnerSessionRequest");
+
     public static StringContent JsonBody(object value) =>
         new(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json");
 
@@ -17,6 +20,7 @@ public static class HubApiUtilities
         }
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.SessionToken);
+        request.Options.Set(OwnerSessionRequestOption, true);
     }
 
     public static string ValidatedBaseUrl(HubConnectionSettings settings)

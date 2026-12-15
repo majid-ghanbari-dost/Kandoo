@@ -40,6 +40,10 @@
                                          Style="{StaticResource RowStackStyle}" />
                 </Border>
 
+                <Button x:Name="MoreButton" IsVisible="False"
+                        Style="{StaticResource SecondaryButtonStyle}" Text="نمایش بیشتر"
+                        Clicked="OnMoreClicked" />
+
                 <Border x:Name="EmptyState"
                         IsVisible="False"
                         BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"

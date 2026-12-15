@@ -66,6 +66,12 @@ public static class CustomerInvoicesViewBuilder
             var cards = new List<CustomerInvoiceCard>();
             foreach (var invoice in store.Invoices)
             {
+                // M-021: a «مشتری شماره نمی‌دهد» invoice is never visible in the customer app.
+                if (!CustomerVisibilityGuard.IsVisible(invoice))
+                {
+                    continue;
+                }
+
                 var card = ToCard(store, invoice, seenInvoiceIds);
                 if (!Matches(card, searchQuery))
                 {
