@@ -18,6 +18,7 @@ public static class HubRuntime
 {
     private static readonly object Gate = new();
     private static Timer? _watchdog;
+    private static HubSupervisor _activeSupervisor = HubSupervisor.Shared;
 
     /// <summary>How often the watchdog re-checks the Hub while the app is open.</summary>
     public static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(5);
@@ -54,10 +55,17 @@ public static class HubRuntime
         try
         {
             // One attempt on the launch path, short budget; the watchdog does the patient retries.
-            return HubSupervisor.Shared.EnsureStarted(
+            var url = GetActiveSupervisor().EnsureStarted(
                 HubConnectionResolver.LoadHubBaseUrl(),
                 waitTimeout: LaunchPathBudget,
                 maxAttempts: 1);
+            if (url is not null)
+            {
+                // PO-09: the owner session lives one hour; take a fresh one at every launch.
+                _ = Task.Run(() => OwnerSessionRenewal.RenewIfDue(force: true));
+            }
+
+            return url;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -65,6 +73,45 @@ public static class HubRuntime
             Debug.WriteLine("HubRuntime.EnsureStarted failed: " + exception.Message);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Transfers the Hub started by First-Run Setup to the app-wide runtime. The wizard and the
+    /// runtime must share the same supervisor instance so the watchdog cannot replace the Hub
+    /// with a proofless second process.
+    /// </summary>
+    public static void Adopt(HubSupervisor supervisor)
+    {
+        ArgumentNullException.ThrowIfNull(supervisor);
+        if (!OperatingSystem.IsWindows())
+        {
+            supervisor.Stop();
+            return;
+        }
+
+        if (supervisor.BaseUrl is null)
+            throw new InvalidOperationException("Cannot adopt a Hub supervisor that has not started.");
+
+        lock (Gate)
+        {
+            _activeSupervisor = supervisor;
+            if (_watchdog is null)
+            {
+                _started = true;
+                _watchdog = new System.Threading.Timer(
+                    static _ => Tick(),
+                    state: null,
+                    dueTime: WatchdogInterval,
+                    period: WatchdogInterval);
+            }
+        }
+
+        _ = Task.Run(() => OwnerSessionRenewal.RenewIfDue(force: true));
+    }
+
+    private static HubSupervisor GetActiveSupervisor()
+    {
+        lock (Gate) return _activeSupervisor;
     }
 
     /// <summary>
@@ -104,7 +151,9 @@ public static class HubRuntime
             if (!_started) return;
             try
             {
-                HubSupervisor.Shared.EnsureHealthy();
+                GetActiveSupervisor().EnsureHealthy();
+                // PO-09: keep the saved owner session fresh while the app stays open.
+                OwnerSessionRenewal.RenewIfDue();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
@@ -121,10 +170,12 @@ public static class HubRuntime
             _started = false;
             _watchdog?.Dispose();
             _watchdog = null;
+            var supervisor = _activeSupervisor;
+            _activeSupervisor = HubSupervisor.Shared;
             if (!OperatingSystem.IsWindows()) return;
             try
             {
-                HubSupervisor.Shared.Stop();
+                supervisor.Stop();
             }
             catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
             {

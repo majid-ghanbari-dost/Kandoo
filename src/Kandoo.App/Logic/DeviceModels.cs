@@ -55,9 +55,10 @@ public sealed record DeviceRow(
 {
     public string DeviceIdDisplay => DeviceId.ToString("D");
     public string LevelDisplay => OperatorLevel ?? "ثبت نشده";
+    // PO-12: «هاب» is a technical word; the store's own computer is called what the store calls it.
     public string PersianLevelDisplay =>
         DeviceRole == "HUB"
-            ? "هاب اصلی فروشگاه (مالک)"
+            ? "کامپیوتر اصلی فروشگاه (مالک)"
             : DeviceLevels.ToPersianOptionLabel(OperatorLevel);
     public string DetailsDisplay => $"{DeviceRole} · {PairingStatus} · {Platform} · {LevelDisplay}";
     public bool CanAdminister => DeviceRole == "COMPANION" && PairingStatus == "ACTIVE";

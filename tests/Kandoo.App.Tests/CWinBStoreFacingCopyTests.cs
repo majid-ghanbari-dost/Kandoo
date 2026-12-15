@@ -68,6 +68,25 @@ public sealed class CWinBStoreFacingCopyTests
         Assert.Contains("StorePageDiagnostics.RecordPageError", code, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [MemberData(nameof(PageFiles))]
+    public void NoStoreScreenAssignsAnExceptionMessageToAVisibleLabel(string file)
+    {
+        // A variable-based leak bypasses the literal scan, so forbid the assignment shape itself.
+        var code = LineComment.Replace(Read(file), string.Empty);
+        Assert.DoesNotMatch(new Regex(@"\.Text\s*=\s*exception\.Message\s*;"), code);
+        Assert.DoesNotMatch(new Regex("\\.Text\\s*=\\s*\\$\"[^\"]*\\{exception\\.Message\\}"), code);
+    }
+
+    [Fact]
+    public void SettingsErrorCardUsesTheSharedSentencesInsteadOfTheExceptionText()
+    {
+        var code = Read("SettingsPage.xaml.cs");
+        Assert.Contains("HubServiceMessages.UnavailableSubtitle", code, StringComparison.Ordinal);
+        Assert.Contains("HubServiceMessages.UnexpectedSubtitle", code, StringComparison.Ordinal);
+        Assert.Contains("StorePageDiagnostics.RecordPageError", code, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<string> VisibleLiterals(string file)
     {
         var text = LineComment.Replace(Read(file), string.Empty);

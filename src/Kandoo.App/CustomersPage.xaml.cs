@@ -7,6 +7,17 @@ namespace Kandoo.App;
 
 public partial class CustomersPage : ContentPage
 {
+    /// <summary>
+    /// PO-06: use the measured width of the customer content grid, not the outer page/window width.
+    /// The design needs at least 380px for the customer list, 320px for the detail card, and 20px
+    /// between them before the two columns can be shown side by side.
+    /// </summary>
+    private const double MinimumMasterColumnWidth = 380;
+    private const double MinimumDetailColumnWidth = 320;
+    private const double MasterDetailColumnSpacing = 20;
+    private const double SideBySideMinWidth =
+        MinimumMasterColumnWidth + MinimumDetailColumnWidth + MasterDetailColumnSpacing;
+
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<CustomerRow> _allCustomers = Array.Empty<CustomerRow>();
@@ -29,7 +40,7 @@ public partial class CustomersPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(DetailCard, 16);
         StoreSidebarHelper.ApplyRoundedCorners(SyntheticBanner, 10);
 
-        SizeChanged += OnPageSizeChanged;
+        MasterDetailGrid.SizeChanged += OnMasterDetailSizeChanged;
         StatusLabel.Text = HasValidSettings(_settings)
             ? "آماده بارگذاری مشتری‌ها."
             : "تنظیمات اتصال به سرویس کندو یافت نشد؛ ابتدا راه‌اندازی یا جفت‌سازی را انجام دهید.";
@@ -40,6 +51,12 @@ public partial class CustomersPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (HasValidSettings(_settings) && !_showingSyntheticPreview)
         {
@@ -47,30 +64,50 @@ public partial class CustomersPage : ContentPage
         }
     }
 
-    private void OnPageSizeChanged(object? sender, EventArgs e)
+    protected override void OnDisappearing()
     {
-        if (Width <= 0)
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01: rows and the detail card are built in code with the colours of the theme active when
+    /// they were built, so after a Moon/Sun switch they showed the old theme's colours on the new
+    /// surface. They are rebuilt on every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        Dispatcher.Dispatch(RenderCustomerList);
+
+    private void OnMasterDetailSizeChanged(object? sender, EventArgs e)
+    {
+        var availableWidth = MasterDetailGrid.Width;
+        if (availableWidth <= 0)
             return;
 
-        if (Width < 860)
+        var shouldStack = availableWidth < SideBySideMinWidth;
+        var isStacked = Grid.GetRow(DetailCard) == 1;
+        if (shouldStack == isStacked)
+            return;
+
+        MasterDetailGrid.ColumnDefinitions.Clear();
+        MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        Grid.SetColumn(MasterColumn, 0);
+        Grid.SetRow(MasterColumn, 0);
+
+        if (shouldStack)
         {
-            MasterDetailGrid.ColumnDefinitions.Clear();
-            MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            Grid.SetColumn(MasterColumn, 0);
-            Grid.SetRow(MasterColumn, 0);
             Grid.SetColumn(DetailCard, 0);
             Grid.SetRow(DetailCard, 1);
+            return;
         }
-        else
-        {
-            MasterDetailGrid.ColumnDefinitions.Clear();
-            MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(2, GridUnitType.Star)));
-            MasterDetailGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
-            Grid.SetColumn(MasterColumn, 0);
-            Grid.SetRow(MasterColumn, 0);
-            Grid.SetColumn(DetailCard, 1);
-            Grid.SetRow(DetailCard, 0);
-        }
+
+        MasterDetailGrid.ColumnDefinitions.Add(
+            new ColumnDefinition(new GridLength(MinimumDetailColumnWidth)));
+        Grid.SetColumn(DetailCard, 1);
+        Grid.SetRow(DetailCard, 0);
     }
 
     private async void OnLoadClicked(object? sender, EventArgs e)
@@ -188,6 +225,13 @@ public partial class CustomersPage : ContentPage
             Color = StoreSidebarHelper.DividerCream
         });
 
+        // PO-01: the row fill was a FIXED white (selected: fixed cream) while the labels follow the
+        // theme, so the dark theme showed cream text on a white row. Fill and labels now come from
+        // the same theme: card surface, the selected row in the wax tone of the theme.
+        var rowFill = isSelected
+            ? (KandooTheme.Current() == AppTheme.Dark ? StoreSidebarHelper.WaxSurface : Color.FromArgb("#FFF4D6"))
+            : StoreSidebarHelper.CardSurface;
+
         var grid = new Grid
         {
             ColumnDefinitions =
@@ -199,7 +243,7 @@ public partial class CustomersPage : ContentPage
             },
             Padding = new Thickness(16, 12),
             ColumnSpacing = 8,
-            BackgroundColor = isSelected ? Color.FromArgb("#FFF4D6") : Colors.White
+            BackgroundColor = rowFill
         };
 
         grid.Add(new Label
@@ -234,7 +278,7 @@ public partial class CustomersPage : ContentPage
             Text = row.OutstandingDisplay,
             FontFamily = row.OutstandingRials > 0 ? "Vazirmatn-Bold" : "Vazirmatn",
             FontSize = 14,
-            TextColor = row.OutstandingRials > 0 ? StoreSidebarHelper.Review : StoreSidebarHelper.Ink,
+            TextColor = row.OutstandingRials > 0 ? StoreSidebarHelper.StatusReview : StoreSidebarHelper.FieldText,
             VerticalOptions = LayoutOptions.Center
         }, 3, 0);
 
@@ -275,8 +319,8 @@ public partial class CustomersPage : ContentPage
         DetailTotalLabel.Text = customer.TotalDisplay;
         DetailOutstandingLabel.Text = customer.OutstandingDisplay;
         DetailOutstandingLabel.TextColor = customer.OutstandingRials > 0
-            ? StoreSidebarHelper.Review
-            : StoreSidebarHelper.Ink;
+            ? StoreSidebarHelper.StatusReview
+            : StoreSidebarHelper.FieldText;
 
         if (customer.Invoices.Count == 0)
         {
