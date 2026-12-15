@@ -72,6 +72,13 @@ public static class HubConnectionResolver
             ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
             : localAppDataFolder;
 
+        // Refresh in the background before the short-lived session expires. The HTTP handler
+        // below also retries one 401, covering pages that stay open after their settings snapshot.
+        if (Kandoo.App.Logic.OwnerSessionRenewal.IsDue(folder))
+        {
+            _ = Task.Run(() => Kandoo.App.Logic.OwnerSessionRenewal.RenewIfDue(folder));
+        }
+
         var baseUrl = provided?.BaseUrl?.Trim();
         var storeId = provided?.StoreId ?? Guid.Empty;
         var sessionToken = provided?.SessionToken?.Trim();

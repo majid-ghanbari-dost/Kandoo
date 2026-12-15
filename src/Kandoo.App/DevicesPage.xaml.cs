@@ -23,6 +23,7 @@ public sealed partial class DevicesPage : ContentPage
             StoreSidebarSection.Devices,
             () => _settings);
 
+        StoreSidebarHelper.ApplyRoundedCorners(GuideCard, 12);
         StoreSidebarHelper.ApplyRoundedCorners(AddPhoneCard, 12);
         StoreSidebarHelper.ApplyRoundedCorners(ConnectedDevicesCard, 12);
         StoreSidebarHelper.ApplyRoundedCorners(EmptyState, 12);
@@ -42,6 +43,12 @@ public sealed partial class DevicesPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+
         _settings = HubConnectionResolver.Resolve(_settings) ?? _settings;
         if (string.IsNullOrWhiteSpace(LanEndpointEntry.Text))
         {
@@ -53,6 +60,23 @@ public sealed partial class DevicesPage : ContentPage
             await LoadDevicesFromHubAsync();
         }
     }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01: the device rows are built in code with the colours of the theme active when they were
+    /// built; after a Moon/Sun switch they kept the old theme's text colour on the new surface.
+    /// They are rebuilt on every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        Dispatcher.Dispatch(RenderDeviceRows);
 
     private async void OnRefreshDevicesClicked(object? sender, EventArgs e)
     {
@@ -239,6 +263,16 @@ public sealed partial class DevicesPage : ContentPage
         }
     }
 
+    /// <summary>PO-12: the store never sees the technical platform word «HUB».</summary>
+    private static string FriendlyPlatform(string platform) =>
+        platform.Trim().ToUpperInvariant() switch
+        {
+            "ANDROID" => "اندروید",
+            "WINDOWS" => "ویندوز",
+            "IOS" => "آیفون",
+            _ => platform
+        };
+
     private View BuildDeviceRowView(DeviceRow device)
     {
         var container = new VerticalStackLayout { Spacing = 8 };
@@ -256,18 +290,27 @@ public sealed partial class DevicesPage : ContentPage
             Padding = new Thickness(0, 6)
         };
 
+        // PO-12 (screens 8, 11, 44): «Store Hub» and «پلتفرم: HUB» are technical words; the
+        // store's own computer is shown as such.
+        var isHub = string.Equals(device.DeviceRole, "HUB", StringComparison.OrdinalIgnoreCase);
+        var displayName = isHub ? "کامپیوتر اصلی فروشگاه" : device.Label;
+
         var infoStack = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
         var statusTag = device.IsRevoked ? " (قطع‌شده)" : string.Empty;
+        // PO-01 (screen 44): the name was the FIXED dark Ink — invisible on the dark card.
+        // The theme-aware text colour is used instead (rows are rebuilt on a theme change).
         infoStack.Add(new Label
         {
-            Text = $"{device.Label}{statusTag}",
+            Text = $"{displayName}{statusTag}",
             FontFamily = "Vazirmatn-Bold",
             FontSize = 16,
-            TextColor = device.IsRevoked ? StoreSidebarHelper.MutedInk : StoreSidebarHelper.Ink
+            TextColor = device.IsRevoked ? StoreSidebarHelper.SecondaryText : StoreSidebarHelper.FieldText
         });
         infoStack.Add(new Label
         {
-            Text = $"سطح: {device.PersianLevelDisplay} · پلتفرم: {device.Platform}",
+            Text = isHub
+                ? $"سطح: {device.PersianLevelDisplay}"
+                : $"سطح: {device.PersianLevelDisplay} · پلتفرم: {FriendlyPlatform(device.Platform)}",
             FontFamily = "Vazirmatn",
             FontSize = 14,
             TextColor = StoreSidebarHelper.SecondaryText

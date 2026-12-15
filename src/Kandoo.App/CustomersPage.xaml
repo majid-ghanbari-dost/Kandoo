@@ -75,7 +75,7 @@
 
                 <!-- Two-column layout matching Customers.dc.html (master table + side detail card) -->
                 <Grid x:Name="MasterDetailGrid"
-                      ColumnDefinitions="2*,*"
+                      ColumnDefinitions="*,320"
                       RowDefinitions="Auto,Auto"
                       ColumnSpacing="20"
                       RowSpacing="16">
@@ -171,6 +171,7 @@
                     <Border x:Name="DetailCard"
                             Grid.Column="1"
                             Grid.Row="0"
+                            MinimumWidthRequest="320"
                             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
                             Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
                             StrokeThickness="1"

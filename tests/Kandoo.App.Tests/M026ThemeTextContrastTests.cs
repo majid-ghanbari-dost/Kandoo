@@ -232,6 +232,19 @@ public sealed class M026ThemeTextContrastTests
             "StatusReview/StatusGreen/CardSurface/WaxSurface/PageSurface):\n" + string.Join('\n', offenders));
     }
 
+    [Fact]
+    public void RuntimeColorHelper_UsesTheUsersSelectedTheme_NotTheOperatingSystemTheme()
+    {
+        var helper = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/StoreSidebarHelper.cs"));
+        var theme = File.ReadAllText(
+            P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/KandooTheme.cs"));
+
+        Assert.Contains("KandooTheme.Current() == AppTheme.Dark", helper, StringComparison.Ordinal);
+        Assert.DoesNotContain("Application.Current?.RequestedTheme == AppTheme.Dark", helper, StringComparison.Ordinal);
+        Assert.Contains("current.UserAppTheme == AppTheme.Unspecified ? AppTheme.Light : current.UserAppTheme", theme, StringComparison.Ordinal);
+    }
+
     private static double Contrast(string first, string second)
     {
         static double Luminance(string hex)

@@ -25,6 +25,12 @@ public partial class SetupWizardPage : ContentPage
     private readonly SetupDemoVerification _verification = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "outbox"));
 
+    // PO-01: the stepper and the status line are painted in code with the colours of the theme that
+    // was active when they were painted. These remember what was painted so it can be painted
+    // again after a Moon/Sun switch.
+    private int _currentStep = 1;
+    private bool _statusIsError;
+
     // C-95: Hub port is chosen dynamically per run (free localhost port)
     // so this run never conflicts with a Hub from a previous run.
 
@@ -35,8 +41,10 @@ public partial class SetupWizardPage : ContentPage
         // free port is chosen for this run.
         InitializeComponent();
         KandooTopBar.Attach(this);
-        BackupPathEntry.Text = Path.Combine(
+        _backupDirectoryValue = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "backups");
+        BackupPathEntry.IsReadOnly = true;
+        BackupPathEntry.Text = BackupFolderPicker.GetDisplayPath(_backupDirectoryValue);
         // Defect 13: the visible radio group shows the current choice; restore a previously
         // saved one so re-running setup does not silently reset it.
         var savedSchedule = _configurationStore.Load()?.BackupSchedule;
@@ -52,6 +60,42 @@ public partial class SetupWizardPage : ContentPage
 
         SetStep(1);
     }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+            app.RequestedThemeChanged += OnThemeChanged;
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        if (Application.Current is { } app)
+        {
+            app.RequestedThemeChanged -= OnThemeChanged;
+        }
+    }
+
+    /// <summary>
+    /// PO-01 root cause (screens 34, 35): the stepper captions and the status line took their
+    /// colour from the theme at the moment they were painted. After the operator pressed the
+    /// Moon/Sun toggle they kept the previous theme's text colour on the new theme's page (dark
+    /// ink on the dark page, cream on the cream page), so the step names vanished. They are
+    /// painted again on every theme change.
+    /// </summary>
+    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        Dispatcher.Dispatch(() =>
+        {
+            SetStep(_currentStep);
+            if (StatusLabel.IsVisible)
+            {
+                StatusLabel.TextColor = _statusIsError ? ThemedErrorText : ThemedStatusMuted;
+            }
+        });
 
     /// <summary>Responsive column (PO 2026-12-01 §2 responsive behaviour): the board column is
     /// 560 px on wide windows and shrinks on narrow ones instead of clipping. The setup window
@@ -115,6 +159,7 @@ public partial class SetupWizardPage : ContentPage
     /// done = green with check, active = honey with ink number, upcoming = wax outline.</summary>
     private void SetStep(int step)
     {
+        _currentStep = step;
         Step1Panel.IsVisible = step == 1;
         Step2Panel.IsVisible = step == 2;
         Step3Panel.IsVisible = step == 3;
@@ -160,6 +205,7 @@ public partial class SetupWizardPage : ContentPage
 
     private void ShowStatus(string message, bool isError = false)
     {
+        _statusIsError = isError;
         StatusLabel.Text = message;
         StatusLabel.TextColor = isError ? ThemedErrorText : ThemedStatusMuted;
         StatusLabel.IsVisible = true;
@@ -279,8 +325,9 @@ public partial class SetupWizardPage : ContentPage
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
+            // PO-12: the technical detail goes behind «کپی گزارش خطا», never on the screen.
             _lastError = exception.Message;
-            ShowStatus("کد نمایشی در صندوق خروجی نوشته نشد: " + exception.Message, isError: true);
+            ShowStatus("کد نمایشی در صندوق خروجی نوشته نشد. «کپی گزارش خطا» را بزنید.", isError: true);
             CopyReportButton.IsVisible = true;
         }
     }
@@ -302,7 +349,7 @@ public partial class SetupWizardPage : ContentPage
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            ShowStatus("نوشتن کد نمایشی ناموفق بود: " + exception.Message, isError: true);
+            ShowStatus("نوشتن کد نمایشی ناموفق بود. «کپی گزارش خطا» را بزنید.", isError: true);
             CopyReportButton.IsVisible = true;
         }
     }
@@ -339,7 +386,8 @@ public partial class SetupWizardPage : ContentPage
         ShowButtonDisabledVisual(FillDemoCodeButton);
         try
         {
-            ShowStatus("کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی هاب…");
+            // PO-12: «هاب» is a technical word; the store sees the service name it already knows.
+            ShowStatus("کد نمایشی پذیرفته شد؛ در انتظار راه‌اندازی سرویس کندو…");
             // A faulted background setup (a slow first Hub boot that outlasted the wait budget)
             // must not brick the wizard: restart it, so every «تأیید کد» is a real retry.
             if (_setupTask?.IsFaulted == true)
@@ -349,13 +397,15 @@ public partial class SetupWizardPage : ContentPage
                 SetupProgressCaption.IsVisible = true;
                 _setupTask = InitializeInBackgroundAsync(StoreNameEntry.Text?.Trim() ?? string.Empty);
             }
-            await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی هاب شروع نشده است."));
+            await (_setupTask ?? throw new InvalidOperationException("راه‌اندازی سرویس کندو شروع نشده است."));
             AdvanceToStep3();
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
+            // PO-12: no HTTP codes, token names or English text on the screen; the detail stays in
+            // the copied report.
             _lastError = exception.Message;
-            ShowStatus("خطا در راه‌اندازی خودکار: " + exception.Message, isError: true);
+            ShowStatus("راه‌اندازی خودکار کامل نشد. دوباره «تأیید کد» را بزنید یا «کپی گزارش خطا» را بفرستید.", isError: true);
             CopyReportButton.IsVisible = true;
             SetStep(2);
         }
@@ -473,6 +523,7 @@ public partial class SetupWizardPage : ContentPage
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync();
+            // The technical detail (HTTP code and body) reaches only the copied report.
             throw new InvalidOperationException($"نشست مالک ایجاد نشد (HTTP {(int)response.StatusCode}): {body}");
         }
 
@@ -503,16 +554,22 @@ public partial class SetupWizardPage : ContentPage
                 : BackupDailyRadioButton.IsChecked ? "daily"
                 : null;
             var configuration = SetupConfiguration.Create(StoreNameEntry.Text, ManagerNameEntry.Text,
-                ManagerPhoneEntry.Text, BackupPathEntry.Text, schedule);
+                ManagerPhoneEntry.Text, _backupDirectoryValue, schedule);
             _configurationStore.Save(configuration);
             _tokenFile.Save(_pendingToken);
             SaveHubBaseUrl(_hubBaseUrl);
             _profiles.Save(_shopProfile!);
+
+            // Transfer the exact supervisor started with this Setup bootstrap proof.
+            if (_hubProcess is null)
+                throw new InvalidOperationException("سرویس راه‌اندازی فروشگاه آماده نیست.");
+            HubRuntime.Adopt(_hubProcess);
+            _hubProcess = null;
         }
         catch (Exception exception) when (IsExpected(exception) || exception is UnauthorizedAccessException)
         {
             _lastError = exception.Message;
-            ShowStatus("ذخیره تنظیمات ناموفق بود: " + exception.Message, isError: true);
+            ShowStatus("ذخیره تنظیمات ناموفق بود. «کپی گزارش خطا» را بزنید.", isError: true);
             CopyReportButton.IsVisible = true;
             return;
         }
@@ -544,6 +601,9 @@ public partial class SetupWizardPage : ContentPage
             CopyStatusLabel.Text = HubServiceMessages.CopyReportFailed;
         }
     }
+
+    /// <summary>Stops the Hub when the app closes before Setup has transferred ownership.</summary>
+    public void StopHubIfNotAdopted() => StopPreviousHub();
 
     /// <summary>Stops the Hub started by a previous attempt of this setup, if any.</summary>
     private void StopPreviousHub()
