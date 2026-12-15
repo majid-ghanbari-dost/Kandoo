@@ -336,3 +336,10 @@ Until your instruction arrives, I will not invent new scope, duplicate completed
 ## R-045 (2026-12-16) — PO reminder reconciliation
 
 R-045 recorded on `arena/order-15-status`: #159/#165 were already CLOSED as superseded (#141/#169), no further Submit is needed; #170's previously accepted audited-revocation policy is implemented on an exact head with all CI/App checks green but remains Draft pending final review; merged visual/logic PRs #158, #160–164, #166, #167/#169 and #171 are enumerated; direct sidebar navigation and final installed visual acceptance remain to be rechecked; latest signed APK CI is green but physical Galaxy J8 test is unverified; D14 legal copy remains lawyer-owned and unapproved. No PR was merged and no source code changed. R-045 commit: `fe0bdfb1e9b40705a0d4998e725aaaf535c3c218`.
+
+
+---
+
+## R-046 (2026-12-16) — PO reminder tasks consolidated
+
+R-046 records the completed reconciliation of reminders #159/#165, the non-merge recommendation for #170, the merged logic/UI change inventory and remaining installed-app acceptance checks, Android release CI/artifact status (physical Galaxy J8 test not verified), and the legal agreement draft plus lawyer-review/E2EE accuracy gates. No PR was merged and no source code changed. Full report: [docs/messages/R-046.md](R-046.md). Commit for R-046 report is recorded in the branch history.
