@@ -15,6 +15,10 @@ public static class Program
 #endif
     public static int Main(string[] args)
     {
+#if WINDOWS
+        WindowsStartupDiagnostics.Register();
+        WindowsStartupDiagnostics.Write("program.main.entered");
+#endif
         // HOTFIX-1 / M-007: the headless smoke runs BEFORE any MAUI or WinUI object exists, so
         // `Kandoo.App.exe --self-check <file>` works on a fresh install with no UI thread.
         // Capture mode (dispatch 2026-12-01, C-AND-CUST; issue #120): the CI-only env var
@@ -48,16 +52,37 @@ public static class Program
         // SDK-generated Main, so this method must start the WinUI application itself, exactly as
         // the generated one did — otherwise the host is built and the process exits with no
         // message loop, and the installed app would never show a window.
-        global::WinRT.ComWrappersSupport.InitializeComWrappers();
-        global::Microsoft.UI.Xaml.Application.Start(callbackParams =>
+        try
         {
-            _ = callbackParams; // unused, but required by the callback signature
-            var context = new global::Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(
-                global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
-            global::System.Threading.SynchronizationContext.SetSynchronizationContext(context);
-            _ = new Kandoo.App.WinUI.App();
-        });
-        return 0;
+            WindowsStartupDiagnostics.Write("winrt.comwrappers.initialize.begin");
+            global::WinRT.ComWrappersSupport.InitializeComWrappers();
+            WindowsStartupDiagnostics.Write("winrt.comwrappers.initialize.completed");
+            global::Microsoft.UI.Xaml.Application.Start(callbackParams =>
+            {
+                try
+                {
+                    _ = callbackParams; // unused, but required by the callback signature
+                    WindowsStartupDiagnostics.Write("winui.application.start.callback.entered");
+                    var context = new global::Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(
+                        global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+                    global::System.Threading.SynchronizationContext.SetSynchronizationContext(context);
+                    _ = new Kandoo.App.WinUI.App();
+                    WindowsStartupDiagnostics.Write("winui.app.constructed");
+                }
+                catch (Exception exception)
+                {
+                    WindowsStartupDiagnostics.Write("winui.application.start.callback.failed", exception);
+                    throw;
+                }
+            });
+            WindowsStartupDiagnostics.Write("winui.application.start.returned");
+            return 0;
+        }
+        catch (Exception exception)
+        {
+            WindowsStartupDiagnostics.Write("program.windows.startup.failed", exception);
+            return 1;
+        }
 #else
         // Android keeps the SDK-generated entry point (the define is Windows-only), so this
         // branch is not the real startup path there.

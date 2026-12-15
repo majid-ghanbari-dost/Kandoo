@@ -435,6 +435,10 @@ public partial class ProductEditorPage : ContentPage
         var entry = isEdit ? EditGroupNameEntry : CreateGroupNameEntry;
         var error = isEdit ? EditGroupPopoverError : CreateGroupPopoverError;
         var popover = isEdit ? EditGroupPopover : CreateGroupPopover;
+        // The host grid mirrors the actual group/subgroup row. Place the popover in the
+        // exact field column that opened it; no RTL-sensitive hard-coded pixel margins.
+        Grid.SetColumn(popover, isSubgroup ? 3 : 1);
+        Grid.SetColumnSpan(popover, 2);
 
         (isEdit ? EditGroupPopoverTitle : CreateGroupPopoverTitle).Text = title;
         entry.Text = string.Empty;
