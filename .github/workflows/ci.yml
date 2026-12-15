@@ -747,7 +747,7 @@ jobs:
           $copied = 0
           foreach ($dir in $candidates) {
             if (-not (Test-Path -LiteralPath $dir -PathType Container)) { continue }
-            foreach ($pattern in @('hub-*.log', 'last-crash-detail.txt')) {
+            foreach ($pattern in @('hub-*.log', 'kandoo-*.log', 'last-crash-detail.txt')) {
               foreach ($file in Get-ChildItem -LiteralPath $dir -Filter $pattern -File -ErrorAction SilentlyContinue) {
                 Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $rawDir $file.Name) -Force
                 Write-Host "AUDIT_RAW_COLLECT copied $($file.FullName)"
