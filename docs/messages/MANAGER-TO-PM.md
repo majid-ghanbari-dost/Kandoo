@@ -343,3 +343,8 @@ R-045 recorded on `arena/order-15-status`: #159/#165 were already CLOSED as supe
 ## R-046 (2026-12-16) — PO reminder tasks consolidated
 
 R-046 records the completed reconciliation of reminders #159/#165, the non-merge recommendation for #170, the merged logic/UI change inventory and remaining installed-app acceptance checks, Android release CI/artifact status (physical Galaxy J8 test not verified), and the legal agreement draft plus lawyer-review/E2EE accuracy gates. No PR was merged and no source code changed. Full report: [docs/messages/R-046.md](R-046.md). Commit for R-046 report is recorded in the branch history.
+
+
+## R-046 Addendum — revised legal draft v0.3 (2026-12-16)
+
+The full revised Kandoo agreement draft is now appended to [R-046.md](R-046.md) under “R-046 Addendum — نسخه اصلاح‌شده توافق‌نامه کندو (نسخه ۰.۳)”. This supersedes the earlier short legal-draft summary for the marketplace/data-use distinction. It explicitly prohibits selling store data while allowing consent-based product/catalog/price/availability synchronization and display in Kandoo's future electronic marketplace; confidential operational/customer/transaction/financial data remain outside marketplace publication absent separate authorization. General acceptance, legacy-data migration, online backup, and marketplace publication permissions are kept distinct. Draft remains subject to PM/PO review and lawyer approval; no product implementation or legal finalization is authorized by this document.
