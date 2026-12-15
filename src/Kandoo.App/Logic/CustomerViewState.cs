@@ -230,7 +230,10 @@ public static class CustomerDates
     }
 }
 
-public sealed record CustomerLineItemRow(string Title, string AmountText);
+/// <summary>One invoice line row. MetaLines carries the M-028 §3/§5 parity facts (identity
+/// parts + digit tag + barcode) that are recorded on the item — empty when nothing extra is
+/// recorded, so plain vector items render exactly as before (recorded-values honesty).</summary>
+public sealed record CustomerLineItemRow(string Title, string AmountText, IReadOnlyList<string>? MetaLines = null);
 
 public sealed record CustomerPaymentRow(string MethodText, string AmountText);
 
@@ -283,7 +286,7 @@ public static class CustomerInvoiceDetailViewBuilder
             var amount = item.LineTotalRials is null
                 ? null
                 : PersianDigits.Format(item.LineTotalRials.Value);
-            items.Add(new CustomerLineItemRow(title, amount ?? string.Empty));
+            items.Add(new CustomerLineItemRow(title, amount ?? string.Empty, ItemMetaLines(item)));
         }
 
         var payments = new List<CustomerPaymentRow>();
@@ -330,6 +333,25 @@ public static class CustomerInvoiceDetailViewBuilder
     };
 
     /// <summary>quantity_millis → «۲» / «۱٫۵» (the API records thousandths of a unit).</summary>
+    /// <summary>M-028 §3/§5 parity (R-028 row 3, customer side): per-row identity parts
+    /// (type/colour — the fields that make two same-name products different products) plus
+    /// the digit tag and barcode, worded exactly like the store catalog rows
+    /// (ProductRow.TagDisplay/BarcodeDisplay). Only recorded values render.</summary>
+    public static IReadOnlyList<string> ItemMetaLines(CustomerLineItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var meta = new List<string>();
+        if (!string.IsNullOrWhiteSpace(item.ProductType))
+            meta.Add($"نوع {item.ProductType.Trim()}");
+        if (!string.IsNullOrWhiteSpace(item.ProductColour))
+            meta.Add($"رنگ {item.ProductColour.Trim()}");
+        if (item.DigitTag is { } tag)
+            meta.Add($"تگ {ProductIdentityNormalizer.NormalizeDigits(tag.ToString())}");
+        if (!string.IsNullOrWhiteSpace(item.Barcode))
+            meta.Add($"بارکد {item.Barcode.Trim()}");
+        return meta;
+    }
+
     public static string FormatQuantity(long quantityMillis)
     {
         if (quantityMillis % 1000 == 0)
