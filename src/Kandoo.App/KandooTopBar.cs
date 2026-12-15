@@ -117,16 +117,36 @@ internal static class KandooTopBar
         }
 
         AttachedPages.Add(new WeakReference<ContentPage>(page));
-        // PO-authorized, T-005 (C-PLAT; M-039 ruling ③ scope): on pop-back onto a pushed page,
-        // MAUI re-binds the page's navigation proxy around Appearing, and this immediate read
-        // can observe a stale or absent stack — collapsing the back tab for the rest of the
-        // stay (UIA: IsEnabled=True but offscreen, infinite bounds). Re-dispatch the same
-        // Update once the handler settles so the ruled visibility rule is re-applied with the
-        // settled value. Idempotent; no visual or design change; journey tests unchanged.
+        // Absorbed from PM PR #159 head `ccd3bc0` (M-042 / T-006, 2026-12-14): WINDOWS only.
+        // WinUI can re-present a popped-back MAUI page with a fresh native visual subtree while
+        // MAUI still holds IsVisible=true. A normal Update() is then a true->true no-op and the
+        // native Button remains Collapsed. Re-assert the computed value with a real false->true
+        // transition after the page has been re-presented. This replaces the r-5 500 ms
+        // DispatchDelayed re-Update, which CI proved inert (byte-identical census on three heads;
+        // MAUI pushes to the platform only on an actual value change, so a true->true re-Update
+        // can never re-assert the native control). No visual or design change; the ruled
+        // visibility rule, the journey gate and the pinned M-031 back control are untouched.
         page.Appearing += (_, _) =>
         {
             Update(page);
-            page.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(500), () => Update(page));
+#if WINDOWS
+            Microsoft.Maui.Controls.Application.Current?.Dispatcher.DispatchDelayed(
+                TimeSpan.FromMilliseconds(250),
+                () =>
+                {
+                    if (page.GetValue(PartsProperty) is not BarParts currentParts)
+                    {
+                        return;
+                    }
+
+                    bool hasParent =
+                        !currentParts.IsHomePage &&
+                        ((page.Navigation?.NavigationStack?.Count ?? 0) > 1 ||
+                         (page.Navigation?.ModalStack?.Count ?? 0) > 0);
+                    currentParts.BackButton.IsVisible = false;
+                    currentParts.BackButton.IsVisible = hasParent;
+                });
+#endif
         };
         Update(page);
     }
