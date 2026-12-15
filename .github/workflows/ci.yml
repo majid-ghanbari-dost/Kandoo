@@ -647,6 +647,49 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # M-029 §3 / PRODUCT-LOGIC §13 (C-PLAT, T-001): the store navigation journey against
+      # the real published app and the real published Hub with seeded demo data: Home →
+      # Products → new product → back (Products, filter intact) → back (Home); edit with a
+      # change → back (the ruled unsaved-changes prompt «تغییرات ذخیره‌نشده دارید») → stay.
+      # A red journey fails the build. Runs while the Hub is still staged next to the app.
+      - name: M-029 §3 navigation journey (Windows app, real Hub, demo data)
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'M-029 §3 navigation journey' -ScriptPath scripts/Test-NavigationJourney.ps1 -ScriptArguments @('-ArtifactDirectory', 'artifacts/store-journeys/navigation')
+
+      - name: Upload navigation journey evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-navigation-journey
+          path: artifacts/store-journeys/navigation/*
+          if-no-files-found: warn
+          retention-days: 7
+
+      # M-030/M-031 (T-002 duty 3, C-PLAT): the REAL app frames for the C-WIN-B board set in
+      # LIGHT and DARK. The app carries the CI-only KANDOO_START_PAGE=dashboard boot hook, and
+      # the capture script flips the OS theme itself and writes an honest manifest (NOT_REACHED
+      # when a screen cannot be reached - never a fabricated frame). Runs while the Hub is still
+      # staged next to the app. Advisory like the other capture steps: a missing frame must show
+      # up as a missing evidence item, not as a red build; the hard gate is the M-017 all-screens job.
+      - name: Capture C-WIN-B screens light+dark (M-030/M-031)
+        # if: always() — the evidence matters most on a red run; the step is advisory
+        # (continue-on-error) and runs before the staged Hub is removed.
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: tools/screenshots/Capture-CWinBScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
+
+      - name: Upload C-WIN-B screen captures + manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-cwinb-screens
+          path: |
+            artifacts/design-evidence/screens/*.png
+            artifacts/design-evidence/cwinb-screens-manifest.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Remove staged Hub (the app publish artifact must not contain a Hub)
         if: always()
         shell: pwsh

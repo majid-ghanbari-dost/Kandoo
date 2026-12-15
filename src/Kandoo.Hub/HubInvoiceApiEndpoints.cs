@@ -386,7 +386,9 @@ public static partial class HubApiFirstEndpoints
     /// <summary>
     /// C-99 list body. The customer number comes from the invoice's draft lock and is
     /// reported only for a draft that HAD one; a phone-declined invoice reports null
-    /// and never exposes its internal per-draft lock key (M-021 §2.1).
+    /// and never exposes its internal per-draft lock key (M-021 §2.1). payable_rials is
+    /// the deterministic sum of the invoice's line totals (same aggregate as the stats
+    /// and accounting reads), zero for an invoice without items.
     /// </summary>
     private static object InvoiceListItem(Invoice invoice, IReadOnlyDictionary<Guid, string> phoneByInvoice) => new
     {
@@ -394,6 +396,7 @@ public static partial class HubApiFirstEndpoints
         status = invoice.Status.ToString().ToUpperInvariant(),
         display_number = invoice.DisplayNumber,
         created_at = invoice.CreatedAt,
+        payable_rials = invoice.Items.Aggregate(0L, (sum, item) => checked(sum + item.LineTotalRials)),
         created_by_device_id = invoice.CreatedByDeviceId,
         external_invoice_number = invoice.ExternalInvoiceNumber,
         customer_phone_declined = invoice.CustomerPhoneDeclined,
