@@ -1,0 +1,16 @@
+{
+  "pr": 141,
+  "branch": "arena/d051dad2-kandoo",
+  "mergeHead": "3c981089cdb050e50cca16454be144eb8a3d0832",
+  "stripHead": "037095a665ceeca1f58dbbc5ab0d973a694d3e14",
+  "preRebaseHead": "81fb28dfe30e68d88222cd39adb57c28159c8465",
+  "mergedMain": "8347e1d2272e14809300f06121400d6f5e7a09e1",
+  "mergedPr": "#118 (squash merge, 2026-12-10T16:07:37Z) — the M-031 §2 winner",
+  "mergeBase": "36b0f87f06a951a8a90e87aecebbe4b03457f1a3",
+  "changes": "back-tab (KandooTopBar.cs) and icon-mission re-pin deltas dropped in 037095a (M-039 ruling ③ / R-037); conflict resolution took main's M-031 §2 implementation wholesale for ProductEditorPage.xaml.cs and StoreSidebarHelper.cs; journey tests, C-WIN-B capture wiring and the ARGV-CI gate retained; one disclosed deviation: the in-page «بازگشت به کالاها» exit asks the M-031 §2 leave question again (4 lines against #118's ConfirmLeaveAsync; PM/C-DESIGN may veto)",
+  "artifacts": {
+    "kandoo-cwinb-screens": "produced by the windows-app job (see closing comment on PR #141 for bytes and run URLs)",
+    "kandoo-navigation-journey": "produced by the windows-app job on pushes where the journey gate runs"
+  },
+  "note": "Binary captures are CI artifacts, not repository content. This directory is the verification record; the closing comment on PR #141 lists the exact run URLs, artifact bytes and check results for this head. Agents never merge; PR #141 awaits the PM (PM-36/PM-39)."
+}

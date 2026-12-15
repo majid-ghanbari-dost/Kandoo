@@ -770,8 +770,12 @@ public partial class SettingsPage : ContentPage
             or JsonException or UriFormatException or InvalidOperationException)
         {
             _lastError = StorePageDiagnostics.RecordPageError(nameof(SettingsPage), exception, _settings);
-            AppVersionStatusLabel.Text =
-                $"نسخه فعلی: {current} — بررسی ممکن نشد: {StorePageDiagnostics.RedactSecrets(exception.Message)}";
+            // M-025 item 4 / T-006: «بررسی نسخه» is a shop line inside the status card, not one of
+            // the developer rows, so it may not print the exception text. Redacting only masks
+            // secrets — the sentence that reaches the label stays English. The technical string is
+            // in _lastError above, i.e. inside «کپی گزارش خطا», and the 403/release branch above
+            // already answers in Persian.
+            AppVersionStatusLabel.Text = $"نسخه فعلی: {current} — بررسی نسخه ممکن نشد.";
         }
         finally
         {

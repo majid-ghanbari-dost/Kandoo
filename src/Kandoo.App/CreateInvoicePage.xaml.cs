@@ -10,16 +10,50 @@ public partial class CreateInvoicePage : ContentPage
     private HubConnectionSettings? _settings;
     private readonly List<InvoiceItemRow> _items = new();
     private string? _lastError;
+    private IReadOnlyList<string?> _formBaseline = Array.Empty<string?>();
 
     public CreateInvoicePage(HubConnectionSettings? settings = null)
     {
         _settings = settings;
         InitializeComponent();
         KandooTopBar.Attach(this);
+        _formBaseline = CaptureFormValues();
+        KandooTopBar.SetLeaveGuard(this, ConfirmLeaveAsync);
         CreateButton.IsEnabled = _settings is not null;
         StatusLabel.Text = _settings is null
             ? "تنظیمات هاب لازم است."
             : "آماده ساخت فاکتور.";
+    }
+
+    private IReadOnlyList<string?> CaptureFormValues()
+    {
+        var values = new List<string?>
+        {
+            OperationIdEntry.Text, CustomerPhoneEntry.Text,
+            CustomerPhoneSwitch.IsToggled.ToString(), PrintCheckbox.IsChecked.ToString(),
+            ProductIdEntry.Text, QuantityEntry.Text, UnitPriceEntry.Text
+        };
+        foreach (var item in _items)
+        {
+            values.Add(item.ProductName);
+            values.Add(item.ProductId);
+            values.Add(item.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            values.Add(item.UnitPriceRials.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return values;
+    }
+
+    private async Task<bool> ConfirmLeaveAsync()
+    {
+        if (!FormDirtyState.HasChanges(_formBaseline, CaptureFormValues())) return true;
+        return await KandooDialog.ShowAsync(this, "تغییرات ذخیره‌نشده دارید",
+            "اگر اکنون برگردید، تغییرات این فرم ذخیره نمی‌شوند.", "خروج بدون ذخیره", "ماندن");
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        _ = KandooTopBar.NavigateBackAsync(this);
+        return true;
     }
 
     private void OnCustomerPhoneToggled(object? sender, ToggledEventArgs e)

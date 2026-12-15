@@ -500,6 +500,8 @@ jobs:
 
 
   windows-app:
+    outputs:
+      audit_capture_failed: ${{ steps.audit_full.outcome == 'failure' }}
     name: Windows app and screenshots (windows-latest)
     needs: [changes, windows-hub]
     # Kandoo.App is not in Kandoo.sln and references only Kandoo.Core, so this lane does not
@@ -669,7 +671,7 @@ jobs:
           $failed = $files = $null
           try {
             Write-Host "AUDIT_PARSE_STEP cwd=$((Get-Location).Path)"
-            $files = @('scripts/Capture-AuditScreens.ps1', 'scripts/AuditScreens.helpers.ps1')
+            $files = @('scripts/Capture-AuditScreens.ps1', 'scripts/AuditScreens.helpers.ps1', 'tools/ci/audit/Invoke-AuditDiagnostics.ps1')
             $failed = $false
             foreach ($file in $files) {
               $path = (Resolve-Path -LiteralPath $file).ProviderPath
@@ -711,18 +713,9 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Screen audit capture - full pack, light + dark (M-027 §1)
+        id: audit_full
         shell: pwsh
-        run: |
-          # Two attempts: the driver checkpoints every completed step, so a second run resumes
-          # instead of restarting, and a single UIA race does not throw away the pack.
-          for ($attempt = 1; $attempt -le 2; $attempt++) {
-            scripts/Capture-AuditScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 `
-              -HubDirectory artifacts/Kandoo.App-win-x64/hub -RawDirectory artifacts/audit-raw -Theme both
-            if ($LASTEXITCODE -eq 0) { Write-Host "AUDIT_CAPTURE_OK attempt=$attempt"; exit 0 }
-            Write-Host "::warning::AUDIT capture attempt $attempt failed; resuming"
-          }
-          Write-Host "::error::AUDIT_CAPTURE_FAILED after 2 attempts"
-          exit 1
+        run: tools/ci/audit/Invoke-AuditDiagnostics.ps1
 
       # C-PLAT (T-001, M-036): collect the Hub's operational log and the app's crash detail
       # into the audit-raw pack so a red capture run is diagnosable from the artifact.
@@ -776,6 +769,50 @@ jobs:
             artifacts/audit-raw/manifest.json
             artifacts/audit-raw/*.log
             artifacts/audit-raw/last-crash-detail.txt
+            artifacts/audit-raw/diagnostics/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      # M-029 §3 / PRODUCT-LOGIC §13 (C-PLAT, T-001): the store navigation journey against
+      # the real published app and the real published Hub with seeded demo data: Home →
+      # Products → new product → back (Products, filter intact) → back (Home); edit with a
+      # change → back (the ruled unsaved-changes prompt «تغییرات ذخیره‌نشده دارید») → stay.
+      # A red journey fails the build. Runs while the Hub is still staged next to the app.
+      - name: M-029 §3 navigation journey (Windows app, real Hub, demo data)
+        shell: pwsh
+        run: scripts/Invoke-CiStep.ps1 -StepName 'M-029 §3 navigation journey' -ScriptPath scripts/Test-NavigationJourney.ps1 -ScriptArguments @('-ArtifactDirectory', 'artifacts/store-journeys/navigation')
+
+      - name: Upload navigation journey evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-navigation-journey
+          path: artifacts/store-journeys/navigation/*
+          if-no-files-found: warn
+          retention-days: 7
+
+      # M-030/M-031 (T-002 duty 3, C-PLAT): the REAL app frames for the C-WIN-B board set in
+      # LIGHT and DARK. The app carries the CI-only KANDOO_START_PAGE=dashboard boot hook, and
+      # the capture script flips the OS theme itself and writes an honest manifest (NOT_REACHED
+      # when a screen cannot be reached - never a fabricated frame). Runs while the Hub is still
+      # staged next to the app. Advisory like the other capture steps: a missing frame must show
+      # up as a missing evidence item, not as a red build; the hard gate is the M-017 all-screens job.
+      - name: Capture C-WIN-B screens light+dark (M-030/M-031)
+        # if: always() — the evidence matters most on a red run; the step is advisory
+        # (continue-on-error) and runs before the staged Hub is removed.
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: tools/screenshots/Capture-CWinBScreens.ps1 -AppDirectory artifacts/Kandoo.App-win-x64 -ArtifactDirectory artifacts/design-evidence
+
+      - name: Upload C-WIN-B screen captures + manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kandoo-cwinb-screens
+          path: |
+            artifacts/design-evidence/screens/*.png
+            artifacts/design-evidence/cwinb-screens-manifest.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -1982,37 +2019,41 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # The frames are committed even when the gate is red: the PO reads the pack to find the
-      # defect, and the INDEX names the failing frame. The job still ends red on its own.
-      - name: Commit the audit pack to the branch (one folder only)
-        if: always()
+      # This is the sole audit evidence writer on #129. PR runs only measure/upload; the push
+      # run writes once. Main's stage2 writer is restricted to another branch and stays intact.
+      - name: Commit the audit pack or failure diagnostics to the branch
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/arena/bfef2183-kandoo'
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CAPTURE_FAILED: ${{ needs.windows-app.outputs.audit_capture_failed }}
+          SOURCE_SHA: ${{ github.sha }}
+          TARGET_BRANCH: arena/bfef2183-kandoo
         run: |
           set -euo pipefail
-          sha7="${GITHUB_SHA:0:7}"
+          sha7="${SOURCE_SHA:0:7}"
           evidence="docs/evidence/$sha7"
-          if [ ! -d "$evidence" ]; then echo "AUDIT_NOTHING_TO_COMMIT no pack at $evidence"; exit 0; fi
-          # An EMPTY pack is a failed capture, not evidence: committing it would put a
-          # screens=0/FAIL folder in the PR next to the real one it could not replace
-          # (Q-AUDIT-PRUNE-DESTROYS-EVIDENCE). The failure is already reported by the gate and
-          # the step red; the raw frames still travel as a workflow artifact.
-          if [ "$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['screens']))" "$evidence/screens.json" 2>/dev/null || echo 0)" = "0" ]; then
-            echo "AUDIT_NOTHING_TO_COMMIT empty pack (screens=0); existing evidence left untouched"
-            exit 0
+          count=$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['screens']))" "$evidence/screens.json" 2>/dev/null || echo 0)
+          if [ "$CAPTURE_FAILED" = "true" ]; then
+            test -s artifacts/audit-raw/diagnostics/driver-exit-code.txt
+            mkdir -p "$evidence/diagnostics"
+            cp -R artifacts/audit-raw/diagnostics/. "$evidence/diagnostics/"
           fi
-          git config user.name 'Kandoo C-DESIGN'
-          git config user.email 'c-design@kandoo.local'
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch origin "${GITHUB_REF_NAME}"
-          git checkout -B evidence-commit FETCH_HEAD
-          if [ ! -d "$evidence" ]; then echo "AUDIT_NOTHING_TO_COMMIT evidence lost across checkout"; exit 0; fi
-          # M-027: docs/evidence holds ONE folder. The prune above removed the others from the
-          # working tree; the removals have to be staged explicitly, because `git add` of a new
-          # folder never records a deletion.
-          git add -A -f docs/evidence
-          if [ -z "$(git status --porcelain)" ]; then echo "AUDIT_NOTHING_TO_COMMIT"; exit 0; fi
-          git commit -m "docs(evidence): M-027 screen audit pack for $sha7 [skip ci]"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
-          echo "AUDIT_PUSHED $evidence"
+          if [ "$count" = "0" ] && [ "$CAPTURE_FAILED" != "true" ]; then
+            echo "AUDIT_NOTHING_TO_COMMIT no frames or capture failure"; exit 0
+          fi
+          # No checkout/rebase/force-push: never attach this run's diagnostic to an unrelated head.
+          git fetch origin "$TARGET_BRANCH"
+          test "$(git rev-parse FETCH_HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git config user.name 'Kandoo C-HOLOO'
+          git config user.email 'c-holoo@kandoo.local'
+          if [ "$count" = "0" ]; then
+            # An empty pack must not delete the previous real frames: commit only diagnostics.
+            git add -f -- "$evidence/diagnostics"
+          else
+            git add -A -f -- docs/evidence
+          fi
+          if git diff --cached --quiet; then echo "AUDIT_NOTHING_TO_COMMIT"; exit 0; fi
+          git commit -m "docs(evidence): audit diagnostics for $sha7 (run $GITHUB_RUN_ID)"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          echo "AUDIT_PUSHED $evidence/diagnostics"

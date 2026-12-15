@@ -23,6 +23,18 @@ public sealed class CWinBStoreFacingCopyTests
         "DevicesPage", "StatesPage", "AccountingPage", "SettingsPage",
     };
 
+    /// <summary>
+    /// The labels the shop reads on the Settings card. A technical string may reach the developer
+    /// rows (DiagnosticsCard / StatusDevDetails / LogsDirectoryRow, all gated on DevToolsGate) but
+    /// never one of these.
+    /// </summary>
+    private static readonly string[] StoreFacingSettingsLabels =
+    {
+        "ErrorDetailLabel", "StatusLabel", "ServiceStateValueLabel", "HubLastSyncValueLabel",
+        "HubLastBackupValueLabel", "HubFreeDiskValueLabel", "AppVersionStatusLabel",
+        "UpdateDownloadStatusLabel", "ReportCopiedLabel", "CopyStatusLabel",
+    };
+
     private static readonly Regex StringLiteral = new("\"([^\"\\n]*)\"", RegexOptions.Compiled);
     private static readonly Regex LineComment = new(@"//[^\n]*", RegexOptions.Compiled);
 
@@ -85,6 +97,31 @@ public sealed class CWinBStoreFacingCopyTests
         Assert.Contains("HubServiceMessages.UnavailableSubtitle", code, StringComparison.Ordinal);
         Assert.Contains("HubServiceMessages.UnexpectedSubtitle", code, StringComparison.Ordinal);
         Assert.Contains("StorePageDiagnostics.RecordPageError", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoStoreLabelPrintsARedactedExceptionMessage()
+    {
+        // T-006: redaction only removes secrets. A redacted exception is still an English technical
+        // string ("Connection refused (localhost:[REDACTED])"), so the labels allowed to receive one
+        // are exactly the rows inside the DevToolsGate containers.
+        var code = Read("SettingsPage.xaml.cs");
+        var linesWithException = string.Join('\n', code
+            .Split('\n')
+            .Where(line => line.Contains("RedactSecrets(exception.Message)", StringComparison.Ordinal)));
+
+        Assert.Contains("DiagnosticsStatusLabel.Text", linesWithException, StringComparison.Ordinal);
+
+        foreach (var storeLabel in StoreFacingSettingsLabels)
+        {
+            // word-boundary safe: «DiagnosticsStatusLabel» must not trip the «StatusLabel» entry.
+            Assert.DoesNotMatch(new Regex($"(?<![\\w.]){storeLabel}\\.Text"), linesWithException);
+        }
+
+        // The store line keeps a Persian sentence, and the detail still reaches the report.
+        Assert.Contains("بررسی نسخه ممکن نشد.", code, StringComparison.Ordinal);
+        Assert.Contains("DiagnosticsCard.IsVisible = DevToolsGate.Enabled;", code, StringComparison.Ordinal);
+        Assert.Contains("StatusDevDetails.IsVisible = DevToolsGate.Enabled;", code, StringComparison.Ordinal);
     }
 
     private static IEnumerable<string> VisibleLiterals(string file)

@@ -180,7 +180,12 @@ public static class CustomerScreenCaptureTour
         BuyerText: null,
         Items: new[]
         {
-            new CustomerLineItemRow("کالای نمونهٔ پیش‌نمایش × ۲", "۱٬۸۰۰٬۰۰۰ تومان"),
+            // Row-3 parity (M-028 §3/§5): identity parts + digit tag + barcode as the row
+            // shows them when recorded — still a labelled preview sample (Decision 30).
+            new CustomerLineItemRow(
+                "کالای نمونهٔ پیش‌نمایش × ۲",
+                "۱٬۸۰۰٬۰۰۰ تومان",
+                new[] { "نوع بادکنک", "رنگ سبز کرومی", "تگ ۱۰۲", "بارکد 626000123456" }),
             new CustomerLineItemRow("خدمات نمونهٔ پیش‌نمایش", "۶۵۰٬۰۰۰ تومان"),
         },
         PayableText: "۲٬۴۵۰٬۰۰۰ تومان",
