@@ -290,6 +290,16 @@ public sealed partial class SqliteHubStore : IHubStore, IHubAccessStore, IHubRep
         return provider.Send(recipientPhone, body, _demoStoreName, displayNumber);
     }
 
+    public IReadOnlyList<InventoryEvent> GetInventoryEvents()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var transaction = new SqliteHubTransaction(_connection);
+            return transaction.GetInventoryEvents();
+        }
+    }
+
     public ReplicationBatch? ReadBatch(Guid storeId, int maxEntries, int maxBytes)
     {
         if (maxEntries <= 0 || maxBytes <= 0)

@@ -85,7 +85,7 @@ public sealed class ManagementAccountingTests : IDisposable
         });
         SeedIssue(storeId, paired.Session.DeviceId, invoiceC, now.AddSeconds(10), null, null);
         var revoked = _factory.Store.GetInvoice(storeId, invoiceC)!;
-        revoked.Revoke();
+        revoked.Revoke("Accounting exclusion test", paired.Session.DeviceId, "accounting-revoke-c", now.AddSeconds(40));
         _factory.Store.SaveInvoice(revoked);
 
         var response = await _api.Get($"/v1/stores/{storeId}/accounting/summary/v0", paired.Session.Token);

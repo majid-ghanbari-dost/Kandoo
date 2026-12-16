@@ -25,7 +25,7 @@
                             Clicked="OnResendSmsClicked" />
                     <Button x:Name="VoidButton"
                             Style="{StaticResource DangerButtonStyle}"
-                            Text="ابطال (رخداد)"
+                            Text="ابطال فاکتور"
                             Clicked="OnVoidClicked" />
                 </HorizontalStackLayout>
 

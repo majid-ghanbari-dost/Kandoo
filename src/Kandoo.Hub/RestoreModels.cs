@@ -114,6 +114,15 @@ public sealed class HubInvoiceRestore
     public string? IssuedPayload { get; set; }
     public string? IssuedContentSha256 { get; set; }
     public Guid? CustomerId { get; set; }
+    // Omit null audit fields to keep legacy restore projections and their canonical hashes stable.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? RevokedAt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RevocationReason { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RevokedByDeviceId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RevocationOperationId { get; set; }
 
     public static HubInvoiceRestore FromInvoice(Invoice invoice) => new()
     {
@@ -130,7 +139,11 @@ public sealed class HubInvoiceRestore
         IssuedAt = invoice.IssuedAt,
         IssuedPayload = invoice.IssuedPayload,
         IssuedContentSha256 = invoice.IssuedContentSha256,
-        CustomerId = invoice.CustomerId
+        CustomerId = invoice.CustomerId,
+        RevokedAt = invoice.RevokedAt,
+        RevocationReason = invoice.RevocationReason,
+        RevokedByDeviceId = invoice.RevokedByDeviceId,
+        RevocationOperationId = invoice.RevocationOperationId
     };
 
     public Invoice ToInvoice(IEnumerable<InvoiceItem> items)
@@ -142,7 +155,11 @@ public sealed class HubInvoiceRestore
         }
 
         invoice.RestoreForPersistence(
-            DisplayNumber, Status, RetiredAt, RetirementReason, IssuedAt, IssuedPayload, IssuedContentSha256, CustomerId);
+            DisplayNumber, Status, RetiredAt, RetirementReason, IssuedAt, IssuedPayload, IssuedContentSha256, CustomerId,
+            revokedAt: RevokedAt,
+            revocationReason: RevocationReason,
+            revokedByDeviceId: RevokedByDeviceId,
+            revocationOperationId: RevocationOperationId);
         return invoice;
     }
 }

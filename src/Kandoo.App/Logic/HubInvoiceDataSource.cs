@@ -120,6 +120,44 @@ public sealed class HubInvoiceDataSource
         }
     }
 
+    public async Task RevokeAsync(
+        string invoiceId,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(invoiceId))
+            throw new ArgumentException("Invoice ID is required.", nameof(invoiceId));
+        if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+            throw new ArgumentException("A revocation reason of 1-500 characters is required.", nameof(reason));
+
+        var body = new Dictionary<string, object?>
+        {
+            ["operation_id"] = $"invoice-revoke-{invoiceId}",
+            ["reason"] = reason.Trim()
+        };
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/invoices/{invoiceId}/revoke");
+        HubApiUtilities.Authorize(request, _settings);
+        request.Content = HubApiUtilities.JsonBody(body);
+        using var response = await _client.SendAsync(request, cancellationToken);
+        var responseText = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Hub invoice revocation failed with HTTP {(int)response.StatusCode}: {responseText}.");
+
+        using var document = JsonDocument.Parse(responseText);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("status", out var status) ||
+            status.GetString() != "SUCCEEDED" ||
+            !root.TryGetProperty("response", out var operationResponse) ||
+            !operationResponse.TryGetProperty("invoice", out var invoice) ||
+            !invoice.TryGetProperty("status", out var invoiceStatus) ||
+            invoiceStatus.GetString() != "REVOKED")
+        {
+            throw new InvalidOperationException("Hub did not confirm invoice revocation.");
+        }
+    }
+
     public async Task ResendSmsAsync(string invoiceId, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(

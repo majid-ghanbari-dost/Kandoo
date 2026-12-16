@@ -42,7 +42,9 @@ public partial class InvoiceDetailsPage : ContentPage
             var root = document.RootElement;
 
             InvoiceNumberLabel.Text = OptionalString(root, "invoice_number") ?? "بدون شماره";
-            StatusLabel.Text = OptionalString(root, "status") ?? "ناشناخته";
+            var invoiceStatus = OptionalString(root, "status") ?? "ناشناخته";
+            StatusLabel.Text = invoiceStatus == "REVOKED" ? "باطل‌شده" : invoiceStatus;
+            VoidButton.IsVisible = string.Equals(invoiceStatus, "ISSUED", StringComparison.OrdinalIgnoreCase);
             DateLabel.Text = OptionalString(root, "issued_at") ?? "—";
             TotalLabel.Text = OptionalLong(root, "total_rials").HasValue
                 ? FormattableString.Invariant($"{OptionalLong(root, "total_rials").Value:N0} ریال")
@@ -99,25 +101,39 @@ public partial class InvoiceDetailsPage : ContentPage
         if (_settings is null || string.IsNullOrWhiteSpace(_invoiceId))
             return;
 
+        var reason = await DisplayPromptAsync(
+            "دلیل ابطال فاکتور",
+            "لطفاً دلیل ابطال را وارد کنید. این دلیل در سابقه فاکتور ثبت می‌شود.",
+            "ادامه",
+            "انصراف",
+            "دلیل ابطال (حداکثر ۵۰۰ نویسه)",
+            500);
+        if (string.IsNullOrWhiteSpace(reason))
+            return;
+
         var confirmed = await KandooDialog.ShowAsync(
             this,
+            "تأیید ابطال فاکتور",
+            "فاکتور پس از ابطال قابل ویرایش یا صدور مجدد نخواهد بود. بازپرداخت وجه و برگشت موجودی انجام نمی‌شود. ادامه می‌دهید؟",
             "ابطال فاکتور",
-            "این فاکتور به‌صورت رخداد ابطال شود؟",
-            "بله",
-            "خیر");
+            "بازگشت");
         if (!confirmed)
             return;
 
         try
         {
-            // Void is recorded as an event; Hub API does not have a direct void endpoint
-            // in v1, so we record the intent locally and show confirmation.
-            OperationStatusLabel.Text = "درخواست ابطال ثبت شد (ساختن رخداد ابطال در هاب).";
+            var dataSource = new HubInvoiceDataSource(_httpClient, _settings);
+            VoidButton.IsEnabled = false;
+            await dataSource.RevokeAsync(_invoiceId, reason);
+            StatusLabel.Text = "باطل‌شده";
+            OperationStatusLabel.Text = "فاکتور با موفقیت باطل شد. بازپرداخت وجه و برگشت موجودی انجام نشده است.";
+            VoidButton.IsVisible = false;
         }
         catch (Exception exception) when (IsExpected(exception))
         {
+            VoidButton.IsEnabled = true;
             _lastError = exception.Message;
-            OperationStatusLabel.Text = exception.Message;
+            OperationStatusLabel.Text = "ابطال فاکتور انجام نشد. اتصال و وضعیت فاکتور را بررسی کنید.";
             CopyReportButton.IsVisible = true;
         }
     }

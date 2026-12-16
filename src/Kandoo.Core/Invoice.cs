@@ -67,6 +67,10 @@ public sealed class Invoice
 
     /// <summary>Demo SMS outcome of the issue path: WRITTEN, NO_CUSTOMER_PHONE, or WRITE_FAILED.</summary>
     public string? SmsStatus { get; private set; }
+    public DateTimeOffset? RevokedAt { get; private set; }
+    public string? RevocationReason { get; private set; }
+    public Guid? RevokedByDeviceId { get; private set; }
+    public string? RevocationOperationId { get; private set; }
 
     /// <summary>Records the demo SMS outcome exactly once, at issue time.</summary>
     internal void SetSmsStatus(string status)
@@ -165,7 +169,11 @@ public sealed class Invoice
         string? issuedContentSha256,
         Guid? customerId,
         bool customerPhoneDeclined = false,
-        string? smsStatus = null)
+        string? smsStatus = null,
+        DateTimeOffset? revokedAt = null,
+        string? revocationReason = null,
+        Guid? revokedByDeviceId = null,
+        string? revocationOperationId = null)
     {
         DisplayNumber = displayNumber;
         Status = status;
@@ -177,15 +185,30 @@ public sealed class Invoice
         CustomerId = customerId;
         CustomerPhoneDeclined = customerPhoneDeclined;
         SmsStatus = smsStatus;
+        RevokedAt = revokedAt;
+        RevocationReason = revocationReason;
+        RevokedByDeviceId = revokedByDeviceId;
+        RevocationOperationId = revocationOperationId;
     }
 
-    public void Revoke()
+    public void Revoke(string reason, Guid actorDeviceId, string operationId, DateTimeOffset revokedAt)
     {
         if (Status != InvoiceStatus.Issued)
         {
             throw new InvalidOperationException("Only an issued invoice can be revoked.");
         }
 
+        var normalizedReason = reason?.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedReason) || normalizedReason.Length > 500 ||
+            actorDeviceId == Guid.Empty || string.IsNullOrWhiteSpace(operationId) || operationId.Length > 128)
+        {
+            throw new ArgumentException("A reason, authenticated actor, and operation ID are required for invoice revocation.");
+        }
+
+        RevokedAt = revokedAt;
+        RevocationReason = normalizedReason;
+        RevokedByDeviceId = actorDeviceId;
+        RevocationOperationId = operationId;
         Status = InvoiceStatus.Revoked;
     }
 
