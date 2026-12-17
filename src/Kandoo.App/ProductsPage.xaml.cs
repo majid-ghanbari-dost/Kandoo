@@ -15,11 +15,15 @@ public partial class ProductsPage : ContentPage
     private IReadOnlyList<GroupOption> _groups = Array.Empty<GroupOption>();
     private GroupEditorMode _groupEditorMode = GroupEditorMode.None;
     private string? _groupEditorGroupId;
+    private string _groupEditorOriginalText = string.Empty;
 
     // PO-10: the group manager is two independent type-ahead dropdowns (group, then subgroup) and
-    // the actions of the current selection. The selection is kept by id across reloads.
+    // the actions of the current selection. The selection is kept by id across reloads. PO (screen
+    // 54): the buttons of the group sit directly under the group field and the buttons of the
+    // subgroup directly under the subgroup field, so each action reads as part of its field.
     private SearchableDropdown? _subgroupCombo;
     private VerticalStackLayout? _groupActions;
+    private VerticalStackLayout? _subgroupActions;
     private string? _selectedRootId;
     private string? _selectedSubId;
 
@@ -156,14 +160,76 @@ public partial class ProductsPage : ContentPage
             return;
         }
 
+        // PO (screens 51, 53): the panel always opens fresh, never with the previous choices.
+        ResetGroupPanel();
         GroupsPanel.IsVisible = true;
         await LoadGroupsAsync();
     }
 
-    private void OnCloseGroupsClicked(object? sender, EventArgs e)
+    /// <summary>
+    /// PO (screen 51): closing asks first when something typed was not saved, and a confirmed close
+    /// throws that input away. Whatever way the panel closes, the next opening starts empty.
+    /// </summary>
+    private async void OnCloseGroupsClicked(object? sender, EventArgs e)
+    {
+        if (GroupPanelHasUnsavedInput())
+        {
+            var close = await KandooDialog.ShowAsync(
+                this,
+                "تغییرات ذخیره‌نشده",
+                "در مدیریت گروه‌ها مطلبی نوشته‌اید که ذخیره نشده است. با بستن، آن مطلب از بین می‌رود. بسته شود؟",
+                "بستن بدون ذخیره",
+                "ماندن");
+            if (!close)
+            {
+                return;
+            }
+        }
+
+        ResetGroupPanel();
+        GroupsPanel.IsVisible = false;
+    }
+
+    private bool GroupPanelHasUnsavedInput()
+    {
+        if (CreateGroupRow.IsVisible && !string.IsNullOrWhiteSpace(CreateGroupNameEntry.Text))
+        {
+            return true;
+        }
+
+        return GroupEditorCard.IsVisible &&
+            !string.Equals(
+                GroupEditorNameEntry.Text?.Trim() ?? string.Empty,
+                _groupEditorOriginalText,
+                StringComparison.Ordinal);
+    }
+
+    /// <summary>Clears every choice and every typed value of the group panel.</summary>
+    private void ResetGroupPanel()
     {
         CloseGroupEditor();
-        GroupsPanel.IsVisible = false;
+        CloseCreateGroupRow();
+        _selectedRootId = null;
+        _selectedSubId = null;
+        GroupsStatusLabel.Text = string.Empty;
+    }
+
+    private void OnNewGroupToggleClicked(object? sender, EventArgs e)
+    {
+        CloseGroupEditor();
+        NewGroupToggleButton.IsVisible = false;
+        CreateGroupRow.IsVisible = true;
+        CreateGroupNameEntry.Text = string.Empty;
+        CreateGroupNameEntry.Focus();
+    }
+
+    private void OnCancelCreateGroupClicked(object? sender, EventArgs e) => CloseCreateGroupRow();
+
+    private void CloseCreateGroupRow()
+    {
+        CreateGroupRow.IsVisible = false;
+        CreateGroupNameEntry.Text = string.Empty;
+        NewGroupToggleButton.IsVisible = true;
     }
 
     private async void OnImportFromOtherSoftwareClicked(object? sender, EventArgs e)
@@ -515,6 +581,10 @@ public partial class ProductsPage : ContentPage
     /// tapping) a field opens a scrollable list of every group; typing narrows it; choosing a group
     /// fills the subgroup list; with a group or subgroup chosen it can be renamed or deleted, and a
     /// subgroup can be added to the group. Built again on a data load or a theme change.
+    /// PO (screens 49, 53, 54): the field pair keeps a fixed shape while the operator types — the
+    /// action buttons WRAP inside the available width (they used to sit in one unbounded row that
+    /// pushed the whole panel wider the moment a group was chosen), and each field has its own
+    /// buttons directly under it.
     /// </summary>
     private void BuildGroupManager(IReadOnlyList<GroupOption> roots)
     {
@@ -523,7 +593,8 @@ public partial class ProductsPage : ContentPage
         var groupCombo = new SearchableDropdown
         {
             Placeholder = "گروه را انتخاب کنید یا تایپ کنید",
-            AccessibleName = "گروه"
+            AccessibleName = "گروه",
+            HorizontalOptions = LayoutOptions.Fill
         };
         groupCombo.SetItems(
             roots.Select(root => new DropdownItem(root.GroupId, root.LeafName)).ToList(),
@@ -539,7 +610,8 @@ public partial class ProductsPage : ContentPage
         _subgroupCombo = new SearchableDropdown
         {
             Placeholder = "زیرگروه را انتخاب کنید یا تایپ کنید",
-            AccessibleName = "زیرگروه"
+            AccessibleName = "زیرگروه",
+            HorizontalOptions = LayoutOptions.Fill
         };
         _subgroupCombo.SelectionChanged += (_, item) =>
         {
@@ -547,12 +619,16 @@ public partial class ProductsPage : ContentPage
             RefreshGroupActions();
         };
 
-        _groupActions = new VerticalStackLayout { Spacing = 8 };
+        // The group's own row keeps a reserved height, so the subgroup field below it does not jump
+        // up and down each time the group choice appears or goes away while typing.
+        _groupActions = new VerticalStackLayout { Spacing = 8, MinimumHeightRequest = 46 };
+        _subgroupActions = new VerticalStackLayout { Spacing = 8 };
 
         var host = new VerticalStackLayout { Spacing = 12, Padding = new Thickness(16) };
         host.Add(LabeledRow("گروه", groupCombo));
-        host.Add(LabeledRow("زیرگروه", _subgroupCombo));
         host.Add(_groupActions);
+        host.Add(LabeledRow("زیرگروه", _subgroupCombo));
+        host.Add(_subgroupActions);
         GroupsStack.Add(host);
 
         RefreshSubgroupCombo();
@@ -583,6 +659,16 @@ public partial class ProductsPage : ContentPage
         return grid;
     }
 
+    /// <summary>Buttons laid out in a row that wraps instead of growing wider than the panel.</summary>
+    private static FlexLayout ButtonWrap() => new()
+    {
+        Direction = Microsoft.Maui.Layouts.FlexDirection.Row,
+        Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap,
+        JustifyContent = Microsoft.Maui.Layouts.FlexJustify.Start,
+        AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Start,
+        Margin = new Thickness(100, 0, 0, 0)
+    };
+
     private void RefreshSubgroupCombo()
     {
         if (_subgroupCombo is null)
@@ -606,12 +692,13 @@ public partial class ProductsPage : ContentPage
 
     private void RefreshGroupActions()
     {
-        if (_groupActions is null)
+        if (_groupActions is null || _subgroupActions is null)
         {
             return;
         }
 
         _groupActions.Children.Clear();
+        _subgroupActions.Children.Clear();
         var root = _selectedRootId is null
             ? null
             : _groups.FirstOrDefault(group => string.Equals(group.GroupId, _selectedRootId, StringComparison.Ordinal));
@@ -622,6 +709,7 @@ public partial class ProductsPage : ContentPage
                 Text = "برای تغییر نام، افزودن زیرگروه یا حذف، اول یک گروه را انتخاب کنید.",
                 FontFamily = "Vazirmatn",
                 FontSize = 13,
+                Margin = new Thickness(100, 0, 0, 0),
                 TextColor = StoreSidebarHelper.SecondaryText
             });
             return;
@@ -630,7 +718,7 @@ public partial class ProductsPage : ContentPage
         var subgroups = HubProductEditorDataSource.FilterSubGroups(_groups, root.GroupId);
         var rootProducts = root.ProductCount + subgroups.Sum(child => child.ProductCount);
 
-        var groupRow = new HorizontalStackLayout { Spacing = 6 };
+        var groupRow = ButtonWrap();
         groupRow.Add(SmallButton("تغییر نام گروه", () => BeginGroupRename(root)));
         groupRow.Add(SmallButton("+ زیرگروه", () => BeginAddSubgroup(root)));
         groupRow.Add(SmallButton("حذف گروه", () => _ = ConfirmDeleteGroupAsync(root, rootProducts, isSubgroup: false), danger: true));
@@ -641,94 +729,11 @@ public partial class ProductsPage : ContentPage
             : subgroups.FirstOrDefault(child => string.Equals(child.GroupId, _selectedSubId, StringComparison.Ordinal));
         if (sub is not null)
         {
-            var subRow = new HorizontalStackLayout { Spacing = 6 };
+            var subRow = ButtonWrap();
             subRow.Add(SmallButton("تغییر نام زیرگروه", () => BeginGroupRename(sub)));
             subRow.Add(SmallButton("حذف زیرگروه", () => _ = ConfirmDeleteGroupAsync(sub, sub.ProductCount, isSubgroup: true), danger: true));
-            _groupActions.Add(subRow);
+            _subgroupActions.Add(subRow);
         }
-    }
-
-    private static View BuildDivider() => new BoxView
-    {
-        HeightRequest = 1,
-        Color = StoreSidebarHelper.DividerCream
-    };
-
-    private View BuildGroupRow(GroupOption group, IReadOnlyList<GroupOption> subgroups, bool isSubgroup)
-    {
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(new GridLength(isSubgroup ? 40 : 0)),
-                new ColumnDefinition(new GridLength(2, GridUnitType.Star)),
-                new ColumnDefinition(new GridLength(120)),
-                new ColumnDefinition(new GridLength(300))
-            },
-            Padding = new Thickness(16, 12),
-            ColumnSpacing = 8
-        };
-
-        grid.Add(new Label
-        {
-            Text = isSubgroup ? "زیرگروه" : "گروه",
-            FontFamily = "Vazirmatn",
-            FontSize = 12.5,
-            TextColor = StoreSidebarHelper.SecondaryText,
-            VerticalOptions = LayoutOptions.Center
-        }, 0, 0);
-
-        var nameStack = new VerticalStackLayout
-        {
-            Spacing = 2,
-            VerticalOptions = LayoutOptions.Center
-        };
-        nameStack.Add(new Label
-        {
-            Text = isSubgroup ? $"   {group.LeafName}" : group.LeafName,
-            FontFamily = "Vazirmatn-Bold",
-            FontSize = 15,
-            TextColor = StoreSidebarHelper.FieldText
-        });
-        if (!isSubgroup && subgroups.Count > 0)
-        {
-            nameStack.Add(new Label
-            {
-                Text = FormattableString.Invariant($"{subgroups.Count} زیرگروه"),
-                FontFamily = "Vazirmatn",
-                FontSize = 12,
-                TextColor = StoreSidebarHelper.SecondaryText
-            });
-        }
-
-        grid.Add(nameStack, 1, 0);
-
-        // What the confirmation says: the group itself plus everything its subgroups hold.
-        var productCount = group.ProductCount + subgroups.Sum(child => child.ProductCount);
-        grid.Add(new Label
-        {
-            Text = FormattableString.Invariant($"{productCount} کالا"),
-            FontFamily = "Vazirmatn",
-            FontSize = 14,
-            TextColor = StoreSidebarHelper.SecondaryText,
-            VerticalOptions = LayoutOptions.Center
-        }, 2, 0);
-
-        var actions = new HorizontalStackLayout
-        {
-            Spacing = 6,
-            VerticalOptions = LayoutOptions.Center
-        };
-        actions.Add(SmallButton("تغییر نام", () => BeginGroupRename(group)));
-        if (!isSubgroup)
-        {
-            actions.Add(SmallButton("+ زیرگروه", () => BeginAddSubgroup(group)));
-        }
-
-        actions.Add(SmallButton("حذف", () => _ = ConfirmDeleteGroupAsync(group, productCount, isSubgroup)));
-        grid.Add(actions, 3, 0);
-
-        return grid;
     }
 
     private static Button SmallButton(string text, Action onClick, bool danger = false)
@@ -745,6 +750,7 @@ public partial class ProductsPage : ContentPage
             CornerRadius = 8,
             MinimumHeightRequest = 38,
             Padding = new Thickness(10, 4),
+            Margin = new Thickness(0, 0, 6, 6),
             VerticalOptions = LayoutOptions.Center
         };
         button.Clicked += (_, _) => onClick();
@@ -753,8 +759,10 @@ public partial class ProductsPage : ContentPage
 
     private void BeginGroupRename(GroupOption group)
     {
+        CloseCreateGroupRow();
         _groupEditorMode = GroupEditorMode.Rename;
         _groupEditorGroupId = group.GroupId;
+        _groupEditorOriginalText = group.LeafName;
         GroupEditorTitleLabel.Text = $"تغییر نام «{group.LeafName}»";
         GroupEditorNameEntry.Text = group.LeafName;
         GroupEditorCard.IsVisible = true;
@@ -763,8 +771,10 @@ public partial class ProductsPage : ContentPage
 
     private void BeginAddSubgroup(GroupOption root)
     {
+        CloseCreateGroupRow();
         _groupEditorMode = GroupEditorMode.AddSubgroup;
         _groupEditorGroupId = root.GroupId;
+        _groupEditorOriginalText = string.Empty;
         GroupEditorTitleLabel.Text = $"زیرگروه تازه در «{root.LeafName}»";
         GroupEditorNameEntry.Text = string.Empty;
         GroupEditorCard.IsVisible = true;
@@ -775,6 +785,7 @@ public partial class ProductsPage : ContentPage
     {
         _groupEditorMode = GroupEditorMode.None;
         _groupEditorGroupId = null;
+        _groupEditorOriginalText = string.Empty;
         GroupEditorCard.IsVisible = false;
         GroupEditorNameEntry.Text = string.Empty;
     }
@@ -845,7 +856,7 @@ public partial class ProductsPage : ContentPage
         try
         {
             await GroupSource.CreateGroupAsync(name);
-            CreateGroupNameEntry.Text = string.Empty;
+            CloseCreateGroupRow();
             GroupsStatusLabel.Text = $"گروه «{name}» ساخته شد.";
             await LoadGroupsAsync();
         }
