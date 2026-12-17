@@ -367,10 +367,32 @@ public sealed class M028WindowsProductSectionsTests
 
         var codeBehind = AppFile("ProductsPage.xaml.cs");
         Assert.Contains("GroupsPanel.IsVisible = true;", codeBehind, StringComparison.Ordinal);
-        Assert.Contains("BeginGroupRename(group)", codeBehind, StringComparison.Ordinal);
-        Assert.Contains("BeginAddSubgroup(group)", codeBehind, StringComparison.Ordinal);
-        Assert.Contains("ConfirmDeleteGroupAsync(group, productCount, isSubgroup)", codeBehind,
+        Assert.Contains("BeginGroupRename(root)", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("BeginAddSubgroup(root)", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("ConfirmDeleteGroupAsync(root, rootProducts, isSubgroup: false)", codeBehind,
             StringComparison.Ordinal);
+        Assert.Contains("BeginGroupRename(sub)", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("ConfirmDeleteGroupAsync(sub, sub.ProductCount, isSubgroup: true)", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"NewGroupToggleButton\"", productsXaml, StringComparison.Ordinal);
+        Assert.Contains("Clicked=\"OnNewGroupToggleClicked\"", productsXaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"CreateGroupRow\"\n                              IsVisible=\"False\"", productsXaml, StringComparison.Ordinal);
+        var closeStart = codeBehind.IndexOf("private async void OnCloseGroupsClicked", StringComparison.Ordinal);
+        var closeEnd = codeBehind.IndexOf("private bool GroupPanelHasUnsavedInput", closeStart, StringComparison.Ordinal);
+        Assert.True(closeStart >= 0 && closeEnd > closeStart);
+        var close = codeBehind[closeStart..closeEnd];
+        Assert.Contains("GroupPanelHasUnsavedInput()", close, StringComparison.Ordinal);
+        Assert.Contains("await KandooDialog.ShowAsync", close, StringComparison.Ordinal);
+        Assert.Contains("if (!close)", close, StringComparison.Ordinal);
+        Assert.Contains("ResetGroupPanel();", close, StringComparison.Ordinal);
+        Assert.True(close.IndexOf("await KandooDialog.ShowAsync", StringComparison.Ordinal) < close.IndexOf("ResetGroupPanel();", StringComparison.Ordinal));
+        var resetStart = codeBehind.IndexOf("private void ResetGroupPanel()", StringComparison.Ordinal);
+        var resetEnd = codeBehind.IndexOf("private void OnNewGroupToggleClicked", resetStart, StringComparison.Ordinal);
+        Assert.True(resetStart >= 0 && resetEnd > resetStart);
+        var reset = codeBehind[resetStart..resetEnd];
+        Assert.Contains("_selectedRootId = null;", reset, StringComparison.Ordinal);
+        Assert.Contains("_selectedSubId = null;", reset, StringComparison.Ordinal);
+        Assert.Contains("_groupActions.Add(groupRow);", codeBehind, StringComparison.Ordinal);
+        Assert.Contains("_subgroupActions.Add(subRow);", codeBehind, StringComparison.Ordinal);
         // The delete confirmation carries the affected count and says what happens to the products.
         Assert.Contains("به «بدون گروه» منتقل می‌شود", codeBehind, StringComparison.Ordinal);
         Assert.Contains("در گروه بالای آن باقی می‌ماند", codeBehind, StringComparison.Ordinal);

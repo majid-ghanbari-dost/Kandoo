@@ -125,7 +125,11 @@ public sealed class HubProductDataSource : IProductDataSource
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.SessionToken);
+        // PO 2026-12-16 root cause (HTTP 401 on the product list): this was the one Hub call that set
+        // the Bearer header by hand and so never carried the owner-session mark. The renewal handler
+        // renews and retries ONLY marked requests, so an expired session was never healed here while
+        // every other screen was. Authorize() sets the header AND the mark.
+        HubApiUtilities.Authorize(request, _settings);
         using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {

@@ -144,10 +144,12 @@ public sealed class OwnerSessionRenewalHandler : DelegatingHandler
         return left.Length == right.Length && CryptographicOperations.FixedTimeEquals(left, right);
     }
 
+    // PO 2026-12-16: the production renewal also heals a Hub that refuses the proof (see
+    // OwnerSessionRenewal.RenewWithRecoveryAsync); tests inject their own renewal function.
     private static Task<bool> RenewSavedOwnerSessionAsync(CancellationToken cancellationToken)
     {
         var folder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        return OwnerSessionRenewal.TryRenewAsync(folder, cancellationToken);
+        return OwnerSessionRenewal.RenewWithRecoveryAsync(folder, cancellationToken);
     }
 
     private static DeviceTokenRecord? LoadSavedOwnerToken()
