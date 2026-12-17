@@ -375,7 +375,7 @@ public sealed class M028WindowsProductSectionsTests
         Assert.Contains("ConfirmDeleteGroupAsync(sub, sub.ProductCount, isSubgroup: true)", codeBehind, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"NewGroupToggleButton\"", productsXaml, StringComparison.Ordinal);
         Assert.Contains("Clicked=\"OnNewGroupToggleClicked\"", productsXaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"CreateGroupRow\"\n                              IsVisible=\"False\"", productsXaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"CreateGroupRow\"\n                              IsVisible=\"False\"", productsXaml.Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
         var closeStart = codeBehind.IndexOf("private async void OnCloseGroupsClicked", StringComparison.Ordinal);
         var closeEnd = codeBehind.IndexOf("private bool GroupPanelHasUnsavedInput", closeStart, StringComparison.Ordinal);
         Assert.True(closeStart >= 0 && closeEnd > closeStart);
