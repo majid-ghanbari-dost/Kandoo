@@ -14,6 +14,7 @@ internal static class KandooNavigation
         if (root is ContentPage contentRoot)
         {
             KandooTopBar.Attach(contentRoot);
+            ContentColumnFit.Apply(contentRoot);
         }
 
         if (windowTitle is not null && Application.Current is { } app)
@@ -46,6 +47,8 @@ internal static class KandooNavigation
         {
             NavigationPage.SetHasNavigationBar(args.Page, false);
             NavigationPage.SetHasBackButton(args.Page, false);
+            // PO 2026-12-18: one fixed-width centred column on every rail page.
+            ContentColumnFit.Apply(args.Page);
         };
         return navigation;
     }
