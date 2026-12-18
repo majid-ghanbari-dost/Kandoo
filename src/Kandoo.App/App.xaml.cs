@@ -44,9 +44,18 @@ public partial class App : Application
             {
                 // C-92 role switch: the remembered role decides the home screen
                 // (customer mode lands on فاکتورهای من; store/both on the store workspace).
+#if WINDOWS
                 startPage = profile is null
                     ? new SetupWizardPage(profiles)
                     : RoleStartPages.HomeFor(profile, profiles);
+#else
+                // PO 2026-12-18 (first Android test): the setup wizard starts the Hub on THIS
+                // machine, which only exists on the store's Windows PC. On a phone the first run
+                // asks for the role (store or customer) instead of running the wizard.
+                startPage = profile is null
+                    ? new RoleSelectionPage(profiles)
+                    : RoleStartPages.HomeFor(profile, profiles);
+#endif
             }
         }
         // The NavigationPage bar sits below the Windows custom title bar. Roots carry no
