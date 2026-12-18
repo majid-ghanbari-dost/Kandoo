@@ -758,6 +758,8 @@ jobs:
           } else {
             Write-Host "AUDIT_RAW_COLLECT done copied=$copied"
           }
+          # M-045: always collect child stderr tails (or an explicit MISSING marker).
+          tools/ci/audit/Invoke-AuditDiagnostics.ps1 -CollectChildStderr
 
       - name: Upload the screen audit raw pack (M-027)
         if: always()
@@ -2033,14 +2035,10 @@ jobs:
           sha7="${SOURCE_SHA:0:7}"
           evidence="docs/evidence/$sha7"
           count=$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['screens']))" "$evidence/screens.json" 2>/dev/null || echo 0)
-          if [ "$CAPTURE_FAILED" = "true" ]; then
-            test -s artifacts/audit-raw/diagnostics/driver-exit-code.txt
-            mkdir -p "$evidence/diagnostics"
-            cp -R artifacts/audit-raw/diagnostics/. "$evidence/diagnostics/"
-          fi
-          if [ "$count" = "0" ] && [ "$CAPTURE_FAILED" != "true" ]; then
-            echo "AUDIT_NOTHING_TO_COMMIT no frames or capture failure"; exit 0
-          fi
+          # M-045: evidence delivery is independent of capture success/failure.
+          test -s artifacts/audit-raw/diagnostics/hub-child-stderr-collection.txt
+          mkdir -p "$evidence/diagnostics"
+          cp -R artifacts/audit-raw/diagnostics/. "$evidence/diagnostics/"
           # No checkout/rebase/force-push: never attach this run's diagnostic to an unrelated head.
           git fetch origin "$TARGET_BRANCH"
           test "$(git rev-parse FETCH_HEAD)" = "$SOURCE_SHA"

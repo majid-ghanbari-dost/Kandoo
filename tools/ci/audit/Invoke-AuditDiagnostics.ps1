@@ -2,6 +2,7 @@
    The worker runs out-of-process because Capture-AuditScreens.ps1 calls exit itself. #>
 param(
     [switch]$Worker,
+    [switch]$CollectChildStderr,
     [string]$DriverPath = 'scripts/Capture-AuditScreens.ps1',
     [string]$RawDirectory = 'artifacts/audit-raw'
 )
@@ -79,12 +80,30 @@ function Save-AuditDiagnosticSnapshot {
     Write-AuditText (Join-Path $destination 'hub-supervisor-last-error.txt') ($lastErrors -join "`n")
 }
 
+# M-045: run from the always() collector, independently of the capture outcome.
+if ($CollectChildStderr) {
+    $found = 0
+    for ($i = 0; $i -lt $roots.Count; $i++) {
+        if (-not (Test-Path -LiteralPath $roots[$i] -PathType Container)) { continue }
+        foreach ($file in Get-ChildItem -LiteralPath $roots[$i] -Filter 'hub-child-stderr-*.log' -File) {
+            Write-AuditText (Join-Path $diagnostics "root-$i-$($file.Name)") ((Get-Content -LiteralPath $file.FullName -Tail 200) -join "`n")
+            $found++
+        }
+    }
+    if ($found -eq 0) {
+        Write-AuditText (Join-Path $diagnostics 'hub-child-stderr-MISSING.txt') 'MISSING: no hub-child-stderr-*.log in any of the three runtime log roots; this build may not contain the child stderr drain. No exception text was captured or fabricated.'
+    }
+    Write-AuditText (Join-Path $diagnostics 'hub-child-stderr-collection.txt') "matching_files=$found`nsource_sha=$env:GITHUB_SHA`nrun=$env:GITHUB_RUN_ID`nmax_lines_per_file=200"
+    exit 0
+}
+
 $source = "audit-hub-stops-$PID"
 $subscription = $null
 $code = 1
 try {
     try {
-        $subscription = Register-CimIndicationEvent -Query "SELECT * FROM Win32_ProcessStopTrace WHERE ProcessName = 'Kandoo.Hub.exe'" -SourceIdentifier $source
+        Register-CimIndicationEvent -Query "SELECT * FROM Win32_ProcessStopTrace WHERE ProcessName = 'Kandoo.Hub.exe'" -SourceIdentifier $source
+        $subscription = Get-EventSubscriber -SourceIdentifier $source
     } catch {
         Write-AuditText (Join-Path $diagnostics 'hub-process-events-MISSING.txt') "Process exit trace unavailable: $($_.Exception.Message)"
     }
