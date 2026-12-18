@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net.Http;
+using System.Threading.Channels;
 
 namespace Kandoo.App.Logic;
 
@@ -515,7 +516,7 @@ public interface IHubHealthProbe
     bool IsHealthy(string baseUrl);
 }
 
-/// <summary>Real launcher: a hidden, non-redirecting child process.</summary>
+/// <summary>Real launcher: a hidden child with asynchronously drained diagnostic output.</summary>
 public sealed class SystemHubProcessLauncher : IHubProcessLauncher
 {
     public IHubProcessHandle Start(string fileName, string workingDirectory, IReadOnlyDictionary<string, string> environment)
@@ -528,9 +529,9 @@ public sealed class SystemHubProcessLauncher : IHubProcessLauncher
             WorkingDirectory = workingDirectory,
             UseShellExecute = false,
             CreateNoWindow = true,
-            // Undrained redirected pipes can fill and block the Hub (see SetupWizardPage).
-            RedirectStandardOutput = false,
-            RedirectStandardError = false,
+            // Both pipes must always be drained asynchronously, even if logging fails.
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
 
         foreach (var pair in environment)
@@ -538,9 +539,59 @@ public sealed class SystemHubProcessLauncher : IHubProcessLauncher
             startInfo.EnvironmentVariables[pair.Key] = pair.Value;
         }
 
-        var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Kandoo.Hub.exe could not be started.");
+        var process = new Process { StartInfo = startInfo };
+        // Bounded, nonblocking producer: disk stalls must never block either pipe or startup.
+        var lines = Channel.CreateBounded<string>(new BoundedChannelOptions(1024)
+        {
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true
+        });
+        var endedStreams = 0;
+        void Capture(string stream, string? text)
+        {
+            if (text is null)
+            {
+                if (Interlocked.Increment(ref endedStreams) == 2) lines.Writer.TryComplete();
+                return;
+            }
+            // Bound both per-line memory and the resulting 200-line file size.
+            if (text.Length > 1024) text = text[..1024];
+            lines.Writer.TryWrite($"[{stream}] {text}");
+        }
+        process.OutputDataReceived += (_, args) => Capture("stdout", args.Data);
+        process.ErrorDataReceived += (_, args) => Capture("stderr", args.Data);
+        if (!process.Start()) throw new InvalidOperationException("Kandoo.Hub.exe could not be started.");
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        environment.TryGetValue("Hub__LogDirectory", out var logDirectory);
+        _ = Task.Run(() => WriteChildLogAsync(lines.Reader, logDirectory));
         return new SystemHubProcessHandle(process);
+    }
+
+    // File operations run only on this background consumer, never on a process pipe callback.
+    private static async Task WriteChildLogAsync(ChannelReader<string> reader, string? logDirectory)
+    {
+        var tail = new Queue<string>();
+        var day = string.Empty;
+        await foreach (var line in reader.ReadAllAsync())
+        {
+            try
+            {
+                var currentDay = DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                if (day != currentDay) { day = currentDay; tail.Clear(); }
+                tail.Enqueue(line);
+                while (tail.Count > 200) tail.Dequeue();
+                var folder = string.IsNullOrWhiteSpace(logDirectory)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kandoo", "logs")
+                    : logDirectory;
+                Directory.CreateDirectory(folder);
+                File.WriteAllLines(Path.Combine(folder, "hub-child-stderr-" + day + ".log"), tail);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+            {
+                // Diagnostics must never stop draining the child's pipes.
+            }
+        }
     }
 
     private sealed class SystemHubProcessHandle : IHubProcessHandle
