@@ -133,19 +133,21 @@ internal static class StoreSidebarHelper
         };
     }
 
-    /// <summary>M-030 §4 content column: 960 px for forms and the home page, 1180 px for
-    /// lists and tables.</summary>
-    public const double FormContentMaxWidth = 960;
-    public const double ListContentMaxWidth = 1180;
+    /// <summary>PO-13 (PO test 2026-12-18, screens 47/57): ONE content width for every rail page.
+    /// The two names are kept for the callers that already pass <c>formLayout</c>; both carry the
+    /// same value so no page can be wider or thinner than another.</summary>
+    public const double FormContentMaxWidth = 1080;
+    public const double ListContentMaxWidth = 1080;
 
     /// <summary>
-    /// M-030 §4 (PO ruling, screenshot 32): page content sits in a CENTRED container — at most
-    /// <paramref name="maxContentWidth"/> wide (960 px forms/home, 1180 px lists/tables), never
-    /// hugging the rail, and always at least 40 px clear of the sidebar and the window edge (the
-    /// horizontal padding floor). In a narrow window the container simply shrinks: the padding
-    /// keeps the margins while MaximumWidthRequest stops the stretch. Applied centrally here so
-    /// every rail page obeys the rule without per-page XAML edits; safe no-op when the page shape
-    /// is not the standard [rail | ScrollView] grid.
+    /// M-030 §4 + PO-13: page content sits in a CENTRED container of ONE fixed width — at most
+    /// <paramref name="maxContentWidth"/> wide, never hugging the rail, and always at least 40 px
+    /// clear of the sidebar and the window edge (the horizontal padding floor). A centred stack
+    /// alone takes the width of its content, so a short page came out thin and a table page came
+    /// out wide; the container therefore gets an explicit <c>WidthRequest</c> of
+    /// min(max, available column width) and follows the column when the window is resized.
+    /// Applied centrally here so every rail page obeys the rule without per-page XAML edits;
+    /// safe no-op when the page shape is not the standard [rail | ScrollView] grid.
     /// </summary>
     private static void ApplyContentContainer(VerticalStackLayout sidebarContainer, double maxContentWidth)
     {
@@ -182,6 +184,21 @@ internal static class StoreSidebarHelper
                         Math.Max(40, pad.Padding.Left), pad.Padding.Top,
                         Math.Max(40, pad.Padding.Right), pad.Padding.Bottom);
                 }
+
+                // PO-13: fixed width = min(max, column width); re-applied when the column resizes.
+                var fixedContent = content;
+                var fixedHost = contentHost;
+                void FitWidth()
+                {
+                    var available = fixedHost.Width;
+                    if (available > 0)
+                    {
+                        fixedContent.WidthRequest = Math.Min(maxContentWidth, available);
+                    }
+                }
+
+                fixedHost.SizeChanged += (_, _) => FitWidth();
+                FitWidth();
             }
         }
         catch (Exception exception)
