@@ -98,13 +98,23 @@ public sealed class HubInvoiceDataSource
         }
     }
 
-    public async Task IssueAsync(string invoiceId, CancellationToken cancellationToken = default)
+    /// <summary>Issues a draft invoice.</summary>
+    /// <param name="customerName">Optional customer name; the Hub stores it on the issued invoice
+    /// (M-047 Task 1 — the board's «نام مشتری (الزامی)» field). Nothing else changes.</param>
+    public async Task IssueAsync(
+        string invoiceId,
+        string? customerName = null,
+        CancellationToken cancellationToken = default)
     {
         var body = new Dictionary<string, object?>
         {
             ["operation_id"] = $"issue-{invoiceId}",
             ["service_type"] = "SALE",
         };
+        if (!string.IsNullOrWhiteSpace(customerName))
+        {
+            body["customer_name"] = customerName.Trim();
+        }
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,

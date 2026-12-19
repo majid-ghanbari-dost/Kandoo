@@ -2,76 +2,334 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Kandoo.App.CreateInvoicePage"
-             Title="ساخت فاکتور"
+             Title="صدور فاکتور"
              Style="{StaticResource PageStyle}">
-    <ScrollView>
-        <Border Style="{StaticResource CardStyle}">
-            <VerticalStackLayout Style="{StaticResource RootStackStyle}">
-                <Label Style="{StaticResource TitleStyle}" Text="ساخت فاکتور جدید" />
-                <Label Style="{StaticResource BodyStyle}"
-                       Text="چاپ فاکتور اختیاری است." />
+    <!-- M-047 Task 1: docs/design/Invoice.dc.html. Rail column + 920 px form column (the app's
+         FormContentMaxWidth = 960 is applied centrally by StoreSidebarHelper), three white cards,
+         and one honey CTA. Every colour is an AppThemeBinding pair so both themes read. -->
+    <Grid ColumnDefinitions="Auto,*">
+        <VerticalStackLayout x:Name="SidebarHost"
+                             Grid.Column="0" />
 
-                <Entry x:Name="OperationIdEntry"
-                       Style="{StaticResource InputStyle}"
-                       Placeholder="شناسه عملیات (اختیاری)"
-                       SemanticProperties.Description="شناسه عملیات idempotency" />
-                <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
-                    <Label Style="{StaticResource BodyStyle}" Text="دریافت شماره مشتری" />
-                    <Switch x:Name="CustomerPhoneSwitch" IsToggled="True"
-                            Toggled="OnCustomerPhoneToggled"
-                            SemanticProperties.Description="شماره مشتری دریافت می‌شود" />
-                    <Label Style="{StaticResource BodyStyle}" Text="خاموش: مشتری شماره نمی‌دهد" />
-                </HorizontalStackLayout>
-                <Entry x:Name="CustomerPhoneEntry"
-                       Style="{StaticResource InputStyle}"
-                       Placeholder="شماره مشتری (الزامی)"
-                       Keyboard="Telephone"
-                       SemanticProperties.Description="شماره تماس مشتری" />
-                <Label x:Name="NoDigitalInvoiceNotice" Style="{StaticResource BodyStyle}"
-                       IsVisible="False" Text="فاکتور دیجیتال ارسال نمی‌شود" />
+        <ScrollView Grid.Column="1">
+            <VerticalStackLayout Padding="40,28"
+                                 Spacing="20"
+                                 MaximumWidthRequest="920"
+                                 HorizontalOptions="Fill">
+                <Label Style="{StaticResource TitleStyle}"
+                       FontSize="28"
+                       Text="صدور فاکتور" />
 
-                <Label Style="{StaticResource SectionTitleStyle}" Text="محصولات" />
-                <Entry x:Name="ProductIdEntry"
-                       Style="{StaticResource InputStyle}"
-                       Placeholder="شناسه کالا"
-                       SemanticProperties.Description="شناسه کالا برای افزودن به فاکتور" />
-                <Entry x:Name="QuantityEntry"
-                       Style="{StaticResource InputStyle}"
-                       Placeholder="تعداد"
-                       Keyboard="Numeric"
-                       SemanticProperties.Description="تعداد کالا" />
-                <Entry x:Name="UnitPriceEntry"
-                       Style="{StaticResource InputStyle}"
-                       Placeholder="قیمت واحد (ریال)"
-                       Keyboard="Numeric"
-                       SemanticProperties.Description="قیمت واحد کالا" />
-                <Button x:Name="AddItemButton"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Text="افزودن کالا به فاکتور"
-                        Clicked="OnAddItemClicked" />
-
-                <VerticalStackLayout x:Name="ItemsList" Style="{StaticResource RowStackStyle}" />
-
-                <HorizontalStackLayout Style="{StaticResource ButtonRowStyle}">
-                    <CheckBox x:Name="PrintCheckbox" />
-                    <Label Style="{StaticResource BodyStyle}" Text="چاپ فاکتور (اختیاری)" />
+                <!-- Board tabs: «فروش» active amber, the other two services announced, disabled. -->
+                <HorizontalStackLayout Spacing="8">
+                    <Button x:Name="SaleTabButton"
+                            FontFamily="{StaticResource FontFamilyBold}"
+                            FontSize="16"
+                            Padding="24,0"
+                            MinimumHeightRequest="44"
+                            CornerRadius="8"
+                            BackgroundColor="{StaticResource Honey}"
+                            TextColor="{StaticResource Ink}"
+                            Text="فروش"
+                            SemanticProperties.Description="نوع فاکتور: فروش (فعال)" />
+                    <Button x:Name="RentTabButton"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="16"
+                            Padding="24,0"
+                            MinimumHeightRequest="44"
+                            CornerRadius="8"
+                            IsEnabled="False"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light=#6B5A3E, Dark={StaticResource DarkMuted}}"
+                            Text="اجاره (به‌زودی)" />
+                    <Button x:Name="OtherServiceTabButton"
+                            FontFamily="{StaticResource FontFamilyRegular}"
+                            FontSize="16"
+                            Padding="24,0"
+                            MinimumHeightRequest="44"
+                            CornerRadius="8"
+                            IsEnabled="False"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Wax}, Dark={StaticResource DarkWax}}"
+                            TextColor="{AppThemeBinding Light=#6B5A3E, Dark={StaticResource DarkMuted}}"
+                            Text="سایر خدمات (به‌زودی)" />
                 </HorizontalStackLayout>
 
-                <Button x:Name="CreateButton"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Text="ساخت فاکتور"
-                        Clicked="OnCreateClicked"
-                        SemanticProperties.Description="ساخت فاکتور دیجیتال و ذخیره در هاب" />
+                <!-- Card 1: customer number + automatic date + customer name. -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+                        <VerticalStackLayout Grid.Column="0" Spacing="6">
+                            <Label FontFamily="{StaticResource FontFamilyBold}"
+                                   FontSize="14"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   Text="شماره‌ی مشتری (برای پیامک فاکتور)" />
+                            <Border Style="{StaticResource FieldBorderStyle}">
+                                <Entry x:Name="CustomerPhoneEntry"
+                                       Style="{StaticResource FieldEntryStyle}"
+                                       Keyboard="Telephone"
+                                       Placeholder="۰۹…"
+                                       SemanticProperties.Description="شماره تماس مشتری برای پیامک فاکتور" />
+                            </Border>
+                            <!-- PO decision 2026-12-01: the switch beside the mobile field decides
+                                 this invoice, never the store. ON = digital invoice; OFF = sale
+                                 without a number and no digital invoice. -->
+                            <HorizontalStackLayout Spacing="8">
+                                <Switch x:Name="CustomerPhoneSwitch"
+                                        IsToggled="True"
+                                        Toggled="OnCustomerPhoneToggled"
+                                        SemanticProperties.Description="فاکتور دیجیتال با شماره‌ی مشتری" />
+                                <Label x:Name="CustomerPhoneSwitchLabel"
+                                       Style="{StaticResource CaptionStyle}"
+                                       VerticalOptions="Center"
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
+                                       Text="فاکتور دیجیتال برای مشتری" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
 
-                <Label x:Name="StatusLabel" Style="{StaticResource BodyStyle}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="6">
+                            <Label FontFamily="{StaticResource FontFamilyBold}"
+                                   FontSize="14"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   Text="تاریخ" />
+                            <Border Style="{StaticResource FieldBorderStyle}">
+                                <Entry x:Name="InvoiceDateEntry"
+                                       Style="{StaticResource FieldEntryStyle}"
+                                       IsReadOnly="True"
+                                       SemanticProperties.Description="تاریخ امروز، خودکار" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Column="2" Spacing="6">
+                            <Label FontFamily="{StaticResource FontFamilyBold}"
+                                   FontSize="14"
+                                   TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                   Text="نام مشتری (الزامی)" />
+                            <Border Style="{StaticResource FieldBorderStyle}">
+                                <Entry x:Name="CustomerNameEntry"
+                                       Style="{StaticResource FieldEntryStyle}"
+                                       Placeholder="نام مشتری"
+                                       SemanticProperties.Description="نام مشتری برای فاکتور" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- Card 2: the product row. The catalogue picker replaces the old typed product id. -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Style="{StaticResource SectionTitleStyle}" Text="کالاها" />
+
+                        <Border BackgroundColor="{AppThemeBinding Light={StaticResource Cream}, Dark={StaticResource DarkWax}}"
+                                StrokeThickness="0"
+                                Padding="12">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="8" />
+                            </Border.StrokeShape>
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12" RowSpacing="10">
+                                    <VerticalStackLayout Grid.Column="0" Grid.Row="0" Spacing="6">
+                                        <Label FontFamily="{StaticResource FontFamilyBold}"
+                                               FontSize="14"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               Text="تگ رقمی (سریع‌ترین راه)" />
+                                        <Border Style="{StaticResource FieldBorderStyle}">
+                                            <Entry x:Name="ProductTagEntry"
+                                                   Style="{StaticResource FieldEntryStyle}"
+                                                   Keyboard="Numeric"
+                                                   Placeholder="تگ"
+                                                   TextChanged="OnProductSearchTextChanged"
+                                                   SemanticProperties.Description="جست‌وجوی کالا با تگ رقمی" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Grid.Row="0" Spacing="6">
+                                        <Label FontFamily="{StaticResource FontFamilyBold}"
+                                               FontSize="14"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               Text="یا نام کالا" />
+                                        <Border Style="{StaticResource FieldBorderStyle}">
+                                            <Entry x:Name="ProductNameEntry"
+                                                   Style="{StaticResource FieldEntryStyle}"
+                                                   Placeholder="نام کالا"
+                                                   TextChanged="OnProductSearchTextChanged"
+                                                   SemanticProperties.Description="جست‌وجوی کالا با نام یا بارکد" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="2" Grid.Row="0" Spacing="6">
+                                        <Label FontFamily="{StaticResource FontFamilyBold}"
+                                               FontSize="14"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               Text="تعداد" />
+                                        <Border Style="{StaticResource FieldBorderStyle}">
+                                            <Entry x:Name="QuantityEntry"
+                                                   Style="{StaticResource FieldEntryStyle}"
+                                                   Keyboard="Numeric"
+                                                   Placeholder="تعداد"
+                                                   Text="1"
+                                                   TextChanged="OnQuantityChanged"
+                                                   SemanticProperties.Description="تعداد کالا" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="0" Grid.Row="1" Spacing="6">
+                                        <Label FontFamily="{StaticResource FontFamilyBold}"
+                                               FontSize="14"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               Text="نوع" />
+                                        <Border Style="{StaticResource FieldBorderStyle}">
+                                            <Entry x:Name="ProductTypeEntry"
+                                                   Style="{StaticResource FieldEntryStyle}"
+                                                   IsReadOnly="True"
+                                                   Placeholder="گزینه‌های همین کالا"
+                                                   SemanticProperties.Description="نوع کالای انتخاب‌شده" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Grid.Row="1" Spacing="6">
+                                        <Label FontFamily="{StaticResource FontFamilyBold}"
+                                               FontSize="14"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               Text="رنگ" />
+                                        <Border Style="{StaticResource FieldBorderStyle}">
+                                            <Entry x:Name="ProductColorEntry"
+                                                   Style="{StaticResource FieldEntryStyle}"
+                                                   IsReadOnly="True"
+                                                   Placeholder="گزینه‌های همین کالا"
+                                                   SemanticProperties.Description="رنگ کالای انتخاب‌شده" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="2" Grid.Row="1" Spacing="6">
+                                        <Label FontFamily="{StaticResource FontFamilyBold}"
+                                               FontSize="14"
+                                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                               Text="قیمت واحد (ریال)" />
+                                        <Border Style="{StaticResource FieldBorderStyle}">
+                                            <Entry x:Name="UnitPriceEntry"
+                                                   Style="{StaticResource FieldEntryStyle}"
+                                                   Keyboard="Numeric"
+                                                   Placeholder="قیمت کاتالوگ"
+                                                   TextChanged="OnQuantityChanged"
+                                                   SemanticProperties.Description="قیمت واحد کالا از کاتالوگ" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <HorizontalStackLayout Spacing="16">
+                                    <Label x:Name="StockLabel"
+                                           FontFamily="{StaticResource FontFamilyBold}"
+                                           FontSize="14"
+                                           VerticalOptions="Center"
+                                           TextColor="{AppThemeBinding Light={StaticResource Green}, Dark={StaticResource DarkGreen}}"
+                                           Text="موجودی: —"
+                                           SemanticProperties.Description="موجودی کالای انتخاب‌شده" />
+                                    <Label x:Name="LineTotalLabel"
+                                           FontFamily="{StaticResource FontFamilyBold}"
+                                           FontSize="14"
+                                           VerticalOptions="Center"
+                                           TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                           Text="جمع ردیف: —" />
+                                    <Button x:Name="AddRowButton"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            FontSize="22"
+                                            WidthRequest="44"
+                                            MinimumWidthRequest="44"
+                                            HeightRequest="44"
+                                            Padding="0"
+                                            CornerRadius="8"
+                                            Text="+"
+                                            Clicked="OnAddRowClicked"
+                                            SemanticProperties.Description="افزودن ردیف کالا" />
+                                    <Button x:Name="RemoveRowButton"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            FontSize="22"
+                                            WidthRequest="44"
+                                            MinimumWidthRequest="44"
+                                            HeightRequest="44"
+                                            Padding="0"
+                                            CornerRadius="8"
+                                            Text="−"
+                                            Clicked="OnRemoveRowClicked"
+                                            SemanticProperties.Description="حذف این ردیف" />
+                                </HorizontalStackLayout>
+
+                                <Label x:Name="ProductSearchStatusLabel"
+                                       Style="{StaticResource CaptionStyle}"
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
+                                       IsVisible="False" />
+                                <VerticalStackLayout x:Name="ProductResults" Spacing="6" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <VerticalStackLayout x:Name="ItemsList" Spacing="6" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Card 3: settlement method, per-invoice paper print, and the SMS sentence. -->
+                <Border Style="{StaticResource BoardCardStyle}">
+                    <VerticalStackLayout Spacing="12">
+                        <Label FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="15"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                               Text="روش تسویه" />
+                        <HorizontalStackLayout Spacing="24">
+                            <RadioButton x:Name="CardReaderRadio"
+                                         GroupName="PaymentMethod"
+                                         IsChecked="True"
+                                         Content="کارت‌خوان"
+                                         TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                         SemanticProperties.Description="روش تسویه: کارت‌خوان" />
+                            <RadioButton x:Name="CardToCardRadio"
+                                         GroupName="PaymentMethod"
+                                         Content="کارت‌به‌کارت"
+                                         TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                         SemanticProperties.Description="روش تسویه: کارت‌به‌کارت" />
+                            <RadioButton x:Name="CashRadio"
+                                         GroupName="PaymentMethod"
+                                         Content="نقدی"
+                                         TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
+                                         SemanticProperties.Description="روش تسویه: نقدی" />
+                        </HorizontalStackLayout>
+
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox x:Name="PrintCheckbox"
+                                      SemanticProperties.Description="چاپ فاکتور برای مشتری" />
+                            <Label Style="{StaticResource BodyStyle}"
+                                   VerticalOptions="Center"
+                                   Text="چاپ فاکتور برای مشتری (اختیاری)" />
+                        </HorizontalStackLayout>
+
+                        <Label x:Name="DigitalInvoiceNote"
+                               FontSize="14"
+                               TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
+                               Text="فاکتور دیجیتال همیشه برای مشتری پیامک می‌شود." />
+                        <Label x:Name="NoDigitalInvoiceNotice"
+                               FontSize="14"
+                               IsVisible="False"
+                               TextColor="{AppThemeBinding Light={StaticResource Review}, Dark={StaticResource DarkReview}}"
+                               Text="فاکتور دیجیتال ارسال نمی‌شود؛ فروش بدون شماره‌ی مشتری ثبت می‌شود." />
+                    </VerticalStackLayout>
+                </Border>
+
+                <HorizontalStackLayout Spacing="12">
+                    <Button x:Name="IssueButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            FontSize="18"
+                            MinimumHeightRequest="52"
+                            Padding="40,12"
+                            Text="صدور فاکتور"
+                            Clicked="OnIssueClicked"
+                            SemanticProperties.Description="صدور فاکتور فروش" />
+                </HorizontalStackLayout>
+
+                <Label x:Name="StatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
                 <Button x:Name="CopyReportButton"
                         Style="{StaticResource SecondaryButtonStyle}"
                         Text="کپی گزارش خطا"
                         Clicked="OnCopyReportClicked"
                         IsVisible="False"
                         SemanticProperties.Description="کپی گزارش خطا در حافظه موقت" />
-                <Label x:Name="CopyStatusLabel" Style="{StaticResource BodyStyle}" />
+                <Label x:Name="CopyStatusLabel"
+                       Style="{StaticResource CaptionStyle}"
+                       TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
             </VerticalStackLayout>
-        </Border>
-    </ScrollView>
+        </ScrollView>
+    </Grid>
 </ContentPage>
