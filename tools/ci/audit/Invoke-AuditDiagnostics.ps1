@@ -150,3 +150,4 @@ try {
     Write-AuditText (Join-Path $diagnostics 'driver-exit-code.txt') "driver_exit_code=$code"
 }
 exit $code
+# PM 2026-12-19: comment-only line, no behaviour change; pushed so a push-event run commits the diagnostics (M-046).
