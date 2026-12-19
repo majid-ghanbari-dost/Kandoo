@@ -1,0 +1,1 @@
+Kandoo.Hub stderr is not separately redirected by SystemHubProcessLauncher (src/Kandoo.App/Logic/HubSupervisor.cs:525-533). Worker redirects existing app launches to Kandoo.App-*.stderr.txt; inherited child output, if any, is captured there but cannot be attributed unambiguously. Empty app stderr does NOT prove empty Hub stderr. No replacement Hub was launched.

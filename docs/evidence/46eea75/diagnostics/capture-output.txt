@@ -1,0 +1,48 @@
+::notice::AUDIT_STAGE load
+AUDIT_DRIVER start app=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64 hub=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64\hub raw=D:\a\Kandoo\Kandoo\artifacts\audit-raw theme=both window=0x0
+::notice::AUDIT_STAGE helpers
+::notice::AUDIT_STAGE workarea
+AUDIT_WORKING_AREA 1024x720
+AUDIT_WINDOW resolved 1024x720 (default 1280x800 clamped to the work area)
+AUDIT_RESUME manifest found: screens=0
+AUDIT_THEME light start
+AUDIT_HUB_DEMO settings=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64\hub\appsettings.json base_url=http://localhost:54573 outbox=C:\Users\runneradmin\AppData\Local\outbox merged=true
+AUDIT_RESIZE requested=1024x720 at=0,0 actual=1024x720
+AUDIT_SETUP wizard-visible=True names=Non Client Input Sink Window | Kandoo | رفتن به تم تاریک | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ۱ | اطلاعات فروشگاه | ۲ | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | نام فروشگاه | نام فروشگاه برای داده‌های فروشگاه | نام مدیر | شماره‌ی موبایل مدیر | شماره موبایل مدیر | کد تأیید نمایشی برای این شماره نمایش داده می‌شود (پیامک واقعی نیست). | ارسال کد تأیید نمایشی | اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود.
+AUDIT_SETUP edits=3
+AUDIT_SETUP send-clicked=True
+AUDIT_SETUP demo-code=yes
+AUDIT_SETUP code-typed=True
+AUDIT_SETUP after-verify names=Non Client Input Sink Window | Kandoo | رفتن به تم تاریک | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ✓ | اطلاعات فروشگاه | ۲ | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | کد نمایشی | کد تأیید نمایشی | پیامک واقعی ارسال نمی‌شود؛ کد در فایل outbox/demo-sms.log هم نوشته می‌شود.
+AUDIT_SETUP step3-visible=False
+AUDIT_SETUP finish-clicked=False
+::error::AUDIT_SETUP_NO_FINISH theme=light step3=False names=Non Client Input Sink Window | Kandoo | رفتن به تم تاریک | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ✓ | اطلاعات فروشگاه | ۲ | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | کد نمایشی | کد تأیید نمایشی | پیامک واقعی ارسال نمی‌شود؛ کد در فایل outbox/demo-sms.log هم نوشته می‌شود. | ۶ رقمی | پر کردن | تأیید کد | ارسال دوباره کد نمایشی | راه‌اندازی خودکار کامل نشد. دوباره «تأیید کد» را بزنید یا «کپی گزارش خطا» را بفرستید. | کپی گزارش خطا در حافظه موقت | اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود.
+::error::AUDIT_CAPTURE_FAILED setup-finish-light
+::error::AUDIT_WORKSPACE_NOT_REACHED theme=light setup_file=False connection=False
+::error::AUDIT_CAPTURE_FAILED workspace-not-reached-light
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=0
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=0
+AUDIT_HUB_DEMO restored
+AUDIT_THEME dark start
+AUDIT_HUB_DEMO settings=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64\hub\appsettings.json base_url=http://localhost:54573 outbox=C:\Users\runneradmin\AppData\Local\outbox merged=true
+AUDIT_RESIZE requested=1024x720 at=0,0 actual=1024x720
+AUDIT_SETUP wizard-visible=True names=Non Client Input Sink Window | Kandoo | بازگشت به تم روشن | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ۱ | اطلاعات فروشگاه | ۲ | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | نام فروشگاه | نام فروشگاه برای داده‌های فروشگاه | نام مدیر | شماره‌ی موبایل مدیر | شماره موبایل مدیر | کد تأیید نمایشی برای این شماره نمایش داده می‌شود (پیامک واقعی نیست). | ارسال کد تأیید نمایشی | اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود.
+AUDIT_SETUP edits=3
+AUDIT_SETUP send-clicked=True
+AUDIT_SETUP demo-code=yes
+AUDIT_SETUP code-typed=True
+AUDIT_SETUP after-verify names=Non Client Input Sink Window | Kandoo | بازگشت به تم روشن | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ✓ | اطلاعات فروشگاه | ۲ | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | کد نمایشی | کد تأیید نمایشی | پیامک واقعی ارسال نمی‌شود؛ کد در فایل outbox/demo-sms.log هم نوشته می‌شود.
+AUDIT_SETUP step3-visible=False
+AUDIT_SETUP finish-clicked=False
+::error::AUDIT_SETUP_NO_FINISH theme=dark step3=False names=Non Client Input Sink Window | Kandoo | بازگشت به تم روشن | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ✓ | اطلاعات فروشگاه | ۲ | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | کد نمایشی | کد تأیید نمایشی | پیامک واقعی ارسال نمی‌شود؛ کد در فایل outbox/demo-sms.log هم نوشته می‌شود. | ۶ رقمی | پر کردن | تأیید کد | ارسال دوباره کد نمایشی | راه‌اندازی خودکار کامل نشد. دوباره «تأیید کد» را بزنید یا «کپی گزارش خطا» را بفرستید. | کپی گزارش خطا در حافظه موقت | اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود.
+::error::AUDIT_CAPTURE_FAILED setup-finish-dark
+::error::AUDIT_WORKSPACE_NOT_REACHED theme=dark setup_file=False connection=False
+::error::AUDIT_CAPTURE_FAILED workspace-not-reached-dark
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=0
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=0
+AUDIT_HUB_DEMO restored
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=0
+::error::AUDIT_CAPTURE_FAILED no-frames-light
+::error::AUDIT_CAPTURE_FAILED no-frames-dark
+AUDIT_DONE screens=0 failures=6
+AUDIT_CAPTURE_FAILURES setup-finish-light; workspace-not-reached-light; setup-finish-dark; workspace-not-reached-dark; no-frames-light; no-frames-dark
