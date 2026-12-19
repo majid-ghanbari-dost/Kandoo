@@ -7,7 +7,12 @@ namespace Kandoo.App.Logic;
 /// PO-09: refresh owner credentials proactively and retry a single owner request after 401.
 /// The observed client-side failure window is about 15 minutes; renew after five minutes so
 /// a short-lived Hub session cannot expire while an operator is working.
-
+///
+/// PO 2026-12-16 (diagnostic report, HTTP 401 after one close/reopen): a renewal that the Hub
+/// REFUSES (the running Hub holds no proof, or another one) used to end the story: every request
+/// stayed 401 until the owner reinstalled the app. <see cref="RenewWithRecoveryAsync"/> now heals
+/// that case on the local machine: it restarts the app's own Hub with the saved (or a new) proof
+/// and renews again.
 /// </summary>
 public static class OwnerSessionRenewal
 {
@@ -19,10 +24,15 @@ public static class OwnerSessionRenewal
     /// <summary>A failed attempt is not repeated more often than this.</summary>
     public static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(60);
 
+    /// <summary>The local Hub is not restarted more often than this by the recovery path.</summary>
+    public static readonly TimeSpan RecoverEvery = TimeSpan.FromSeconds(30);
+
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     private static readonly object Gate = new();
     private static readonly SemaphoreSlim RenewalGate = new(1, 1);
+    private static readonly SemaphoreSlim RecoveryGate = new(1, 1);
     private static DateTime _lastAttemptUtc = DateTime.MinValue;
+    private static DateTime _lastRecoveryUtc = DateTime.MinValue;
 
     public static bool IsDue(string? localAppDataFolder = null, DateTime? nowUtc = null)
     {
@@ -122,6 +132,90 @@ public static class OwnerSessionRenewal
         finally
         {
             RenewalGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The production path after a 401: renew; when the Hub refuses (no proof, wrong proof, or the
+    /// Hub is gone), restart the app's own local Hub with the saved proof (a new one is minted when
+    /// the file is missing) and renew once more. Only a LOCAL Hub is ever restarted. Never throws.
+    /// </summary>
+    public static async Task<bool> RenewWithRecoveryAsync(
+        string? localAppDataFolder = null, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (await TryRenewAsync(localAppDataFolder, cancellationToken))
+            {
+                return true;
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or
+            IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+        }
+
+        return await RecoverHubAndRenewAsync(localAppDataFolder, cancellationToken);
+    }
+
+    private static async Task<bool> RecoverHubAndRenewAsync(
+        string? localAppDataFolder, CancellationToken cancellationToken)
+    {
+        if (!await RecoveryGate.WaitAsync(0, cancellationToken))
+        {
+            return false;
+        }
+
+        try
+        {
+            var now = DateTime.UtcNow;
+            if (now - _lastRecoveryUtc < RecoverEvery)
+            {
+                return false;
+            }
+
+            _lastRecoveryUtc = now;
+            var folder = ResolveFolder(localAppDataFolder);
+            var baseUrl = HubConnectionResolver.LoadHubBaseUrl(folder);
+            if (!HubPorts.TryParseStoredPort(baseUrl, out _) || new SharedTokenFile(folder).Load() is null)
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(HubConnectionResolver.LoadBootstrapProof(folder)))
+            {
+                HubConnectionResolver.SaveBootstrapProof(Guid.NewGuid().ToString("D"), folder);
+            }
+
+            var restarted = await Task.Run(
+                () => HubSupervisor.Shared.EnsureStartedWithCurrentProof(baseUrl),
+                cancellationToken);
+            if (restarted is null)
+            {
+                return false;
+            }
+
+            return await TryRenewAsync(folder, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or
+            IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or
+            ArgumentException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            System.Diagnostics.Debug.WriteLine("OwnerSessionRenewal recovery failed: " + exception.Message);
+            return false;
+        }
+        finally
+        {
+            RecoveryGate.Release();
         }
     }
 

@@ -77,6 +77,50 @@ public sealed class OwnerSessionRenewalHandlerTests
     }
 
     [Fact]
+    public async Task ProductList401RetriesOnceWithRenewedTokenAndOwnerMark()
+    {
+        var storeId = Guid.NewGuid();
+        var current = new DeviceTokenRecord("synthetic-expired", storeId);
+        var inner = new ProductListHandler();
+        var renewCalls = 0;
+        using var handler = new OwnerSessionRenewalHandler(inner, _ =>
+        {
+            renewCalls++;
+            current = new DeviceTokenRecord("synthetic-fresh", storeId);
+            return Task.FromResult(true);
+        }, () => current);
+        using var client = new HttpClient(handler);
+        var source = new HubProductDataSource(client, new HubConnectionSettings("http://localhost:54573", storeId, "synthetic-expired"));
+        var products = await source.LoadProductsAsync(null);
+        Assert.Empty(products);
+        Assert.Equal(1, renewCalls);
+        Assert.Equal(new[] { "synthetic-expired", "synthetic-fresh" }, inner.Tokens);
+        Assert.Equal(new[] { true, true }, inner.OwnerMarks);
+    }
+
+    [Fact]
+    public async Task RecoveryWithoutSavedTokenOrLocalHubReturnsFalse()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "kandoo-no-hub-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try { Assert.False(await OwnerSessionRenewal.RenewWithRecoveryAsync(folder)); }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    private sealed class ProductListHandler : HttpMessageHandler
+    {
+        public List<string?> Tokens { get; } = new();
+        public List<bool> OwnerMarks { get; } = new();
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Tokens.Add(request.Headers.Authorization?.Parameter);
+            OwnerMarks.Add(request.Options.TryGetValue(HubApiUtilities.OwnerSessionRequestOption, out var marked) && marked);
+            var status = Tokens.Count == 1 ? HttpStatusCode.Unauthorized : HttpStatusCode.OK;
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent("{\"status\":\"OK\",\"items\":[]}") });
+        }
+    }
+
+    [Fact]
     public void PreemptiveRenewalStartsBeforeTheReportedFifteenMinuteExpiry()
     {
         Assert.True(OwnerSessionRenewal.RenewAfter <= TimeSpan.FromMinutes(5));

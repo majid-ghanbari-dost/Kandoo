@@ -21,6 +21,8 @@ public sealed record HubInvoiceItemRequest(
 
 public sealed record HubInvoicePaymentRequest(string? Type, long? Amount);
 
+public sealed record HubInvoiceRevokeRequest(string? OperationId, string? Reason);
+
 public sealed record HubInvoiceIssueRequest(
     string? OperationId,
     string? ServiceType,
@@ -357,6 +359,46 @@ public static partial class HubApiFirstEndpoints
 
             return OperationWithPrint(result, request.Print, printStatus);
         });
+
+        app.MapPost("/v1/stores/{store_id}/invoices/{invoice_id}/revoke", (
+            Guid store_id,
+            Guid invoice_id,
+            HubInvoiceRevokeRequest? request,
+            HttpContext context,
+            IHubAccessStore access,
+            IClock clock,
+            HubOperationService operations) =>
+        {
+            var auth = Authenticate(context, store_id, access, clock);
+            if (!auth.IsAuthenticated)
+            {
+                return AuthError(auth.Code);
+            }
+
+            // Revoking an issued financial document is a manager-level action.
+            var revocationPermission = HubLevelGuard.Reject(
+                access.GetDevices(store_id).SingleOrDefault(device => device.DeviceId == auth.Session!.DeviceId),
+                HubOperatorLevel.Manager);
+            if (revocationPermission is not null)
+            {
+                return revocationPermission;
+            }
+
+            if (request is null || string.IsNullOrWhiteSpace(request.OperationId) ||
+                string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 500)
+            {
+                return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id and a reason of 1-500 characters are required.");
+            }
+
+            var payload = HubJson.Element(new
+            {
+                invoice_id,
+                reason = request.Reason.Trim()
+            });
+            var result = Submit(
+                store_id, auth.Session!, operations, request.OperationId, "invoice.revoke", payload);
+            return OperationWithCurrency(result);
+        });
     }
 
     private static IResult? ServiceTypeError(string? serviceType)
@@ -403,7 +445,11 @@ public static partial class HubApiFirstEndpoints
         customer_phone = invoice.CustomerPhoneDeclined
             ? null
             : phoneByInvoice.TryGetValue(invoice.InvoiceId, out var phone) ? phone : null,
-        sms_status = invoice.SmsStatus
+        sms_status = invoice.SmsStatus,
+        revoked_at = invoice.RevokedAt,
+        revocation_reason = invoice.RevocationReason,
+        revoked_by_device_id = invoice.RevokedByDeviceId,
+        revocation_operation_id = invoice.RevocationOperationId
     };
 
     /// <summary>Offset cursor for the C-99 invoice list, signed like the product-list cursor.</summary>
