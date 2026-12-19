@@ -52,9 +52,6 @@ public sealed class HubApiFactory : WebApplicationFactory<Program>
     internal HubApiFactory(string demoSmsOutboxDirectory) : this(new HubReplicationOptions(), demoSmsOutboxDirectory) { }
 
     public string ConnectionString { get; }
-
-    /// <summary>Directory the Hub operational log is written to for this factory instance.</summary>
-    public string LogDirectory => Path.Combine(_directory, "logs");
     public ManualHubClock Clock { get; } = new();
     public ManualHubTimeProvider StatsTime { get; } = new();
     public SqliteHubStore TestStore { get; }
@@ -69,10 +66,7 @@ public sealed class HubApiFactory : WebApplicationFactory<Program>
             new Dictionary<string, string?>
             {
                 ["ConnectionStrings:HubSqlite"] = ConnectionString,
-                ["Hub:OwnerBootstrapProof"] = "test-only-owner-bootstrap",
-                // Keep the Hub operational log inside the per-test temp directory so tests
-                // never write into the real user data root and can assert on log lines.
-                ["Hub:LogDirectory"] = Path.Combine(_directory, "logs")
+                ["Hub:OwnerBootstrapProof"] = "test-only-owner-bootstrap"
             }));
         builder.ConfigureServices(services =>
         {

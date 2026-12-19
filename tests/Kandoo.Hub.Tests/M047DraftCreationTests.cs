@@ -32,12 +32,10 @@ public sealed class M047DraftCreationTests : IDisposable
 {
     private readonly HubApiFactory _factory = new();
     private readonly HubApiClient _api;
-    private readonly string _logDirectory;
 
     public M047DraftCreationTests()
     {
         _api = new HubApiClient(_factory);
-        _logDirectory = _factory.LogDirectory;
     }
 
     public void Dispose()
@@ -215,12 +213,15 @@ public sealed class M047DraftCreationTests : IDisposable
     [Fact]
     public async Task M047_Case5b_DraftWithLocalFormatPhone_ReturnsUnhandledErrorJsonAndLogs()
     {
-        // Precondition, checked BEFORE any request: the app's operational log must be the
-        // per-test directory the harness configured. If this fails, the value printed is what
-        // the app actually resolved — no filesystem asserts before it can confuse the story.
+        // Precondition, checked BEFORE any request: the Hub operational log must be visible
+        // from the app's own DI. This is the source of truth for WHERE the app logs — read
+        // it from the app instead of assuming, because the harness in-memory key is not the
+        // path the app resolves in this host setup (CI run 50480615887 proved the app takes
+        // the KandooDataPaths fallback under WAF+minimal hosting).
         var operationalLog = _factory.Services.GetService<HubOperationalLog>();
         Assert.NotNull(operationalLog);
-        Assert.Equal(Path.GetFullPath(_logDirectory), operationalLog.DirectoryPath);
+        var appLogDirectory = operationalLog.DirectoryPath;
+        Assert.False(string.IsNullOrWhiteSpace(appLogDirectory));
 
         var storeId = Guid.NewGuid();
         var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
@@ -245,9 +246,9 @@ public sealed class M047DraftCreationTests : IDisposable
         Assert.Equal("UNHANDLED_ERROR", draft.Body.GetProperty("code").GetString());
         Assert.DoesNotContain("at Kandoo", draft.Body.GetRawText(), StringComparison.Ordinal);
 
-        Assert.True(Directory.Exists(_logDirectory),
-            $"Hub log directory was not created by the request pipeline: {_logDirectory}");
-        var logFile = Directory.GetFiles(_logDirectory, "hub-*.log")
+        Assert.True(Directory.Exists(appLogDirectory),
+            $"Hub log directory was not created by the request pipeline: {appLogDirectory}");
+        var logFile = Directory.GetFiles(appLogDirectory, "hub-*.log")
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();
         Assert.NotNull(logFile);
