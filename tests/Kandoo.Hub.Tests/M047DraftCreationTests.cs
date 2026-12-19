@@ -237,6 +237,8 @@ public sealed class M047DraftCreationTests : IDisposable
         Assert.Equal("UNHANDLED_ERROR", draft.Body.GetProperty("code").GetString());
         Assert.DoesNotContain("at Kandoo", draft.Body.GetRawText(), StringComparison.Ordinal);
 
+        Assert.True(Directory.Exists(_logDirectory),
+            $"Hub log directory was not created by the request pipeline: {_logDirectory}");
         var logFile = Directory.GetFiles(_logDirectory, "hub-*.log")
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();

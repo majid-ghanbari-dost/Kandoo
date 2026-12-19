@@ -34,16 +34,19 @@ public static class HubInvoiceUnhandledExceptions
     /// </summary>
     public static WebApplication UseInvoiceUnhandledExceptionHandler(this WebApplication app)
     {
+        // Capture the ROOT provider now (after Build). Resolving from here instead of from
+        // context.RequestServices keeps the write independent of any branch/scope quirks in
+        // the re-executed error pipeline.
+        var services = app.Services;
         app.UseWhen(
             context => context.Request.Path.Value?.Contains("/invoices", StringComparison.OrdinalIgnoreCase) == true,
             branch => branch.UseExceptionHandler(handler => handler.Run(async context =>
             {
                 var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error
                     ?? new InvalidOperationException("Unknown invoice endpoint failure.");
-                var log = context.RequestServices.GetService<HubOperationalLog>();
                 try
                 {
-                    log?.Write(BuildEventLine(exception));
+                    services.GetService<HubOperationalLog>()?.Write(BuildEventLine(exception));
                 }
                 catch (Exception)
                 {
