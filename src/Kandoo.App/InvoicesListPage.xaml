@@ -20,14 +20,25 @@
                 <Label Style="{StaticResource BodyStyle}"
                        Text="فاکتورهای صادرشده در فروشگاه." />
 
-                <Button x:Name="LoadButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        HorizontalOptions="Start"
-                        HeightRequest="44"
-                        Padding="18,0"
-                        Text="بارگذاری فاکتورها"
-                        Clicked="OnLoadClicked"
-                        SemanticProperties.Description="بارگذاری فهرست فاکتورها از هاب" />
+                <!-- PO 2026-12-18: the page offers the main action itself (the Home quick action
+                     stays) and the reload button says what it does: it re-reads the list. -->
+                <HorizontalStackLayout Spacing="12"
+                                       HorizontalOptions="Start">
+                    <Button x:Name="CreateInvoiceButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            HeightRequest="44"
+                            Padding="18,0"
+                            Text="ساخت فاکتور"
+                            Clicked="OnCreateInvoiceClicked"
+                            SemanticProperties.Description="ساخت فاکتور جدید" />
+                    <Button x:Name="LoadButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            HeightRequest="44"
+                            Padding="18,0"
+                            Text="تازه‌سازی فهرست"
+                            Clicked="OnLoadClicked"
+                            SemanticProperties.Description="تازه‌سازی فهرست فاکتورها" />
+                </HorizontalStackLayout>
                 <Label x:Name="StatusLabel"
                        Style="{StaticResource CaptionStyle}"
                        TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
@@ -59,7 +70,7 @@
                                Text="هیچ فاکتوری یافت نشد"
                                HorizontalTextAlignment="Center" />
                         <Label Style="{StaticResource BodyStyle}"
-                               Text="فهرست فاکتورها خالی است."
+                               Text="فهرست فاکتورها خالی است. با دکمهٔ «ساخت فاکتور» اولین فاکتور را بسازید."
                                HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
                 </Border>
