@@ -23,7 +23,7 @@
                             x:Name="RefreshDevicesButton"
                             Style="{StaticResource SecondaryButtonStyle}"
                             CornerRadius="10"
-                            Text="بروزرسانی"
+                            Text="تازه‌سازی فهرست"
                             Clicked="OnRefreshDevicesClicked" />
                 </Grid>
 
@@ -55,7 +55,7 @@
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
                                TextColor="{AppThemeBinding Light=#3F2F1D, Dark={StaticResource DarkText}}" />
-                        <Label Text="۳. گوشی و این کامپیوتر باید به یک شبکهٔ وای‌فای وصل باشند. برنامهٔ کندو را در گوشی باز کنید و کد را آنجا وارد کنید."
+                        <Label Text="۳. گوشی را به شبکهٔ همین فروشگاه (وای‌فای یا کابل) وصل کنید؛ در این شبکه گوشی با کامپیوتر حتی بدون اینترنت هم در ارتباط می‌ماند. برنامهٔ کندو را در گوشی باز کنید و کد را آنجا وارد کنید."
                                FontFamily="{StaticResource FontFamilyRegular}"
                                FontSize="14"
                                TextColor="{AppThemeBinding Light=#3F2F1D, Dark={StaticResource DarkText}}" />
