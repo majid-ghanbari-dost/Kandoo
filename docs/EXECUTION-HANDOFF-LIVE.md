@@ -1,8 +1,8 @@
 # KANDOO — EXECUTION HANDOFF (LIVE)
 
-**Purpose:** the continuously-updated executive handoff, maintained on `arena/order-15-status` while `main` writes still require PO approval. Reconcile into the main-branch `docs/EXECUTION-HANDOFF.md` LIVE OVERRIDE as soon as the PO approves a `main` write. The authoritative narrative record for this round is [`docs/messages/R-048.md`](messages/R-048.md) — its §6 now carries the filled delivery ledger; the previous round's record (M-043 verification + M-044 dispatch/delivery/landing) remains [`docs/messages/R-047.md`](messages/R-047.md) (main record + addenda 1–3).
+**Purpose:** the continuously-updated executive handoff, maintained on `arena/order-15-status` while `main` writes still require PO approval. Reconcile into the main-branch `docs/EXECUTION-HANDOFF.md` LIVE OVERRIDE as soon as the PO approves a `main` write. The authoritative narrative record for this round is [`docs/messages/R-049.md`](messages/R-049.md) — M-047 dispatched (four tasks, four agents) and the M-045 exception quote transcribed; the previous round's record remains [`docs/messages/R-048.md`](messages/R-048.md) (M-045 delivery ledger + the M-046 merge gate).
 
-**Last updated:** 2026-12-19 — round: **M-045 delivered and the PM merge gate dispatched** — both agents' deliveries verified (C-WIN-A PR #174 @ `eba7a50e` all-green; C-HOLOO PR #129 @ `19560ea`, collector repaired and production-proven); delivery ledger in R-048 §6; **`docs/messages/M-046.md` issued on `main` with the merge-gate order and the trigger handed to the PO in chat**.
+**Last updated:** 2026-12-19 — round: **M-047 DISPATCHED (four tasks → four agents) + the M-045 closure quote transcribed** — four scoped M-files loaded on `pm/m-047-c-win-b` / `pm/m-047-c-plat` / `pm/m-047-c-and-store` / `pm/m-047-c-design` (R-049 §3); four Persian triggers handed to the PO in chat (R-049 §4; C-DESIGN's gated on Tasks 1+3 heads); the PM advanced M-047 on `main` mid-round (D-22 connectivity design) and the C-AND-STORE file was reloaded from the v2 text; the merged line produced the FIRST captured Hub crash — `System.InvalidOperationException: Issued or retired invoice content is immutable.` (R-049 §5) — closing R-048 §7 item 4.
 
 ---
 
@@ -10,25 +10,27 @@
 
 | lane | state (exact) |
 |---|---|
-| Kandoo `main` | tip `9c13659f2f2f0bce35ad9d1aebaf12012d8c1e30` — carries M-045 (`docs/messages/M-045.md`, blob `389edfa5`) AND the newly issued **`docs/messages/M-046.md`** (blob `a93e71cd`, commit `9c13659f`) — the PM merge-gate order, drafted by the manager at the PO's direct chat instruction (the recorded PO approval for this one `main` write); no other `main` writes |
-| **M-045 round — DELIVERED + VERIFIED + DISPATCHED** | **C-WIN-A: PR #174** @ `eba7a50e3535f0df6f306add0fb84a9174eb0e4a` on `arena/a9b2d5b2-kandoo` — async drain + bounded 200-line `hub-child-stderr-yyyyMMdd.log` + source-pinned test; check runs **22 success / 2 skipped-by-design / 0 failed** (24/24 completed, `mergeable_state=CLEAN`). **C-HOLOO: PR #129** @ `19560ea069ead5e9580e746e82595023eb397001` (`fe3a203` collector fix + evidence commit) — `Get-EventSubscriber` repair + `-CollectChildStderr` unconditional upload; evidence `docs/evidence/fe3a203/diagnostics/` carries the independent exit trace **`hub-process-exit-codes.txt`: 8 × `exit_code=3762504530` (`0xE0434352` = −532462766)** plus the honest `hub-child-stderr-MISSING.txt` (drain not in this build — expected). Full ledger: R-048 §6 |
-| #129 (C-HOLOO) | head `19560ea` on `arena/bfef2183-kandoo` — M-045 Task 2 landed as exactly `Invoke-AuditDiagnostics.ps1` + `ci.yml`; step 17 still honestly red (expected: the drain fix is NOT in this build); no check-run set registered on the evidence head itself (the known push-trigger gap on this branch) — M-046 documents the one re-trigger push option for the PM |
-| M-044 | CLOSED — **#173 MERGED** 2026-12-17T17:22:15Z at exact head `c56c8cf0d728535b476f260910e1650379e97e22`; #172 closed superseded; post-merge runtime checks (real installer open + real 401 recovery on the PO machine) remain PM/PO duties |
-| PHP lane | **#56 MERGED** 2026-12-17T22:22:33Z at `2937c221c9b97f561564930fe284de45ae32a342`; open-PR set empty — lane idle |
-| PY lane | idle; no open PRs |
+| Kandoo `main` | tip `9845ede5534515b79480efb5eed6507e5dc1eee0` — carries **M-047 v2** (blob `ab3d90094df9f6e765fdbe1c721710577b5fcf3e`; v1 blob `280500e4…` superseded by the mid-round advance `9845ede5` "M-047: add connectivity design (D-22) to Task 3"); tasks 1/2/4 byte-identical across both versions |
+| **M-047 round — DISPATCHED** | four scoped files loaded (one task per agent): **C-WIN-B** `pm/m-047-c-win-b` @ `c36d8b93` (blob `d408f856…`) — Task 1, rebuild `CreateInvoicePage`; **C-PLAT** `pm/m-047-c-plat` @ `e3fa93ed` (blob `b911d673…`) — Task 2, Hub 500 reproduce + fix (fact base carries the 46eea75 crash evidence); **C-AND-STORE** `pm/m-047-c-and-store` @ `de3cf030` (blob `67f6f449…`, v2 RELOAD) — Task 3 Phone-Pair + D-22, WORK branch = PR #175 head `f16a48c7` (stacked PR, base `pm/po-fixed-content-column`); **C-DESIGN** `pm/m-047-c-design` @ `9b9c7ab2` (blob `af9d66dd…`) — Task 4, check-don't-build, gated on Tasks 1+3 heads, docs-only PR (`docs/reports/M-047-design-check.md`) |
+| Honest boundaries (in the task files) | Task 3: the Hub has NO display-code→grant lookup endpoint (verified across the complete endpoint map) — the agent reports the gap, does NOT touch `src/Kandoo.Hub/**`; and the sync/outbox types must NOT be wired into `CreateInvoicePage` or shared screens this round (C-WIN-B owns the invoice screen). Task 1: the روش تسویه radios render per board, NOT wired (the Hub requires an integer amount per payment) |
+| M-045 round — CLOSED + quote in hand | **#174 MERGED** into `main` 2026-12-19T05:49:14Z via `82565bc` at exact head `eba7a50e` (M-046 step 1 ✓); **M-046 step 2 HELD** (merge #129) per pm-log `2824eca`; **#129 open** @ `edf4f883d91b0dbcf5bfdafa0284fb64f15ed22a` — CI evidence commit for run `50450913425` (316 additions, all `docs/evidence/46eea75/diagnostics/`): the FIRST captured Hub crash `System.InvalidOperationException: Issued or retired invoice content is immutable.` at `Invoice.EnsureMutable()` (Invoice.cs:229) ← `ChangeCustomer` (108) ← `DemoDataSeeder.SeedCustomersAndInvoices()` (216) ← `Seed()` (36) ← `Program.<Main>` (239), plus 8 × `exit_code=3762504530` (`0xE0434352`) in two retry batches — transcribed in R-049 §5 |
+| PR #175 (PM draft) | open @ `f16a48c7f6894c3e80a308c507af49a99b396d2f` on `pm/po-fixed-content-column`, base `main@91bc66f` — "Fixed content column and Android first-run layout"; carries the Android first-run role selection; **Task 3's mandated work base — the PM merges #175 first, then C-AND-STORE's stacked PR** |
+| Kandoo-Memory | `22_CONNECTIVITY_AND_SYNC.md` @ `6ed9dbbb…` read this round — the PO's D-22 connectivity decisions (LOCAL + OUTBOX for MVP-1, relay designed-not-built, offline draft-only, Hub-wins conflicts, stable Hub identity + re-discovery) — feeds M-047 Task 3 |
+| PHP / PY lanes | idle; not re-verified this round (no M-047 scope touches them) — R-048 §2 remains the last verified state |
 
-## Current round ledger (M-045 → M-046 gate)
+## Current round ledger (M-047 dispatch → delivery)
 
-1. ✅ `docs/messages/M-045.md` read ONLY on `main` and executed: split one task per agent, per the M-044 precedent (scoped files on `pm/m-045-c-win-a` @ `bd55f82` / `pm/m-045-c-holoo` @ `692a3a6`).
-2. ✅ Both triggers handed to the PO in chat; PO relayed; **both agents delivered**.
-3. ✅ Deliveries verified from GitHub and transcribed into **R-048 §6** (heads, full check-run sets with URLs, changed files, evidence transcription).
-4. ✅ **PM merge gate dispatched:** `docs/messages/M-046.md` created on `main` (commit `9c13659f`, blob `a93e71cd`) at the PO's direct instruction — order: merge **#174 @ `eba7a50e`** first, then **#129 @ `19560ea`** (optional re-trigger push documented inside); trigger handed to the PO in chat (Persian).
-5. **Pending — PM executes the merges** (one at a time, exact heads, agents never merge); then the first audit run on the merged line reproduces the crash with the drain in place and produces `docs/evidence/<sha7>/diagnostics/hub-child-stderr-*.log`.
-6. Then the manager transcribes the exception **name + message + first stack lines** into the R-file addendum and hands the PM the fix-decision inputs — no functional fix and no threshold/gate change authorized in this round.
+1. ✅ `docs/messages/M-047.md` read ONLY on `main` and executed: four tasks → four agents; scoped files loaded on the four `pm/m-047-*` branches (R-049 §3); the PM's mid-round advance (`9845ede5`) handled — C-AND-STORE reloaded from v2, Tasks 1/2/4 byte-identical.
+2. ✅ Four triggers handed to the PO in chat (Persian; C-DESIGN's gated on Tasks 1+3 heads) — R-049 §4.
+3. ✅ M-045 exception quote transcribed (R-049 §5) — R-048 §6.3 step 3 / §7 item 4 CLOSED.
+4. ⏳ PO relays the triggers; agents deliver (one PR per task, ONE non-[skip ci] head, wait for every check run).
+5. ⏳ Manager verifies each delivery from GitHub (heads, check-run sets, changed files) and appends the delivery ledger to R-049; hands the PM the exact heads.
+6. ⏳ PM: merge **#129** (M-046 step 2, held) at its verified head `edf4f883`; then M-047's merge order after delivery verification (#175 first, then C-AND-STORE's stacked PR; agents never merge).
+7. ⏳ PM decision owed: the immutability defect's fix path beyond M-047 Task 2's named matrix, if the reproduction proves the startup crash and the in-request 500 distinct.
 
 ## Standing reminders
 
 - Agents never merge; the PM merges one PR at a time at an exact all-green head, then re-verifies survivors on the new tip.
-- `main` writes require PO approval (standing rule) — the M-046 write is the PO's explicit, recorded approval for that one file.
+- `main` writes require PO approval (standing rule).
 - #129's gate and thresholds are untouchable.
 - After the PO approves a full `main` reconciliation: fold this file into `docs/EXECUTION-HANDOFF.md` (LIVE OVERRIDE) on `main` and journal the rounds in `docs/LIVE-HANDOFF.md`.
