@@ -13,9 +13,14 @@ namespace Kandoo.Hub.Tests;
 ///   3. item add with a product id that does NOT → where that lands today: 404 REJECTED /
 ///      exist (items endpoint)                     PRODUCT_NOT_FOUND (NOT a 500);
 ///   4. quantity/price edge (checked overflow)   → explicit 400 VALIDATION_ERROR (stays);
-///   5. item add on an ISSUED invoice (the       → 500 with JSON code UNHANDLED_ERROR and the
-///      EnsureMutable invariant evidenced in the    exception logged to the Hub operational log
-///      46eea75 crash capture)                      (type + message + first stack lines);
+///   5. item add on an ISSUED invoice            → verified: the request path never reaches the
+///      immutability invariant — the ISSUE released the draft lock, so RequireOwnedLock
+///      answers 409 LOCK_NOT_OWNED (NOT a 500);
+///   5b. draft with a local-format customer      → the PO-machine class: endpoint accepts it,
+///      phone (no '+', passes pre-validation)        PhoneNormalizer throws ArgumentException, it
+///                                                   escapes the handler. Before M-047: bare 500,
+///                                                   EMPTY body, silent Hub log. After: 500 JSON
+///                                                   UNHANDLED_ERROR + INVOICE_UNHANDLED log line;
 ///   6. demo re-seed on an already-seeded root    → the 46eea75 captured crash: the deterministic
 ///      (DemoDataSeeder.Seed ×2)                     demo draft replays, GetInvoice returns the
 ///                                                    already-ISSUED invoice and ChangeCustomer
@@ -153,7 +158,7 @@ public sealed class M047DraftCreationTests : IDisposable
     }
 
     [Fact]
-    public async Task M047_Case5_ItemAddOnIssuedInvoice_ReturnsUnhandledErrorJsonAndLogs()
+    public async Task M047_Case5_ItemAddOnIssuedInvoice_IsRejected409LockNotOwned()
     {
         var storeId = Guid.NewGuid();
         var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
@@ -187,11 +192,11 @@ public sealed class M047DraftCreationTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, issue.StatusCode);
         Assert.Equal("SUCCEEDED", issue.Body.GetProperty("status").GetString());
 
-        // The issued invoice is immutable → Invoice.AddItem hits Invoice.EnsureMutable, which
-        // throws InvalidOperationException. Today that escapes the minimal-API handler as a bare
-        // 500 with an EMPTY body and an empty Hub log. After the M-047 wiring the client gets a
-        // JSON body with the stable code UNHANDLED_ERROR (no stack) and the Hub operational log
-        // carries the exception type + message + first stack lines.
+        // Verified reality, not an assumption: the request path NEVER silently reaches the
+        // immutability invariant for a normal item add. The draft lock is released at ISSUE,
+        // so RequireOwnedLock rejects first — a durable 409 LOCK_NOT_OWNED, not a 500. (An
+        // earlier revision of this test asserted a 500 here and failed CI on head d63605c:
+        // Expected InternalServerError / Actual Conflict. Corrected to the observed behaviour.)
         var itemOnIssued = await _api.Post($"/v1/stores/{storeId:D}/invoices/{invoiceId:D}/items", new
         {
             operation_id = "m047-issued-item-2",
@@ -201,10 +206,36 @@ public sealed class M047DraftCreationTests : IDisposable
             unit_price_rials = 2_000
         }, device.Session.Token);
 
-        Assert.Equal(HttpStatusCode.InternalServerError, itemOnIssued.StatusCode);
-        Assert.Equal("UNHANDLED_ERROR", itemOnIssued.Body.GetProperty("code").GetString());
-        Assert.DoesNotContain("EnsureMutable", itemOnIssued.Body.GetRawText(), StringComparison.Ordinal);
-        Assert.DoesNotContain("at Kandoo", itemOnIssued.Body.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Conflict, itemOnIssued.StatusCode);
+        Assert.Equal("LOCK_NOT_OWNED", itemOnIssued.Body.GetProperty("status").GetString());
+        Assert.Equal("REJECTED", itemOnIssued.Body.GetProperty("result_status").GetString());
+    }
+
+    [Fact]
+    public async Task M047_Case5b_DraftWithLocalFormatPhone_ReturnsUnhandledErrorJsonAndLogs()
+    {
+        var storeId = Guid.NewGuid();
+        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+        var device = await _api.Pair(owner, storeId, Guid.NewGuid());
+
+        // The PO-machine class of failure, reproduced exactly: the endpoint pre-validation
+        // accepts any non-empty customer_phone, but PhoneNormalizer.Normalize requires the
+        // '+' international syntax and throws ArgumentException for a local-format number.
+        // ArgumentException is NOT a DomainException/DraftLockException/OverflowException,
+        // so it escapes ExecuteDomain and the minimal-API handler. Before the M-047 wiring
+        // that was ASP.NET's bare 500 with an EMPTY body and an empty Hub log («HOST_STARTED»
+        // only). After the wiring: HTTP 500 with a JSON HubErrorBody, stable code
+        // UNHANDLED_ERROR, no stack — and one INVOICE_UNHANDLED line in the Hub operational log.
+        var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "m047-local-format-phone",
+            service_type = "SALE",
+            customer_phone = "09121234567"
+        }, device.Session.Token);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, draft.StatusCode);
+        Assert.Equal("UNHANDLED_ERROR", draft.Body.GetProperty("code").GetString());
+        Assert.DoesNotContain("at Kandoo", draft.Body.GetRawText(), StringComparison.Ordinal);
 
         var logFile = Directory.GetFiles(_logDirectory, "hub-*.log")
             .OrderByDescending(File.GetLastWriteTimeUtc)
@@ -212,8 +243,8 @@ public sealed class M047DraftCreationTests : IDisposable
         Assert.NotNull(logFile);
         var logText = File.ReadAllText(logFile);
         Assert.Contains("INVOICE_UNHANDLED", logText, StringComparison.Ordinal);
-        Assert.Contains("InvalidOperationException", logText, StringComparison.Ordinal);
-        Assert.Contains("Issued or retired invoice content is immutable.", logText, StringComparison.Ordinal);
+        Assert.Contains("ArgumentException", logText, StringComparison.Ordinal);
+        Assert.Contains("PhoneNormalizer", logText, StringComparison.Ordinal);
     }
 
     [Fact]

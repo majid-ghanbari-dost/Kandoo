@@ -213,8 +213,20 @@ public sealed class DemoDataSeeder
 
             var invoice = _store.GetInvoice(_storeId, invoiceId)
                 ?? throw new InvalidOperationException("Demo invoice not found after draft.");
-            invoice.ChangeCustomer(customerId);
-            _store.SaveInvoice(invoice);
+            // M-047 (Task 2): the seeder must survive a RE-seed (the process restarts with the
+            // same data root, e.g. on retry after a crash). On re-seed the deterministic demo
+            // draft operation REPLAYS — this is the invoice the PREVIOUS run already issued, its
+            // content is immutable, and the unconditional ChangeCustomer here hit
+            // Invoice.EnsureMutable() → InvalidOperationException and killed the Hub at startup
+            // (46eea75 CI-evidence crash capture). Skip only the now-pointless write; a fresh
+            // or still-mutable draft is assigned its demo customer exactly as before.
+            var isImmutable = invoice.Status is InvoiceStatus.Issued or InvoiceStatus.Revoked or InvoiceStatus.Superseded
+                || invoice.RetiredAt is not null;
+            if (!isImmutable)
+            {
+                invoice.ChangeCustomer(customerId);
+                _store.SaveInvoice(invoice);
+            }
 
             var issueRequest = new OperationRequest(
                 _storeId, _deviceId, "demo-issue-" + i, "SALE", null, _emptyPayload);
