@@ -1,0 +1,1 @@
+MISSING: no Hub startup failed: line in kandoo-*.log. Exposure site: src/Kandoo.App/SetupWizardPage.xaml.cs:492; sink: AppCrashReports.cs:63-73. An empty/missing log is not a null LastError.
