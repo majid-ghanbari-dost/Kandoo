@@ -16,6 +16,13 @@ public static class RoleStartPages
 #else
         const bool isWindows = false;
 #endif
+#if ANDROID
+        if (!isWindows && (profile.Role is AppUserRole.Store or AppUserRole.Both) &&
+            new PhonePairingStore(FileSystem.AppDataDirectory).Load() is null)
+        {
+            return new PhonePairPage(profiles);
+        }
+#endif
         return RoleStart.For(profile.Role, isWindows) switch
         {
             RoleStartKind.CustomerHome => new CustomerInvoicesPage(),
