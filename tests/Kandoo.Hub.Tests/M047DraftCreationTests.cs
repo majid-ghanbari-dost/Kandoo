@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Kandoo.Hub;
 using Xunit;
 
@@ -214,6 +215,13 @@ public sealed class M047DraftCreationTests : IDisposable
     [Fact]
     public async Task M047_Case5b_DraftWithLocalFormatPhone_ReturnsUnhandledErrorJsonAndLogs()
     {
+        // Precondition, checked BEFORE any request: the app's operational log must be the
+        // per-test directory the harness configured. If this fails, the value printed is what
+        // the app actually resolved — no filesystem asserts before it can confuse the story.
+        var operationalLog = _factory.Services.GetService<HubOperationalLog>();
+        Assert.NotNull(operationalLog);
+        Assert.Equal(Path.GetFullPath(_logDirectory), operationalLog.DirectoryPath);
+
         var storeId = Guid.NewGuid();
         var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
         var device = await _api.Pair(owner, storeId, Guid.NewGuid());
