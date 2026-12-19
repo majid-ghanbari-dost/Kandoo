@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Kandoo.App.PhonePairPage"
+             Title="اتصال به فروشگاه"
+             Style="{StaticResource PageStyle}">
+    <ScrollView>
+        <Border Style="{StaticResource CardStyle}">
+            <VerticalStackLayout Padding="24" Spacing="16" HorizontalOptions="Fill" VerticalOptions="Start">
+                <Label Style="{StaticResource TitleStyle}" Text="اتصال به فروشگاه" />
+                <Label Style="{StaticResource BodyStyle}"
+                       Text="کد جفت‌سازی را از صفحه‌ی «دستگاه‌ها» در ویندوز مرکزی فروشگاه بخوانید و اینجا بنویسید." />
+                <Label Style="{StaticResource SectionTitleStyle}" Text="کد جفت‌سازی" />
+                <Entry x:Name="PairingCodeEntry" Keyboard="Text" MaxLength="32"
+                       Placeholder="کد جفت‌سازی" ReturnType="Go" Completed="OnPairClicked"
+                       SemanticProperties.Description="کد کوتاه جفت‌سازی فروشگاه را تایپ کنید" />
+                <Button x:Name="PairButton" Style="{StaticResource PrimaryButtonStyle}"
+                        Text="اتصال" Clicked="OnPairClicked" />
+                <Label Style="{StaticResource CaptionStyle}"
+                       Text="سطح دسترسی شما را مدیر فروشگاه هنگام صدور کد تعیین کرده است." />
+                <Label x:Name="StatusLabel" Style="{StaticResource BodyStyle}" IsVisible="False" />
+            </VerticalStackLayout>
+        </Border>
+    </ScrollView>
+</ContentPage>
