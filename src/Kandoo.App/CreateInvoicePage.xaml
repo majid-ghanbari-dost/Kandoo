@@ -29,7 +29,7 @@
                             MinimumHeightRequest="44"
                             CornerRadius="8"
                             BackgroundColor="{StaticResource Honey}"
-                            TextColor="{StaticResource Ink}"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Ink}}"
                             Text="فروش"
                             SemanticProperties.Description="نوع فاکتور: فروش (فعال)" />
                     <Button x:Name="RentTabButton"

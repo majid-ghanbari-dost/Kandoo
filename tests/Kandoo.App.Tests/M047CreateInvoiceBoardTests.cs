@@ -135,12 +135,13 @@ public sealed class M047CreateInvoiceBoardTests
     [Fact]
     public void BothThemesArePainted()
     {
-        // Every text colour is a light/dark pair; the single exception is the amber tab, whose
-        // ink-on-honey label is theme-independent on the board.
+        // Every text colour is a light/dark pair (M026ThemeTextContrastTests enforces the same on
+        // every page): the amber tab keeps ink on honey in both themes through the paired binding.
         Assert.True(Occurrences(Xaml, "AppThemeBinding") >= 20,
             "the page must carry a light/dark pair for every surface, label and border");
-        Assert.Equal(1, Occurrences(Xaml, "TextColor=\"{StaticResource Ink}\""));
+        Assert.Equal(0, Occurrences(Xaml, "TextColor=\"{StaticResource Ink}\""));
         Assert.Equal(1, Occurrences(Xaml, "BackgroundColor=\"{StaticResource Honey}\""));
+        Assert.Contains("TextColor=\"{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Ink}}\"", Xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("TextColor=\"{StaticResource Wax}\"", Xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("TextColor=\"{StaticResource Cream}\"", Xaml, StringComparison.Ordinal);
     }
