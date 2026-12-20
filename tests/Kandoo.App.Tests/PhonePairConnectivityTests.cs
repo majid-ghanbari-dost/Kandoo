@@ -108,8 +108,9 @@ public sealed class PhonePairConnectivityTests
         Assert.Equal("op-1", entry.Operation.OperationId);
     }
 
+    // CS1998 fix (PM 2026-12-20, PR #177): nothing is awaited here, so the method is synchronous.
     [Fact]
-    public async Task Offline_Draft_Has_No_Issue_Number_And_Explains_Not_Issued_State()
+    public void Offline_Draft_Has_No_Issue_Number_And_Explains_Not_Issued_State()
     {
         using var folder = new TestFolder();
         var draft = new PhoneDraftStore(folder.Path).Save("draft-1", "{\"items\":[]}");
