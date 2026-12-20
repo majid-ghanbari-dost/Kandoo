@@ -209,6 +209,12 @@ if (captureOptions.Enabled)
 
 var app = builder.Build();
 
+// M-047 (Task 2): an unhandled exception inside an invoice endpoint is logged (type +
+// message + first stack lines) to the Hub operational log and answered with a JSON error
+// body carrying a stable code — never ASP.NET's bare 500 with an empty body.
+// Scope: /invoices routes only; nothing else changes.
+app.UseInvoiceUnhandledExceptionHandler();
+
 // C-87 First-Run Setup: log whether OwnerBootstrapProof is configured so the
 // First-Run Setup wizard can confirm owner bootstrap is available. If empty,
 // owner sessions return 503 OWNER_BOOTSTRAP_UNAVAILABLE until the First-Run
