@@ -10,7 +10,7 @@ namespace Kandoo.Hub;
 /// in HTTP 500 with an empty body. The draft endpoint now turns the usual Iranian spellings into
 /// the international form and answers a wrong number with HTTP 400, never 500.
 /// </summary>
-internal static class CustomerPhoneFormat
+public static class CustomerPhoneFormat
 {
     /// <summary>Returns the international form (+98...) or null when the text is not a usable mobile number.</summary>
     public static string? Normalize(string? raw)
