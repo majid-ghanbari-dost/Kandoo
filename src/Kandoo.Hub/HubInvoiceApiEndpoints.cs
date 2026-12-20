@@ -204,7 +204,15 @@ public static partial class HubApiFirstEndpoints
             }
             else
             {
-                values["customer_phone"] = request.CustomerPhone;
+                // PM 2026-12-19: a typed Iranian number (09123456789) used to reach the lock
+                // manager unchanged, which threw ArgumentException and ended in HTTP 500.
+                var customerPhone = CustomerPhoneFormat.Normalize(request.CustomerPhone);
+                if (customerPhone is null)
+                {
+                    return HubHttp.Error(400, "VALIDATION_ERROR", "customer_phone must be a valid mobile number, for example 09123456789 or +989123456789.", "FIX_REQUEST");
+                }
+
+                values["customer_phone"] = customerPhone;
             }
 
             if (request.ExternalInvoiceNumber is not null)
@@ -212,8 +220,18 @@ public static partial class HubApiFirstEndpoints
                 values["external_invoice_number"] = request.ExternalInvoiceNumber;
             }
 
-            var result = Submit(
-                store_id, auth.Session!, operations, request.OperationId, "invoice.draft_create", HubJson.Element(values));
+            HubOperationResult result;
+            try
+            {
+                result = Submit(
+                    store_id, auth.Session!, operations, request.OperationId, "invoice.draft_create", HubJson.Element(values));
+            }
+            catch (ArgumentException)
+            {
+                // A rejected input is a client error, never an unhandled 500.
+                return HubHttp.Error(400, "VALIDATION_ERROR", "The draft request contains an invalid value.", "FIX_REQUEST");
+            }
+
             return OperationWithCurrency(result);
         });
 
