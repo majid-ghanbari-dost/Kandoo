@@ -16,7 +16,7 @@ public sealed class InvoiceLeaveGuardTests
         Assert.Contains("ماندن", page, StringComparison.Ordinal);
         Assert.Contains("KandooTopBar.NavigateBackAsync(this)", page, StringComparison.Ordinal);
         Assert.Contains("await Navigation.PopAsync()", page, StringComparison.Ordinal);
-        foreach (var field in new[] { "OperationIdEntry.Text", "CustomerPhoneEntry.Text", "CustomerPhoneSwitch.IsToggled", "PrintCheckbox.IsChecked", "ProductIdEntry.Text", "QuantityEntry.Text", "UnitPriceEntry.Text", "foreach (var item in _items)" })
+        foreach (var field in new[] { "CustomerNameEntry.Text", "CustomerPhoneEntry.Text", "CustomerPhoneSwitch.IsToggled", "PrintCheckbox.IsChecked", "ProductTagEntry.Text", "ProductNameEntry.Text", "QuantityEntry.Text", "UnitPriceEntry.Text", "foreach (var item in _items)" })
             Assert.Contains(field, page, StringComparison.Ordinal);
     }
 
