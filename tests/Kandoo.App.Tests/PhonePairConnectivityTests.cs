@@ -119,12 +119,14 @@ public sealed class PhonePairConnectivityTests
         Assert.Equal(draft, Assert.Single(new PhoneDraftStore(folder.Path).Load()));
     }
 
+    // PM 2026-12-20: source files may be checked out with CRLF on the Windows runner, so the
+    // multi-line pin is made line-ending independent (as the other source-pinned tests do).
     [Fact]
     public void Android_Start_Routes_To_Role_Selection_And_Not_The_Windows_Setup_Wizard()
     {
         var repository = P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/App.xaml.cs");
-        var app = File.ReadAllText(repository);
-        var roleStart = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/RoleStartPages.cs"));
+        var app = File.ReadAllText(repository).Replace("\r\n", "\n");
+        var roleStart = File.ReadAllText(P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/RoleStartPages.cs")).Replace("\r\n", "\n");
         Assert.Contains("#if WINDOWS", app, StringComparison.Ordinal);
         Assert.Contains("profile is null\n                    ? new RoleSelectionPage(profiles)", app, StringComparison.Ordinal);
         Assert.Contains("new PhonePairingStore(FileSystem.AppDataDirectory).Load() is null", roleStart, StringComparison.Ordinal);
