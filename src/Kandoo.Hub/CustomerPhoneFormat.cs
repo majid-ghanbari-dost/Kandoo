@@ -23,16 +23,29 @@ public static class CustomerPhoneFormat
         for (var index = 0; index < trimmed.Length; index++)
         {
             var ch = trimmed[index];
+            // Normalize ASCII, Arabic-Indic, and Persian decimal digits explicitly.
+            // Char.GetNumericValue is not a reliable decimal-digit decoder for every Unicode digit.
+            if (ch is >= '0' and <= '9')
+            {
+                digits.Append(ch);
+                continue;
+            }
+
+            if (ch is >= '\u0660' and <= '\u0669')
+            {
+                digits.Append((char)('0' + (ch - '\u0660')));
+                continue;
+            }
+
+            if (ch is >= '\u06F0' and <= '\u06F9')
+            {
+                digits.Append((char)('0' + (ch - '\u06F0')));
+                continue;
+            }
+
             if (char.IsDigit(ch))
             {
-                var numericValue = char.GetNumericValue(ch);
-                if (numericValue is < 0 or > 9 || numericValue != Math.Truncate(numericValue))
-                {
-                    return null;
-                }
-
-                digits.Append((char)('0' + (int)numericValue));
-                continue;
+                return null;
             }
 
             // Permit common visual separators, but reject letters, extensions, and misplaced '+'
