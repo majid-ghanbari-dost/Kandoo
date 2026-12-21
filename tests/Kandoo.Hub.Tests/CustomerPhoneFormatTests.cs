@@ -12,7 +12,7 @@ public sealed class CustomerPhoneFormatTests
     [InlineData("00989120000101", "+989120000101")]
     [InlineData("98 912 000 0101", "+989120000101")]
     [InlineData("0912-000-0101", "+989120000101")]
-    [InlineData("۰۹۱۲۰۰۰۰۰۱۰۱", "+989120000101")]
+    [InlineData("۰۹۱۲۰۰۰۰۱۰۱", "+989120000101")]
     public void Normalize_AcceptsIranianMobileFormats(string input, string expected)
     {
         Assert.Equal(expected, CustomerPhoneFormat.Normalize(input));
