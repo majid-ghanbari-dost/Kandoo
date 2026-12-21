@@ -232,7 +232,7 @@ function Send-AuditScroll {
     $y = $bounds.Top + [int]($bounds.Height / 2)
     [void][AuditNative]::SetCursorPos($x, $y)
     for ($i = 0; $i -lt $Notches; $i++) {
-        [AuditNative]::mouse_event([AuditNative]::MOUSEEVENTF_WHEEL, 0, 0, [uint32](-120), [UIntPtr]::Zero)
+        [AuditNative]::mouse_event([AuditNative]::MOUSEEVENTF_WHEEL, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int]-120), 0), [UIntPtr]::Zero)   # M-048: mouse_event takes the DWORD bit pattern of -120 (4294967176); [uint32](-120) throws on the cast
         Start-Sleep -Milliseconds 250
     }
     Start-Sleep -Milliseconds 900
