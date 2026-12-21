@@ -189,6 +189,16 @@ public static partial class HubApiFirstEndpoints
                 return HubHttp.Error(400, "VALIDATION_ERROR", "operation_id, service_type, and customer_phone are required.");
             }
 
+            string? normalizedCustomerPhone = null;
+            if (request.CustomerPhoneDeclined != true)
+            {
+                normalizedCustomerPhone = CustomerPhoneFormat.Normalize(request.CustomerPhone);
+                if (normalizedCustomerPhone is null)
+                {
+                    return HubHttp.Error(400, "VALIDATION_ERROR", "customer_phone must be a valid Iranian mobile number, for example 09123456789 or +989123456789.", "FIX_REQUEST");
+                }
+            }
+
             if (ServiceTypeError(request.ServiceType) is { } disabled)
             {
                 return disabled;
@@ -204,7 +214,7 @@ public static partial class HubApiFirstEndpoints
             }
             else
             {
-                values["customer_phone"] = request.CustomerPhone;
+                values["customer_phone"] = normalizedCustomerPhone;
             }
 
             if (request.ExternalInvoiceNumber is not null)
