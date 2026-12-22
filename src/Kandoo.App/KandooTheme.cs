@@ -63,7 +63,18 @@ internal static class KandooTheme
 
         if (Application.Current is { } app)
         {
+            var changed = app.UserAppTheme != theme;
             app.UserAppTheme = theme;
+#if ANDROID
+            // PO Android test 2026-12-21 (PM, M-049 Task 2): the phone store pages are built in C#
+            // with the theme colours of the moment they are created, so after a switch the old
+            // pages kept the previous theme (dark page under a light bar, unreadable chips). The
+            // phone therefore rebuilds its pages in the new theme at once.
+            if (changed)
+            {
+                app.Dispatcher.Dispatch(RebuildPhonePagesForTheme);
+            }
+#endif
         }
     }
 
@@ -73,4 +84,31 @@ internal static class KandooTheme
         Set(next);
         return next;
     }
+
+#if ANDROID
+    private static void RebuildPhonePagesForTheme()
+    {
+        try
+        {
+            var app = Application.Current;
+            if (app is null)
+            {
+                return;
+            }
+
+            IUserProfileStore profiles = new PreferencesUserProfileStore();
+            var profile = profiles.Load();
+            if (profile is null)
+            {
+                return;
+            }
+
+            app.MainPage = KandooNavigation.Create(RoleStartPages.HomeFor(profile, profiles));
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine($"Theme rebuild skipped: {exception.Message}");
+        }
+    }
+#endif
 }
