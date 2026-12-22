@@ -211,51 +211,33 @@ public sealed class M047DraftCreationTests : IDisposable
     }
 
     [Fact]
-    public async Task M047_Case5b_DraftWithLocalFormatPhone_ReturnsUnhandledErrorJsonAndLogs()
+    public async Task M047_Case5b_DraftWithLocalFormatPhone_NormalizesAndRejectsInvalidPhone()
     {
-        // Precondition, checked BEFORE any request: the Hub operational log must be visible
-        // from the app's own DI. This is the source of truth for WHERE the app logs — read
-        // it from the app instead of assuming, because the harness in-memory key is not the
-        // path the app resolves in this host setup (CI run 50480615887 proved the app takes
-        // the KandooDataPaths fallback under WAF+minimal hosting).
-        var operationalLog = _factory.Services.GetService<HubOperationalLog>();
-        Assert.NotNull(operationalLog);
-        var appLogDirectory = operationalLog.DirectoryPath;
-        Assert.False(string.IsNullOrWhiteSpace(appLogDirectory));
-
         var storeId = Guid.NewGuid();
         var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
         var device = await _api.Pair(owner, storeId, Guid.NewGuid());
 
-        // The PO-machine class of failure, reproduced exactly: the endpoint pre-validation
-        // accepts any non-empty customer_phone, but PhoneNormalizer.Normalize requires the
-        // '+' international syntax and throws ArgumentException for a local-format number.
-        // ArgumentException is NOT a DomainException/DraftLockException/OverflowException,
-        // so it escapes ExecuteDomain and the minimal-API handler. Before the M-047 wiring
-        // that was ASP.NET's bare 500 with an EMPTY body and an empty Hub log («HOST_STARTED»
-        // only). After the wiring: HTTP 500 with a JSON HubErrorBody, stable code
-        // UNHANDLED_ERROR, no stack — and one INVOICE_UNHANDLED line in the Hub operational log.
         var draft = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
         {
             operation_id = "m047-local-format-phone",
             service_type = "SALE",
-            customer_phone = "09121234567"
+            customer_phone = "09120000101"
         }, device.Session.Token);
 
-        Assert.Equal(HttpStatusCode.InternalServerError, draft.StatusCode);
-        Assert.Equal("UNHANDLED_ERROR", draft.Body.GetProperty("code").GetString());
-        Assert.DoesNotContain("at Kandoo", draft.Body.GetRawText(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        Assert.Equal("SUCCEEDED", draft.Body.GetProperty("status").GetString());
+        Assert.NotEqual(Guid.Empty, draft.Body.GetProperty("response").GetProperty("invoice")
+            .GetProperty("invoice_id").GetGuid());
 
-        Assert.True(Directory.Exists(appLogDirectory),
-            $"Hub log directory was not created by the request pipeline: {appLogDirectory}");
-        var logFile = Directory.GetFiles(appLogDirectory, "hub-*.log")
-            .OrderByDescending(File.GetLastWriteTimeUtc)
-            .FirstOrDefault();
-        Assert.NotNull(logFile);
-        var logText = File.ReadAllText(logFile);
-        Assert.Contains("INVOICE_UNHANDLED", logText, StringComparison.Ordinal);
-        Assert.Contains("ArgumentException", logText, StringComparison.Ordinal);
-        Assert.Contains("PhoneNormalizer", logText, StringComparison.Ordinal);
+        var invalid = await _api.Post($"/v1/stores/{storeId:D}/invoices/drafts", new
+        {
+            operation_id = "m047-invalid-phone",
+            service_type = "SALE",
+            customer_phone = "02188776655"
+        }, device.Session.Token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal("VALIDATION_ERROR", invalid.Body.GetProperty("code").GetString());
     }
 
     [Fact]
