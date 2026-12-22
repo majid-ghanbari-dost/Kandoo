@@ -191,6 +191,59 @@ internal static class StoreSidebarHelper
         }
     }
 
+    /// <summary>
+    /// PO Android test 2026-12-21 (PM, M-049 Task 2): on the phone the rail does not exist. The
+    /// hidden rail still kept its 220 px column and the 40 px padding floor / centred maximum width
+    /// of the desktop content column squeezed the page into a thin strip on first render. The phone
+    /// gives the whole width to the content: rail column collapsed, content Fill, 16 px side padding.
+    /// </summary>
+    internal static void ApplyPhoneContentLayout(VerticalStackLayout sidebarContainer)
+    {
+        try
+        {
+            sidebarContainer.WidthRequest = 0;
+            sidebarContainer.MinimumWidthRequest = 0;
+            sidebarContainer.Padding = new Thickness(0);
+            sidebarContainer.IsVisible = false;
+            if (sidebarContainer.Parent is not Grid root)
+            {
+                return;
+            }
+
+            var railColumn = Grid.GetColumn(sidebarContainer);
+            if (railColumn >= 0 && railColumn < root.ColumnDefinitions.Count)
+            {
+                root.ColumnDefinitions[railColumn].Width = new GridLength(0);
+            }
+
+            foreach (var child in root.Children)
+            {
+                if (ReferenceEquals(child, sidebarContainer) || child is not View contentHost ||
+                    Grid.GetColumn(contentHost) == railColumn)
+                {
+                    continue;
+                }
+
+                var content = contentHost is ScrollView scroll ? scroll.Content : contentHost;
+                if (content is null)
+                {
+                    continue;
+                }
+
+                content.MaximumWidthRequest = double.PositiveInfinity;
+                content.HorizontalOptions = LayoutOptions.Fill;
+                if (content is Layout pad)
+                {
+                    pad.Padding = new Thickness(16, pad.Padding.Top, 16, pad.Padding.Bottom);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            System.Diagnostics.Debug.WriteLine($"ApplyPhoneContentLayout skipped: {exception.Message}");
+        }
+    }
+
     public static View AttachSidebar(
         ContentPage hostPage,
         VerticalStackLayout sidebarContainer,
@@ -211,8 +264,10 @@ internal static class StoreSidebarHelper
 
         // M-030 §4 (main, #128): the centred content container is applied centrally here, so the
         // pages carry no per-page width/centring XAML (this lane dropped its own copy).
+#if !ANDROID
         ApplyContentContainer(sidebarContainer,
             activeSection == StoreSidebarSection.Home || formLayout ? FormContentMaxWidth : ListContentMaxWidth);
+#endif
 
         sidebarContainer.Children.Clear();
         sidebarContainer.BackgroundColor = Ink;
@@ -360,7 +415,7 @@ internal static class StoreSidebarHelper
         }
 
 #if ANDROID
-        sidebarContainer.IsVisible = false;
+        ApplyPhoneContentLayout(sidebarContainer);
 #else
         sidebarContainer.IsVisible = hostPage.Width <= 0 || hostPage.Width >= 760;
         hostPage.SizeChanged += (_, _) =>
