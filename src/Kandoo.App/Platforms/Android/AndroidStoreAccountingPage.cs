@@ -35,7 +35,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         {
             Text = "بروزرسانی",
             BackgroundColor = StoreSidebarHelper.Honey,
-            TextColor = StoreSidebarHelper.FieldText,
+            TextColor = StoreSidebarHelper.Ink,
             CornerRadius = 8,
             MinimumHeightRequest = 44,
             FontFamily = "Vazirmatn-Bold"
@@ -64,7 +64,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
     {
         if (_settings is null)
         {
-            _status.Text = "برای بارگذاری گزارش حسابداری، فروشگاه را به هاب جفت کنید.";
+            _status.Text = "برای بارگذاری گزارش حسابداری، فروشگاه را به کامپیوتر مرکزی وصل کنید.";
             return;
         }
 
@@ -82,7 +82,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         {
             _status.Text = $"گزارش حسابداری در دسترس نیست: {exception.Message}";
             _metrics.Children.Clear();
-            _metrics.Children.Add(MakeLabel("دادهٔ حسابداری از هاب دریافت نشد؛ ارقام تخمینی نمایش داده نمی‌شود.", 14, StoreSidebarHelper.Review));
+            _metrics.Children.Add(MakeLabel("دادهٔ حسابداری از کامپیوتر مرکزی فروشگاه دریافت نشد؛ ارقام تخمینی نمایش داده نمی‌شود.", 14, StoreSidebarHelper.Review));
         }
     }
 
@@ -91,8 +91,8 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         var button = new Button
         {
             Text = text,
-            BackgroundColor = period == _period ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax,
-            TextColor = StoreSidebarHelper.FieldText,
+            BackgroundColor = period == _period ? StoreSidebarHelper.Honey : StoreSidebarHelper.WaxSurface,
+            TextColor = period == _period ? StoreSidebarHelper.Ink : StoreSidebarHelper.FieldText,
             FontFamily = period == _period ? "Vazirmatn-Bold" : "Vazirmatn",
             FontSize = 13,
             MinimumHeightRequest = 40,
@@ -105,7 +105,8 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
             foreach (var child in host.Children.OfType<Button>())
             {
                 var isSelected = child == button;
-                child.BackgroundColor = isSelected ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+                child.BackgroundColor = isSelected ? StoreSidebarHelper.Honey : StoreSidebarHelper.WaxSurface;
+                child.TextColor = isSelected ? StoreSidebarHelper.Ink : StoreSidebarHelper.FieldText;
                 child.FontFamily = isSelected ? "Vazirmatn-Bold" : "Vazirmatn";
             }
             RenderMetrics();
@@ -185,7 +186,16 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         Text = text,
         FontFamily = bold ? "Vazirmatn-Bold" : "Vazirmatn",
         FontSize = size,
-        TextColor = color,
+        TextColor = ThemeText(color),
         LineBreakMode = LineBreakMode.WordWrap
     };
+
+    // PO Android test 2026-12-21 (PM): labels were given the light-theme ink / muted-ink constants,
+    // which are dark brown on the dark card in the dark theme. Ink and muted ink are mapped to the
+    // theme-aware field text and secondary text; accent colours pass through unchanged.
+    private static Color ThemeText(Color color) =>
+        color == StoreSidebarHelper.Ink ? StoreSidebarHelper.FieldText
+        : color == StoreSidebarHelper.MutedInk ? StoreSidebarHelper.SecondaryText
+        : color == StoreSidebarHelper.Review ? StoreSidebarHelper.StatusReview
+        : color;
 }
