@@ -69,10 +69,12 @@ internal static class KandooTheme
             // PO Android test 2026-12-21 (PM, M-049 Task 2): the phone store pages are built in C#
             // with the theme colours of the moment they are created, so after a switch the old
             // pages kept the previous theme (dark page under a light bar, unreadable chips). The
-            // phone therefore rebuilds its pages in the new theme at once.
+            // phone therefore rebuilds its pages in the new theme — but NEVER while the user is on
+            // a page that holds unsaved input (PO ruling: a half-filled invoice must not be lost).
+            // In that case the rebuild is deferred until the user has left such a page.
             if (changed)
             {
-                app.Dispatcher.Dispatch(RebuildPhonePagesForTheme);
+                app.Dispatcher.Dispatch(RebuildOrDefer);
             }
 #endif
         }
@@ -86,6 +88,69 @@ internal static class KandooTheme
     }
 
 #if ANDROID
+    private static bool _rebuildPending;
+    private static NavigationPage? _watchedNavigation;
+
+    /// <summary>Pages that can hold input the user has typed and not yet saved or sent.</summary>
+    private static bool HoldsUnsavedInput(Page? page) =>
+        page is CreateInvoicePage or AndroidStoreProductCreatePage or AndroidStoreReturnPage
+            or ReviewQueuePage or ProductEditorPage or CustomerOtpPage;
+
+    private static Page? TopPage(Application app)
+    {
+        if (app.MainPage is NavigationPage navigation)
+        {
+            var modal = navigation.Navigation.ModalStack.LastOrDefault();
+            return modal ?? navigation.CurrentPage;
+        }
+
+        return app.MainPage;
+    }
+
+    private static void RebuildOrDefer()
+    {
+        var app = Application.Current;
+        if (app is null)
+        {
+            return;
+        }
+
+        if (HoldsUnsavedInput(TopPage(app)))
+        {
+            _rebuildPending = true;
+            WatchNavigation(app);
+            return;
+        }
+
+        _rebuildPending = false;
+        RebuildPhonePagesForTheme();
+    }
+
+    private static void WatchNavigation(Application app)
+    {
+        if (app.MainPage is not NavigationPage navigation || ReferenceEquals(navigation, _watchedNavigation))
+        {
+            return;
+        }
+
+        _watchedNavigation = navigation;
+        navigation.Popped += (_, _) => app.Dispatcher.Dispatch(ApplyPendingRebuild);
+        navigation.PoppedToRoot += (_, _) => app.Dispatcher.Dispatch(ApplyPendingRebuild);
+        app.ModalPopped += (_, _) => app.Dispatcher.Dispatch(ApplyPendingRebuild);
+    }
+
+    private static void ApplyPendingRebuild()
+    {
+        var app = Application.Current;
+        if (!_rebuildPending || app is null || HoldsUnsavedInput(TopPage(app)))
+        {
+            return;
+        }
+
+        _rebuildPending = false;
+        RebuildPhonePagesForTheme();
+    }
+
     private static void RebuildPhonePagesForTheme()
     {
         try
@@ -103,6 +168,7 @@ internal static class KandooTheme
                 return;
             }
 
+            _watchedNavigation = null;
             app.MainPage = KandooNavigation.Create(RoleStartPages.HomeFor(profile, profiles));
         }
         catch (Exception exception)
