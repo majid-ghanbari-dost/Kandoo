@@ -13,17 +13,26 @@ internal sealed class AndroidStoreMorePage : ContentPage
             Spacing = 10
         };
 
+        // PO Android test 2026-12-21: in mode «هردو» the store side needs a visible way to the
+        // customer side (and the customer side has «نقش‌ها» / «فروشگاه‌ها» back). Shown first.
+        var role = new PreferencesUserProfileStore().Load()?.Role;
+        if (role == AppUserRole.Both)
+        {
+            AddMenuItem(menu, "فاکتورهای من (مشتری)", "رفتن به بخش مشتری و دیدن فاکتورهای خریدهای خودتان", async () =>
+                await Navigation.PushModalAsync(new CustomerInvoicesPage()));
+        }
+
         AddMenuItem(menu, "مشتری‌ها", "جست‌وجوی نام و شماره و مشاهدهٔ خرید و طلب", async () =>
             await Navigation.PushAsync(new AndroidStoreCustomersPage(_settings)));
         AddMenuItem(menu, "برگشت فاکتور", "ثبت رویداد برگشت بدون حذف فاکتور اصلی", async () =>
             await Navigation.PushAsync(new AndroidStoreReturnPage(_settings)));
         AddMenuItem(menu, "حسابداری", "فروش، سود، طلب و ارزش موجودی", async () =>
             await Navigation.PushAsync(new AndroidStoreAccountingPage(_settings)));
-        AddMenuItem(menu, "فاکتورها", "نمایش فهرست پس از در دسترس بودن API هاب", async () =>
+        AddMenuItem(menu, "فاکتورها", "فهرست فاکتورهای صادرشدهٔ فروشگاه", async () =>
             await Navigation.PushAsync(new InvoicesListPage(_settings)));
         AddMenuItem(menu, "دستگاه‌ها و دسترسی", "مدیریت دستگاه‌های متصل", async () =>
             await Navigation.PushAsync(new DevicesPage(_settings)));
-        AddMenuItem(menu, "تنظیمات", "تنظیمات فروشگاه و اتصال هاب", async () =>
+        AddMenuItem(menu, "تنظیمات", "تنظیمات فروشگاه و اتصال به کامپیوتر مرکزی", async () =>
             await Navigation.PushAsync(new SettingsPage(_settings)));
         AddMenuItem(menu, "راهنما", "راهنمای استفاده از برنامه", async () =>
         {
