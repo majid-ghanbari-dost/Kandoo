@@ -2,6 +2,9 @@ namespace Kandoo.App;
 
 internal sealed class AndroidStoreAccountingPage : ContentPage
 {
+    // Fixed pair (ink glyphs on a honey button/chip), identical in both themes.
+    private static readonly Color InkOnHoney = StoreSidebarHelper.Ink;
+
     private readonly HttpClient _httpClient = new();
     private readonly HubConnectionSettings? _settings;
     private readonly Label _status = MakeLabel(string.Empty, 13, StoreSidebarHelper.MutedInk);
@@ -35,7 +38,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         {
             Text = "بروزرسانی",
             BackgroundColor = StoreSidebarHelper.Honey,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = InkOnHoney,
             CornerRadius = 8,
             MinimumHeightRequest = 44,
             FontFamily = "Vazirmatn-Bold"
@@ -92,7 +95,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
         {
             Text = text,
             BackgroundColor = period == _period ? StoreSidebarHelper.Honey : StoreSidebarHelper.WaxSurface,
-            TextColor = period == _period ? StoreSidebarHelper.Ink : StoreSidebarHelper.FieldText,
+            TextColor = period == _period ? InkOnHoney : StoreSidebarHelper.FieldText,
             FontFamily = period == _period ? "Vazirmatn-Bold" : "Vazirmatn",
             FontSize = 13,
             MinimumHeightRequest = 40,
@@ -106,7 +109,7 @@ internal sealed class AndroidStoreAccountingPage : ContentPage
             {
                 var isSelected = child == button;
                 child.BackgroundColor = isSelected ? StoreSidebarHelper.Honey : StoreSidebarHelper.WaxSurface;
-                child.TextColor = isSelected ? StoreSidebarHelper.Ink : StoreSidebarHelper.FieldText;
+                child.TextColor = isSelected ? InkOnHoney : StoreSidebarHelper.FieldText;
                 child.FontFamily = isSelected ? "Vazirmatn-Bold" : "Vazirmatn";
             }
             RenderMetrics();
