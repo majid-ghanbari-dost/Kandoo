@@ -2,6 +2,18 @@
 
 **Set by:** exec-manager, 2026-11-28 (M-014 §6 execution, Decision 53). One-page standing assignment; `TASKS/MVP1-TEAM.md` stays the scope/estimate reference; `docs/BACKLOG.md` on `main` of `majid-ghanbari-dost/Kandoo` is the ordered source of your work.
 
+## Active dispatch — M-049 (loaded by the exec-manager, 2026-12-23 ~10:05Z)
+
+**Read `docs/messages/M-049.md` on main first — it is the authoritative task text; this block only records its live state and your role. Your dispatch is Task 2 of M-049, as written.**
+
+- **Task 2 — resolve the printed pairing code on the Hub (verbatim M-049):** the phone «اتصال به فروشگاه» screen asks the user to type a printed short code, but the Hub cannot resolve it (`HubDisplayCodeGrantResolver` returns CapabilityMissing). Add the Hub endpoint that resolves the printed pairing code to the grant (same security as the QR grant: single use, expiry, store-bound) plus tests, and show that code on the Windows «دستگاه‌ها» page if it is not shown there.
+- **Context (live GitHub, 2026-12-23):** PR #177 («Android Phone-Pair + local sync foundation (M-047 Task 3 v2)») open on `arena/d5ea6cf9-kandoo` @ `ef54b322149796e5391049ee63eece493120c7ba` records this exact blocker in its body: "The current Hub has no display-code→grant lookup endpoint. A short typed code is only a truncated nonce, while the existing consume API requires pairing_id + the full nonce." Your endpoint removes that blocker for the pairing flow.
+- **Scope notes:** (a) the Windows «دستگاه‌ها» page touch is explicitly PM-ordered in M-049 — keep it minimal: show the printed code only where it is not already shown; (b) same security as the QR grant — single use, expiry, store-bound — nothing weaker; (c) tests required (M-049, verbatim: "plus tests").
+- **Deliverable:** one PR from a fresh `arena/<agent-name>/<task>` branch off current `origin/main` (or the paste-generated `arena/<hash>-<repo>`); non-`[skip ci]` head; one `docs/evidence/<sha>` directory only if evidence is produced.
+- **Report (M-049, verbatim requirement):** the route and the contract; per task: head SHA, every check run with URL and result; state which items were NOT done. Post per PM-33 (PR description + ONE comment; no per-task report files). Blocked → ONE line in `docs/questions/Q-<id>.md`, then the next independent item (PM-36).
+- **Merging:** agents never merge this round (M-038 §3 discipline; merge order #175 → #177 → #129 stands per R-059 §6) — open the PR, report, and stop; the PM merges on green CI of the exact head. Never force-push.
+- **Stop condition:** after the M-049 Task-2 report, this dispatch is done — return to the standing assignment below (PM-36).
+
 ## C-PLAT OPEN ITEMS
 
 **EMPTY.** The section is complete (see the two verified section-state notes in `docs/BACKLOG.md`); the last item — the release verification that PR #110 paused — passed on 2026-11-30 and needed no fix, so nothing is carried here. Re-verified this round against the live `main-latest` release and `docs/STATUS.md` at green head `22d214c`:
