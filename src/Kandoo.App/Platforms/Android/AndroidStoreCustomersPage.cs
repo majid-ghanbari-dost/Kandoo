@@ -4,6 +4,9 @@ namespace Kandoo.App;
 
 internal sealed class AndroidStoreCustomersPage : ContentPage
 {
+    // Fixed pair (ink glyphs on a honey button), identical in both themes.
+    private static readonly Color InkOnHoney = StoreSidebarHelper.Ink;
+
     private readonly HttpClient _httpClient = new();
     private readonly HubConnectionSettings? _settings;
     private readonly ObservableCollection<CustomerRow> _rows = new();
@@ -38,7 +41,7 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
         {
             Text = "بروزرسانی",
             BackgroundColor = StoreSidebarHelper.Honey,
-            TextColor = StoreSidebarHelper.Ink,
+            TextColor = InkOnHoney,
             CornerRadius = 8,
             MinimumHeightRequest = 44,
             FontFamily = "Vazirmatn-Bold"
