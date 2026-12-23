@@ -29,6 +29,14 @@ public sealed record PairingGrantRequest(
     string? RequestedDeviceRole,
     string? RequestedLevel = null);
 
+/// <summary>
+/// M-049 (Task 2): body for POST /v1/pairing-grants/resolve. The phone sends the short code
+/// that was printed for it; the Hub returns only the grant descriptor needed to consume it.
+/// Proof material is never returned.
+/// </summary>
+public sealed record PairingResolveRequest(
+    string? Code);
+
 public sealed record PairingConsumeRequest(
     string? PairingId,
     string? Nonce,

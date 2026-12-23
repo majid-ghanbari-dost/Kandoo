@@ -15,12 +15,19 @@ public sealed partial class SqliteHubStore
         string proofHash,
         DateTimeOffset issuedAt,
         DateTimeOffset expiresAt,
-        string operatorLevel = HubOperatorLevel.Operator)
+        string operatorLevel = HubOperatorLevel.Operator,
+        string? displayCode = null)
     {
         if (!HubOperatorLevel.IsSupported(operatorLevel))
         {
             throw new ArgumentException("Unsupported operator level.", nameof(operatorLevel));
         }
+
+        // M-049 (Task 2): the printed display code is stored ONLY as a hash (same handling as
+        // the nonce proof), so the typed short code can be resolved back to this grant later.
+        var displayCodeHash = string.IsNullOrWhiteSpace(displayCode)
+            ? null
+            : HubToken.Hash(PairingDisplayCode.Normalize(displayCode));
 
         lock (_gate)
         {
@@ -43,8 +50,8 @@ public sealed partial class SqliteHubStore
                 using (var command = AccessCommand(transaction, """
                     INSERT INTO pairing_grants
                         (pairing_id, store_id, hub_device_id, owner_user_id, hub_endpoint,
-                         proof_hash, issued_at, expires_at, consumed, operator_level)
-                    VALUES ($id, $store, $hub, $owner, $endpoint, $proof, $issued, $expires, 0, $level);
+                         proof_hash, issued_at, expires_at, consumed, operator_level, display_code_hash)
+                    VALUES ($id, $store, $hub, $owner, $endpoint, $proof, $issued, $expires, 0, $level, $displayHash);
                     """))
                 {
                     AddAccess(command, "$id", pairingId);
@@ -56,6 +63,7 @@ public sealed partial class SqliteHubStore
                     AddAccess(command, "$issued", AccessDate(issuedAt));
                     AddAccess(command, "$expires", AccessDate(expiresAt));
                     AddAccess(command, "$level", operatorLevel);
+                    AddAccess(command, "$displayHash", (object?)displayCodeHash ?? DBNull.Value);
                     command.ExecuteNonQuery();
                 }
 
@@ -71,6 +79,73 @@ public sealed partial class SqliteHubStore
             }
         }
     }
+
+    /// <summary>
+    /// M-049 (Task 2): resolve a printed display code (normalized) to its grant. Returns the
+    /// grant DESCRIPTOR only — never proof material. The newest grant wins if a display-code
+    /// hash ever matches more than one row (probability is ~2^-60 per row; defence in depth).
+    /// </summary>
+    public HubPairingGrantResolution ResolvePairingGrantByDisplayCode(string normalizedDisplayCode, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(normalizedDisplayCode))
+        {
+            return new HubPairingGrantResolution("PAIRING_INVALID");
+        }
+
+        var displayHash = HubToken.Hash(normalizedDisplayCode);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var transaction = _connection.BeginTransaction();
+            using (var command = AccessCommand(transaction, """
+                SELECT pairing_id, store_id, hub_device_id, hub_endpoint, proof_hash,
+                       issued_at, expires_at, consumed, operator_level, display_code_hash
+                FROM pairing_grants WHERE display_code_hash = $hash
+                ORDER BY issued_at DESC;
+                """))
+            {
+                AddAccess(command, "$hash", displayHash);
+                using var reader = command.ExecuteReader();
+                var matches = new List<GrantRow>();
+                while (reader.Read())
+                {
+                    matches.Add(ReadGrant(reader));
+                }
+
+                transaction.Commit();
+                if (matches.Count == 0)
+                {
+                    return new HubPairingGrantResolution("PAIRING_INVALID");
+                }
+
+                var grant = matches.First();
+                if (grant.Consumed)
+                {
+                    return new HubPairingGrantResolution("PAIRING_REPLAY_REJECTED", ToGrant(grant));
+                }
+
+                if (now >= grant.ExpiresAt)
+                {
+                    return new HubPairingGrantResolution("PAIRING_EXPIRED", ToGrant(grant));
+                }
+
+                return new HubPairingGrantResolution("RESOLVED", ToGrant(grant));
+            }
+        }
+    }
+
+    private static GrantRow ReadGrant(SqliteDataReader reader) =>
+        new(
+            reader.GetString(0), Guid.Parse(reader.GetString(1)), Guid.Parse(reader.GetString(2)),
+            reader.GetString(3), reader.GetString(4), AccessParseDate(reader.GetString(5)),
+            AccessParseDate(reader.GetString(6)), reader.GetInt64(7) != 0,
+            reader.IsDBNull(8) ? null : reader.GetString(8),
+            reader.IsDBNull(9) ? null : reader.GetString(9));
+
+    private static HubPairingGrant ToGrant(GrantRow grant) =>
+        new(grant.PairingId, grant.StoreId, grant.HubDeviceId, grant.HubEndpoint,
+            grant.ProofHash, grant.IssuedAt, grant.ExpiresAt, grant.Consumed,
+            grant.OperatorLevel ?? HubOperatorLevel.Operator);
 
     public HubPairingConsumeResult ConsumePairingGrant(
         string pairingId,
@@ -93,18 +168,14 @@ public sealed partial class SqliteHubStore
                 GrantRow? grant;
                 using (var command = AccessCommand(transaction, """
                     SELECT pairing_id, store_id, hub_device_id, hub_endpoint, proof_hash,
-                           issued_at, expires_at, consumed, operator_level
+                           issued_at, expires_at, consumed, operator_level, display_code_hash
                     FROM pairing_grants WHERE pairing_id = $id;
                     """))
                 {
                     AddAccess(command, "$id", pairingId);
                     using var reader = command.ExecuteReader();
                     grant = reader.Read()
-                        ? new GrantRow(
-                            reader.GetString(0), Guid.Parse(reader.GetString(1)), Guid.Parse(reader.GetString(2)),
-                            reader.GetString(3), reader.GetString(4), AccessParseDate(reader.GetString(5)),
-                            AccessParseDate(reader.GetString(6)), reader.GetInt64(7) != 0,
-                            reader.IsDBNull(8) ? null : reader.GetString(8))
+                        ? ReadGrant(reader)
                         : null;
                 }
 
@@ -123,9 +194,19 @@ public sealed partial class SqliteHubStore
                     return new HubPairingConsumeResult("PAIRING_EXPIRED");
                 }
 
-                if (!HubToken.FixedTimeEquals(grant.ProofHash, HubToken.Hash(pairingProof)))
+                // M-049 (Task 2): the printed display code is an accepted proof with the SAME
+                // fixed-time hash comparison as the nonce — single use, expiry and store-bound
+                // semantics are unchanged (the atomic consume UPDATE below is identical), and
+                // the full nonce is never returned by any endpoint.
+                var nonceProofOk = HubToken.FixedTimeEquals(grant.ProofHash, HubToken.Hash(pairingProof));
+                if (!nonceProofOk)
                 {
-                    return new HubPairingConsumeResult("PAIRING_INVALID");
+                    var displayHash = HubToken.Hash(PairingDisplayCode.Normalize(pairingProof));
+                    if (grant.DisplayCodeHash is null ||
+                        !HubToken.FixedTimeEquals(grant.DisplayCodeHash, displayHash))
+                    {
+                        return new HubPairingConsumeResult("PAIRING_INVALID");
+                    }
                 }
 
                 using (var existing = AccessCommand(transaction, "SELECT store_id FROM devices WHERE device_id = $device;"))
@@ -745,7 +826,8 @@ public sealed partial class SqliteHubStore
                 consumed INTEGER NOT NULL,
                 consumed_device_id TEXT NULL,
                 consumed_at TEXT NULL,
-                operator_level TEXT NULL
+                operator_level TEXT NULL,
+                display_code_hash TEXT NULL
             );
             CREATE TABLE IF NOT EXISTS sessions (
                 session_id TEXT PRIMARY KEY,
@@ -774,6 +856,12 @@ public sealed partial class SqliteHubStore
         EnsureColumn("devices", "server_key_issued_at", "TEXT NULL");
         EnsureColumn("devices", "device_secret", "TEXT NULL");
         EnsureColumn("pairing_grants", "operator_level", "TEXT NULL");
+        EnsureColumn("pairing_grants", "display_code_hash", "TEXT NULL");
+        using (var index = _connection.CreateCommand())
+        {
+            index.CommandText = "CREATE INDEX IF NOT EXISTS pairing_grants_display_code_hash ON pairing_grants (display_code_hash);";
+            index.ExecuteNonQuery();
+        }
     }
 
     private static HubSession InsertSession(
@@ -877,7 +965,8 @@ public sealed partial class SqliteHubStore
         DateTimeOffset IssuedAt,
         DateTimeOffset ExpiresAt,
         bool Consumed,
-        string? OperatorLevel);
+        string? OperatorLevel,
+        string? DisplayCodeHash);
 
     public void SaveDeviceSecret(Guid storeId, Guid deviceId, string secret)
     {
