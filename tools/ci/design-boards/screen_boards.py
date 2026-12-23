@@ -56,6 +56,11 @@ SCREEN_BOARDS: dict[str, tuple[list[str], str, str]] = {
         "canvas-title",
         "both titled انتخاب نقش (v2 is the approved style)",
     ),
+    "PhonePairPage.xaml": (
+        ["Phone-Pair.dc.html"],
+        "canvas-title",
+        "Android typed pairing screen per M-047 Task 3",
+    ),
     # --- README board index; no test asserts the pair yet --------------------------------
     "CreateInvoicePage.xaml": (
         ["Invoice.dc.html"],
