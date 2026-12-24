@@ -73,6 +73,16 @@ public sealed record HubPairingConsumeResult(
     HubSessionIssued? Session = null,
     string? DeviceCredential = null);
 
+/// <summary>
+/// M-049 (Task 2): outcome of resolving a printed display code to its pairing grant.
+/// Code is one of RESOLVED | PAIRING_INVALID | PAIRING_EXPIRED | PAIRING_REPLAY_REJECTED.
+/// The grant descriptor NEVER carries proof material — the full nonce is never returned
+/// by any endpoint; the phone consumes with the display code as the proof instead.
+/// </summary>
+public sealed record HubPairingGrantResolution(
+    string Code,
+    HubPairingGrant? Grant = null);
+
 public sealed record HubSessionResumeResult(string Code, HubSessionIssued? Session = null);
 
 public sealed record HubDeviceLevelChangeResult(string Code, HubDevice? Device = null);
@@ -98,7 +108,10 @@ public interface IHubAccessStore
         string proofHash,
         DateTimeOffset issuedAt,
         DateTimeOffset expiresAt,
-        string operatorLevel = HubOperatorLevel.Operator);
+        string operatorLevel = HubOperatorLevel.Operator,
+        string? displayCode = null);
+
+    HubPairingGrantResolution ResolvePairingGrantByDisplayCode(string normalizedDisplayCode, DateTimeOffset now);
 
     HubPairingConsumeResult ConsumePairingGrant(
         string pairingId,
@@ -171,4 +184,36 @@ public static class HubToken
             Encoding.ASCII.GetBytes(left),
             Encoding.ASCII.GetBytes(right));
     }
+}
+
+/// <summary>
+/// M-049 (Task 2): the short, human-typable rendering of a pairing nonce — the «printed
+/// code» the phone asks for. First 6 + last 4 characters, dash-separated, exactly what the
+/// Windows «دستگاه‌ها» page shows as <c>IssuedPairingGrant.DisplayCode</c>.
+/// </summary>
+public static class PairingDisplayCode
+{
+    /// <summary>The dash-separated display form. Identical truncation to the app's client-side rendering.</summary>
+    public static string Format(string? nonce)
+    {
+        if (string.IsNullOrWhiteSpace(nonce))
+        {
+            throw new ArgumentException("A nonce is required to format the display code.", nameof(nonce));
+        }
+
+        return nonce.Length <= 12 ? nonce : $"{nonce[..6]}-{nonce[^4..]}";
+    }
+
+    /// <summary>
+    /// ASCII alphanumerics only, upper-cased — the normalized form in which a typed code is
+    /// compared. Mirrors the phone's normalization; the dash shown on the card is cosmetic only.
+    /// </summary>
+    public static string Normalize(string? code) =>
+        new((code ?? string.Empty)
+            .Where(char.IsAsciiLetterOrDigit)
+            .Select(char.ToUpperInvariant)
+            .ToArray());
+
+    /// <summary>SHA-256 (hex, lower-case) of the NORMALIZED code — the only form stored for lookup. Never the code itself.</summary>
+    public static string Hash(string normalizedCode) => HubToken.Hash(normalizedCode);
 }

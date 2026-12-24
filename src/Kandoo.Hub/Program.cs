@@ -327,10 +327,11 @@ app.MapPost("/v1/stores/{store_id}/pairing-grants", (
 
     var now = clock.UtcNow;
     var nonce = HubToken.NewToken(16);
+    var displayCode = PairingDisplayCode.Format(nonce);
     var grant = access.CreatePairingGrant(
         store_id, request.HubDeviceId, auth.Session.OwnerUserId!.Value,
         request.HubEndpoint!, $"pair-{Guid.NewGuid():N}", HubToken.Hash(nonce), now, now.AddMinutes(5),
-        request.RequestedLevel ?? HubOperatorLevel.Operator);
+        request.RequestedLevel ?? HubOperatorLevel.Operator, displayCode);
     var qr = HubJson.Element(new
     {
         protocol_version = "0",
@@ -390,6 +391,48 @@ app.MapPost("/v1/pairing-grants/consume", (
         device_credential = result.DeviceCredential,
         qr_consumed = true,
         hub_role_granted = false
+    }, HubJson.Options);
+});
+
+// M-049 (Task 2): resolve the printed short code to its grant. Unauthenticated, like
+// consume — the phone has no credentials yet — and grants only what the code proves: the
+// grant descriptor. The full nonce is never returned; consuming stays single use.
+app.MapPost("/v1/pairing-grants/resolve", (
+    PairingResolveRequest? request,
+    IHubAccessStore access,
+    IClock clock) =>
+{
+    var normalized = PairingDisplayCode.Normalize(request?.Code);
+    if (normalized.Length < 4)
+    {
+        return HubHttp.Error(400, "PAIRING_INVALID", "A pairing code is required.");
+    }
+
+    var now = clock.UtcNow;
+    var resolution = access.ResolvePairingGrantByDisplayCode(normalized, now);
+    if (resolution.Code != "RESOLVED")
+    {
+        return resolution.Code switch
+        {
+            "PAIRING_EXPIRED" => HubHttp.Error(410, resolution.Code, "The pairing code has expired.", "REQUEST_NEW_GRANT"),
+            "PAIRING_REPLAY_REJECTED" => HubHttp.Error(409, resolution.Code, "The pairing code was already used."),
+            _ => HubHttp.Error(400, "PAIRING_INVALID", "The pairing code is invalid.")
+        };
+    }
+
+    var grant = resolution.Grant!;
+    return Results.Json(new
+    {
+        status = "PAIRING_GRANT_RESOLVED",
+        pairing_id = grant.PairingId,
+        store_id = grant.StoreId,
+        hub_device_id = grant.HubDeviceId,
+        hub_endpoint = grant.HubEndpoint,
+        device_role = "COMPANION",
+        operator_level = grant.OperatorLevel,
+        issued_at = grant.IssuedAt,
+        expires_at = grant.ExpiresAt,
+        single_use = true
     }, HubJson.Options);
 });
 
