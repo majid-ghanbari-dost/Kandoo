@@ -62,6 +62,17 @@ public static class MauiProgram
             })
 #endif
             ;
+#if ANDROID
+        // PO 2026-12-18 (first Android test, screens 0 and 1): the native Android edit box draws
+        // its own underline and inner padding inside the bordered field, so typed text was cut in
+        // half and a second line showed under it. The field's Border is the only frame: remove the
+        // native background and padding from every Entry.
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("KandooFlatEntry", (handler, view) =>
+        {
+            handler.PlatformView.Background = null;
+            handler.PlatformView.SetPadding(0, 0, 0, 0);
+        });
+#endif
         var app = builder.Build();
 #if WINDOWS
         WindowsStartupDiagnostics.Write("maui.create.completed");
