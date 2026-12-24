@@ -4,6 +4,9 @@ namespace Kandoo.App;
 
 internal sealed class AndroidStoreCustomersPage : ContentPage
 {
+    // Fixed pair (ink glyphs on a honey button), identical in both themes.
+    private static readonly Color InkOnHoney = StoreSidebarHelper.Ink;
+
     private readonly HttpClient _httpClient = new();
     private readonly HubConnectionSettings? _settings;
     private readonly ObservableCollection<CustomerRow> _rows = new();
@@ -38,7 +41,7 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
         {
             Text = "بروزرسانی",
             BackgroundColor = StoreSidebarHelper.Honey,
-            TextColor = StoreSidebarHelper.FieldText,
+            TextColor = InkOnHoney,
             CornerRadius = 8,
             MinimumHeightRequest = 44,
             FontFamily = "Vazirmatn-Bold"
@@ -190,7 +193,16 @@ internal sealed class AndroidStoreCustomersPage : ContentPage
         Text = text,
         FontFamily = bold ? "Vazirmatn-Bold" : "Vazirmatn",
         FontSize = size,
-        TextColor = color,
+        TextColor = ThemeText(color),
         LineBreakMode = LineBreakMode.WordWrap
     };
+
+    // PO Android test 2026-12-21 (PM): labels were given the light-theme ink / muted-ink constants,
+    // which are dark brown on the dark card in the dark theme. Ink and muted ink are mapped to the
+    // theme-aware field text and secondary text; accent colours pass through unchanged.
+    private static Color ThemeText(Color color) =>
+        color == StoreSidebarHelper.Ink ? StoreSidebarHelper.FieldText
+        : color == StoreSidebarHelper.MutedInk ? StoreSidebarHelper.SecondaryText
+        : color == StoreSidebarHelper.Review ? StoreSidebarHelper.StatusReview
+        : color;
 }

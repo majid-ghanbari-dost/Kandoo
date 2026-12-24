@@ -2,6 +2,17 @@
 
 **Set by:** exec-manager, 2026-11-28 (M-014 §6 execution, Decision 53). One-page standing assignment; `TASKS/MVP1-TEAM.md` stays the scope/estimate reference; `docs/BACKLOG.md` on `main` of `majid-ghanbari-dost/Kandoo` is the ordered source of your work.
 
+## Active dispatch — M-049 (loaded by the exec-manager, 2026-12-22 ~08:30Z)
+
+**Read `docs/messages/M-049.md` on main first — it is the authoritative task text; this block only records its live state and your role. This dispatch is Task 4 of M-049 (customer and both modes), as written.**
+
+- **Item 1 — customer login error (PO screen 11):** the login screen shows «در حال حاضر ارتباط با سرور ممکن نیست». State in the report **which URL the customer app calls and whether any server for it exists today** (check your lane's config seams — `kandoo.customer-config.json`, Decisions 46/47, the PHP Cloud contract). If none exists: the wording must say **«سرویس کندو هنوز در دسترس نیست»** (NOT a generic connection error) and the code box must not look failed.
+- **Item 2 — mode «هردو» (PO screen 12):** the bottom bar has «فاکتورها / فروشگاه‌ها / نقش‌ها» and no visible way to go to the store side. Add a clear entry to the store workspace and back, **visible on every screen of that mode**, and say where it is in the report. The search box must be a real labelled field, with the line **«ورود مشتری لازم است.»** shown as a button to log in, not as dead text.
+- **Item 3 — theme and contrast gate:** the SAME gate as M-049 Task 2 items 2–3 for ALL customer pages — one theme source for page, top bar, status banner and bottom tabs (re-applied on page appearing and on theme switch), and `UiColorContrast` over every customer page and every chip/label/bar in BOTH themes as a failing test (ratio ≥ 4.5 body text, ≥ 3 large); list the pages covered in the report.
+- **Lane mechanics:** fresh `arena/<agent-name>/<task>` branch off current `main` per TASKS conventions; merge `origin/main` into the working branch first; never force-push; PM-31 self-merge of your own green PR applies.
+- **Report (M-049, verbatim requirement):** per task — head SHA, every check run with URL and result, and for UI items the CI evidence path; state which items were NOT done (including the exact URL called by the customer app and the server answer). Post per PM-33 (PR description + ONE comment; no per-task report files). Blocked → ONE line in `docs/questions/Q-<id>.md`, then the next independent item (PM-36).
+- **Stop condition:** after the M-049 report, this dispatch is done — return to the ordered standing work below (PM-36).
+
 ## Working repo and paths
 - Repo: `majid-ghanbari-dost/Kandoo`.
 - Paths you own (PM-32, unchanged): customer mode + customer screens (C-92, C-97 customer boards), role switch.

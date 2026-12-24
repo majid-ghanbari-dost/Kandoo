@@ -78,10 +78,12 @@ internal static class AndroidStorePhoneChrome
             ColumnSpacing = 2
         };
 
+        // PO Android test 2026-12-21 (PM ruling): the second tab creates an invoice, so it is
+        // «فاکتور جدید» — the list of issued invoices stays under «بیشتر ← فاکتورها».
         var tabs = new (AndroidStoreTab Tab, string Text)[]
         {
             (AndroidStoreTab.Review, "بازبینی"),
-            (AndroidStoreTab.Invoice, "فاکتور"),
+            (AndroidStoreTab.Invoice, "فاکتور جدید"),
             (AndroidStoreTab.Products, "کالاها"),
             (AndroidStoreTab.More, "بیشتر")
         };
@@ -226,6 +228,8 @@ internal static class AndroidStorePhoneChrome
         SemanticProperties.SetDescription(toggle, "تغییر تم روشن/تاریک");
         toggle.Clicked += (_, _) =>
         {
+            // The phone rebuilds its pages in the new theme (KandooTheme.Set); the glyph is
+            // updated here for the page that is still on screen until the rebuild lands.
             var next = KandooTheme.Toggle();
             toggle.Text = next == AppTheme.Dark ? "☀️" : "🌙";
             KandooTopBar.RefreshAll();

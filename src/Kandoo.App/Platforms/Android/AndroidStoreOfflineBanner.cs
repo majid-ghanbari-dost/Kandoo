@@ -25,9 +25,10 @@ internal static class AndroidStoreOfflineBanner
             return;
         }
 
+        // PO Android test 2026-12-21: store-facing text never says «Hub» (PO12 rule).
         var bannerText = new Label
         {
-            Text = "اتصال به Hub فروشگاه در دسترس نیست؛ داده‌ها ممکن است ذخیره‌شده یا قدیمی باشند.",
+            Text = "ارتباط با کامپیوتر مرکزی فروشگاه برقرار نیست؛ داده‌ها ممکن است ذخیره‌شده یا قدیمی باشند.",
             TextColor = StoreSidebarHelper.Cream,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 13,

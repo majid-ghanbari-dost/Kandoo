@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PM 2026-12-22 (PO Android test): the launcher mark is the clean transparent brand logo
+     (assets/brand/kandoo-logo-128.png, MauiImage id kandoo_launcher_src), inset into the safe zone
+     of the 108 dp adaptive layer. The earlier PNG carried a dark semi-transparent halo that read as
+     a black background on the cream icon. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+       android:drawable="@drawable/kandoo_launcher_src"
+       android:insetLeft="26dp"
+       android:insetTop="26dp"
+       android:insetRight="26dp"
+       android:insetBottom="26dp" />

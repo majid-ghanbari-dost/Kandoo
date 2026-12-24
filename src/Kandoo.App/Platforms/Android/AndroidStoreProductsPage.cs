@@ -215,7 +215,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
                 RenderRows();
                 _statusLabel.Text = WithOutboxStatus(AndroidStoreOfflineBanner.IsOffline()
                     ? "آفلاین هستید و هنوز فهرستی برای استفادهٔ آفلاین ذخیره نشده است."
-                    : "اتصال Hub یافت نشد و فهرست ذخیره‌شده‌ای در دسترس نیست.");
+                    : "اتصال به کامپیوتر مرکزی فروشگاه برقرار نیست و فهرست ذخیره‌شده‌ای در دسترس نیست.");
                 return;
             }
 
@@ -225,7 +225,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             _cachedAt = DateTimeOffset.UtcNow;
             await SaveCachedProductsAsync(_allRows);
             RenderRows();
-            _statusLabel.Text = WithOutboxStatus(FormattableString.Invariant($"{_allRows.Count} کالا از Hub دریافت شد."));
+            _statusLabel.Text = WithOutboxStatus(FormattableString.Invariant($"{_allRows.Count} کالا از کامپیوتر مرکزی فروشگاه دریافت شد."));
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -233,7 +233,7 @@ internal sealed class AndroidStoreProductsPage : ContentPage
             if (await LoadCachedProductsAsync())
             {
                 RenderRows();
-                _statusLabel.Text = WithOutboxStatus(CachedStatus("Hub در دسترس نیست؛ نسخهٔ ذخیره‌شدهٔ فهرست نمایش داده می‌شود."));
+                _statusLabel.Text = WithOutboxStatus(CachedStatus("کامپیوتر مرکزی فروشگاه در دسترس نیست؛ نسخهٔ ذخیره‌شدهٔ فهرست نمایش داده می‌شود."));
             }
             else
             {
@@ -509,9 +509,14 @@ internal sealed class AndroidStoreProductsPage : ContentPage
         Padding = new Thickness(16, 7)
     };
 
+    // PO Android test 2026-12-21: the unselected chip used the light-theme Wax fill with the
+    // theme-aware text colour, so in the dark theme it was cream text on a cream chip. Both the
+    // fill and the text now come from the active theme; the selected chip is honey with ink text
+    // in both themes (ink on honey is far above 4.5:1).
     private static void StyleFilter(Button button, bool selected)
     {
-        button.BackgroundColor = selected ? StoreSidebarHelper.Honey : StoreSidebarHelper.Wax;
+        button.BackgroundColor = selected ? StoreSidebarHelper.Honey : StoreSidebarHelper.WaxSurface;
+        button.TextColor = selected ? StoreSidebarHelper.Ink : StoreSidebarHelper.FieldText;
         button.FontFamily = selected ? "Vazirmatn-Bold" : "Vazirmatn";
     }
 
