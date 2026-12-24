@@ -71,18 +71,24 @@
                             </Border>
                             <!-- PO decision 2026-12-01: the switch beside the mobile field decides
                                  this invoice, never the store. ON = digital invoice; OFF = sale
-                                 without a number and no digital invoice. -->
-                            <HorizontalStackLayout Spacing="8">
+                                 without a number and no digital invoice.
+                                 PO Android test 2026-12-21: the label is in a star column (not a
+                                 stack that grows past the screen edge), so on the phone its text
+                                 wraps instead of being cut. -->
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                 <Switch x:Name="CustomerPhoneSwitch"
+                                        Grid.Column="0"
                                         IsToggled="True"
                                         Toggled="OnCustomerPhoneToggled"
                                         SemanticProperties.Description="فاکتور دیجیتال با شماره‌ی مشتری" />
                                 <Label x:Name="CustomerPhoneSwitchLabel"
+                                       Grid.Column="1"
                                        Style="{StaticResource CaptionStyle}"
                                        VerticalOptions="Center"
+                                       LineBreakMode="WordWrap"
                                        TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}"
                                        Text="فاکتور دیجیتال برای مشتری" />
-                            </HorizontalStackLayout>
+                            </Grid>
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Grid.Column="1" Spacing="6">

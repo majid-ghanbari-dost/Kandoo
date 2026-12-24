@@ -75,5 +75,10 @@
                       Link="Resources\Splash\kandoo_splash.png"
                       Color="#FFF8E7"
                       BaseSize="128,128" />
+    <!-- PM 2026-12-22 (PO Android test): clean launcher mark for the adaptive icon foreground
+         (drawable/kandoo_launcher_fg_clean.xml insets it into the safe zone). -->
+    <MauiImage Include="..\..\assets\brand\kandoo-logo-128.png"
+               Link="Resources\Images\kandoo_launcher_src.png"
+               BaseSize="56,56" />
   </ItemGroup>
 </Project>

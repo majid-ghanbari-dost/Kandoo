@@ -204,11 +204,20 @@ internal sealed class AndroidStoreReturnPage : ContentPage
     private static Label MakeLabel(string text, Color color, double size = 14, bool bold = false) => new()
     {
         Text = text,
-        TextColor = color,
+        TextColor = ThemeText(color),
         FontFamily = bold ? "Vazirmatn-Bold" : "Vazirmatn",
         FontSize = size,
         LineBreakMode = LineBreakMode.WordWrap
     };
+
+    // PO Android test 2026-12-21 (PM): labels were given the light-theme ink / muted-ink constants,
+    // which are dark brown on the dark card in the dark theme. Ink and muted ink are mapped to the
+    // theme-aware field text and secondary text; accent colours pass through unchanged.
+    private static Color ThemeText(Color color) =>
+        color == StoreSidebarHelper.Ink ? StoreSidebarHelper.FieldText
+        : color == StoreSidebarHelper.MutedInk ? StoreSidebarHelper.SecondaryText
+        : color == StoreSidebarHelper.Review ? StoreSidebarHelper.StatusReview
+        : color;
 
     private static bool IsExpected(Exception exception) => exception is ArgumentException or
         FormatException or HttpRequestException or InvalidOperationException or JsonException or
