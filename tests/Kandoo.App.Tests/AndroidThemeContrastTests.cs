@@ -71,10 +71,12 @@ public sealed class AndroidThemeContrastTests
     {
         var anchor = P31VectorReplayTests.FindRepositoryFile("src/Kandoo.App/Platforms/Android/AndroidStoreMorePage.cs");
         var folder = Path.GetDirectoryName(anchor)!;
-        // BackgroundColor assigned a light-only constant (Wax, CardWhite, Cream) instead of the
-        // theme-aware WaxSurface / CardSurface / PageSurface.
+        // A BackgroundColor assignment (same line only) that uses a light-only constant (Wax,
+        // CardWhite, Cream) instead of the theme-aware WaxSurface / CardSurface / PageSurface.
+        // The match stops at the end of the line, a comma or a semicolon so that a TextColor on
+        // the NEXT property line is never mistaken for the fill.
         var lightOnlyFill = new Regex(
-            @"BackgroundColor\s*=[^;]*StoreSidebarHelper\.(Wax|CardWhite|Cream)\b(?!Surface)",
+            @"BackgroundColor\s*=[^;,\n]*StoreSidebarHelper\.(Wax|CardWhite|Cream)\b(?!Surface)",
             RegexOptions.CultureInvariant);
         var offenders = new List<string>();
         foreach (var file in Directory.EnumerateFiles(folder, "*.cs"))
