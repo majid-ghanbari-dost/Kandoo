@@ -1,0 +1,47 @@
+::notice::AUDIT_STAGE load
+AUDIT_DRIVER start app=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64 hub=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64\hub raw=D:\a\Kandoo\Kandoo\artifacts\audit-raw theme=both window=0x0
+::notice::AUDIT_STAGE helpers
+::notice::AUDIT_STAGE workarea
+AUDIT_WORKING_AREA 1024x720
+AUDIT_WINDOW resolved 1024x720 (default 1280x800 clamped to the work area)
+AUDIT_RESUME manifest found: screens=0
+AUDIT_THEME light start
+AUDIT_HUB_DEMO settings=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64\hub\appsettings.json base_url=http://localhost:54573 outbox=C:\Users\runneradmin\AppData\Local\outbox merged=true
+AUDIT_RESIZE requested=1024x720 at=0,0 actual=1024x720
+AUDIT_SETUP wizard-visible=True names=Non Client Input Sink Window | Kandoo | رفتن به تم تاریک | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ۱ | اطلاعات فروشگاه | ۲ | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | نام فروشگاه | نام فروشگاه برای داده‌های فروشگاه | نام مدیر | شماره‌ی موبایل مدیر | شماره موبایل مدیر | کد تأیید نمایشی برای این شماره نمایش داده می‌شود (پیامک واقعی نیست). | ارسال کد تأیید نمایشی | اولین کاربر، مدیر فروشگاه می‌شود و بعداً می‌تواند فروشنده و اپراتور اضافه کند. تأیید فروشگاه برای نمایش در جست‌وجو اختیاری است و بعداً از تنظیمات انجام می‌شود.
+AUDIT_SETUP edits=3
+AUDIT_SETUP send-clicked=True
+AUDIT_SETUP demo-code=yes
+AUDIT_SETUP code-typed=True
+AUDIT_SETUP after-verify names=Non Client Input Sink Window | Kandoo | رفتن به تم تاریک | نشان کندو | به کندو خوش آمدید | راه‌اندازی فروشگاه در سه قدم | ✓ | اطلاعات فروشگاه | تأیید شماره‌ی مدیر | ۳ | پشتیبان‌گیری | مسیر پوشه پشتیبان | مسیر کامل پوشه پشتیبان | انتخاب پوشه پشتیبان از روی سیستم | برنامه پشتیبان‌گیری
+AUDIT_SETUP step3-visible=True
+AUDIT_SETUP finish-clicked=True
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=1
+AUDIT_CHECKPOINT * setup
+AUDIT_WORKSPACE ok theme=light
+AUDIT_SEED groups=6
+AUDIT_SEED products=8 store=1c21068a-3798-454c-ae22-733c9729f087
+::warning::AUDIT_SEED invoice 1: Response status code does not indicate success: 500 (Internal Server Error).
+::warning::AUDIT_SEED invoice 2: Response status code does not indicate success: 500 (Internal Server Error).
+AUDIT_SEED invoices=0 errors=2
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=1
+AUDIT_CHECKPOINT * seeded
+AUDIT_SEGMENT Full-Main-light-0.png bounds=1024x720 elements=27
+::error::AUDIT_CAPTURE_FAILED theme-light-exception: Cannot convert value "-120" to type "System.UInt32". Error: "Value was either too large or too small for a UInt32."
+::error::AUDIT_THEME_EXCEPTION light :: Cannot convert value "-120" to type "System.UInt32". Error: "Value was either too large or too small for a UInt32."
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=1
+AUDIT_HUB_DEMO restored
+AUDIT_THEME dark start
+AUDIT_HUB_DEMO settings=D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64\hub\appsettings.json base_url=http://localhost:54573 outbox=C:\Users\runneradmin\AppData\Local\outbox merged=true
+AUDIT_RESIZE requested=1024x720 at=0,0 actual=1024x720
+AUDIT_SETUP skip=run-wide
+::error::AUDIT_WORKSPACE_NOT_REACHED theme=dark setup_file=False connection=True
+::error::AUDIT_CAPTURE_FAILED workspace-not-reached-dark
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=1
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=1
+AUDIT_HUB_DEMO restored
+AUDIT_MANIFEST D:\a\Kandoo\Kandoo\artifacts\audit-raw\manifest.json screens=0 buckets=1
+::error::AUDIT_CAPTURE_FAILED no-frames-light
+::error::AUDIT_CAPTURE_FAILED no-frames-dark
+AUDIT_DONE screens=0 failures=4
+AUDIT_CAPTURE_FAILURES theme-light-exception: Cannot convert value "-120" to type "System.UInt32". Error: "Value was either too large or too small for a UInt32."; workspace-not-reached-dark; no-frames-light; no-frames-dark

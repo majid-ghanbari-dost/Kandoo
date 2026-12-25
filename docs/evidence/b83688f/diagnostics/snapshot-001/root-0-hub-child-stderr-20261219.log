@@ -1,0 +1,7 @@
+[stdout] INFO: Hub:OwnerBootstrapProof is configured. Owner bootstrap is available.
+[stderr] Unhandled exception. System.InvalidOperationException: Issued or retired invoice content is immutable.
+[stderr]    at Kandoo.Core.Invoice.EnsureMutable() in D:\a\Kandoo\Kandoo\src\Kandoo.Core\Invoice.cs:line 229
+[stderr]    at Kandoo.Core.Invoice.ChangeCustomer(Nullable`1 customerId) in D:\a\Kandoo\Kandoo\src\Kandoo.Core\Invoice.cs:line 108
+[stderr]    at Kandoo.Hub.DemoDataSeeder.SeedCustomersAndInvoices() in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\DemoDataSeeder.cs:line 216
+[stderr]    at Kandoo.Hub.DemoDataSeeder.Seed() in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\DemoDataSeeder.cs:line 36
+[stderr]    at Program.<Main>$(String[] args) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\Program.cs:line 239

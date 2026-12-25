@@ -1,0 +1,4 @@
+2026-12-19T12:11:47Z NOTE SetupWizard Hub startup failed: Hub exited with code -532462766 before answering /health on port 54573.
+2026-12-19T12:11:54Z NOTE SetupWizard Hub startup failed: Hub exited with code -532462766 before answering /health on port 54573.
+2026-12-19T12:14:43Z NOTE SetupWizard Hub startup failed: Hub exited with code -532462766 before answering /health on port 54573.
+2026-12-19T12:14:50Z NOTE SetupWizard Hub startup failed: Hub exited with code -532462766 before answering /health on port 54573.

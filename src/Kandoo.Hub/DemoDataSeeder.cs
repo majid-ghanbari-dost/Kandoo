@@ -180,6 +180,16 @@ public sealed class DemoDataSeeder
             var customerId = DeterministicGuid("demo-customer-" + phone);
             var invoiceId = DeterministicGuid("demo-invoice-" + i);
 
+            // Idempotent re-seed. In demo mode the Hub seeds on EVERY start. On the second start
+            // this invoice already exists and is issued, ChangeCustomer then throws "Issued or
+            // retired invoice content is immutable" (Invoice.EnsureMutable) from Program.cs before
+            // app.Run(), so the Hub dies before /health (PM 2026-12-19, #129 diagnostics).
+            if (_store.GetInvoice(_storeId, invoiceId) is not null)
+            {
+                issued++;
+                continue;
+            }
+
             var items = new[]
             {
                 new InvoiceItem(
