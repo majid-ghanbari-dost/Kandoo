@@ -18,7 +18,7 @@ public partial class PhonePairPage : ContentPage
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         _flow = new PhonePairingFlow(
             new LocalPhonePairingTransport(
-                new HubDisplayCodeGrantResolver(),
+                new LanHubDisplayCodeGrantResolver(http),
                 _ => new HubPairingDataSource(http)),
             _pairingStore);
     }

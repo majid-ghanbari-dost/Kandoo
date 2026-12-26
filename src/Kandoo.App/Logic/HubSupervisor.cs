@@ -324,6 +324,15 @@ public sealed class HubSupervisor
             environment["Hub__OwnerBootstrapProof"] = bootstrapProof!;
         }
 
+        // PM 2026-12-26 (phone pairing): by default the Hub listens on this computer only. Once the owner
+        // has issued a phone pairing code (HubLanAccess), a Kestrel endpoint from configuration — which
+        // takes precedence over ASPNETCORE_URLS — also listens on the store network, on the same port.
+        // Windows asks the owner once to allow the app on the private network.
+        if (HubLanAccess.IsEnabled())
+        {
+            environment["Kestrel__Endpoints__Lan__Url"] = FormattableString.Invariant($"http://0.0.0.0:{port}");
+        }
+
         IHubProcessHandle handle;
         try
         {

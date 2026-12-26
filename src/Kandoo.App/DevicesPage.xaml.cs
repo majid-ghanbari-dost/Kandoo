@@ -148,6 +148,17 @@ public sealed partial class DevicesPage : ContentPage
                 return;
             }
 
+            // PM 2026-12-26 (phone pairing): the phone can only reach the Hub when the Hub listens on the
+            // store network. That is OFF until the owner first issues a pairing code; enabling it restarts
+            // the Hub once, before the grant is created.
+            if (HubLanAccess.Enable())
+            {
+                StatusLabel.TextColor = StoreSidebarHelper.SecondaryText;
+                StatusLabel.Text = "در حال آماده‌سازی اتصال گوشی؛ چند لحظه صبر کنید…";
+                await Task.Run(() => HubSupervisor.Shared.EnsureStartedWithCurrentProof(
+                    HubConnectionResolver.LoadHubBaseUrl()));
+            }
+
             var requestedLevel = DeviceLevels.FromOptionIndex(RolePicker.SelectedIndex);
             var grant = await source.IssuePairingGrantAsync(
                 activeHub.DeviceId,
