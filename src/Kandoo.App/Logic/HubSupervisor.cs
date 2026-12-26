@@ -313,11 +313,6 @@ public sealed class HubSupervisor
         var environment = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["ASPNETCORE_URLS"] = baseUrl,
-            // PM 2026-12-26 (phone pairing): the loopback-only URL above made the Hub unreachable from the
-            // store phone. A Kestrel endpoint from configuration takes precedence over ASPNETCORE_URLS and
-            // listens on every interface of the store computer (loopback included), on the same chosen port.
-            // Windows asks the owner once to allow the app on the private network.
-            ["Kestrel__Endpoints__Lan__Url"] = FormattableString.Invariant($"http://0.0.0.0:{port}"),
             ["ConnectionStrings__HubSqlite"] = SetupHubDataPath.ConnectionString(databasePath),
             // M-025 item 5: the Hub writes kandoo-YYYY-MM-DD.log here.
             ["Hub__LogDirectory"] = Path.Combine(dataRoot, "logs"),
@@ -327,6 +322,15 @@ public sealed class HubSupervisor
         if (!string.IsNullOrWhiteSpace(bootstrapProof))
         {
             environment["Hub__OwnerBootstrapProof"] = bootstrapProof!;
+        }
+
+        // PM 2026-12-26 (phone pairing): by default the Hub listens on this computer only. Once the owner
+        // has issued a phone pairing code (HubLanAccess), a Kestrel endpoint from configuration — which
+        // takes precedence over ASPNETCORE_URLS — also listens on the store network, on the same port.
+        // Windows asks the owner once to allow the app on the private network.
+        if (HubLanAccess.IsEnabled())
+        {
+            environment["Kestrel__Endpoints__Lan__Url"] = FormattableString.Invariant($"http://0.0.0.0:{port}");
         }
 
         IHubProcessHandle handle;
