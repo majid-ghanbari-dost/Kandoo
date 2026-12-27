@@ -50,6 +50,21 @@ internal static class KandooNavigation
             // PO 2026-12-18: one fixed-width centred column on every rail page.
             ContentColumnFit.Apply(args.Page);
         };
+        // PO 2026-12-28 (screens 60-66): switching from one rail tab to another inserts the
+        // destination and POPS the current page, so Pushed never fires and the column shrank
+        // or stretched to its content. Fit the page that the pop reveals.
+        navigation.Popped += (_, _) =>
+        {
+            if (navigation.CurrentPage is { } revealed)
+            {
+                NavigationPage.SetHasNavigationBar(revealed, false);
+                NavigationPage.SetHasBackButton(revealed, false);
+                ContentColumnFit.Apply(revealed);
+            }
+        };
+#if WINDOWS
+        WindowMaximizeRepair.Schedule();
+#endif
         return navigation;
     }
 }
