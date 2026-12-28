@@ -17,6 +17,7 @@ public static class RoleStartPages
         const bool isWindows = false;
 #endif
 #if ANDROID
+        PublishPhonePairing();
         if (!isWindows && (profile.Role is AppUserRole.Store or AppUserRole.Both) &&
             new PhonePairingStore(FileSystem.AppDataDirectory).Load() is null)
         {
@@ -32,4 +33,25 @@ public static class RoleStartPages
 
     public static NavigationPage Create(LocalUserProfile profile, IUserProfileStore profiles) =>
         KandooNavigation.Create(HomeFor(profile, profiles), "فاکتور دیجیتال کندو");
+
+#if ANDROID
+    private static void PublishPhonePairing()
+    {
+        var pairing = new PhonePairingStore(FileSystem.AppDataDirectory).Load();
+        if (pairing is null)
+        {
+            return;
+        }
+
+        try
+        {
+            PhonePairingBridge.Publish(pairing);
+            ReviewModeStore.Save(real: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Phone pairing publish skipped: {exception.Message}");
+        }
+    }
+#endif
 }

@@ -34,7 +34,7 @@ public partial class PhonePairPage : ContentPage
         {
             await _flow.PairAsync(PairingCodeEntry.Text);
             var profile = _profiles.Load() ?? new LocalUserProfile(AppUserRole.Store);
-            Application.Current!.MainPage = KandooNavigation.Create(new MainPage(profile, _profiles));
+            Application.Current!.MainPage = KandooNavigation.Create(RoleStartPages.HomeFor(profile, _profiles));
         }
         catch (PhonePairingException ex)
         {
