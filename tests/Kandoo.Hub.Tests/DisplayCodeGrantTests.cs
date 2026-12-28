@@ -24,10 +24,8 @@ public sealed class DisplayCodeGrantTests : IDisposable
         _factory.Dispose();
     }
 
-    // EXACTLY the client-side rendering used by the Windows «دستگاه‌ها» page:
-    // <c>IssuedPairingGrant.DisplayCode</c> (first 6 + last 4, dash-separated).
-    private static string DisplayCodeFor(string nonce) =>
-        nonce.Length <= 12 ? nonce : $"{nonce[..6]}-{nonce[^4..]}";
+    // The same rendering the Windows «دستگاه‌ها» page shows.
+    private static string DisplayCodeFor(string nonce) => PairingDisplayCode.Format(nonce);
 
     private Task<ApiResponse> Resolve(string code) =>
         _api.Post("/v1/pairing-grants/resolve", new { code });
@@ -36,6 +34,28 @@ public sealed class DisplayCodeGrantTests : IDisposable
         response.Body.TryGetProperty("status", out var status)
             ? status!.GetString()!
             : response.Body.GetProperty("code").GetString()!;
+
+    [Fact]
+    public void PrintedCode_IsEightDigits_PinnedVector()
+    {
+        // The App test pins the same vector.
+        Assert.Equal("78609083", PairingDisplayCode.Format("kandoo-vector-nonce-0001"));
+    }
+
+    [Fact]
+    public async Task WrongCodes_AreLimited_ThenAllowedAgainAfterTheWindow()
+    {
+        for (var attempt = 0; attempt < HubPairingAttemptLimit.MaxFailures; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await Resolve("00000000")).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Resolve("00000000")).StatusCode);
+
+        _factory.Clock.UtcNow = _factory.Clock.UtcNow.Add(HubPairingAttemptLimit.Window);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Resolve("00000000")).StatusCode);
+    }
 
     [Fact]
     public async Task M049_ResolvePrintedCode_ReturnsDescriptorWithoutProofMaterial()
@@ -145,10 +165,7 @@ public sealed class DisplayCodeGrantTests : IDisposable
         var qr = issued.Body.GetProperty("qr");
         var code = DisplayCodeFor(qr.GetProperty("nonce").GetString()!);
 
-        // Dash-free, mixed-case input must normalize to the same printed code — the user
-        // will not type the dash exactly, and case is not significant.
-        var sloppy = code.Replace("-", string.Empty).ToLowerInvariant();
-        var resolve = await Resolve(sloppy);
+        var resolve = await Resolve(" " + code + " ");
         Assert.Equal(HttpStatusCode.OK, resolve.StatusCode);
         Assert.Equal(storeId, resolve.Body.GetProperty("store_id").GetGuid());
     }

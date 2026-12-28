@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace Kandoo.App;
@@ -37,11 +40,24 @@ public sealed record IssuedPairingGrant(
     DateTimeOffset ExpiresAt,
     string RawQrJson)
 {
-    /// <summary>Short human-readable code summary shown on the <c>Devices.dc.html</c> Wax card.</summary>
-    public string DisplayCode =>
-        Nonce.Length <= 12
-            ? Nonce
-            : $"{Nonce[..6]}-{Nonce[^4..]}";
+    /// <summary>
+    /// The code shown on the <c>Devices.dc.html</c> Wax card. PO 2026-12-28: eight digits.
+    /// Must stay identical to the Hub's <c>PairingDisplayCode.Format</c> (both are pinned to
+    /// the same test vector).
+    /// </summary>
+    public string DisplayCode
+    {
+        get
+        {
+            if (Nonce.Length < 22)
+            {
+                return Nonce.Length <= 12 ? Nonce : $"{Nonce[..6]}-{Nonce[^4..]}";
+            }
+
+            var value = BinaryPrimitives.ReadUInt64BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes(Nonce)));
+            return (value % 100_000_000UL).ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
 }
 
 public sealed record DeviceRow(

@@ -34,6 +34,10 @@ public static class HubInvoiceUnhandledExceptions
     /// </summary>
     public static WebApplication UseInvoiceUnhandledExceptionHandler(this WebApplication app)
     {
+        // PO 2026-12-28: the digits-only pairing code is protected by an attempt limit. It is
+        // wired here, at the one place that already adds middleware after Build.
+        app.UsePairingAttemptLimit();
+
         // Capture the ROOT provider now (after Build). Resolving from here instead of from
         // context.RequestServices keeps the write independent of any branch/scope quirks in
         // the re-executed error pipeline.
