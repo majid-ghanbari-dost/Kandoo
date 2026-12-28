@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using Kandoo.Core;
@@ -187,13 +188,16 @@ public static class HubToken
 }
 
 /// <summary>
-/// M-049 (Task 2): the short, human-typable rendering of a pairing nonce — the «printed
-/// code» the phone asks for. First 6 + last 4 characters, dash-separated, exactly what the
-/// Windows «دستگاه‌ها» page shows as <c>IssuedPairingGrant.DisplayCode</c>.
+/// The short, human-typable rendering of a pairing nonce — the «printed code» the phone asks
+/// for. PO 2026-12-28: digits only, no dash. Eight digits derived from the nonce; the Windows
+/// app derives the same value (<c>IssuedPairingGrant.DisplayCode</c>). The short code is only
+/// safe together with the grant expiry and <see cref="HubPairingAttemptLimit"/>.
 /// </summary>
 public static class PairingDisplayCode
 {
-    /// <summary>The dash-separated display form. Identical truncation to the app's client-side rendering.</summary>
+    /// <summary>Real nonces (16 random bytes, base64url) are at least this long.</summary>
+    public const int RealNonceLength = 22;
+
     public static string Format(string? nonce)
     {
         if (string.IsNullOrWhiteSpace(nonce))
@@ -201,12 +205,18 @@ public static class PairingDisplayCode
             throw new ArgumentException("A nonce is required to format the display code.", nameof(nonce));
         }
 
-        return nonce.Length <= 12 ? nonce : $"{nonce[..6]}-{nonce[^4..]}";
+        if (nonce.Length < RealNonceLength)
+        {
+            return nonce.Length <= 12 ? nonce : $"{nonce[..6]}-{nonce[^4..]}";
+        }
+
+        var value = BinaryPrimitives.ReadUInt64BigEndian(SHA256.HashData(Encoding.UTF8.GetBytes(nonce)));
+        return (value % 100_000_000UL).ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>
     /// ASCII alphanumerics only, upper-cased — the normalized form in which a typed code is
-    /// compared. Mirrors the phone's normalization; the dash shown on the card is cosmetic only.
+    /// compared. Mirrors the phone's normalization.
     /// </summary>
     public static string Normalize(string? code) =>
         new((code ?? string.Empty)

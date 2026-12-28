@@ -32,7 +32,8 @@ public partial class PhonePairPage : ContentPage
         StatusLabel.Text = "در حال اتصال…";
         try
         {
-            await _flow.PairAsync(PairingCodeEntry.Text);
+            // A Persian keyboard types Persian digits; the Hub compares Latin ones.
+            await _flow.PairAsync(HubConnectionResolver.NormalizeAsciiDigits(PairingCodeEntry.Text));
             var profile = _profiles.Load() ?? new LocalUserProfile(AppUserRole.Store);
             Application.Current!.MainPage = KandooNavigation.Create(RoleStartPages.HomeFor(profile, _profiles));
         }
