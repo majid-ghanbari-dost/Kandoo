@@ -8,8 +8,17 @@ namespace Kandoo.App;
 /// </summary>
 internal static class KandooNavigation
 {
+    private static bool _watchingAppearances;
+
     public static NavigationPage Create(Page root, string? windowTitle = null)
     {
+        // PO 2026-12-29 (screens 79-80): the column must not depend on how a page was reached.
+        if (!_watchingAppearances && Application.Current is { } current)
+        {
+            _watchingAppearances = true;
+            current.PageAppearing += (_, page) => ContentColumnFit.Apply(page);
+        }
+
         NavigationPage.SetHasNavigationBar(root, false);
         if (root is ContentPage contentRoot)
         {

@@ -1,18 +1,17 @@
 namespace Kandoo.App;
 
 /// <summary>
-/// PO 2026-12-18 (screens 55-57): the centred content column of the rail pages changed width from
-/// page to page. <c>StoreSidebarHelper.ApplyContentContainer</c> sets <c>MaximumWidthRequest</c>
-/// (960 forms/home, 1180 lists) and <c>HorizontalOptions = Center</c>, but a centred layout is
-/// sized to its CONTENT: a page with long paragraphs (Devices) stretched to the maximum, a page
-/// with short content became a thin strip. The ruling is a column of one fixed width per page
-/// kind, so this helper turns the maximum into the real width: the column is always
-/// min(maximum, width of the content area), centred, whatever the page holds.
-/// Applied once for every page from <see cref="KandooNavigation"/>; a safe no-op for pages that
-/// do not have the standard [rail | ScrollView] grid (Android, dialogs, the setup wizard).
+/// PO 2026-12-18 (screens 55-57) and 2026-12-29 (screens 69-80): every rail page shows one
+/// column of the same width, centred, with side gutters. It never follows the page content
+/// (a centred layout shrinks or stretches to it) and never stretches edge to edge: the width
+/// is min(column, content area minus gutters). Narrow areas (phone) keep the full width.
 /// </summary>
 internal static class ContentColumnFit
 {
+    private const double ColumnWidth = 960;
+    private const double WideAreaFrom = 720;
+    private const double Gutter = 32;
+
     private static readonly BindableProperty FittedProperty =
         BindableProperty.CreateAttached(
             "KandooContentColumnFitted",
@@ -58,14 +57,18 @@ internal static class ContentColumnFit
 
     private static void Fit(ScrollView scroll, View content)
     {
-        double maximum = content.MaximumWidthRequest;
-        double available = scroll.Width;
-        if (double.IsNaN(maximum) || double.IsInfinity(maximum) || maximum <= 0 ||
-            double.IsNaN(available) || available <= 0)
+        double area = scroll.Width;
+        if (double.IsNaN(area) || area <= 0)
         {
             return;
         }
 
+        // A page may ask for a narrower column, never for a wider one.
+        double requested = content.MaximumWidthRequest;
+        double maximum = double.IsNaN(requested) || requested <= 0 ? ColumnWidth : Math.Min(requested, ColumnWidth);
+        double available = area >= WideAreaFrom ? area - (2 * Gutter) : area;
+
+        content.HorizontalOptions = LayoutOptions.Center;
         double target = Math.Min(maximum, available);
         if (Math.Abs(content.WidthRequest - target) > 0.5)
         {
