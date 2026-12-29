@@ -68,10 +68,9 @@ internal static class KandooTheme
 #if ANDROID
             // PO Android test 2026-12-21 (PM, M-049 Task 2): the phone store pages are built in C#
             // with the theme colours of the moment they are created, so after a switch the old
-            // pages kept the previous theme (dark page under a light bar, unreadable chips). The
-            // phone therefore rebuilds its pages in the new theme — but NEVER while the user is on
-            // a page that holds unsaved input (PO ruling: a half-filled invoice must not be lost).
-            // In that case the rebuild is deferred until the user has left such a page.
+            // pages kept the previous theme. The home page is therefore rebuilt in the new theme.
+            // PO 2026-12-29: switching the theme must not throw the user back to the home page,
+            // so while any other page is open the rebuild waits until they return.
             if (changed)
             {
                 app.Dispatcher.Dispatch(RebuildOrDefer);
@@ -107,6 +106,12 @@ internal static class KandooTheme
         return app.MainPage;
     }
 
+    /// <summary>A rebuild replaces the whole stack, so it waits while the user is away from home.</summary>
+    private static bool MustWait(Application app) =>
+        HoldsUnsavedInput(TopPage(app)) ||
+        app.MainPage is NavigationPage { Navigation: { } stack } &&
+            (stack.NavigationStack.Count > 1 || stack.ModalStack.Count > 0);
+
     private static void RebuildOrDefer()
     {
         var app = Application.Current;
@@ -115,7 +120,7 @@ internal static class KandooTheme
             return;
         }
 
-        if (HoldsUnsavedInput(TopPage(app)))
+        if (MustWait(app))
         {
             _rebuildPending = true;
             WatchNavigation(app);
@@ -142,7 +147,7 @@ internal static class KandooTheme
     private static void ApplyPendingRebuild()
     {
         var app = Application.Current;
-        if (!_rebuildPending || app is null || HoldsUnsavedInput(TopPage(app)))
+        if (!_rebuildPending || app is null || MustWait(app))
         {
             return;
         }
