@@ -2,14 +2,14 @@ namespace Kandoo.App;
 
 /// <summary>
 /// PO 2026-12-18 (screens 55-57) and 2026-12-29 (screens 69-80): every rail page shows one
-/// column of the same width, centred, with side gutters. It never follows the page content
-/// (a centred layout shrinks or stretches to it) and never stretches edge to edge: the width
-/// is min(column, content area minus gutters). Narrow areas (phone) keep the full width.
+/// column of the same width, centred. It never follows the page content (a centred layout
+/// shrinks or stretches to it) and on a wide window it never stretches edge to edge. Where the
+/// content area is small, the column takes all of it, so table actions are not pushed out of view.
 /// </summary>
 internal static class ContentColumnFit
 {
-    private const double ColumnWidth = 960;
-    private const double WideAreaFrom = 720;
+    private const double ColumnWidth = 1040;
+    private const double WideAreaFrom = 1100;
     private const double Gutter = 32;
 
     private static readonly BindableProperty FittedProperty =
@@ -63,12 +63,12 @@ internal static class ContentColumnFit
             return;
         }
 
-        // A page may ask for a narrower column, never for a wider one.
-        double requested = content.MaximumWidthRequest;
-        double maximum = double.IsNaN(requested) || requested <= 0 ? ColumnWidth : Math.Min(requested, ColumnWidth);
-        double available = area >= WideAreaFrom ? area - (2 * Gutter) : area;
-
+        // One width for every page, whatever the page or the sidebar helper asked for.
+        content.MaximumWidthRequest = ColumnWidth;
         content.HorizontalOptions = LayoutOptions.Center;
+
+        double maximum = content.MaximumWidthRequest;
+        double available = area >= WideAreaFrom ? area - (2 * Gutter) : area;
         double target = Math.Min(maximum, available);
         if (Math.Abs(content.WidthRequest - target) > 0.5)
         {
