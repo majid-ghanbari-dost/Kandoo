@@ -20,6 +20,14 @@
                 <Label Style="{StaticResource BodyStyle}"
                        Text="فاکتورهای صادرشده در فروشگاه." />
 
+                <Button x:Name="NewInvoiceButton"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        HorizontalOptions="Start"
+                        HeightRequest="44"
+                        Padding="18,0"
+                        Text="صدور فاکتور جدید"
+                        Clicked="OnNewInvoiceClicked" />
+
                 <Button x:Name="LoadButton"
                         Style="{StaticResource SecondaryButtonStyle}"
                         HorizontalOptions="Start"

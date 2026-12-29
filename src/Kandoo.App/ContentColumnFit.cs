@@ -1,18 +1,17 @@
 namespace Kandoo.App;
 
 /// <summary>
-/// PO 2026-12-18 (screens 55-57): the centred content column of the rail pages changed width from
-/// page to page. <c>StoreSidebarHelper.ApplyContentContainer</c> sets <c>MaximumWidthRequest</c>
-/// (960 forms/home, 1180 lists) and <c>HorizontalOptions = Center</c>, but a centred layout is
-/// sized to its CONTENT: a page with long paragraphs (Devices) stretched to the maximum, a page
-/// with short content became a thin strip. The ruling is a column of one fixed width per page
-/// kind, so this helper turns the maximum into the real width: the column is always
-/// min(maximum, width of the content area), centred, whatever the page holds.
-/// Applied once for every page from <see cref="KandooNavigation"/>; a safe no-op for pages that
-/// do not have the standard [rail | ScrollView] grid (Android, dialogs, the setup wizard).
+/// PO 2026-12-18 (screens 55-57) and 2026-12-29 (screens 69-80): every rail page shows one
+/// column of the same width, centred. It never follows the page content (a centred layout
+/// shrinks or stretches to it) and on a wide window it never stretches edge to edge. Where the
+/// content area is small, the column takes all of it, so table actions are not pushed out of view.
 /// </summary>
 internal static class ContentColumnFit
 {
+    private const double ColumnWidth = 1040;
+    private const double WideAreaFrom = 1100;
+    private const double Gutter = 32;
+
     private static readonly BindableProperty FittedProperty =
         BindableProperty.CreateAttached(
             "KandooContentColumnFitted",
@@ -58,14 +57,18 @@ internal static class ContentColumnFit
 
     private static void Fit(ScrollView scroll, View content)
     {
-        double maximum = content.MaximumWidthRequest;
-        double available = scroll.Width;
-        if (double.IsNaN(maximum) || double.IsInfinity(maximum) || maximum <= 0 ||
-            double.IsNaN(available) || available <= 0)
+        double area = scroll.Width;
+        if (double.IsNaN(area) || area <= 0)
         {
             return;
         }
 
+        // One width for every page, whatever the page or the sidebar helper asked for.
+        content.MaximumWidthRequest = ColumnWidth;
+        content.HorizontalOptions = LayoutOptions.Center;
+
+        double maximum = content.MaximumWidthRequest;
+        double available = area >= WideAreaFrom ? area - (2 * Gutter) : area;
         double target = Math.Min(maximum, available);
         if (Math.Abs(content.WidthRequest - target) > 0.5)
         {
