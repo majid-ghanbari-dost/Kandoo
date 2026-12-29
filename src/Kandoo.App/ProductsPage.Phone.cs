@@ -11,9 +11,9 @@ public partial class ProductsPage
     private const int TableColumns = 7;
     private bool _phoneCardsWatched;
 
-    protected override void OnHandlerChanged()
+    protected override void OnParentSet()
     {
-        base.OnHandlerChanged();
+        base.OnParentSet();
         if (_phoneCardsWatched)
         {
             return;
