@@ -16,7 +16,13 @@ internal static class KandooNavigation
         if (!_watchingAppearances && Application.Current is { } current)
         {
             _watchingAppearances = true;
-            current.PageAppearing += (_, page) => ContentColumnFit.Apply(page);
+            current.PageAppearing += (_, page) =>
+            {
+                ContentColumnFit.Apply(page);
+#if ANDROID
+                PhoneLayout.Apply(page);
+#endif
+            };
         }
 
         NavigationPage.SetHasNavigationBar(root, false);
