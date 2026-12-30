@@ -37,7 +37,7 @@ public static class HubOperatorNames
                 var auth = string.IsNullOrWhiteSpace(token) ? null : access.Authenticate(token, clock.UtcNow);
                 if (auth is not { IsAuthenticated: true } || auth.Session!.DeviceRole != HubDeviceRole.Hub)
                 {
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    await AnswerAsync(context, StatusCodes.Status401Unauthorized, "UNAUTHORIZED");
                     return;
                 }
 
@@ -46,7 +46,7 @@ public static class HubOperatorNames
                 var name = Text(body, "name")?.Trim();
                 if (string.IsNullOrWhiteSpace(pairingId) || string.IsNullOrWhiteSpace(name) || name.Length > MaxLength)
                 {
-                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    await AnswerAsync(context, StatusCodes.Status400BadRequest, "NAME_INVALID");
                     return;
                 }
 
@@ -61,7 +61,7 @@ public static class HubOperatorNames
                     names[pairingId] = (name, clock.UtcNow);
                 }
 
-                context.Response.StatusCode = StatusCodes.Status204NoContent;
+                await AnswerAsync(context, StatusCodes.Status200OK, "NAME_SAVED");
                 return;
             }
 
@@ -105,6 +105,12 @@ public static class HubOperatorNames
             }
         });
         return app;
+    }
+
+    private static Task AnswerAsync(HttpContext context, int statusCode, string code)
+    {
+        context.Response.StatusCode = statusCode;
+        return context.Response.WriteAsJsonAsync(new { status = code, code }, HubJson.Options);
     }
 
     private static async Task<JsonObject?> ReadObjectAsync(HttpContext context)

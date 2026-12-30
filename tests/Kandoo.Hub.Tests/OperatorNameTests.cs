@@ -28,7 +28,7 @@ public sealed class OperatorNameTests : IDisposable
 
         var named = await _api.Post(
             "/v1/pairing-grants/name", new { pairing_id = pairingId, name = "علی" }, owner.Token);
-        Assert.Equal(HttpStatusCode.NoContent, named.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, named.StatusCode);
 
         var consume = await _api.Consume(
             pairingId, qr.GetProperty("nonce").GetString()!, Guid.NewGuid(), "phone", "ANDROID");
