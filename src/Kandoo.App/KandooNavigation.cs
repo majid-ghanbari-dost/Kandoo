@@ -21,6 +21,7 @@ internal static class KandooNavigation
                 ContentColumnFit.Apply(page);
 #if ANDROID
                 PhoneLayout.Apply(page);
+                PhoneRadioButtons.Apply(page);
 #endif
             };
         }
