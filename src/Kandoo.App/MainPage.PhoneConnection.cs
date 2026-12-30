@@ -6,7 +6,8 @@ namespace Kandoo.App;
 /// <summary>
 /// PO 2026-12-28 (screens 14-16): a paired phone must not ask for a pairing code again. The
 /// old QR form on the home page is replaced by the connection state and one explicit action
-/// to pair again. PO 2026-12-29: the state also says whether the store computer answers now.
+/// to pair again. PO 2026-12-29: the state also says whether the store computer answers now,
+/// and which access level this phone was given. The Hub enforces the level on every request.
 /// </summary>
 public partial class MainPage
 {
@@ -27,7 +28,8 @@ public partial class MainPage
             return;
         }
 
-        bool paired = new PhonePairingStore(FileSystem.AppDataDirectory).Load() is not null;
+        var pairing = new PhonePairingStore(FileSystem.AppDataDirectory).Load();
+        bool paired = pairing is not null;
         var state = new Label
         {
             Text = paired ? "این گوشی به فروشگاه جفت شده است." : "این گوشی هنوز به فروشگاه متصل نیست.",
@@ -40,12 +42,39 @@ public partial class MainPage
         };
         pairAgain.Clicked += async (_, _) => await Navigation.PushAsync(new PhonePairPage(_profiles));
         host.Children.Add(state);
+        if (DeviceLevels.IsSupported(pairing?.OperatorLevel))
+        {
+            host.Children.Add(new Label
+            {
+                Text = $"سطح دسترسی هنگام اتصال: {DeviceLevels.ToPersianOptionLabel(pairing!.OperatorLevel)}. اگر سطح در ویندوز عوض شد، دوباره متصل شوید.",
+                HorizontalTextAlignment = TextAlignment.Start
+            });
+            if (pairing.OperatorLevel == DeviceLevels.Seller)
+            {
+                HideProductEditing(this);
+            }
+        }
+
         host.Children.Add(pairAgain);
 
         if (paired)
         {
             Appearing += async (_, _) => await ShowReachabilityAsync(state);
             _ = ShowReachabilityAsync(state);
+        }
+    }
+
+    /// <summary>A seller only issues invoices, so the shortcut to product editing is not offered.</summary>
+    private static void HideProductEditing(IVisualTreeElement element)
+    {
+        if (element is Button { Text: "کالاها" or "ویرایش محصول" } button)
+        {
+            button.IsVisible = false;
+        }
+
+        foreach (var child in element.GetVisualChildren())
+        {
+            HideProductEditing(child);
         }
     }
 
