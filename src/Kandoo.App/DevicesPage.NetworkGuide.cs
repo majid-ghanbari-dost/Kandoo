@@ -12,6 +12,7 @@ public partial class DevicesPage
     protected override void OnHandlerChanged()
     {
         base.OnHandlerChanged();
+        AddOperatorNameField();
         CorrectNetworkGuide(this);
     }
 

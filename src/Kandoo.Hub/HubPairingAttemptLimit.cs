@@ -15,6 +15,8 @@ public static class HubPairingAttemptLimit
 
     public static WebApplication UsePairingAttemptLimit(this WebApplication app)
     {
+        app.UseOperatorNames();
+
         var gate = new object();
         var failures = new List<DateTimeOffset>();
         app.Use(async (context, next) =>
