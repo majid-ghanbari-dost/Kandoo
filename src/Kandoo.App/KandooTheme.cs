@@ -69,11 +69,9 @@ internal static class KandooTheme
             // PO Android test 2026-12-21 (PM, M-049 Task 2): the phone store pages are built in C#
             // with the theme colours of the moment they are created, so after a switch the old
             // pages kept the previous theme. The home page is therefore rebuilt in the new theme.
-            // PO 2026-12-29: switching the theme must not throw the user back to the home page,
-            // so while any other page is open the rebuild waits until they return.
             if (changed)
             {
-                app.Dispatcher.Dispatch(RebuildOrDefer);
+                app.Dispatcher.Dispatch(RebuildHomeForTheme);
             }
 #endif
         }
@@ -87,99 +85,74 @@ internal static class KandooTheme
     }
 
 #if ANDROID
-    private static bool _rebuildPending;
-    private static NavigationPage? _watchedNavigation;
-
-    /// <summary>Pages that can hold input the user has typed and not yet saved or sent.</summary>
-    private static bool HoldsUnsavedInput(Page? page) =>
-        page is CreateInvoicePage or AndroidStoreProductCreatePage or AndroidStoreReturnPage
-            or ReviewQueuePage or ProductEditorPage or CustomerOtpPage;
-
-    private static Page? TopPage(Application app)
-    {
-        if (app.MainPage is NavigationPage navigation)
-        {
-            var modal = navigation.Navigation.ModalStack.LastOrDefault();
-            return modal ?? navigation.CurrentPage;
-        }
-
-        return app.MainPage;
-    }
-
-    /// <summary>A rebuild replaces the whole stack, so it waits while the user is away from home.</summary>
-    private static bool MustWait(Application app) =>
-        HoldsUnsavedInput(TopPage(app)) ||
-        app.MainPage is NavigationPage { Navigation: { } stack } &&
-            (stack.NavigationStack.Count > 1 || stack.ModalStack.Count > 0);
-
-    private static void RebuildOrDefer()
-    {
-        var app = Application.Current;
-        if (app is null)
-        {
-            return;
-        }
-
-        if (MustWait(app))
-        {
-            _rebuildPending = true;
-            WatchNavigation(app);
-            return;
-        }
-
-        _rebuildPending = false;
-        RebuildPhonePagesForTheme();
-    }
-
-    private static void WatchNavigation(Application app)
-    {
-        if (app.MainPage is not NavigationPage navigation || ReferenceEquals(navigation, _watchedNavigation))
-        {
-            return;
-        }
-
-        _watchedNavigation = navigation;
-        navigation.Popped += (_, _) => app.Dispatcher.Dispatch(ApplyPendingRebuild);
-        navigation.PoppedToRoot += (_, _) => app.Dispatcher.Dispatch(ApplyPendingRebuild);
-        app.ModalPopped += (_, _) => app.Dispatcher.Dispatch(ApplyPendingRebuild);
-    }
-
-    private static void ApplyPendingRebuild()
-    {
-        var app = Application.Current;
-        if (!_rebuildPending || app is null || MustWait(app))
-        {
-            return;
-        }
-
-        _rebuildPending = false;
-        RebuildPhonePagesForTheme();
-    }
-
-    private static void RebuildPhonePagesForTheme()
+    // PO 2026-12-29 and 2026-12-30: switching the theme must neither leave the current page nor
+    // make the home page reload in front of the user when they return. So the home page under an
+    // open page is replaced at once, while it is hidden, and keeps its scroll position.
+    private static void RebuildHomeForTheme()
     {
         try
         {
             var app = Application.Current;
-            if (app is null)
+            if (app?.MainPage is not NavigationPage navigation)
             {
                 return;
             }
 
             IUserProfileStore profiles = new PreferencesUserProfileStore();
             var profile = profiles.Load();
-            if (profile is null)
+            var oldHome = navigation.Navigation.NavigationStack.FirstOrDefault();
+            if (profile is null || oldHome is null)
             {
                 return;
             }
 
-            _watchedNavigation = null;
-            app.MainPage = KandooNavigation.Create(RoleStartPages.HomeFor(profile, profiles));
+            double offset = FindScroll(oldHome)?.ScrollY ?? 0;
+            var home = RoleStartPages.HomeFor(profile, profiles);
+            if (offset > 0)
+            {
+                RestoreScroll(home, offset);
+            }
+
+            if (ReferenceEquals(navigation.CurrentPage, oldHome))
+            {
+                app.MainPage = KandooNavigation.Create(home);
+                return;
+            }
+
+            NavigationPage.SetHasNavigationBar(home, false);
+            if (home is ContentPage content)
+            {
+                KandooTopBar.Attach(content);
+            }
+
+            navigation.Navigation.InsertPageBefore(home, oldHome);
+            navigation.Navigation.RemovePage(oldHome);
         }
         catch (Exception exception)
         {
             System.Diagnostics.Debug.WriteLine($"Theme rebuild skipped: {exception.Message}");
         }
     }
+
+    private static void RestoreScroll(Page page, double offset)
+    {
+        EventHandler? restore = null;
+        restore = (_, _) =>
+        {
+            page.Appearing -= restore;
+            page.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(150), async () =>
+            {
+                if (FindScroll(page) is { } scroll)
+                {
+                    await scroll.ScrollToAsync(0, offset, false);
+                }
+            });
+        };
+        page.Appearing += restore;
+    }
+
+    private static ScrollView? FindScroll(IVisualTreeElement element) =>
+        element as ScrollView ??
+        element.GetVisualChildren().Select(FindScroll).FirstOrDefault(found => found is not null);
 #endif
 }

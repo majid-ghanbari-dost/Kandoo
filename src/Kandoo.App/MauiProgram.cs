@@ -72,6 +72,15 @@ public static class MauiProgram
             handler.PlatformView.Background = null;
             handler.PlatformView.SetPadding(0, 0, 0, 0);
         });
+        // PO 2026-12-30 (screens 29-30): radio buttons were painted with a solid box in the
+        // opposite theme's colour, which made their captions unreadable. They have no box.
+        Microsoft.Maui.Handlers.RadioButtonHandler.Mapper.AppendToMapping("KandooClearRadio", (handler, view) =>
+        {
+            if (view is RadioButton radio && radio.BackgroundColor is null)
+            {
+                radio.BackgroundColor = Colors.Transparent;
+            }
+        });
 #endif
         var app = builder.Build();
 #if WINDOWS
