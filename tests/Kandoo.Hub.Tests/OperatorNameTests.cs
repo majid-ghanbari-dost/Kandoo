@@ -57,6 +57,11 @@ public sealed class OperatorNameTests : IDisposable
         Assert.Equal("علی رضایی", stored.OperatorName);
         Assert.Equal("+989123456789", stored.OperatorMobile);
         Assert.Equal("علی رضایی", stored.Label);
+        var consumedGrant = _factory.Store.ResolvePairingGrantByDisplayCode(
+            PairingDisplayCode.Format(nonce), _api.Clock.UtcNow);
+        Assert.Equal("PAIRING_REPLAY_REJECTED", consumedGrant.Code);
+        Assert.Null(consumedGrant.Grant?.OperatorName);
+        Assert.Null(consumedGrant.Grant?.OperatorMobile);
 
         using (var reopened = new SqliteHubStore(_factory.ConnectionString))
         {
