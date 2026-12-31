@@ -52,6 +52,9 @@ public sealed class OperatorNameTests : IDisposable
 
         var consume = await _api.Consume(pairingId, nonce, deviceId, "Android phone", "ANDROID");
         Assert.Equal(HttpStatusCode.OK, consume.StatusCode);
+        var responseDevice = consume.Body.GetProperty("device");
+        Assert.Equal("علی رضایی", responseDevice.GetProperty("operator_name").GetString());
+        Assert.Equal("+989123456789", responseDevice.GetProperty("operator_mobile").GetString());
 
         var stored = Assert.Single(_factory.Store.GetDevices(storeId), item => item.DeviceId == deviceId);
         Assert.Equal("علی رضایی", stored.OperatorName);
