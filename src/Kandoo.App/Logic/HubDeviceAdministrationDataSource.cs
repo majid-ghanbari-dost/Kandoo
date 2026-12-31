@@ -48,9 +48,9 @@ public sealed class HubDeviceAdministrationDataSource
         Guid hubDeviceId,
         string hubLanHttpsEndpoint,
         string requestedLevel,
+        CancellationToken cancellationToken = default,
         string? operatorName = null,
-        string? operatorMobile = null,
-        CancellationToken cancellationToken = default)
+        string? operatorMobile = null)
     {
         if (hubDeviceId == Guid.Empty)
         {
