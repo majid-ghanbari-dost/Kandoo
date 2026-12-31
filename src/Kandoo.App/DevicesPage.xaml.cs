@@ -78,7 +78,11 @@ public sealed partial class DevicesPage : ContentPage
     /// They are rebuilt on every theme change.
     /// </summary>
     private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
-        Dispatcher.Dispatch(RenderDeviceRows);
+        Dispatcher.Dispatch(() =>
+        {
+            RenderDeviceRows();
+            RenderDeviceHistory();
+        });
 
     private async void OnRefreshDevicesClicked(object? sender, EventArgs e)
     {
