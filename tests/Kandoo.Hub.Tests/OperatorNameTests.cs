@@ -74,6 +74,27 @@ public sealed class OperatorNameTests : IDisposable
     }
 
     [Fact]
+    public async Task LegacyCombinedLabel_IsBackfilledIntoSeparateContactFields()
+    {
+        var storeId = Guid.NewGuid();
+        var deviceId = Guid.NewGuid();
+        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+        var grant = await _api.IssueGrant(owner, storeId);
+        var qr = grant.Body.GetProperty("qr");
+        var pairingId = qr.GetProperty("pairing_id").GetString()!;
+        var named = await _api.Post(
+            "/v1/pairing-grants/name", new { pairing_id = pairingId, name = "علی رضایی · 09123456789" }, owner.Token);
+        Assert.Equal(HttpStatusCode.OK, named.StatusCode);
+        var consume = await _api.Consume(pairingId, qr.GetProperty("nonce").GetString()!, deviceId, "Android phone", "ANDROID");
+        Assert.Equal(HttpStatusCode.OK, consume.StatusCode);
+
+        using var reopened = new SqliteHubStore(_factory.ConnectionString);
+        var migrated = Assert.Single(reopened.GetDevices(storeId), item => item.DeviceId == deviceId);
+        Assert.Equal("علی رضایی", migrated.OperatorName);
+        Assert.Equal("+989123456789", migrated.OperatorMobile);
+    }
+
+    [Fact]
     public async Task PairingGrant_RejectsIncompleteOrInvalidOperatorContact()
     {
         var storeId = Guid.NewGuid();
