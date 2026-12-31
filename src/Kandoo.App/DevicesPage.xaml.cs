@@ -222,8 +222,8 @@ public sealed partial class DevicesPage : ContentPage
                 activeHub.DeviceId,
                 LanEndpointEntry.Text ?? string.Empty,
                 requestedLevel,
-                OperatorName,
-                OperatorMobile);
+                operatorName: OperatorName,
+                operatorMobile: OperatorMobile);
 
             _latestGrant = grant;
             PairingCodeLabel.Text = grant.DisplayCode;
