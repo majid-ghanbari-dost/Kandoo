@@ -963,16 +963,6 @@ public sealed partial class SqliteHubStore
         EnsureColumn("pairing_grants", "display_code_hash", "TEXT NULL");
         EnsureColumn("pairing_grants", "operator_name", "TEXT NULL");
         EnsureColumn("pairing_grants", "operator_mobile", "TEXT NULL");
-        using (var expiredGrantContacts = _connection.CreateCommand())
-        {
-            expiredGrantContacts.CommandText = """
-                UPDATE pairing_grants
-                SET operator_name = NULL, operator_mobile = NULL
-                WHERE consumed = 1 OR expires_at <= $now;
-                """;
-            expiredGrantContacts.Parameters.AddWithValue("$now", AccessDate(DateTimeOffset.UtcNow));
-            expiredGrantContacts.ExecuteNonQuery();
-        }
         using (var index = _connection.CreateCommand())
         {
             index.CommandText = "CREATE INDEX IF NOT EXISTS pairing_grants_display_code_hash ON pairing_grants (display_code_hash);";
