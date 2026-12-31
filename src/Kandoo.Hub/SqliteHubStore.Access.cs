@@ -259,7 +259,7 @@ public sealed partial class SqliteHubStore
                     AddAccess(device, "$device", AccessUuid(deviceId));
                     AddAccess(device, "$role", (int)HubDeviceRole.Companion);
                     AddAccess(device, "$status", (int)HubPairingStatus.Active);
-                    var persistedLabel = string.IsNullOrWhiteSpace(grant.OperatorName) ? label : grant.OperatorName;
+                    var persistedLabel = grant.OperatorName ?? label;
                     AddAccess(device, "$label", persistedLabel);
                     AddAccess(device, "$platform", platform);
                     AddAccess(device, "$key", devicePublicKey);
@@ -278,7 +278,7 @@ public sealed partial class SqliteHubStore
                 transaction.Commit();
                 var resultDevice = new HubDevice(
                     grant.StoreId, deviceId, HubDeviceRole.Companion, HubPairingStatus.Active,
-                    null, string.IsNullOrWhiteSpace(grant.OperatorName) ? label : grant.OperatorName,
+                    null, grant.OperatorName ?? label,
                     platform, devicePublicKey, grant.OperatorLevel ?? HubOperatorLevel.Operator,
                     grant.OperatorName, grant.OperatorMobile);
                 return new HubPairingConsumeResult(
