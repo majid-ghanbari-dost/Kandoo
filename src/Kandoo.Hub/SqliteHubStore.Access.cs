@@ -49,6 +49,16 @@ public sealed partial class SqliteHubStore
                     }
                 }
 
+                using (var purge = AccessCommand(transaction, """
+                    UPDATE pairing_grants
+                    SET operator_name = NULL, operator_mobile = NULL
+                    WHERE consumed = 1 OR expires_at <= $now;
+                    """))
+                {
+                    AddAccess(purge, "$now", AccessDate(issuedAt));
+                    purge.ExecuteNonQuery();
+                }
+
                 using (var command = AccessCommand(transaction, """
                     INSERT INTO pairing_grants
                         (pairing_id, store_id, hub_device_id, owner_user_id, hub_endpoint,
@@ -233,7 +243,9 @@ public sealed partial class SqliteHubStore
                 var token = HubToken.NewToken();
                 var credentialHash = HubToken.Hash(deviceCredential);
                 using (var consume = AccessCommand(transaction, """
-                    UPDATE pairing_grants SET consumed = 1, consumed_device_id = $device, consumed_at = $now
+                    UPDATE pairing_grants
+                    SET consumed = 1, consumed_device_id = $device, consumed_at = $now,
+                        operator_name = NULL, operator_mobile = NULL
                     WHERE pairing_id = $id AND consumed = 0;
                     """))
                 {
