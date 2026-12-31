@@ -107,7 +107,7 @@ public sealed partial class DevicesPage : ContentPage
             var revokedAccess = _devices.Count - activeAccess;
             StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
             StatusLabel.Text = FormattableString.Invariant(
-                $"{_devices.Count} دستگاه ثبت‌شده؛ مجوز {activeAccess} دستگاه فعال و {revokedAccess} دستگاه لغو شده است.");
+                $"{_devices.Count} دستگاه ثبت‌شده؛ دسترسی {activeAccess} دستگاه برقرار و {revokedAccess} دستگاه لغو شده است.");
             await LoadDeviceHistoryAsync(source);
         }
         catch (Exception exception) when (IsExpected(exception))
