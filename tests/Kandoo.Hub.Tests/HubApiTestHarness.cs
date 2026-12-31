@@ -224,13 +224,21 @@ public sealed class HubApiClient : IDisposable
             ownerUserId);
     }
 
-    public Task<ApiResponse> IssueGrant(TestSession owner, Guid storeId, string role = "COMPANION", string? level = null) =>
+    public Task<ApiResponse> IssueGrant(
+        TestSession owner,
+        Guid storeId,
+        string role = "COMPANION",
+        string? level = null,
+        string? operatorName = null,
+        string? operatorMobile = null) =>
         Post($"/v1/stores/{store_id(storeId)}/pairing-grants", new
         {
             hub_device_id = owner.DeviceId,
             hub_endpoint = "https://hub.lan",
             requested_device_role = role,
-            requested_level = level
+            requested_level = level,
+            operator_name = operatorName,
+            operator_mobile = operatorMobile
         }, owner.Token);
 
     public async Task<PairedDevice> Pair(TestSession owner, Guid storeId, Guid deviceId, string label = "Counter")
