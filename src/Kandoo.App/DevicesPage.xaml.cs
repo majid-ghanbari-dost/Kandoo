@@ -163,7 +163,7 @@ public sealed partial class DevicesPage : ContentPage
             {
                 "DEVICE_PAIRED" => "گوشی جفت‌سازی و ثبت شد",
                 "DEVICE_SESSION_RESUMED" => "نشست دستگاه دوباره برقرار شد",
-                "DEVICE_DISCONNECTED" => "نشست دستگاه قطع شد",
+                "DEVICE_DISCONNECTED" => "قفل‌های کاری دستگاه آزاد شد",
                 "DEVICE_REVOKED" => "دسترسی دستگاه لغو شد",
                 "DEVICE_LEVEL_CHANGED" => "سطح دسترسی تغییر کرد",
                 _ => "رویداد دستگاه"
