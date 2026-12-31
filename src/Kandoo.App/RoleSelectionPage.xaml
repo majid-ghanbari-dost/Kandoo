@@ -6,7 +6,8 @@
              Style="{StaticResource PageStyle}">
     <ScrollView>
         <Border Style="{StaticResource CardStyle}">
-            <Grid RowDefinitions="48,40,72,64,56,56,56,80,56,56"
+            <!-- PO 2026-12-31 (screen 31): text rows size to their text so no line is cut. -->
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,56,56,56,Auto,56,56"
                   RowSpacing="{StaticResource Space4}"
                   Padding="{StaticResource PaddingSpace5}"
                   HorizontalOptions="Fill"
