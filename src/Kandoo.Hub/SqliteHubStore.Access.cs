@@ -928,6 +928,22 @@ public sealed partial class SqliteHubStore
         EnsureColumn("devices", "operator_level", "TEXT NULL");
         EnsureColumn("devices", "operator_name", "TEXT NULL");
         EnsureColumn("devices", "operator_mobile", "TEXT NULL");
+        // Backfill the legacy PO-192 label format ("name · 09xxxxxxxxx") into separate
+        // fields without discarding the original label or changing existing device history.
+        using (var legacyContacts = _connection.CreateCommand())
+        {
+            legacyContacts.CommandText = """
+                UPDATE devices
+                SET operator_name = trim(substr(label, 1, instr(label, ' · ') - 1)),
+                    operator_mobile = '+98' || substr(label, instr(label, ' · ') + 4, 10)
+                WHERE operator_name IS NULL AND operator_mobile IS NULL
+                  AND instr(label, ' · ') > 0
+                  AND substr(label, instr(label, ' · ') + 3, 2) = '09'
+                  AND length(substr(label, instr(label, ' · ') + 3)) = 11
+                  AND substr(label, instr(label, ' · ') + 3) NOT GLOB '*[^0-9]*';
+                """;
+            legacyContacts.ExecuteNonQuery();
+        }
         EnsureColumn("devices", "device_server_key_hash", "TEXT NULL");
         EnsureColumn("devices", "server_key_issued_at", "TEXT NULL");
         EnsureColumn("devices", "device_secret", "TEXT NULL");
