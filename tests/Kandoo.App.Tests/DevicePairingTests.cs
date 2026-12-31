@@ -137,7 +137,7 @@ public sealed class DevicePairingTests
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal($"https://hub.lan/v1/stores/{storeId:D}/device-history?limit=100", request.RequestUri!.AbsoluteUri);
             Assert.Equal("owner-session", request.Headers.Authorization!.Parameter);
-            return JsonResponse($"""
+            return JsonResponse($$"""
                 {
                   "items": [
                     {
