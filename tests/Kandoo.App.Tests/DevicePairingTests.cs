@@ -99,7 +99,8 @@ public sealed class DevicePairingTests
                   {
                     "store_id": "{{storeId}}", "device_id": "{{companionId}}",
                     "device_role": "COMPANION", "operator_level": "SELLER",
-                    "pairing_status": "ACTIVE", "label": "Phone", "platform": "ANDROID"
+                    "pairing_status": "ACTIVE", "label": "علی رضایی", "operator_name": "علی رضایی",
+                    "operator_mobile": "+989123456789", "platform": "ANDROID"
                   },
                   {
                     "store_id": "{{storeId}}", "device_id": "{{revokedId}}",
@@ -119,6 +120,8 @@ public sealed class DevicePairingTests
         Assert.Equal("ثبت نشده", rows[0].LevelDisplay);
         Assert.True(rows[1].CanAdminister);
         Assert.Equal(DeviceLevels.Seller, rows[1].OperatorLevel);
+        Assert.Equal("علی رضایی", rows[1].OperatorName);
+        Assert.Equal("+989123456789", rows[1].OperatorMobile);
         Assert.False(rows[2].CanAdminister);
         Assert.Equal(DeviceLevels.Manager, rows[2].OperatorLevel);
     }
