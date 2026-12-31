@@ -20,31 +20,34 @@
                 <Label Style="{StaticResource BodyStyle}"
                        Text="فاکتورهای صادرشده در فروشگاه." />
 
-                <Button x:Name="NewInvoiceButton"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        HorizontalOptions="Start"
-                        HeightRequest="44"
-                        Padding="18,0"
-                        Text="صدور فاکتور جدید"
-                        Clicked="OnNewInvoiceClicked" />
+                <!-- PO 2026-12-31 (screen 99): the actions share one row and wrap only when narrow. -->
+                <FlexLayout Wrap="Wrap" AlignItems="Center">
+                    <Button x:Name="NewInvoiceButton"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Margin="4"
+                            HeightRequest="44"
+                            Padding="18,0"
+                            Text="صدور فاکتور جدید"
+                            Clicked="OnNewInvoiceClicked" />
 
-                <!-- PO 2026-12-31 (screens 96-97): returns belong to the invoices page. -->
-                <Button x:Name="ReturnsButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        HorizontalOptions="Start"
-                        HeightRequest="44"
-                        Padding="18,0"
-                        Text="برگشت یا لغو فاکتور"
-                        Clicked="OnReturnsClicked" />
+                    <!-- PO 2026-12-31 (screens 96-97): returns belong to the invoices page. -->
+                    <Button x:Name="ReturnsButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Margin="4"
+                            HeightRequest="44"
+                            Padding="18,0"
+                            Text="برگشت یا لغو فاکتور"
+                            Clicked="OnReturnsClicked" />
 
-                <Button x:Name="LoadButton"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        HorizontalOptions="Start"
-                        HeightRequest="44"
-                        Padding="18,0"
-                        Text="بارگذاری فاکتورها"
-                        Clicked="OnLoadClicked"
-                        SemanticProperties.Description="بارگذاری فهرست فاکتورها از هاب" />
+                    <Button x:Name="LoadButton"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Margin="4"
+                            HeightRequest="44"
+                            Padding="18,0"
+                            Text="بارگذاری فاکتورها"
+                            Clicked="OnLoadClicked"
+                            SemanticProperties.Description="بارگذاری فهرست فاکتورها از هاب" />
+                </FlexLayout>
                 <Label x:Name="StatusLabel"
                        Style="{StaticResource CaptionStyle}"
                        TextColor="{AppThemeBinding Light={StaticResource MutedDeep}, Dark={StaticResource DarkMuted}}" />
