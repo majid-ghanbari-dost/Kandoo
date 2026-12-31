@@ -27,7 +27,9 @@ public sealed record PairingGrantRequest(
     Guid HubDeviceId,
     string? HubEndpoint,
     string? RequestedDeviceRole,
-    string? RequestedLevel = null);
+    string? RequestedLevel = null,
+    string? OperatorName = null,
+    string? OperatorMobile = null);
 
 /// <summary>
 /// M-049 (Task 2): body for POST /v1/pairing-grants/resolve. The phone sends the short code
