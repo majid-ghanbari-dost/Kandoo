@@ -59,10 +59,6 @@ public sealed record IssuedPairingGrant(
         }
     }
 
-    private static string? OptionalString(JsonElement element, string property) =>
-        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
 }
 
 public sealed record DeviceRow(
@@ -150,4 +146,9 @@ public static class DeviceMapper
             OptionalString(device, "operator_name"),
             OptionalString(device, "operator_mobile"));
     }
+
+    private static string? OptionalString(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 }
