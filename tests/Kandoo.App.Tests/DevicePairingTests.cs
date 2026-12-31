@@ -127,6 +127,45 @@ public sealed class DevicePairingTests
     }
 
     [Fact]
+    public async Task C41_DeviceHistoryMapsConnectionEventsAndOperatorMobile()
+    {
+        var storeId = Guid.NewGuid();
+        var deviceId = Guid.NewGuid();
+        var settings = new HubConnectionSettings("https://hub.lan", storeId, "owner-session");
+        var handler = new StubHandler((request, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal($"https://hub.lan/v1/stores/{storeId:D}/device-history?limit=100", request.RequestUri!.AbsoluteUri);
+            Assert.Equal("owner-session", request.Headers.Authorization!.Parameter);
+            return JsonResponse($"""
+                {
+                  "items": [
+                    {
+                      "device_id": "{{deviceId}}",
+                      "event_type": "DEVICE_PAIRED",
+                      "occurred_at": "2026-12-31T10:00:00+00:00",
+                      "label": "علی رضایی",
+                      "operator_name": "علی رضایی",
+                      "operator_mobile": "+989123456789",
+                      "platform": "ANDROID"
+                    }
+                  ]
+                }
+                """);
+        });
+        using var client = new HttpClient(handler);
+        var source = new HubDeviceAdministrationDataSource(client, settings);
+
+        var history = await source.ListHistoryAsync();
+
+        var entry = Assert.Single(history);
+        Assert.Equal(deviceId, entry.DeviceId);
+        Assert.Equal("DEVICE_PAIRED", entry.EventType);
+        Assert.Equal("علی رضایی", entry.OperatorName);
+        Assert.Equal("+989123456789", entry.OperatorMobile);
+    }
+
+    [Fact]
     public async Task C41_LevelChangeUsesOwnerPatchAndMapsUpdatedDevice()
     {
         var storeId = Guid.NewGuid();
