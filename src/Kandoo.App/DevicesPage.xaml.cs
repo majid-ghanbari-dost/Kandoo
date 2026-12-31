@@ -10,6 +10,7 @@ public sealed partial class DevicesPage : ContentPage
     private readonly HttpClient _httpClient = StoreSidebarHelper.CreateHubHttpClient();
     private HubConnectionSettings? _settings;
     private IReadOnlyList<DeviceRow> _devices = Array.Empty<DeviceRow>();
+    private IReadOnlyList<DeviceHistoryRow> _deviceHistory = Array.Empty<DeviceHistoryRow>();
     private IssuedPairingGrant? _latestGrant;
     private string? _lastError;
 
@@ -101,8 +102,12 @@ public sealed partial class DevicesPage : ContentPage
             var source = new HubDeviceAdministrationDataSource(_httpClient, _settings!);
             _devices = await source.ListAsync();
             RenderDeviceRows();
+            var activeAccess = _devices.Count(device => device.PairingStatus == "ACTIVE");
+            var revokedAccess = _devices.Count - activeAccess;
             StatusLabel.TextColor = StoreSidebarHelper.StatusGreen;
-            StatusLabel.Text = FormattableString.Invariant($"{_devices.Count} دستگاه از سرویس کندو دریافت شد.");
+            StatusLabel.Text = FormattableString.Invariant(
+                $"{_devices.Count} دستگاه ثبت‌شده؛ مجوز {activeAccess} دستگاه فعال و {revokedAccess} دستگاه لغو شده است.");
+            await LoadDeviceHistoryAsync(source);
         }
         catch (Exception exception) when (IsExpected(exception))
         {
@@ -117,6 +122,54 @@ public sealed partial class DevicesPage : ContentPage
         finally
         {
             RefreshDevicesButton.IsEnabled = true;
+        }
+    }
+
+    private async Task LoadDeviceHistoryAsync(HubDeviceAdministrationDataSource source)
+    {
+        try
+        {
+            _deviceHistory = await source.ListHistoryAsync();
+            RenderDeviceHistory();
+        }
+        catch (Exception exception) when (IsExpected(exception))
+        {
+            _deviceHistory = Array.Empty<DeviceHistoryRow>();
+            DeviceHistoryItems.Children.Clear();
+            DeviceHistoryStatusLabel.Text = "دریافت سابقه اتصال ناموفق بود؛ فهرست دستگاه‌ها همچنان به‌روز است.";
+        }
+    }
+
+    private void RenderDeviceHistory()
+    {
+        DeviceHistoryItems.Children.Clear();
+        if (_deviceHistory.Count == 0)
+        {
+            DeviceHistoryStatusLabel.Text = "هنوز رویدادی در سابقه دستگاه‌ها ثبت نشده است.";
+            return;
+        }
+
+        DeviceHistoryStatusLabel.Text = $"{_deviceHistory.Count} رویداد اخیر";
+        foreach (var entry in _deviceHistory)
+        {
+            var name = entry.OperatorName ?? entry.Label ?? entry.DeviceId.ToString("N")[..8];
+            var mobile = string.IsNullOrWhiteSpace(entry.OperatorMobile) ? string.Empty : $" · {entry.OperatorMobile}";
+            var eventLabel = entry.EventType switch
+            {
+                "DEVICE_PAIRED" => "گوشی جفت‌سازی و ثبت شد",
+                "DEVICE_SESSION_RESUMED" => "نشست دستگاه دوباره برقرار شد",
+                "DEVICE_DISCONNECTED" => "نشست دستگاه قطع شد",
+                "DEVICE_REVOKED" => "دسترسی دستگاه لغو شد",
+                "DEVICE_LEVEL_CHANGED" => "سطح دسترسی تغییر کرد",
+                _ => "رویداد دستگاه"
+            };
+            DeviceHistoryItems.Add(new Label
+            {
+                Text = $"{HubStatusRow.FormatPersianTimestamp(entry.OccurredAt)} — {name}{mobile}\n{eventLabel}",
+                FontFamily = "Vazirmatn",
+                FontSize = 13,
+                TextColor = StoreSidebarHelper.SecondaryText
+            });
         }
     }
 
@@ -163,7 +216,9 @@ public sealed partial class DevicesPage : ContentPage
             var grant = await source.IssuePairingGrantAsync(
                 activeHub.DeviceId,
                 LanEndpointEntry.Text ?? string.Empty,
-                requestedLevel);
+                requestedLevel,
+                OperatorName,
+                OperatorMobile);
 
             _latestGrant = grant;
             PairingCodeLabel.Text = grant.DisplayCode;
@@ -304,10 +359,12 @@ public sealed partial class DevicesPage : ContentPage
         // PO-12 (screens 8, 11, 44): «Store Hub» and «پلتفرم: HUB» are technical words; the
         // store's own computer is shown as such.
         var isHub = string.Equals(device.DeviceRole, "HUB", StringComparison.OrdinalIgnoreCase);
-        var displayName = isHub ? "کامپیوتر اصلی فروشگاه" : device.Label;
+        var displayName = isHub
+            ? "کامپیوتر اصلی فروشگاه"
+            : device.OperatorName ?? device.Label;
 
         var infoStack = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
-        var statusTag = device.IsRevoked ? " (قطع‌شده)" : string.Empty;
+        var statusTag = isHub ? string.Empty : device.IsRevoked ? " · دسترسی لغو شده" : " · دسترسی فعال";
         // PO-01 (screen 44): the name was the FIXED dark Ink — invisible on the dark card.
         // The theme-aware text colour is used instead (rows are rebuilt on a theme change).
         infoStack.Add(new Label
@@ -321,11 +378,21 @@ public sealed partial class DevicesPage : ContentPage
         {
             Text = isHub
                 ? $"سطح: {device.PersianLevelDisplay}"
-                : $"سطح: {device.PersianLevelDisplay} · پلتفرم: {FriendlyPlatform(device.Platform)}",
+                : $"سطح: {device.PersianLevelDisplay} · پلتفرم: {FriendlyPlatform(device.Platform)}{statusTag}",
             FontFamily = "Vazirmatn",
             FontSize = 14,
             TextColor = StoreSidebarHelper.SecondaryText
         });
+        if (!isHub && !string.IsNullOrWhiteSpace(device.OperatorMobile))
+        {
+            infoStack.Add(new Label
+            {
+                Text = $"شماره همراه: {device.OperatorMobile}",
+                FontFamily = "Vazirmatn",
+                FontSize = 13,
+                TextColor = StoreSidebarHelper.SecondaryText
+            });
+        }
         rowGrid.Add(infoStack, 0, 0);
 
         if (device.CanAdminister)
