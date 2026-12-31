@@ -129,7 +129,7 @@ public sealed class OperatorNameTests : IDisposable
     }
 
     [Fact]
-    public async Task Disconnect_RevokesCurrentSessionsWithoutDeletingDeviceHistory()
+    public async Task Disconnect_RecordsHistoryWithoutRevokingPairingOrSession()
     {
         var storeId = Guid.NewGuid();
         var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
@@ -139,7 +139,7 @@ public sealed class OperatorNameTests : IDisposable
             $"/v1/stores/{storeId:D}/devices/{paired.Session.DeviceId:D}/disconnect", new { }, paired.Session.Token);
 
         Assert.Equal(HttpStatusCode.OK, disconnected.StatusCode);
-        Assert.Equal("SESSION_REVOKED", _factory.Store.Authenticate(paired.Session.Token, _api.Clock.UtcNow).Code);
+        Assert.True(_factory.Store.Authenticate(paired.Session.Token, _api.Clock.UtcNow).IsAuthenticated);
         var registered = Assert.Single(_factory.Store.GetDevices(storeId), item => item.DeviceId == paired.Session.DeviceId);
         Assert.Equal(HubPairingStatus.Active, registered.PairingStatus);
         Assert.Contains(_factory.Store.GetDeviceHistory(storeId), item => item.EventType == "DEVICE_DISCONNECTED");
