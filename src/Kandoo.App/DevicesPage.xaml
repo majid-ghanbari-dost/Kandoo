@@ -257,7 +257,7 @@
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="سابقه اتصال دستگاه‌ها"
+                        <Label Text="سابقه اتصال و دسترسی دستگاه‌ها"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
