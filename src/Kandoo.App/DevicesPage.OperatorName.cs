@@ -2,8 +2,8 @@ namespace Kandoo.App;
 
 /// <summary>
 /// PO 2026-12-28 and 2026-12-30: the new user's name and mobile number are required before the
-/// pairing code can be created. Both are sent to the Hub as soon as the code appears and are
-/// shown as the connected device's label.
+/// pairing code can be created. They are sent atomically with the pairing grant and persisted as
+/// separate device fields by the Hub; the phone number is not folded into the display name.
 /// </summary>
 public partial class DevicesPage
 {
