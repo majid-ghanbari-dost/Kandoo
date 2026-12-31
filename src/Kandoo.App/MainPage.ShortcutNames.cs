@@ -8,12 +8,32 @@ namespace Kandoo.App;
 public partial class MainPage
 {
     private bool _roleSwitchAdded;
+    private bool _emptyTextWatched;
 
     protected override void OnParentSet()
     {
         base.OnParentSet();
         NameShortcutsAsTheirPages(this);
+        WatchEmptyText();
         AddRoleSwitch();
+    }
+
+    private void WatchEmptyText()
+    {
+        if (_emptyTextWatched)
+        {
+            return;
+        }
+
+        _emptyTextWatched = true;
+        // The empty-state sentence is written after the queue loads, later than the first naming.
+        EmptySubtitleLabel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == Label.TextProperty.PropertyName)
+            {
+                NameShortcutsAsTheirPages(EmptySubtitleLabel);
+            }
+        };
     }
 
     private void AddRoleSwitch()
