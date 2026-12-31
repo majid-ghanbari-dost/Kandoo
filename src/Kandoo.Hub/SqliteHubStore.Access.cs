@@ -851,18 +851,9 @@ public sealed partial class SqliteHubStore
             using var transaction = _connection.BeginTransaction();
             try
             {
-                using (var sessions = AccessCommand(transaction, """
-                    UPDATE sessions SET status = $revoked
-                    WHERE store_id = $store AND device_id = $device AND status = $active;
-                    """))
-                {
-                    AddAccess(sessions, "$revoked", (int)HubSessionStatus.Revoked);
-                    AddAccess(sessions, "$store", AccessUuid(storeId));
-                    AddAccess(sessions, "$device", AccessUuid(deviceId));
-                    AddAccess(sessions, "$active", (int)HubSessionStatus.Active);
-                    sessions.ExecuteNonQuery();
-                }
-
+                // Disconnect releases the device's active work locks and records the event.
+                // It deliberately does not revoke the device session or pairing; late writes
+                // remain authenticated but cannot reacquire a lock they no longer own.
                 var released = ReleaseDeviceLocks(transaction, storeId, deviceId, now);
                 InsertAudit(transaction, storeId, "DEVICE_DISCONNECTED", null, deviceId, now);
                 transaction.Commit();
