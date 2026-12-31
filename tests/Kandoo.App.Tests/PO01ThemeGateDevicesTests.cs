@@ -34,7 +34,9 @@ public sealed class PO01ThemeGateDevicesTests
         var source = File.ReadAllText(Path.Combine(FindRepoRoot(), Page));
         Assert.Contains("app.RequestedThemeChanged += OnThemeChanged;", source, StringComparison.Ordinal);
         Assert.Contains("app.RequestedThemeChanged -= OnThemeChanged;", source, StringComparison.Ordinal);
-        Assert.Contains("Dispatcher.Dispatch(RenderDeviceRows)", source, StringComparison.Ordinal);
+        Assert.Contains("Dispatcher.Dispatch(() =>", source, StringComparison.Ordinal);
+        Assert.Contains("RenderDeviceRows();", source, StringComparison.Ordinal);
+        Assert.Contains("RenderDeviceHistory();", source, StringComparison.Ordinal);
     }
 
     [Fact]
