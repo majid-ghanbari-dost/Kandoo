@@ -325,7 +325,7 @@ app.MapPost("/v1/stores/{store_id}/pairing-grants", (
         return HubHttp.Error(400, "PAIRING_INVALID", "A companion-only grant requires the current Hub and a LAN HTTPS endpoint.");
     }
 
-    var operatorName = request.OperatorName?.Trim();
+    var operatorName = string.IsNullOrWhiteSpace(request.OperatorName) ? null : request.OperatorName.Trim();
     var hasOperatorContact = !string.IsNullOrWhiteSpace(operatorName) || !string.IsNullOrWhiteSpace(request.OperatorMobile);
     var operatorMobile = CustomerPhoneFormat.Normalize(request.OperatorMobile);
     if (hasOperatorContact &&
