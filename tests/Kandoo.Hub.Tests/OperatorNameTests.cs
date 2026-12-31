@@ -117,6 +117,18 @@ public sealed class OperatorNameTests : IDisposable
     }
 
     [Fact]
+    public async Task DeviceHistory_RequiresOwnerSession()
+    {
+        var storeId = Guid.NewGuid();
+        var owner = await _api.Owner(storeId, Guid.NewGuid(), Guid.NewGuid());
+        var paired = await _api.Pair(owner, storeId, Guid.NewGuid());
+
+        var response = await _api.Get($"/v1/stores/{storeId:D}/device-history", paired.Session.Token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Disconnect_RevokesCurrentSessionsWithoutDeletingDeviceHistory()
     {
         var storeId = Guid.NewGuid();
