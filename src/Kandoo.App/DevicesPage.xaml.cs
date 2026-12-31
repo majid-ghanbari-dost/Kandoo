@@ -27,6 +27,7 @@ public sealed partial class DevicesPage : ContentPage
         StoreSidebarHelper.ApplyRoundedCorners(GuideCard, 12);
         StoreSidebarHelper.ApplyRoundedCorners(AddPhoneCard, 12);
         StoreSidebarHelper.ApplyRoundedCorners(ConnectedDevicesCard, 12);
+        StoreSidebarHelper.ApplyRoundedCorners(DeviceHistoryCard, 12);
         StoreSidebarHelper.ApplyRoundedCorners(EmptyState, 12);
         StoreSidebarHelper.ApplyRoundedCorners(RolePickerBorder, 8);
         StoreSidebarHelper.ApplyRoundedCorners(LanEndpointBorder, 8);
@@ -369,7 +370,7 @@ public sealed partial class DevicesPage : ContentPage
         // The theme-aware text colour is used instead (rows are rebuilt on a theme change).
         infoStack.Add(new Label
         {
-            Text = $"{displayName}{statusTag}",
+            Text = displayName,
             FontFamily = "Vazirmatn-Bold",
             FontSize = 16,
             TextColor = device.IsRevoked ? StoreSidebarHelper.SecondaryText : StoreSidebarHelper.FieldText
