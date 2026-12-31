@@ -1,8 +1,8 @@
 namespace Kandoo.App;
 
 /// <summary>
-/// PO 2026-12-28: the invoices page offers issuing a new invoice directly, through the same
-/// page the home screen uses.
+/// PO 2026-12-28 and 2026-12-31: the invoices page offers issuing a new invoice and returning
+/// or cancelling one, through the same pages the home screen uses.
 /// </summary>
 public partial class InvoicesListPage
 {
@@ -17,4 +17,7 @@ public partial class InvoicesListPage
 
         await Navigation.PushAsync(new CreateInvoicePage(settings));
     }
+
+    private async void OnReturnsClicked(object? sender, EventArgs e) =>
+        await Navigation.PushAsync(new ReturnsPage(HubConnectionResolver.Resolve(_settings) ?? _settings));
 }
