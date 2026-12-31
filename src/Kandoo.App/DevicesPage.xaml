@@ -194,7 +194,7 @@
                         StrokeThickness="1"
                         Padding="20">
                     <VerticalStackLayout Spacing="12">
-                        <Label Text="دستگاه‌های متصل"
+                        <Label Text="دستگاه‌های ثبت‌شده"
                                FontFamily="{StaticResource FontFamilyBold}"
                                FontSize="18"
                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
@@ -215,12 +215,12 @@
                                        FontFamily="{StaticResource FontFamilyBold}"
                                        FontSize="18"
                                        TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}"
-                                       Text="دستگاه متصلی یافت نشد"
+                                       Text="دستگاه ثبت‌شده‌ای یافت نشد"
                                        HorizontalTextAlignment="Center" />
                                 <Label x:Name="EmptySubtitleLabel"
                                        Style="{StaticResource BodyStyle}"
                                        TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}"
-                                       Text="با صدور کد جفت‌سازی در بالا، گوشی فروشنده یا اپراتور را متصل کنید."
+                                       Text="با صدور کد جفت‌سازی در بالا، گوشی فروشنده یا اپراتور را ثبت کنید."
                                        HorizontalTextAlignment="Center" />
                                 <Label x:Name="EmptyErrorLabel"
                                        Style="{StaticResource CaptionStyle}"
@@ -248,6 +248,25 @@
                                 </HorizontalStackLayout>
                             </VerticalStackLayout>
                         </Border>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border x:Name="DeviceHistoryCard"
+                        BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark={StaticResource DarkCard}}"
+                        Stroke="{AppThemeBinding Light=#F0E4C2, Dark={StaticResource DarkBorder}}"
+                        StrokeThickness="1"
+                        Padding="20">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="سابقه اتصال دستگاه‌ها"
+                               FontFamily="{StaticResource FontFamilyBold}"
+                               FontSize="18"
+                               TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource DarkText}}" />
+                        <Label x:Name="DeviceHistoryStatusLabel"
+                               Text="سابقه هنوز بارگذاری نشده است."
+                               FontFamily="{StaticResource FontFamilyRegular}"
+                               FontSize="13"
+                               TextColor="{AppThemeBinding Light=#5A4630, Dark={StaticResource DarkMuted}}" />
+                        <VerticalStackLayout x:Name="DeviceHistoryItems" Spacing="10" />
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
