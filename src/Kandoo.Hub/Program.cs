@@ -325,13 +325,22 @@ app.MapPost("/v1/stores/{store_id}/pairing-grants", (
         return HubHttp.Error(400, "PAIRING_INVALID", "A companion-only grant requires the current Hub and a LAN HTTPS endpoint.");
     }
 
+    var operatorName = string.IsNullOrWhiteSpace(request.OperatorName) ? null : request.OperatorName.Trim();
+    var hasOperatorContact = !string.IsNullOrWhiteSpace(operatorName) || !string.IsNullOrWhiteSpace(request.OperatorMobile);
+    var operatorMobile = CustomerPhoneFormat.Normalize(request.OperatorMobile);
+    if (hasOperatorContact &&
+        (string.IsNullOrWhiteSpace(operatorName) || operatorName.Length < 2 || operatorName.Length > 40 || operatorMobile is null))
+    {
+        return HubHttp.Error(400, "OPERATOR_CONTACT_INVALID", "A valid operator name and Iranian mobile number are required together.");
+    }
+
     var now = clock.UtcNow;
     var nonce = HubToken.NewToken(16);
     var displayCode = PairingDisplayCode.Format(nonce);
     var grant = access.CreatePairingGrant(
         store_id, request.HubDeviceId, auth.Session.OwnerUserId!.Value,
         request.HubEndpoint!, $"pair-{Guid.NewGuid():N}", HubToken.Hash(nonce), now, now.AddMinutes(5),
-        request.RequestedLevel ?? HubOperatorLevel.Operator, displayCode);
+        request.RequestedLevel ?? HubOperatorLevel.Operator, displayCode, operatorName, operatorMobile);
     var qr = HubJson.Element(new
     {
         protocol_version = "0",
@@ -968,6 +977,37 @@ app.MapGet("/v1/stores/{store_id}/devices", (
         : Results.Json(access.GetDevices(store_id).Select(DeviceBody), HubJson.Options);
 });
 
+app.MapGet("/v1/stores/{store_id}/device-history", (
+    Guid store_id,
+    int? limit,
+    HttpContext context,
+    IHubAccessStore access,
+    IClock clock) =>
+{
+    var auth = Authenticate(context, store_id, access, clock);
+    if (!auth.IsAuthenticated)
+    {
+        return AuthError(auth.Code);
+    }
+
+    if (!IsOwner(auth))
+    {
+        return HubHttp.Error(403, "OWNER_REQUIRED", "An active owner session is required.");
+    }
+
+    var items = access.GetDeviceHistory(store_id, limit ?? 50).Select(entry => new
+    {
+        device_id = entry.DeviceId,
+        event_type = entry.EventType,
+        occurred_at = entry.OccurredAt,
+        label = entry.Label,
+        operator_name = entry.OperatorName,
+        operator_mobile = entry.OperatorMobile,
+        platform = entry.Platform
+    });
+    return Results.Json(new { items }, HubJson.Options);
+});
+
 app.MapPatch("/v1/stores/{store_id}/devices/{device_id}/level", (
     Guid store_id,
     Guid device_id,
@@ -1175,6 +1215,8 @@ static object DeviceBody(HubDevice device) => new
     pairing_status = device.PairingStatus.ToString().ToUpperInvariant(),
     owner_user_id = device.OwnerUserId,
     label = device.Label,
+    operator_name = device.OperatorName,
+    operator_mobile = device.OperatorMobile,
     platform = device.Platform,
     device_public_key = device.DevicePublicKey
 };

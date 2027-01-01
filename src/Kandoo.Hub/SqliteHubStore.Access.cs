@@ -16,7 +16,9 @@ public sealed partial class SqliteHubStore
         DateTimeOffset issuedAt,
         DateTimeOffset expiresAt,
         string operatorLevel = HubOperatorLevel.Operator,
-        string? displayCode = null)
+        string? displayCode = null,
+        string? operatorName = null,
+        string? operatorMobile = null)
     {
         if (!HubOperatorLevel.IsSupported(operatorLevel))
         {
@@ -47,11 +49,23 @@ public sealed partial class SqliteHubStore
                     }
                 }
 
+                using (var purge = AccessCommand(transaction, """
+                    UPDATE pairing_grants
+                    SET operator_name = NULL, operator_mobile = NULL
+                    WHERE consumed = 1 OR expires_at <= $now;
+                    """))
+                {
+                    AddAccess(purge, "$now", AccessDate(issuedAt));
+                    purge.ExecuteNonQuery();
+                }
+
                 using (var command = AccessCommand(transaction, """
                     INSERT INTO pairing_grants
                         (pairing_id, store_id, hub_device_id, owner_user_id, hub_endpoint,
-                         proof_hash, issued_at, expires_at, consumed, operator_level, display_code_hash)
-                    VALUES ($id, $store, $hub, $owner, $endpoint, $proof, $issued, $expires, 0, $level, $displayHash);
+                         proof_hash, issued_at, expires_at, consumed, operator_level, display_code_hash,
+                        operator_name, operator_mobile)
+                    VALUES ($id, $store, $hub, $owner, $endpoint, $proof, $issued, $expires, 0, $level, $displayHash,
+                        $operatorName, $operatorMobile);
                     """))
                 {
                     AddAccess(command, "$id", pairingId);
@@ -64,13 +78,16 @@ public sealed partial class SqliteHubStore
                     AddAccess(command, "$expires", AccessDate(expiresAt));
                     AddAccess(command, "$level", operatorLevel);
                     AddAccess(command, "$displayHash", (object?)displayCodeHash ?? DBNull.Value);
+                    AddAccess(command, "$operatorName", (object?)operatorName ?? DBNull.Value);
+                    AddAccess(command, "$operatorMobile", (object?)operatorMobile ?? DBNull.Value);
                     command.ExecuteNonQuery();
                 }
 
                 InsertAudit(transaction, storeId, "PAIRING_GRANT_ISSUED", ownerUserId, hubDeviceId, issuedAt);
                 transaction.Commit();
                 return new HubPairingGrant(
-                    pairingId, storeId, hubDeviceId, hubEndpoint, proofHash, issuedAt, expiresAt, false, operatorLevel);
+                    pairingId, storeId, hubDeviceId, hubEndpoint, proofHash, issuedAt, expiresAt, false,
+                    operatorLevel, operatorName, operatorMobile);
             }
             catch
             {
@@ -99,7 +116,8 @@ public sealed partial class SqliteHubStore
             using var transaction = _connection.BeginTransaction();
             using (var command = AccessCommand(transaction, """
                 SELECT pairing_id, store_id, hub_device_id, hub_endpoint, proof_hash,
-                       issued_at, expires_at, consumed, operator_level, display_code_hash
+                       issued_at, expires_at, consumed, operator_level, display_code_hash,
+                       operator_name, operator_mobile
                 FROM pairing_grants WHERE display_code_hash = $hash
                 ORDER BY issued_at DESC;
                 """))
@@ -140,12 +158,14 @@ public sealed partial class SqliteHubStore
             reader.GetString(3), reader.GetString(4), AccessParseDate(reader.GetString(5)),
             AccessParseDate(reader.GetString(6)), reader.GetInt64(7) != 0,
             reader.IsDBNull(8) ? null : reader.GetString(8),
-            reader.IsDBNull(9) ? null : reader.GetString(9));
+            reader.IsDBNull(9) ? null : reader.GetString(9),
+            reader.IsDBNull(10) ? null : reader.GetString(10),
+            reader.IsDBNull(11) ? null : reader.GetString(11));
 
     private static HubPairingGrant ToGrant(GrantRow grant) =>
         new(grant.PairingId, grant.StoreId, grant.HubDeviceId, grant.HubEndpoint,
             grant.ProofHash, grant.IssuedAt, grant.ExpiresAt, grant.Consumed,
-            grant.OperatorLevel ?? HubOperatorLevel.Operator);
+            grant.OperatorLevel ?? HubOperatorLevel.Operator, grant.OperatorName, grant.OperatorMobile);
 
     public HubPairingConsumeResult ConsumePairingGrant(
         string pairingId,
@@ -168,7 +188,8 @@ public sealed partial class SqliteHubStore
                 GrantRow? grant;
                 using (var command = AccessCommand(transaction, """
                     SELECT pairing_id, store_id, hub_device_id, hub_endpoint, proof_hash,
-                           issued_at, expires_at, consumed, operator_level, display_code_hash
+                           issued_at, expires_at, consumed, operator_level, display_code_hash,
+                           operator_name, operator_mobile
                     FROM pairing_grants WHERE pairing_id = $id;
                     """))
                 {
@@ -222,7 +243,9 @@ public sealed partial class SqliteHubStore
                 var token = HubToken.NewToken();
                 var credentialHash = HubToken.Hash(deviceCredential);
                 using (var consume = AccessCommand(transaction, """
-                    UPDATE pairing_grants SET consumed = 1, consumed_device_id = $device, consumed_at = $now
+                    UPDATE pairing_grants
+                    SET consumed = 1, consumed_device_id = $device, consumed_at = $now,
+                        operator_name = NULL, operator_mobile = NULL
                     WHERE pairing_id = $id AND consumed = 0;
                     """))
                 {
@@ -238,20 +261,25 @@ public sealed partial class SqliteHubStore
                 using (var device = AccessCommand(transaction, """
                     INSERT INTO devices
                         (store_id, device_id, device_role, pairing_status, owner_user_id,
-                         label, platform, device_public_key, credential_hash, paired_at, operator_level)
-                    VALUES ($store, $device, $role, $status, NULL, $label, $platform, $key, $credential, $now, $level);
+                         label, platform, device_public_key, credential_hash, paired_at, operator_level,
+                         operator_name, operator_mobile)
+                    VALUES ($store, $device, $role, $status, NULL, $label, $platform, $key, $credential, $now, $level,
+                         $operatorName, $operatorMobile);
                     """))
                 {
                     AddAccess(device, "$store", AccessUuid(grant.StoreId));
                     AddAccess(device, "$device", AccessUuid(deviceId));
                     AddAccess(device, "$role", (int)HubDeviceRole.Companion);
                     AddAccess(device, "$status", (int)HubPairingStatus.Active);
-                    AddAccess(device, "$label", label);
+                    var persistedLabel = grant.OperatorName ?? label;
+                    AddAccess(device, "$label", persistedLabel);
                     AddAccess(device, "$platform", platform);
                     AddAccess(device, "$key", devicePublicKey);
                     AddAccess(device, "$credential", credentialHash);
                     AddAccess(device, "$now", AccessDate(now));
                     AddAccess(device, "$level", grant.OperatorLevel ?? HubOperatorLevel.Operator);
+                    AddAccess(device, "$operatorName", (object?)grant.OperatorName ?? DBNull.Value);
+                    AddAccess(device, "$operatorMobile", (object?)grant.OperatorMobile ?? DBNull.Value);
                     device.ExecuteNonQuery();
                 }
 
@@ -262,7 +290,9 @@ public sealed partial class SqliteHubStore
                 transaction.Commit();
                 var resultDevice = new HubDevice(
                     grant.StoreId, deviceId, HubDeviceRole.Companion, HubPairingStatus.Active,
-                    null, label, platform, devicePublicKey, grant.OperatorLevel ?? HubOperatorLevel.Operator);
+                    null, grant.OperatorName ?? label,
+                    platform, devicePublicKey, grant.OperatorLevel ?? HubOperatorLevel.Operator,
+                    grant.OperatorName, grant.OperatorMobile);
                 return new HubPairingConsumeResult(
                     "DEVICE_PAIRED", resultDevice, new HubSessionIssued(issued, token), deviceCredential);
             }
@@ -291,7 +321,7 @@ public sealed partial class SqliteHubStore
                 HubDevice? existing = null;
                 using (var device = AccessCommand(transaction, """
                     SELECT store_id, device_id, device_role, pairing_status, owner_user_id,
-                           label, platform, device_public_key, credential_hash, operator_level
+                           label, platform, device_public_key, credential_hash, operator_level, operator_name, operator_mobile
                     FROM devices WHERE device_id = $device;
                     """))
                 {
@@ -380,7 +410,7 @@ public sealed partial class SqliteHubStore
                 HubDevice? device = null;
                 using (var command = AccessCommand(transaction, """
                     SELECT store_id, device_id, device_role, pairing_status, owner_user_id,
-                           label, platform, device_public_key, credential_hash, operator_level
+                           label, platform, device_public_key, credential_hash, operator_level, operator_name, operator_mobile
                     FROM devices WHERE store_id = $store AND device_id = $device;
                     """))
                 {
@@ -413,6 +443,10 @@ public sealed partial class SqliteHubStore
                 var session = InsertSession(
                     transaction, sessionId, storeId, deviceId, device.DeviceRole,
                     device.OwnerUserId, token, now, expiresAt);
+                if (device.DeviceRole == HubDeviceRole.Companion)
+                {
+                    InsertAudit(transaction, storeId, "DEVICE_SESSION_RESUMED", null, deviceId, now);
+                }
                 transaction.Commit();
                 return new HubSessionResumeResult("SESSION_ACTIVE", new HubSessionIssued(session, token));
             }
@@ -461,7 +495,7 @@ public sealed partial class SqliteHubStore
             HubDevice? device = null;
             using (var command = AccessCommand(transaction, """
                 SELECT store_id, device_id, device_role, pairing_status, owner_user_id,
-                       label, platform, device_public_key, credential_hash, operator_level
+                       label, platform, device_public_key, credential_hash, operator_level, operator_name, operator_mobile
                 FROM devices WHERE store_id = $store AND device_id = $device;
                 """))
             {
@@ -521,7 +555,7 @@ public sealed partial class SqliteHubStore
             using var command = _connection.CreateCommand();
             command.CommandText = """
                 SELECT store_id, device_id, device_role, pairing_status, owner_user_id,
-                       label, platform, device_public_key, credential_hash, operator_level
+                       label, platform, device_public_key, credential_hash, operator_level, operator_name, operator_mobile
                 FROM devices WHERE store_id = $store ORDER BY device_id;
                 """;
             AddAccess(command, "$store", AccessUuid(storeId));
@@ -533,6 +567,42 @@ public sealed partial class SqliteHubStore
             }
 
             return devices;
+        }
+    }
+
+    public IReadOnlyList<HubDeviceAuditEvent> GetDeviceHistory(Guid storeId, int limit = 50)
+    {
+        limit = Math.Clamp(limit, 1, 200);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT e.device_id, e.event_type, e.occurred_at,
+                       d.label, d.operator_name, d.operator_mobile, d.platform
+                FROM access_audit_events e
+                LEFT JOIN devices d ON d.store_id = e.store_id AND d.device_id = e.device_id
+                WHERE e.store_id = $store
+                  AND e.event_type IN ('DEVICE_PAIRED', 'DEVICE_SESSION_RESUMED',
+                                       'DEVICE_DISCONNECTED', 'DEVICE_REVOKED', 'DEVICE_LEVEL_CHANGED')
+                ORDER BY e.audit_id DESC
+                LIMIT $limit;
+                """;
+            AddAccess(command, "$store", AccessUuid(storeId));
+            AddAccess(command, "$limit", limit);
+            using var reader = command.ExecuteReader();
+            var events = new List<HubDeviceAuditEvent>();
+            while (reader.Read())
+            {
+                events.Add(new HubDeviceAuditEvent(
+                    Guid.Parse(reader.GetString(0)), reader.GetString(1), AccessParseDate(reader.GetString(2)),
+                    reader.IsDBNull(3) ? null : reader.GetString(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.IsDBNull(5) ? null : reader.GetString(5),
+                    reader.IsDBNull(6) ? null : reader.GetString(6)));
+            }
+
+            return events;
         }
     }
 
@@ -553,7 +623,7 @@ public sealed partial class SqliteHubStore
                 HubDevice? device;
                 using (var command = AccessCommand(transaction, """
                     SELECT store_id, device_id, device_role, pairing_status, owner_user_id,
-                           label, platform, device_public_key, credential_hash, operator_level
+                           label, platform, device_public_key, credential_hash, operator_level, operator_name, operator_mobile
                     FROM devices WHERE store_id = $store AND device_id = $device;
                     """))
                 {
@@ -781,6 +851,9 @@ public sealed partial class SqliteHubStore
             using var transaction = _connection.BeginTransaction();
             try
             {
+                // Disconnect releases the device's active work locks and records the event.
+                // It deliberately does not revoke the device session or pairing; late writes
+                // remain authenticated but cannot reacquire a lock they no longer own.
                 var released = ReleaseDeviceLocks(transaction, storeId, deviceId, now);
                 InsertAudit(transaction, storeId, "DEVICE_DISCONNECTED", null, deviceId, now);
                 transaction.Commit();
@@ -811,6 +884,8 @@ public sealed partial class SqliteHubStore
                 paired_at TEXT NOT NULL,
                 revoked_at TEXT NULL,
                 operator_level TEXT NULL,
+                operator_name TEXT NULL,
+                operator_mobile TEXT NULL,
                 PRIMARY KEY (store_id, device_id),
                 UNIQUE (device_id)
             );
@@ -827,7 +902,9 @@ public sealed partial class SqliteHubStore
                 consumed_device_id TEXT NULL,
                 consumed_at TEXT NULL,
                 operator_level TEXT NULL,
-                display_code_hash TEXT NULL
+                display_code_hash TEXT NULL,
+                operator_name TEXT NULL,
+                operator_mobile TEXT NULL
             );
             CREATE TABLE IF NOT EXISTS sessions (
                 session_id TEXT PRIMARY KEY,
@@ -852,11 +929,31 @@ public sealed partial class SqliteHubStore
             """;
         command.ExecuteNonQuery();
         EnsureColumn("devices", "operator_level", "TEXT NULL");
+        EnsureColumn("devices", "operator_name", "TEXT NULL");
+        EnsureColumn("devices", "operator_mobile", "TEXT NULL");
+        // Backfill the legacy PO-192 label format ("name · 09xxxxxxxxx") into separate
+        // fields without discarding the original label or changing existing device history.
+        using (var legacyContacts = _connection.CreateCommand())
+        {
+            legacyContacts.CommandText = """
+                UPDATE devices
+                SET operator_name = trim(substr(label, 1, instr(label, ' · ') - 1)),
+                    operator_mobile = '+98' || substr(label, instr(label, ' · ') + 4, 10)
+                WHERE operator_name IS NULL AND operator_mobile IS NULL
+                  AND instr(label, ' · ') > 0
+                  AND substr(label, instr(label, ' · ') + 3, 2) = '09'
+                  AND length(substr(label, instr(label, ' · ') + 3)) = 11
+                  AND substr(label, instr(label, ' · ') + 3) NOT GLOB '*[^0-9]*';
+                """;
+            legacyContacts.ExecuteNonQuery();
+        }
         EnsureColumn("devices", "device_server_key_hash", "TEXT NULL");
         EnsureColumn("devices", "server_key_issued_at", "TEXT NULL");
         EnsureColumn("devices", "device_secret", "TEXT NULL");
         EnsureColumn("pairing_grants", "operator_level", "TEXT NULL");
         EnsureColumn("pairing_grants", "display_code_hash", "TEXT NULL");
+        EnsureColumn("pairing_grants", "operator_name", "TEXT NULL");
+        EnsureColumn("pairing_grants", "operator_mobile", "TEXT NULL");
         using (var index = _connection.CreateCommand())
         {
             index.CommandText = "CREATE INDEX IF NOT EXISTS pairing_grants_display_code_hash ON pairing_grants (display_code_hash);";
@@ -938,7 +1035,9 @@ public sealed partial class SqliteHubStore
         reader.GetString(5),
         reader.GetString(6),
         reader.IsDBNull(7) ? null : reader.GetString(7),
-        reader.IsDBNull(9) ? null : reader.GetString(9));
+        reader.IsDBNull(9) ? null : reader.GetString(9),
+        reader.IsDBNull(10) ? null : reader.GetString(10),
+        reader.IsDBNull(11) ? null : reader.GetString(11));
 
     private static SqliteCommand AccessCommand(SqliteTransaction transaction, string sql)
     {
@@ -966,7 +1065,9 @@ public sealed partial class SqliteHubStore
         DateTimeOffset ExpiresAt,
         bool Consumed,
         string? OperatorLevel,
-        string? DisplayCodeHash);
+        string? DisplayCodeHash,
+        string? OperatorName,
+        string? OperatorMobile);
 
     public void SaveDeviceSecret(Guid storeId, Guid deviceId, string secret)
     {

@@ -43,7 +43,9 @@ public sealed record HubDevice(
     string Label,
     string Platform,
     string? DevicePublicKey,
-    string? OperatorLevel = null);
+    string? OperatorLevel = null,
+    string? OperatorName = null,
+    string? OperatorMobile = null);
 
 public sealed record HubSession(
     string SessionId,
@@ -66,7 +68,9 @@ public sealed record HubPairingGrant(
     DateTimeOffset IssuedAt,
     DateTimeOffset ExpiresAt,
     bool Consumed,
-    string OperatorLevel = HubOperatorLevel.Operator);
+    string OperatorLevel = HubOperatorLevel.Operator,
+    string? OperatorName = null,
+    string? OperatorMobile = null);
 
 public sealed record HubPairingConsumeResult(
     string Code,
@@ -87,6 +91,15 @@ public sealed record HubPairingGrantResolution(
 public sealed record HubSessionResumeResult(string Code, HubSessionIssued? Session = null);
 
 public sealed record HubDeviceLevelChangeResult(string Code, HubDevice? Device = null);
+
+public sealed record HubDeviceAuditEvent(
+    Guid DeviceId,
+    string EventType,
+    DateTimeOffset OccurredAt,
+    string? Label,
+    string? OperatorName,
+    string? OperatorMobile,
+    string? Platform);
 
 public sealed record DeviceServerKeyVerificationResult(string Code, bool Verified);
 
@@ -110,7 +123,9 @@ public interface IHubAccessStore
         DateTimeOffset issuedAt,
         DateTimeOffset expiresAt,
         string operatorLevel = HubOperatorLevel.Operator,
-        string? displayCode = null);
+        string? displayCode = null,
+        string? operatorName = null,
+        string? operatorMobile = null);
 
     HubPairingGrantResolution ResolvePairingGrantByDisplayCode(string normalizedDisplayCode, DateTimeOffset now);
 
@@ -144,6 +159,7 @@ public interface IHubAccessStore
 
     HubAuthenticationResult Authenticate(string sessionToken, DateTimeOffset now);
     IReadOnlyList<HubDevice> GetDevices(Guid storeId);
+    IReadOnlyList<HubDeviceAuditEvent> GetDeviceHistory(Guid storeId, int limit = 50);
     HubDeviceLevelChangeResult ChangeDeviceLevel(
         Guid storeId, Guid deviceId, Guid ownerUserId, string operatorLevel, DateTimeOffset now);
     string? GenerateDeviceServerKey(Guid storeId, Guid deviceId, Guid ownerUserId, DateTimeOffset now);

@@ -1,13 +1,9 @@
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-
 namespace Kandoo.App;
 
 /// <summary>
 /// PO 2026-12-28 and 2026-12-30: the new user's name and mobile number are required before the
-/// pairing code can be created. Both are sent to the Hub as soon as the code appears and are
-/// shown as the connected device's label.
+/// pairing code can be created. They are sent atomically with the pairing grant and persisted as
+/// separate device fields by the Hub; the phone number is not folded into the display name.
 /// </summary>
 public partial class DevicesPage
 {
@@ -64,51 +60,7 @@ public partial class DevicesPage
         };
         RefreshGenerateButton();
 
-        PairingCodeLabel.PropertyChanged += async (_, args) =>
-        {
-            if (args.PropertyName == Label.TextProperty.PropertyName)
-            {
-                await SendOperatorNameAsync();
-            }
-        };
     }
 
     private void RefreshGenerateButton() => GeneratePairingCodeButton.IsEnabled = OperatorIsComplete;
-
-    private async Task SendOperatorNameAsync()
-    {
-        var grant = _latestGrant;
-        var settings = _settings;
-        if (!OperatorIsComplete || grant is null || settings is null)
-        {
-            return;
-        }
-
-        bool saved;
-        try
-        {
-            using var request = new HttpRequestMessage(
-                HttpMethod.Post, settings.BaseUrl.TrimEnd('/') + "/v1/pairing-grants/name")
-            {
-                Content = JsonContent.Create(new Dictionary<string, string>
-                {
-                    ["pairing_id"] = grant.PairingId,
-                    ["name"] = $"{OperatorName} · {OperatorMobile}"
-                })
-            };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.SessionToken);
-            using var response = await _httpClient.SendAsync(request);
-            saved = response.IsSuccessStatusCode;
-        }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or InvalidOperationException)
-        {
-            saved = false;
-        }
-
-        if (!saved)
-        {
-            StatusLabel.TextColor = StoreSidebarHelper.StatusReview;
-            StatusLabel.Text = "کد ساخته شد، ولی نام و شمارهٔ کاربر ثبت نشد.";
-        }
-    }
 }

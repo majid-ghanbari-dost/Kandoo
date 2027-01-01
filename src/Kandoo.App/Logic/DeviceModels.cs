@@ -58,6 +58,7 @@ public sealed record IssuedPairingGrant(
             return (value % 100_000_000UL).ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
         }
     }
+
 }
 
 public sealed record DeviceRow(
@@ -67,7 +68,9 @@ public sealed record DeviceRow(
     string Platform,
     string DeviceRole,
     string PairingStatus,
-    string? OperatorLevel)
+    string? OperatorLevel,
+    string? OperatorName = null,
+    string? OperatorMobile = null)
 {
     public string DeviceIdDisplay => DeviceId.ToString("D");
     public string LevelDisplay => OperatorLevel ?? "ثبت نشده";
@@ -80,6 +83,15 @@ public sealed record DeviceRow(
     public bool CanAdminister => DeviceRole == "COMPANION" && PairingStatus == "ACTIVE";
     public bool IsRevoked => PairingStatus == "REVOKED";
 }
+
+public sealed record DeviceHistoryRow(
+    Guid DeviceId,
+    string EventType,
+    DateTimeOffset OccurredAt,
+    string? Label,
+    string? OperatorName,
+    string? OperatorMobile,
+    string? Platform);
 
 public static class DeviceMapper
 {
@@ -130,6 +142,13 @@ public static class DeviceMapper
             HubApiUtilities.RequiredString(device, "platform"),
             role,
             status,
-            level);
+            level,
+            OptionalString(device, "operator_name"),
+            OptionalString(device, "operator_mobile"));
     }
+
+    private static string? OptionalString(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 }

@@ -48,7 +48,9 @@ public sealed class HubDeviceAdministrationDataSource
         Guid hubDeviceId,
         string hubLanHttpsEndpoint,
         string requestedLevel,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? operatorName = null,
+        string? operatorMobile = null)
     {
         if (hubDeviceId == Guid.Empty)
         {
@@ -75,7 +77,9 @@ public sealed class HubDeviceAdministrationDataSource
             ["hub_device_id"] = hubDeviceId,
             ["hub_endpoint"] = normalizedEndpoint,
             ["requested_device_role"] = "COMPANION",
-            ["requested_level"] = requestedLevel
+            ["requested_level"] = requestedLevel,
+            ["operator_name"] = operatorName,
+            ["operator_mobile"] = operatorMobile
         };
 
         using var request = new HttpRequestMessage(
@@ -94,6 +98,34 @@ public sealed class HubDeviceAdministrationDataSource
         using var document = JsonDocument.Parse(body);
         return ParsePairingGrantResponse(document.RootElement);
     }
+
+    public async Task<IReadOnlyList<DeviceHistoryRow>> ListHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, $"{_baseUrl}/v1/stores/{_settings.StoreId:D}/device-history?limit=100");
+        HubApiUtilities.Authorize(request, _settings);
+        using var response = await _client.SendAsync(
+            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var root = await HubApiUtilities.ReadResponseAsync(response, cancellationToken);
+        if (!root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException("Hub device history response must contain an items array.");
+        }
+
+        return items.EnumerateArray().Select(item => new DeviceHistoryRow(
+            HubApiUtilities.RequiredGuid(item, "device_id"),
+            HubApiUtilities.RequiredString(item, "event_type"),
+            DateTimeOffset.Parse(HubApiUtilities.RequiredString(item, "occurred_at"), CultureInfo.InvariantCulture),
+            OptionalString(item, "label"),
+            OptionalString(item, "operator_name"),
+            OptionalString(item, "operator_mobile"),
+            OptionalString(item, "platform"))).ToArray();
+    }
+
+    private static string? OptionalString(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     public async Task<DeviceRow> ChangeLevelAsync(
         Guid deviceId,
