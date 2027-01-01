@@ -19,6 +19,7 @@ internal static class KandooNavigation
             current.PageAppearing += (_, page) =>
             {
                 ContentColumnFit.Apply(page);
+                PageWording.Apply(page);
 #if ANDROID
                 PhoneLayout.Apply(page);
 #endif
