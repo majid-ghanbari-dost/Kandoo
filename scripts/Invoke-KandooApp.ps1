@@ -79,6 +79,11 @@ try {
                 '--framework', 'net8.0-windows10.0.19041.0',
                 '-p:RuntimeIdentifierOverride=win10-x64', '--self-contained', 'true',
                 '-p:WindowsAppSDKSelfContained=true',
+                # Pass single-file settings on the publish invocation itself. The project-level
+                # trial properties were not reflected in the produced Windows publish directory.
+                '-p:PublishSingleFile=true',
+                '-p:IncludeAllContentForSelfExtract=true',
+                '-p:IncludeNativeLibrariesForSelfExtract=true',
                 '--output', $publish) + $versionOverrides)
             $zip = Join-Path $artifactRoot 'kandoo-app-c50-win-x64.zip'
             Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip -Force
