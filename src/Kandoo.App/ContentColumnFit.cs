@@ -1,10 +1,10 @@
 namespace Kandoo.App;
 
 /// <summary>
-/// PO 2026-12-18 (screens 55-57) and 2026-12-29 (screens 69-80): every rail page shows one
-/// column of the same width, centred. It never follows the page content (a centred layout
-/// shrinks or stretches to it) and on a wide window it never stretches edge to edge. Where the
-/// content area is small, the column takes all of it, so table actions are not pushed out of view.
+/// PO 2026-12-18 (screens 55-57), 2026-12-29 (69-80) and 2026-12-30 (87-94): every rail page
+/// shows one column of the same width, centred. The width comes from the window, not from the
+/// scroll view: the scroll view is held open by its own content, so leaving full screen left
+/// the column too wide and its boxes ran past the edge.
 /// </summary>
 internal static class ContentColumnFit
 {
@@ -44,8 +44,10 @@ internal static class ContentColumnFit
                 }
 
                 contentPage.SetValue(FittedProperty, true);
-                scroll.SizeChanged += (_, _) => Fit(scroll, content);
-                Fit(scroll, content);
+                scroll.SizeChanged += (_, _) => Fit(contentPage, rail, scroll, content);
+                contentPage.SizeChanged += (_, _) => Fit(contentPage, rail, scroll, content);
+                rail.SizeChanged += (_, _) => Fit(contentPage, rail, scroll, content);
+                Fit(contentPage, rail, scroll, content);
             }
         }
         catch (Exception exception)
@@ -55,9 +57,10 @@ internal static class ContentColumnFit
         }
     }
 
-    private static void Fit(ScrollView scroll, View content)
+    private static void Fit(ContentPage page, View rail, ScrollView scroll, View content)
     {
-        double area = scroll.Width;
+        double railWidth = rail.IsVisible && rail.Width > 0 ? rail.Width : 0;
+        double area = page.Width > railWidth ? page.Width - railWidth : scroll.Width;
         if (double.IsNaN(area) || area <= 0)
         {
             return;
