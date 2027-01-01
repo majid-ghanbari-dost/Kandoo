@@ -1,0 +1,2 @@
+UTC=2026-12-19T18:57:26.3866784Z
+::error::AUDIT_THEME_EXCEPTION light :: Cannot convert value "-120" to type "System.UInt32". Error: "Value was either too large or too small for a UInt32."

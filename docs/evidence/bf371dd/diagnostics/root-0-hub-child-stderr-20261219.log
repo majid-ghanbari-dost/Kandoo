@@ -1,0 +1,37 @@
+[stdout] INFO: Hub:OwnerBootstrapProof is configured. Owner bootstrap is available.
+[stdout] info: Microsoft.Hosting.Lifetime[14]
+[stdout]       Now listening on: http://localhost:54573
+[stdout] info: Microsoft.Hosting.Lifetime[0]
+[stdout]       Application started. Press Ctrl+C to shut down.
+[stdout] info: Microsoft.Hosting.Lifetime[0]
+[stdout]       Hosting environment: Production
+[stdout] info: Microsoft.Hosting.Lifetime[0]
+[stdout]       Content root path: D:\a\Kandoo\Kandoo\artifacts\Kandoo.App-win-x64\hub
+[stdout] fail: Microsoft.AspNetCore.Server.Kestrel[13]
+[stdout]       Connection id "0HNQU07JR322S", Request id "0HNQU07JR322S:00000001": An unhandled exception was thrown by the application.
+[stdout]       System.ArgumentException: The synthetic phone must use international '+' syntax. (Parameter 'value')
+[stdout]          at Kandoo.Core.PhoneNormalizer.Normalize(String value) in D:\a\Kandoo\Kandoo\src\Kandoo.Core\PhoneNormalizer.cs:line 15
+[stdout]          at Kandoo.Core.DraftLockManager.Get(Guid storeId, String phone) in D:\a\Kandoo\Kandoo\src\Kandoo.Core\DraftLockManager.cs:line 227
+[stdout]          at Kandoo.Hub.HubOperationService.PrepareTimeout(OperationRequest request) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubOperationService.cs:line 663
+[stdout]          at Kandoo.Hub.HubOperationService.Submit(Guid routeStoreId, HubSession session, HubOperationRequest transport) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubOperationService.cs:line 45
+[stdout]          at Kandoo.Hub.HubApiFirstEndpoints.Submit(Guid storeId, HubSession session, HubOperationService operations, String operationId, String operationType, JsonElement payload, Nullable`1 baseVersion) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubApiFirstEndpoints.cs:line 257
+[stdout]          at Kandoo.Hub.HubApiFirstEndpoints.<>c.<MapInvoiceApi>b__13_2(Guid store_id, HubInvoiceDraftRequest request, HttpContext context, IHubAccessStore access, IClock clock, HubOperationService operations) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubInvoiceApiEndpoints.cs:line 215
+[stdout]          at lambda_method10(Closure, Object, HttpContext, Object)
+[stdout]          at Microsoft.AspNetCore.Http.RequestDelegateFactory.<>c__DisplayClass102_2.<<HandleRequestBodyAndCompileRequestDelegateForJson>b__2>d.MoveNext()
+[stdout]       --- End of stack trace from previous location ---
+[stdout]          at Swashbuckle.AspNetCore.Swagger.SwaggerMiddleware.Invoke(HttpContext httpContext, ISwaggerProvider swaggerProvider)
+[stdout]          at Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Http.HttpProtocol.ProcessRequests[TContext](IHttpApplication`1 application)
+[stdout] fail: Microsoft.AspNetCore.Server.Kestrel[13]
+[stdout]       Connection id "0HNQU07JR322T", Request id "0HNQU07JR322T:00000001": An unhandled exception was thrown by the application.
+[stdout]       System.ArgumentException: The synthetic phone must use international '+' syntax. (Parameter 'value')
+[stdout]          at Kandoo.Core.PhoneNormalizer.Normalize(String value) in D:\a\Kandoo\Kandoo\src\Kandoo.Core\PhoneNormalizer.cs:line 15
+[stdout]          at Kandoo.Core.DraftLockManager.Get(Guid storeId, String phone) in D:\a\Kandoo\Kandoo\src\Kandoo.Core\DraftLockManager.cs:line 227
+[stdout]          at Kandoo.Hub.HubOperationService.PrepareTimeout(OperationRequest request) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubOperationService.cs:line 663
+[stdout]          at Kandoo.Hub.HubOperationService.Submit(Guid routeStoreId, HubSession session, HubOperationRequest transport) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubOperationService.cs:line 45
+[stdout]          at Kandoo.Hub.HubApiFirstEndpoints.Submit(Guid storeId, HubSession session, HubOperationService operations, String operationId, String operationType, JsonElement payload, Nullable`1 baseVersion) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubApiFirstEndpoints.cs:line 257
+[stdout]          at Kandoo.Hub.HubApiFirstEndpoints.<>c.<MapInvoiceApi>b__13_2(Guid store_id, HubInvoiceDraftRequest request, HttpContext context, IHubAccessStore access, IClock clock, HubOperationService operations) in D:\a\Kandoo\Kandoo\src\Kandoo.Hub\HubInvoiceApiEndpoints.cs:line 215
+[stdout]          at lambda_method10(Closure, Object, HttpContext, Object)
+[stdout]          at Microsoft.AspNetCore.Http.RequestDelegateFactory.<>c__DisplayClass102_2.<<HandleRequestBodyAndCompileRequestDelegateForJson>b__2>d.MoveNext()
+[stdout]       --- End of stack trace from previous location ---
+[stdout]          at Swashbuckle.AspNetCore.Swagger.SwaggerMiddleware.Invoke(HttpContext httpContext, ISwaggerProvider swaggerProvider)
+[stdout]          at Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Http.HttpProtocol.ProcessRequests[TContext](IHttpApplication`1 application)
