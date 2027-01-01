@@ -2,29 +2,49 @@ namespace Kandoo.App;
 
 /// <summary>
 /// PO 2026-12-30/31: a shortcut on the home page carries the same name as the page it opens.
-/// On the phone the store home also offers «نقش‌ها», and a user with both roles gets the
-/// switch to the customer side at the top.
+/// On the phone the top of the store home offers «نقش‌ها». The customer side is reached from
+/// the customer card lower on the page, so it has no second button at the top.
 /// </summary>
 public partial class MainPage
 {
-    private bool _roleSwitchesAdded;
+    private bool _roleSwitchAdded;
+    private bool _emptyTextWatched;
 
     protected override void OnParentSet()
     {
         base.OnParentSet();
         NameShortcutsAsTheirPages(this);
-        AddRoleSwitches();
+        WatchEmptyText();
+        AddRoleSwitch();
     }
 
-    private void AddRoleSwitches()
+    private void WatchEmptyText()
     {
-        if (_roleSwitchesAdded || DeviceInfo.Platform != DevicePlatform.Android ||
+        if (_emptyTextWatched)
+        {
+            return;
+        }
+
+        _emptyTextWatched = true;
+        // The empty-state sentence is written after the queue loads, later than the first naming.
+        EmptySubtitleLabel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == Label.TextProperty.PropertyName)
+            {
+                NameShortcutsAsTheirPages(EmptySubtitleLabel);
+            }
+        };
+    }
+
+    private void AddRoleSwitch()
+    {
+        if (_roleSwitchAdded || DeviceInfo.Platform != DevicePlatform.Android ||
             CustomerPanel.Parent is not Layout home)
         {
             return;
         }
 
-        _roleSwitchesAdded = true;
+        _roleSwitchAdded = true;
         var roles = new Button
         {
             Text = "نقش‌ها (تغییر فروشگاه، مشتری یا هر دو)",
@@ -34,21 +54,6 @@ public partial class MainPage
         roles.Clicked += async (_, _) =>
             await Navigation.PushModalAsync(new RoleSelectionPage(_profiles, _profiles.Load() ?? _profile));
         home.Children.Insert(0, roles);
-
-        if (_profile.Role != AppUserRole.Both)
-        {
-            return;
-        }
-
-        var open = new Button
-        {
-            Text = "رفتن به بخش مشتری (فاکتورهای من)",
-            Style = KandooStyles.Find(this, "SecondaryButtonStyle"),
-            HorizontalOptions = LayoutOptions.Start
-        };
-        open.Clicked += (_, _) => CustomerInvoicesButton.SendClicked();
-        home.Children.Insert(0, new Label { Text = "اکنون در بخش فروشگاه هستید." });
-        home.Children.Insert(1, open);
     }
 
     private static void NameShortcutsAsTheirPages(IVisualTreeElement element)
