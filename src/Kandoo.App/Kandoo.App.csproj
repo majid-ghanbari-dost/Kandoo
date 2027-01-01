@@ -10,17 +10,6 @@
     <Nullable>enable</Nullable>
     <LangVersion>12.0</LangVersion>
     <WindowsPackageType>None</WindowsPackageType>
-    <!-- Windows-only single-file trial. Self-contained WinUI 3 publishes one distributable EXE;
-         required native/runtime payload may self-extract to a temporary directory on launch. -->
-    <PropertyGroup Condition="'$(TargetPlatformIdentifier)' == 'Windows'">
-      <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-      <SelfContained>true</SelfContained>
-      <EnableMsixTooling>true</EnableMsixTooling>
-      <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
-      <PublishSingleFile>true</PublishSingleFile>
-    </PropertyGroup>
-    <!-- DEF-02 (round 8): PerMonitorV2 DPI awareness for the unpackaged exe, so the window
-         renders identically at 100/125/150% scaling. Windows target only. -->
     <ApplicationManifest Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(TargetPlatformIdentifier)' == 'Windows'">Platforms\Windows\app.manifest</ApplicationManifest>
     <ApplicationId>ir.kandoo.app</ApplicationId>
     <AndroidManifest>Platforms/Android/AndroidManifest.xml</AndroidManifest>
@@ -31,17 +20,25 @@
     <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
     <AndroidPackageFormat Condition="$([MSBuild]::GetTargetFrameworkIdentifier('$(TargetFramework)')) == 'android'">apk</AndroidPackageFormat>
   </PropertyGroup>
-  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+  <!-- Windows-only single-file trial. Native/runtime payload may self-extract to temp on launch. -->
+  <PropertyGroup Condition="'$(TargetPlatformIdentifier)' == 'Windows'">
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <PublishSingleFile>true</PublishSingleFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetPlatformIdentifier)' == 'Android'">
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
-  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and '$(RuntimeIdentifierOverride)' != ''">
+  <PropertyGroup Condition="'$(TargetPlatformIdentifier)' == 'Windows' and '$(RuntimeIdentifierOverride)' != ''">
     <RuntimeIdentifier>$(RuntimeIdentifierOverride)</RuntimeIdentifier>
   </PropertyGroup>
-  <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+  <PropertyGroup Condition="'$(TargetPlatformIdentifier)' == 'Windows'">
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <ApplicationIcon>..\..\assets\brand\kandoo.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'Windows'">
     <None Include="..\..\assets\brand\kandoo.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
